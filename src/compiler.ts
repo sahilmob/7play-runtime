@@ -1,57 +1,71 @@
 import T from "typebox";
-import path from "node:path";
-import { build } from "vite";
-import { writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import TBSchema, { ParseError } from "typebox/schema";
-import type { OutputAsset, RolldownOutput, RolldownWatcher } from "rolldown";
-import { viteSingleFile } from "vite-plugin-singlefile";
 
 import { Schema } from "./schema";
 
 type CompiledInput = T.Static<typeof Schema>;
 type RootConfig = CompiledInput["root"];
 
-const compilerDir = path.dirname(fileURLToPath(import.meta.url));
-const projectRoot = path.resolve(compilerDir, "..");
-const bundleRoot = path.resolve(projectRoot, "src/bundle");
-const bundleEntry = path.resolve(bundleRoot, "index.ts");
+export type BundleJsToHtmlInput = {
+  htmlTemplate: string;
+  jsSource: string;
+};
+
+export type BundleJsToHtml = (
+  input: BundleJsToHtmlInput,
+) => Promise<string> | string;
+
+export type CompileOptions = {
+  bundleJsToHtml?: BundleJsToHtml;
+  htmlTemplate?: string;
+};
+
+export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
+<html lang="en">
+  <head>
+    <style>
+      html,
+      body {
+        padding: 0;
+        margin: 0;
+        height: 100%;
+        width: 100%;
+      }
+    </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+  </body>
+</html>
+`;
 
 const Right = T.Object({
   html: T.String(),
 });
+
 const Left = T.Unsafe<ParseError>(T.Object({}));
+
 const CompiledSchema = TBSchema.Compile(Schema);
 
 export const compile = async (
   source: unknown,
+  options: CompileOptions = {},
 ): Promise<T.Static<typeof Right> | T.Static<typeof Left>> => {
   try {
     const result = CompiledSchema.Parse(source);
-    const root = buildRoot(result.root);
-    await writeFile(bundleEntry, root, "utf8");
+    const jsSource = buildRoot(result.root);
+    const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
+    const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
 
-    const bundle = await build({
-      configFile: false,
-      root: bundleRoot,
-      base: "./",
-      plugins: [
-        viteSingleFile({
-          removeViteModuleLoader: true,
-        }),
-      ],
-      build: {
-        write: false,
-        minify: "oxc",
-        assetsInlineLimit: () => true,
-        cssCodeSplit: false,
-        rollupOptions: {
-          input: path.resolve(bundleRoot, "index.html"),
-        },
-      },
-    });
-
-    return { html: getHtml(asBuildOutput(bundle)) };
+    return {
+      html: await bundleJsToHtml({
+        htmlTemplate,
+        jsSource,
+      }),
+    };
   } catch (e) {
     if (e instanceof ParseError) {
       return e;
@@ -59,6 +73,19 @@ export const compile = async (
 
     throw e;
   }
+};
+
+export const inlineJsIntoHtml = ({
+  htmlTemplate,
+  jsSource,
+}: BundleJsToHtmlInput) => {
+  const scriptTag = `<script type="module">${jsSource}</script>`;
+
+  if (htmlTemplate.includes("</body>")) {
+    return htmlTemplate.replace("</body>", `${scriptTag}</body>`);
+  }
+
+  return `${htmlTemplate}${scriptTag}`;
 };
 
 const buildRoot = (root: RootConfig) => {
@@ -69,47 +96,4 @@ import kaplay from "kaplay";
 
 const k = kaplay(${rootConfig});
 `;
-};
-
-const getHtml = (bundle: RolldownOutput | RolldownOutput[]) => {
-  const outputs = Array.isArray(bundle) ? bundle : [bundle];
-
-  for (const output of outputs) {
-    for (const asset of output.output) {
-      if (
-        isOutputAsset(asset) &&
-        asset.fileName === "index.html" &&
-        typeof asset.source === "string"
-      ) {
-        return asset.source;
-      }
-    }
-  }
-
-  throw new Error("Failed to find bundled index.html output");
-};
-
-const asBuildOutput = (
-  bundle: Awaited<ReturnType<typeof build>>,
-): RolldownOutput | RolldownOutput[] => {
-  if (isWatcher(bundle)) {
-    throw new Error("Expected build output but received a watcher");
-  }
-
-  return bundle;
-};
-
-const isWatcher = (value: unknown): value is RolldownWatcher => {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "close" in value &&
-    "on" in value
-  );
-};
-
-const isOutputAsset = (
-  value: OutputAsset | { type: string },
-): value is OutputAsset => {
-  return value.type === "asset";
 };

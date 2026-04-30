@@ -34,7 +34,7 @@ const schema = {
       ],
     },
   ],
-  sprites: [{ name: "alooo", src: "src" }], // the compiler is responsible for tree-shaking unused assets
+  sprites: [{ id: "1", name: "alooo", src: "src" }], // the compiler is responsible for tree-shaking unused assets
   events: [
     {
       type: "onKeyPress",
@@ -49,6 +49,7 @@ const schema = {
   ],
 };
 
-const result = compile(schema);
+const result = await compile(schema);
+console.log(result);
 
-console.log({ result });
+export default {};

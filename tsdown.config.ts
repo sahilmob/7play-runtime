@@ -1,7 +1,9 @@
-import { defineConfig } from 'tsdown'
+import { defineConfig } from "tsdown";
 
 export default defineConfig({
   dts: true,
   exports: true,
-  // ...config options
-})
+  // deps: {
+  //   neverBundle: ['vite', 'rolldown', 'vite-plugin-singlefile'],
+  // },
+});

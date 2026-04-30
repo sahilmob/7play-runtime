@@ -57,11 +57,13 @@ const Right = T.Object({
 const Left = T.Unsafe<ParseError>(T.Object({}));
 
 const CompiledSchema = TBSchema.Compile(Schema);
+export type CompileResult = T.Static<typeof Right> | T.Static<typeof Left>;
+export type PublicCompileOptions = Pick<CompileOptions, "htmlTemplate">;
 
 export const compile = async (
   source: unknown,
   options: CompileOptions = {},
-): Promise<T.Static<typeof Right> | T.Static<typeof Left>> => {
+): Promise<CompileResult> => {
   try {
     const result = CompiledSchema.Parse(source);
     const jsSource = buildRoot(result.root);

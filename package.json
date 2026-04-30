@@ -6,19 +6,28 @@
   "description": "A simple example library built by tsdown",
   "exports": {
     ".": "./dist/index.mjs",
+    "./browser": "./dist/browser.mjs",
     "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "scripts": {
+    "demo:dev": "vite --config demo/vite.config.ts",
+    "demo:build": "vite build --config demo/vite.config.ts",
     "generate:kaplay-source": "node scripts/generate-kaplay-source.mjs",
     "build": "tsdown",
     "dev": "tsdown --watch"
   },
   "devDependencies": {
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.0.4",
     "@types/node": "^25.6.0",
     "@types/ramda": "^0.31.1",
+    "esbuild-wasm": "^0.25.9",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "tsdown": "^0.21.7",
     "typescript": "^6.0.2",
     "vite": "^8.0.10",

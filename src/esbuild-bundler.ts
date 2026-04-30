@@ -1,8 +1,13 @@
 import { build } from "esbuild";
 
-import { getBundledJs, injectScriptIntoHtml } from "./compiler";
+import { compile, getBundledJs, injectScriptIntoHtml } from "./compiler";
 import { createVirtualKaplayPlugin } from "./virtual-kaplay-plugin";
-import type { BundleJsToHtml, BundleJsToHtmlInput } from "./compiler";
+import type {
+  BundleJsToHtml,
+  BundleJsToHtmlInput,
+  CompileResult,
+  PublicCompileOptions,
+} from "./compiler";
 
 export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   htmlTemplate,
@@ -25,4 +30,14 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   });
 
   return injectScriptIntoHtml(htmlTemplate, getBundledJs(result));
+};
+
+export const compileWithEsbuild = (
+  source: unknown,
+  options: PublicCompileOptions = {},
+): Promise<CompileResult> => {
+  return compile(source, {
+    ...options,
+    bundleJsToHtml: bundleJsToHtmlWithEsbuild,
+  });
 };

@@ -3,10 +3,12 @@ import type { Plugin } from "esbuild";
 import type {
   BuildResult,
   BundleJsToHtml,
+  CompileResult,
   BundleJsToHtmlInput,
+  PublicCompileOptions,
 } from "./compiler";
-import { getBundledJs, injectScriptIntoHtml } from "./compiler";
 import { createVirtualKaplayPlugin } from "./virtual-kaplay-plugin";
+import { compile, getBundledJs, injectScriptIntoHtml } from "./compiler";
 
 type BrowserEsbuild = {
   build(options: {
@@ -47,5 +49,19 @@ export const createBrowserBundleJsToHtml = (
     });
 
     return injectScriptIntoHtml(htmlTemplate, getBundledJs(result));
+  };
+};
+
+export const createBrowserCompiler = (esbuild: BrowserEsbuild) => {
+  const bundleJsToHtml = createBrowserBundleJsToHtml(esbuild);
+
+  return (
+    source: unknown,
+    options: PublicCompileOptions = {},
+  ): Promise<CompileResult> => {
+    return compile(source, {
+      ...options,
+      bundleJsToHtml,
+    });
   };
 };

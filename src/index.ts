@@ -1,3 +1,2 @@
-export { bundleJsToHtmlWithEsbuild } from "./esbuild-bundler";
-export { createBrowserBundleJsToHtml } from "./browser-bundler";
+export { compileWithEsbuild } from "./esbuild-bundler";
 export { Schema } from "./schema";

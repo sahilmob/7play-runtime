@@ -1,18 +1,21 @@
 import { build } from "esbuild";
 
-import type { BundleJsToHtml } from "./compiler";
+import { getBundledJs, injectScriptIntoHtml } from "./compiler";
+import { createVirtualKaplayPlugin } from "./virtual-kaplay-plugin";
+import type { BundleJsToHtml, BundleJsToHtmlInput } from "./compiler";
 
 export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   htmlTemplate,
   jsSource,
-}) => {
+}: BundleJsToHtmlInput) => {
   const result = await build({
     stdin: {
       contents: jsSource,
       sourcefile: "entry.ts",
       loader: "ts",
-      resolveDir: process.cwd(),
+      resolveDir: ".",
     },
+    plugins: [createVirtualKaplayPlugin()],
     bundle: true,
     write: false,
     platform: "browser",
@@ -21,17 +24,5 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
     treeShaking: true,
   });
 
-  const js = result.outputFiles?.[0]?.text;
-
-  if (!js) {
-    throw new Error("Failed to generate bundled JavaScript");
-  }
-
-  const scriptTag = `<script type="module">${js}</script>`;
-
-  if (htmlTemplate.includes("</body>")) {
-    return htmlTemplate.replace("</body>", `${scriptTag}</body>`);
-  }
-
-  return `${htmlTemplate}${scriptTag}`;
+  return injectScriptIntoHtml(htmlTemplate, getBundledJs(result));
 };

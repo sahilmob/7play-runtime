@@ -12,6 +12,7 @@
     "dist"
   ],
   "scripts": {
+    "generate:kaplay-source": "node scripts/generate-kaplay-source.mjs",
     "build": "tsdown",
     "dev": "tsdown --watch"
   },

@@ -1,4 +1,12 @@
-import type { BundleJsToHtml } from "./compiler";
+import type { Plugin } from "esbuild";
+
+import type {
+  BuildResult,
+  BundleJsToHtml,
+  BundleJsToHtmlInput,
+} from "./compiler";
+import { getBundledJs, injectScriptIntoHtml } from "./compiler";
+import { createVirtualKaplayPlugin } from "./virtual-kaplay-plugin";
 
 type BrowserEsbuild = {
   build(options: {
@@ -6,6 +14,7 @@ type BrowserEsbuild = {
     format: "esm";
     minify: boolean;
     platform: "browser";
+    plugins: Plugin[];
     treeShaking: boolean;
     write: false;
     stdin: {
@@ -14,17 +23,13 @@ type BrowserEsbuild = {
       resolveDir: string;
       sourcefile: string;
     };
-  }): Promise<{
-    outputFiles?: Array<{
-      text: string;
-    }>;
-  }>;
+  }): Promise<BuildResult>;
 };
 
 export const createBrowserBundleJsToHtml = (
   esbuild: BrowserEsbuild,
 ): BundleJsToHtml => {
-  return async ({ htmlTemplate, jsSource }) => {
+  return async ({ htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
     const result = await esbuild.build({
       stdin: {
         contents: jsSource,
@@ -32,6 +37,7 @@ export const createBrowserBundleJsToHtml = (
         loader: "ts",
         resolveDir: "/",
       },
+      plugins: [createVirtualKaplayPlugin()],
       bundle: true,
       write: false,
       platform: "browser",
@@ -40,18 +46,6 @@ export const createBrowserBundleJsToHtml = (
       treeShaking: true,
     });
 
-    const js = result.outputFiles?.[0]?.text;
-
-    if (!js) {
-      throw new Error("Failed to generate bundled JavaScript");
-    }
-
-    const scriptTag = `<script type="module">${js}</script>`;
-
-    if (htmlTemplate.includes("</body>")) {
-      return htmlTemplate.replace("</body>", `${scriptTag}</body>`);
-    }
-
-    return `${htmlTemplate}${scriptTag}`;
+    return injectScriptIntoHtml(htmlTemplate, getBundledJs(result));
   };
 };

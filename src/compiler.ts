@@ -11,6 +11,14 @@ export type BundleJsToHtmlInput = {
   jsSource: string;
 };
 
+export type BuildOutputFile = {
+  text: string;
+};
+
+export type BuildResult = {
+  outputFiles?: BuildOutputFile[];
+};
+
 export type BundleJsToHtml = (
   input: BundleJsToHtmlInput,
 ) => Promise<string> | string;
@@ -79,6 +87,20 @@ export const inlineJsIntoHtml = ({
   htmlTemplate,
   jsSource,
 }: BundleJsToHtmlInput) => {
+  return injectScriptIntoHtml(htmlTemplate, jsSource);
+};
+
+export const getBundledJs = (result: BuildResult) => {
+  const js = result.outputFiles?.[0]?.text;
+
+  if (!js) {
+    throw new Error("Failed to generate bundled JavaScript");
+  }
+
+  return js;
+};
+
+export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => {
   const scriptTag = `<script type="module">${jsSource}</script>`;
 
   if (htmlTemplate.includes("</body>")) {

@@ -44,9 +44,7 @@ export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Document</title>
   </head>
-  <body>
-    <canvas id="canvas"></canvas>
-  </body>
+  <body></body>
 </html>
 `;
 

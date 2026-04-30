@@ -25,18 +25,7 @@ body,
 }
 
 body {
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(14, 165, 233, 0.2),
-      transparent 30%
-    ),
-    linear-gradient(180deg, #020617, #0f172a 65%, #111827);
-}
-
-button,
-textarea {
-  font-family: "IBM Plex Mono", monospace;
+  background: #020617;
 }
 
 .app-shell {
@@ -52,10 +41,10 @@ textarea {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 14px 18px;
+  min-height: 52px;
+  padding: 0 12px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(2, 6, 23, 0.82);
-  backdrop-filter: blur(14px);
+  background: #020617;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -68,18 +57,26 @@ textarea {
   min-width: 0;
 }
 
-.status-bar__badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 10px;
+.status-bar__dot {
+  width: 10px;
+  height: 10px;
   border-radius: 999px;
-  background: #082f49;
-  color: #7dd3fc;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  flex: 0 0 auto;
+}
+
+.status-bar__dot--green {
+  background: #22c55e;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.55);
+}
+
+.status-bar__dot--orange {
+  background: #f59e0b;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.55);
+}
+
+.status-bar__dot--red {
+  background: #ef4444;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
 }
 
 .status-bar__state {
@@ -89,27 +86,16 @@ textarea {
   text-overflow: ellipsis;
 }
 
-.status-bar__button {
-  border: 0;
-  border-radius: 12px;
-  min-height: 40px;
-  padding: 0 14px;
-  color: #020617;
-  background: linear-gradient(135deg, #facc15, #fb7185);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.status-bar__button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.status-bar__meta {
+  color: #94a3b8;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .error-banner {
-  margin: 12px 18px 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgba(127, 29, 29, 0.45);
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(127, 29, 29, 0.4);
+  background: rgba(127, 29, 29, 0.32);
   color: #fecaca;
   font-family: "IBM Plex Mono", monospace;
   font-size: 13px;
@@ -118,76 +104,69 @@ textarea {
 .workspace {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr);
-  gap: 14px;
-  padding: 14px 18px 18px;
-  overflow: hidden;
-}
-
-.pane {
-  min-height: 0;
-  height: 100%;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 20px;
-  overflow: hidden;
-  background: rgba(15, 23, 42, 0.82);
-  box-shadow: 0 24px 80px rgba(2, 6, 23, 0.28);
-}
-
-.pane__header {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
 }
 
-.pane__header h1,
-.pane__header h2 {
-  margin: 0;
-  font-size: 1rem;
+.editor-pane {
+  flex: 0 0 42%;
+  min-height: 160px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
 }
 
-.pane__header span {
-  font-size: 0.8rem;
-  color: #94a3b8;
-}
-
-.json-editor {
-  width: 100%;
+.editor-host {
   height: 100%;
-  min-height: 0;
-  border: 0;
-  resize: none;
-  padding: 18px;
-  color: #dbeafe;
-  background: transparent;
-  line-height: 1.6;
+  min-height: 159px;
 }
 
-.json-editor:focus {
-  outline: none;
+.splitter {
+  flex: 0 0 10px;
+  position: relative;
+  cursor: ns-resize;
+  background: #020617;
+  touch-action: none;
+  user-select: none;
+  z-index: 2;
+}
+
+.splitter::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.26);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.preview-pane {
+  flex: 1;
+  min-height: 0;
 }
 
 .preview-frame {
   width: 100%;
   height: 100%;
-  min-height: 0;
   border: 0;
-  background: #020617;
+  background: white;
+}
+
+.resize-overlay {
+  position: absolute;
+  inset: 0;
+  cursor: ns-resize;
+  z-index: 3;
 }
 
 @media (max-width: 960px) {
-  .workspace {
-    grid-template-columns: 1fr;
-  }
-
   .status-bar {
     align-items: flex-start;
     flex-direction: column;
+    padding: 8px 12px;
+  }
+
+  .editor-pane {
+    flex-basis: 38%;
   }
 }

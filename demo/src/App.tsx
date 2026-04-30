@@ -1,8 +1,15 @@
-import { useEffect, useState, useTransition } from "react";
+import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import * as esbuild from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 
-import { createBrowserCompiler } from "tsdown-starter/browser";
+import { createBrowserCompiler, Schema } from "tsdown-starter/browser";
 
 let esbuildInitialization: Promise<void> | null = null;
 
@@ -17,21 +24,131 @@ const initializeEsbuild = () => {
   return esbuildInitialization;
 };
 
+const MODEL_URI = "inmemory://model/runtime-schema.json";
+const JSON_SCHEMA_URI = "inmemory://schema/runtime-schema-definition.json";
+
 const initialSource = `{
   "root": {
-    "background": "red"
+    "background": "#ff0000"
   },
   "objects": [],
   "sprites": []
 }`;
 
+const initialHtmlTemplate = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: #0f172a;
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+      }
+
+      canvas {
+        width: min(92vw, 960px);
+        height: min(70vh, 540px);
+        border-radius: 20px;
+        box-shadow: 0 30px 80px rgba(15, 23, 42, 0.45);
+      }
+    </style>
+  </head>
+  <body></body>
+</html>`;
+
+type MonacoJsonApi = {
+  jsonDefaults: {
+    setDiagnosticsOptions(options: {
+      allowComments: boolean;
+      enableSchemaRequest: boolean;
+      schemas: Array<{
+        fileMatch: string[];
+        schema: object;
+        uri: string;
+      }>;
+      validate: boolean;
+    }): void;
+  };
+};
+
+function SchemaEditor({
+  value,
+  onChange,
+  onMount,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onMount: OnMount;
+}) {
+  const monaco = useMonaco();
+
+  useEffect(() => {
+    if (!monaco) {
+      return;
+    }
+
+    const jsonApi = monaco.languages.json as unknown as MonacoJsonApi;
+
+    jsonApi.jsonDefaults.setDiagnosticsOptions({
+      validate: true,
+      allowComments: false,
+      enableSchemaRequest: false,
+      schemas: [
+        {
+          uri: JSON_SCHEMA_URI,
+          fileMatch: [MODEL_URI],
+          schema: Schema,
+        },
+      ],
+    });
+  }, [monaco]);
+
+  return (
+    <Editor
+      defaultLanguage="json"
+      onChange={(next) => onChange(next ?? "")}
+      onMount={onMount}
+      options={{
+        automaticLayout: true,
+        formatOnPaste: true,
+        formatOnType: true,
+        minimap: { enabled: false },
+        padding: { top: 18 },
+        scrollBeyondLastLine: false,
+        wordWrap: "on",
+      }}
+      path={MODEL_URI}
+      theme="vs-dark"
+      value={value}
+    />
+  );
+}
+
 export function App() {
+  const workspaceRef = useRef<HTMLElement | null>(null);
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  const restoreEditorViewStateRef = useRef<ReturnType<
+    NonNullable<Parameters<OnMount>[0]["saveViewState"]>
+  > | null>(null);
+  const shouldRefocusEditorRef = useRef(false);
   const [sourceText, setSourceText] = useState(initialSource);
   const [bundledHtml, setBundledHtml] = useState("");
-  const [status, setStatus] = useState("Initializing esbuild-wasm...");
+  const [status, setStatus] = useState("Initializing");
+  const [statusTone, setStatusTone] = useState<"green" | "orange" | "red">(
+    "orange",
+  );
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [editorHeight, setEditorHeight] = useState<number | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,12 +162,14 @@ export function App() {
         }
 
         setReady(true);
-        setStatus("Ready");
+        setStatus("Built");
+        setStatusTone("green");
       } catch (initError) {
         if (cancelled) {
           return;
         }
 
+        setStatusTone("red");
         setError(
           initError instanceof Error ? initError.message : String(initError),
         );
@@ -69,22 +188,33 @@ export function App() {
     startTransition(() => {
       void (async () => {
         setError("");
-        setStatus("Bundling...");
+        setStatus("Building");
+        setStatusTone("orange");
 
         try {
+          if (editorRef.current) {
+            shouldRefocusEditorRef.current = editorRef.current.hasTextFocus();
+            restoreEditorViewStateRef.current =
+              editorRef.current.saveViewState();
+          }
+
           const source = JSON.parse(sourceText);
           const compile = createBrowserCompiler(esbuild);
-          const result = await compile(source);
+          const result = await compile(source, {
+            htmlTemplate: initialHtmlTemplate,
+          });
 
           if (!("html" in result)) {
             throw new Error(result.errors[0]?.message ?? "Invalid schema");
           }
 
           setBundledHtml(result.html);
-          setStatus(`Bundled ${result.html.length.toLocaleString()} chars`);
+          setStatus("Built");
+          setStatusTone("green");
         } catch (bundleError) {
           setBundledHtml("");
           setStatus("Failed");
+          setStatusTone("red");
           setError(
             bundleError instanceof Error
               ? bundleError.message
@@ -96,59 +226,141 @@ export function App() {
   };
 
   useEffect(() => {
+    if (!bundledHtml || !editorRef.current || !shouldRefocusEditorRef.current) {
+      return;
+    }
+
+    const editor = editorRef.current;
+    const viewState = restoreEditorViewStateRef.current;
+
+    const frame = window.requestAnimationFrame(() => {
+      if (viewState) {
+        editor.restoreViewState(viewState);
+      }
+
+      editor.focus();
+      shouldRefocusEditorRef.current = false;
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [bundledHtml]);
+
+  useEffect(() => {
     if (!ready) {
       return;
     }
 
-    bundle();
+    const timeoutId = window.setTimeout(() => {
+      bundle();
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
+  }, [ready, sourceText]);
+
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const workspace = workspaceRef.current;
+
+    if (!workspace) {
+      return;
+    }
+
+    const handle = event.currentTarget;
+    const workspaceRect = workspace.getBoundingClientRect();
+    const minPaneHeight = 160;
+
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    setIsResizing(true);
+
+    const resize = (clientY: number) => {
+      const nextHeight = clientY - workspaceRect.top;
+      const maxPaneHeight = workspaceRect.height - minPaneHeight;
+      const clampedHeight = Math.min(
+        Math.max(nextHeight, minPaneHeight),
+        maxPaneHeight,
+      );
+
+      setEditorHeight(clampedHeight);
+    };
+
+    resize(event.clientY);
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      resize(moveEvent.clientY);
+    };
+
+    const onPointerUp = () => {
+      if (handle.hasPointerCapture(event.pointerId)) {
+        handle.releasePointerCapture(event.pointerId);
+      }
+
+      setIsResizing(false);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
 
   return (
     <main className="app-shell">
       <header className="status-bar">
         <div className="status-bar__title">
-          <span className="status-bar__badge">7play runtime</span>
+          <span
+            aria-hidden="true"
+            className={`status-bar__dot status-bar__dot--${statusTone}`}
+          />
           <span className="status-bar__state">{status}</span>
         </div>
-        <button
-          className="status-bar__button"
-          disabled={!ready || isPending}
-          onClick={bundle}
-          type="button"
-        >
-          {isPending ? "Bundling..." : "Rebuild"}
-        </button>
+        <span className="status-bar__meta">
+          {isPending ? "Updating preview..." : "Auto build enabled"}
+        </span>
       </header>
 
       {error ? <div className="error-banner">{error}</div> : null}
 
-      <section className="workspace">
-        <article className="pane pane--editor">
-          <div className="pane__header">
-            <h1>Schema JSON</h1>
+      <section className="workspace" ref={workspaceRef}>
+        <section
+          className="editor-pane"
+          style={
+            editorHeight
+              ? { height: `${editorHeight}px`, flex: "0 0 auto" }
+              : undefined
+          }
+        >
+          <div className="editor-host">
+            <SchemaEditor
+              onChange={setSourceText}
+              onMount={(editor) => {
+                editorRef.current = editor;
+              }}
+              value={sourceText}
+            />
           </div>
-          <textarea
-            className="json-editor"
-            onChange={(event) => setSourceText(event.target.value)}
-            spellCheck={false}
-            value={sourceText}
-          />
-        </article>
+        </section>
 
-        <article className="pane pane--preview">
-          <div className="pane__header">
-            <h2>Gameplay</h2>
-            <span>{bundledHtml ? "live preview" : "Waiting for output"}</span>
-          </div>
-          <div
+        <div
+          aria-label="Resize editor and preview"
+          className="splitter"
+          onPointerDown={startResize}
+          role="separator"
+        />
+
+        <section className="preview-pane">
+          <iframe
             className="preview-frame"
-            dangerouslySetInnerHTML={{
-              __html: bundledHtml || "",
-            }}
+            srcDoc={bundledHtml || initialHtmlTemplate}
             title="Gameplay preview"
           />
-        </article>
+        </section>
+
+        {isResizing ? <div className="resize-overlay" /> : null}
       </section>
     </main>
   );

@@ -1,5 +1,4 @@
-import { Schema } from "./schema";
-import TBSchema from "typebox/schema";
+import { compile } from "./compiler";
 
 const schema = {
   root: {
@@ -35,10 +34,10 @@ const schema = {
       ],
     },
   ],
-  sprites: [{ id: "1", name: "alooo", src: "src" }], // the compiler is responsible for tree-shaking unused assets
+  sprites: [{ name: "alooo", src: "src" }], // the compiler is responsible for tree-shaking unused assets
   events: [
     {
-      event: "onKeyPress",
+      type: "onKeyPress",
       key: "space",
       callback: {
         name: "drawText", //k.drawText
@@ -50,8 +49,6 @@ const schema = {
   ],
 };
 
-const CompiledSchema = TBSchema.Compile(Schema);
+const result = compile(schema);
 
-const config = CompiledSchema.Parse(schema);
-
-console.log({ config });
+console.log({ result });

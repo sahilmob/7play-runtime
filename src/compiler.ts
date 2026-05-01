@@ -1,13 +1,14 @@
 import T from "typebox";
-import TBSchema, { ParseError } from "typebox/schema";
 
 import { Schema } from "./schema";
+import { validateInput, type CompileFailure } from "./validate-input";
 
 type CompiledInput = T.Static<typeof Schema>;
 type RootConfig = CompiledInput["root"];
 type Entities = CompiledInput["entities"];
 type Components = NonNullable<Entities>[number]["components"];
 type Systems = CompiledInput["systems"];
+type Sprites = CompiledInput["sprites"];
 type Bindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
@@ -33,6 +34,8 @@ export type CompileOptions = {
 };
 
 const ROOT_BINDING = "root";
+const getSpriteBindingKey = (id: string) => `sprite:${id}`;
+const getEntityBindingKey = (id: string) => `entity:${id}`;
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -57,40 +60,34 @@ export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 const Right = T.Object({
   html: T.String(),
 });
-
-const Left = T.Unsafe<ParseError>(T.Object({}));
-
-const CompiledSchema = TBSchema.Compile(Schema);
-export type CompileResult = T.Static<typeof Right> | T.Static<typeof Left>;
+export type CompileResult = T.Static<typeof Right> | CompileFailure;
 export type PublicCompileOptions = Pick<CompileOptions, "htmlTemplate">;
 
 export const compile = async (
   source: unknown,
   options: CompileOptions = {},
 ): Promise<CompileResult> => {
-  try {
-    const result = CompiledSchema.Parse(source);
-    const rootSource = buildRoot(result.root);
-    const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
-    const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
-    const bindings: Bindings = new Map();
-    bindings.set(ROOT_BINDING, "k");
-    const entitiesSrc = buildEntities(result.entities, bindings);
-    const systemsSrc = buildSystems(result.systems, bindings);
+  const result = validateInput(source);
 
-    return {
-      html: await bundleJsToHtml({
-        htmlTemplate,
-        jsSource: [rootSource, entitiesSrc, systemsSrc].join("\n"),
-      }),
-    };
-  } catch (e) {
-    if (e instanceof ParseError) {
-      return e;
-    }
-
-    throw e;
+  if ("errors" in result) {
+    return result;
   }
+
+  const rootSource = buildRoot(result.root);
+  const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
+  const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
+  const bindings: Bindings = new Map();
+  bindings.set(ROOT_BINDING, "k");
+  const spritesSrc = buildSprites(result.sprites, bindings);
+  const entitiesSrc = buildEntities(result.entities, bindings);
+  const systemsSrc = buildSystems(result.systems, bindings);
+
+  return {
+    html: await bundleJsToHtml({
+      htmlTemplate,
+      jsSource: [rootSource, spritesSrc, entitiesSrc, systemsSrc].join("\n"),
+    }),
+  };
 };
 
 export const inlineJsIntoHtml = ({
@@ -124,10 +121,11 @@ export const injectScriptIntoHtml = (
 };
 
 const buildRoot = (root: RootConfig) => {
-  const rootConfig =
+  const rootConfig = JSON.stringify(
     root && Object.keys(root).length > 0
-      ? JSON.stringify({ ...root, global: false })
-      : { global: false };
+      ? { ...root, global: false }
+      : { global: false },
+  );
 
   return `
 import kaplay from "kaplay";
@@ -143,7 +141,7 @@ const buildEntities = (
   return (entities || [])
     ?.map((e) => {
       const binding = e.name + e.id;
-      bindings.set(e.id, binding);
+      bindings.set(getEntityBindingKey(e.id), binding);
       return `const ${binding} = ${bindings.get("root")}.add([${buildComponents(
         e.components,
         bindings,
@@ -163,10 +161,20 @@ const buildComponents = (
         case "pos":
           return `${root}.pos(${c.x}, ${c.y})`;
         case "sprite":
-          return `${root}.sprite(${c.name})`;
+          return `${root}.sprite(${JSON.stringify(bindings.get(getSpriteBindingKey(c.spriteId)))})`;
       }
     })
     .join(",");
+};
+
+const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
+  const root = bindings.get(ROOT_BINDING);
+  return (sprites ?? [])
+    .map((sprite) => {
+      bindings.set(getSpriteBindingKey(sprite.id), sprite.name);
+      return `${root}.loadSprite(${JSON.stringify(sprite.name)}, ${JSON.stringify(sprite.src)});`;
+    })
+    .join("\n");
 };
 
 const buildSystems = (systems: Systems, bindings: Bindings) => {

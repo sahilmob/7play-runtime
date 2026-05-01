@@ -17,10 +17,18 @@ export default {
   addGameObjects: {
     title: "Add game objects",
     src: {
-      root: {
-        background: "#5ba675",
-      },
-      entities: [],
+      entities: [
+        {
+          id: "12344",
+          name: "bran",
+          components: [
+            {
+              spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+              type: "sprite",
+            },
+          ],
+        },
+      ],
       sprites: [
         {
           id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",

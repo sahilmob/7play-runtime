@@ -1,7 +1,7 @@
 import T from "typebox";
 
 const SpriteComp = T.Object({
-  name: T.String(),
+  spriteId: T.String(),
   type: T.Literal("sprite"),
 });
 
@@ -15,7 +15,7 @@ const Component = T.Union([SpriteComp, PosComp]);
 
 const DebugLogSystem = T.Object({
   type: T.Literal("debug-log"),
-  args: T.Array(T.String, {
+  args: T.Array(T.String(), {
     default: [],
     title: "Array of string(s) of string like elements",
     examples: ["Hello world"],
@@ -49,13 +49,22 @@ const Entity = T.Object({
   events: T.Optional(T.Array(T.Union([OnKeyPressEvt]))),
 });
 
-export const Schema = T.Object({
-  root: T.Optional(
-    T.Object({
-      background: T.Optional(T.String()),
-    }),
-  ),
-  entities: T.Optional(T.Array(Entity)),
-  systems: T.Optional(T.Array(System)),
-  sprites: T.Optional(T.Array(Sprite)),
-});
+export const Schema = T.Object(
+  {
+    root: T.Optional(
+      T.Object({
+        background: T.Optional(T.String()),
+      }),
+    ),
+    entities: T.Optional(T.Array(Entity)),
+    systems: T.Optional(T.Array(System)),
+    sprites: T.Optional(
+      T.Array(Sprite, {
+        uniqueItemProperties: ["id", "name"],
+      }),
+    ),
+  },
+  {
+    spriteReferencesExist: true,
+  },
+);

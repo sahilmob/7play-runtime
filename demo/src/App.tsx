@@ -31,7 +31,7 @@ const initialSource = `{
   "root": {
     "background": "#ff0000"
   },
-  "objects": [],
+  "entities": [],
   "sprites": []
 }`;
 

@@ -32,7 +32,7 @@ export const Schema = T.Object({
   root: T.Object({
     background: T.Optional(T.String()),
   }),
-  objects: T.Array(
+  entities: T.Array(
     T.Object({
       id: T.Number(),
       name: T.String(),

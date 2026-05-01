@@ -44,7 +44,7 @@ pnpm build
 5. Optionally smoke test the Node bundler path:
 
 ```bash
-node --input-type=module -e "import { compile, bundleJsToHtmlWithEsbuild } from './dist/index.mjs'; const schema={root:{background:'red'},objects:[],sprites:[]}; const result=await compile(schema,{bundleJsToHtml:bundleJsToHtmlWithEsbuild}); console.log('html' in result);"
+node --input-type=module -e "import { compile, bundleJsToHtmlWithEsbuild } from './dist/index.mjs'; const schema={root:{**background**:'red'},entities:[],sprites:[]}; const result=await compile(schema,{bundleJsToHtml:bundleJsToHtmlWithEsbuild}); console.log('html' in result);"
 ```
 
 If `kaplay` changes in a way that affects browser compatibility, the first place to inspect is [src/virtual-kaplay-plugin.ts](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/src/virtual-kaplay-plugin.ts:1), since that is what injects the embedded module into the bundler.

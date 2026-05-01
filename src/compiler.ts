@@ -7,6 +7,8 @@ type CompiledInput = T.Static<typeof Schema>;
 type RootConfig = CompiledInput["root"];
 type Entities = CompiledInput["entities"];
 type Components = NonNullable<Entities>[number]["components"];
+type Systems = CompiledInput["systems"];
+type Bindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
   htmlTemplate: string;
@@ -29,6 +31,8 @@ export type CompileOptions = {
   bundleJsToHtml?: BundleJsToHtml;
   htmlTemplate?: string;
 };
+
+const ROOT_BINDING = "root";
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -69,14 +73,15 @@ export const compile = async (
     const rootSource = buildRoot(result.root);
     const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
     const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
-    const bindings = new Map();
-    bindings.set("root", "k");
+    const bindings: Bindings = new Map();
+    bindings.set(ROOT_BINDING, "k");
     const entitiesSrc = buildEntities(result.entities, bindings);
+    const systemsSrc = buildSystems(result.systems, bindings);
 
     return {
       html: await bundleJsToHtml({
         htmlTemplate,
-        jsSource: [rootSource, entitiesSrc].join("\n"),
+        jsSource: [rootSource, entitiesSrc, systemsSrc].join("\n"),
       }),
     };
   } catch (e) {
@@ -149,11 +154,11 @@ const buildEntities = (
 
 const buildComponents = (
   components: Components,
-  bindings: Map<string, string>,
+  bindings: Bindings,
 ): string => {
+  const root = bindings.get(ROOT_BINDING);
   return (components || [])
     ?.map((c) => {
-      const root = bindings.get("root");
       switch (c.type) {
         case "pos":
           return `${root}.pos(${c.x}, ${c.y})`;
@@ -162,4 +167,16 @@ const buildComponents = (
       }
     })
     .join(",");
+};
+
+const buildSystems = (systems: Systems, bindings: Bindings) => {
+  const root = bindings.get(ROOT_BINDING);
+  return (systems || [])
+    .map((s) => {
+      switch (s.type) {
+        case "debug-log":
+          return `${root}.debug.log(${s.args.map((str) => "'" + str + "'").join(",")})`;
+      }
+    })
+    .join(";");
 };

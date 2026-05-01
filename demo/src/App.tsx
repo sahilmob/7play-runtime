@@ -32,7 +32,8 @@ const initialSource = `{
     "background": "#ff0000"
   },
   "entities": [],
-  "sprites": []
+  "sprites": [],
+  "systems": []
 }`;
 
 const initialHtmlTemplate = `<!doctype html>

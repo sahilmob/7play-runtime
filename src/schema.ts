@@ -13,6 +13,17 @@ const PosComp = T.Object({
 
 const Component = T.Union([SpriteComp, PosComp]);
 
+const DebugLogSystem = T.Object({
+  type: T.Literal("debug-log"),
+  args: T.Array(T.String, {
+    default: [],
+    title: "Array of string(s) of string like elements",
+    examples: ["Hello world"],
+  }),
+});
+
+const System = T.Union([DebugLogSystem]);
+
 const OnKeyPressEvt = T.Object({
   type: T.Literal("onKeyPress"),
   key: T.String(),
@@ -33,6 +44,7 @@ const Sprite = T.Object({
 const Entity = T.Object({
   id: T.String(),
   name: T.String(),
+  systems: T.Optional(T.Array(System)),
   components: T.Optional(T.Array(Component)),
   events: T.Optional(T.Array(T.Union([OnKeyPressEvt]))),
 });
@@ -44,5 +56,6 @@ export const Schema = T.Object({
     }),
   ),
   entities: T.Optional(T.Array(Entity)),
+  systems: T.Optional(T.Array(System)),
   sprites: T.Optional(T.Array(Sprite)),
 });

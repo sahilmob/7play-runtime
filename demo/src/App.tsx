@@ -11,6 +11,7 @@ import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
 
 import templates from "./templates";
 import { createBrowserCompiler, Schema } from "tsdown-starter/browser";
+import AssetsSelect from "./AssetsSelect";
 
 let esbuildInitialization: Promise<void> | null = null;
 
@@ -327,14 +328,12 @@ export function App() {
             }
           >
             {Object.entries(templates).map(([k, v]) => (
-              <option id={k} value={k}>
+              <option key={k} value={k}>
                 {v.title}
               </option>
             ))}
           </select>
-          <span className="status-bar__meta">
-            {isPending ? "Updating preview..." : "Auto build enabled"}
-          </span>
+          <AssetsSelect />
         </div>
       </header>
 

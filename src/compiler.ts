@@ -5,6 +5,8 @@ import { Schema } from "./schema";
 
 type CompiledInput = T.Static<typeof Schema>;
 type RootConfig = CompiledInput["root"];
+type Entities = CompiledInput["entities"];
+type Components = NonNullable<Entities>[number]["components"];
 
 export type BundleJsToHtmlInput = {
   htmlTemplate: string;
@@ -64,14 +66,17 @@ export const compile = async (
 ): Promise<CompileResult> => {
   try {
     const result = CompiledSchema.Parse(source);
-    const jsSource = buildRoot(result.root);
+    const rootSource = buildRoot(result.root);
     const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
     const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
+    const bindings = new Map();
+    bindings.set("root", "k");
+    const entitiesSrc = buildEntities(result.entities, bindings);
 
     return {
       html: await bundleJsToHtml({
         htmlTemplate,
-        jsSource,
+        jsSource: [rootSource, entitiesSrc].join("\n"),
       }),
     };
   } catch (e) {
@@ -100,7 +105,10 @@ export const getBundledJs = (result: BuildResult) => {
   return js;
 };
 
-export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => {
+export const injectScriptIntoHtml = (
+  htmlTemplate: string,
+  jsSource: string,
+) => {
   const scriptTag = `<script type="module">${jsSource}</script>`;
 
   if (htmlTemplate.includes("</body>")) {
@@ -111,11 +119,47 @@ export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => 
 };
 
 const buildRoot = (root: RootConfig) => {
-  const rootConfig = Object.keys(root).length > 0 ? JSON.stringify(root) : "";
+  const rootConfig =
+    root && Object.keys(root).length > 0
+      ? JSON.stringify({ ...root, global: false })
+      : { global: false };
 
   return `
 import kaplay from "kaplay";
 
 const k = kaplay(${rootConfig});
 `;
+};
+
+const buildEntities = (
+  entities: Entities,
+  bindings: Map<string, string>,
+): string => {
+  return (entities || [])
+    ?.map((e) => {
+      const binding = e.name + e.id;
+      bindings.set(e.id, binding);
+      return `const ${binding} = ${bindings.get("root")}.add([${buildComponents(
+        e.components,
+        bindings,
+      )}]);`;
+    })
+    .join("\n");
+};
+
+const buildComponents = (
+  components: Components,
+  bindings: Map<string, string>,
+): string => {
+  return (components || [])
+    ?.map((c) => {
+      const root = bindings.get("root");
+      switch (c.type) {
+        case "pos":
+          return `${root}.pos(${c.x}, ${c.y})`;
+        case "sprite":
+          return `${root}.sprite(${c.name})`;
+      }
+    })
+    .join(",");
 };

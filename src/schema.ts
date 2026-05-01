@@ -11,6 +11,8 @@ const PosComp = T.Object({
   y: T.Number(),
 });
 
+const Component = T.Union([SpriteComp, PosComp]);
+
 const OnKeyPressEvt = T.Object({
   type: T.Literal("onKeyPress"),
   key: T.String(),
@@ -28,17 +30,19 @@ const Sprite = T.Object({
   src: T.String(),
 });
 
+const Entity = T.Object({
+  id: T.String(),
+  name: T.String(),
+  components: T.Optional(T.Array(Component)),
+  events: T.Optional(T.Array(T.Union([OnKeyPressEvt]))),
+});
+
 export const Schema = T.Object({
-  root: T.Object({
-    background: T.Optional(T.String()),
-  }),
-  entities: T.Array(
+  root: T.Optional(
     T.Object({
-      id: T.Number(),
-      name: T.String(),
-      components: T.Array(T.Union([SpriteComp, PosComp])),
-      events: T.Array(T.Union([OnKeyPressEvt])),
+      background: T.Optional(T.String()),
     }),
   ),
-  sprites: T.Array(Sprite),
+  entities: T.Optional(T.Array(Entity)),
+  sprites: T.Optional(T.Array(Sprite)),
 });

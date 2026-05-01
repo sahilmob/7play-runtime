@@ -50,6 +50,11 @@ body {
   z-index: 10;
 }
 
+.status-bar-group {
+  display: flex;
+  gap: 16px;
+}
+
 .status-bar__title {
   display: flex;
   align-items: center;

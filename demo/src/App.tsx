@@ -1,4 +1,3 @@
-import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
 import {
   useEffect,
   useRef,
@@ -8,7 +7,9 @@ import {
 } from "react";
 import * as esbuild from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
+import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
 
+import templates from "./templates";
 import { createBrowserCompiler, Schema } from "tsdown-starter/browser";
 
 let esbuildInitialization: Promise<void> | null = null;
@@ -26,15 +27,6 @@ const initializeEsbuild = () => {
 
 const MODEL_URI = "inmemory://model/runtime-schema.json";
 const JSON_SCHEMA_URI = "inmemory://schema/runtime-schema-definition.json";
-
-const initialSource = `{
-  "root": {
-    "background": "#ff0000"
-  },
-  "entities": [],
-  "sprites": [],
-  "systems": []
-}`;
 
 const initialHtmlTemplate = `<!doctype html>
 <html lang="en">
@@ -139,7 +131,9 @@ export function App() {
     NonNullable<Parameters<OnMount>[0]["saveViewState"]>
   > | null>(null);
   const shouldRefocusEditorRef = useRef(false);
-  const [sourceText, setSourceText] = useState(initialSource);
+  const [sourceText, setSourceText] = useState(
+    JSON.stringify(templates["firstGame"].src, null, 2),
+  );
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
   const [statusTone, setStatusTone] = useState<"green" | "orange" | "red">(
@@ -312,16 +306,36 @@ export function App() {
   return (
     <main className="app-shell">
       <header className="status-bar">
-        <div className="status-bar__title">
-          <span
-            aria-hidden="true"
-            className={`status-bar__dot status-bar__dot--${statusTone}`}
-          />
-          <span className="status-bar__state">{status}</span>
+        <div className="status-bar-group">
+          <div className="status-bar__title">
+            <span
+              aria-hidden="true"
+              className={`status-bar__dot status-bar__dot--${statusTone}`}
+            />
+            <span className="status-bar__state">{status}</span>
+          </div>
+          <button type="button" disabled={isPending} onClick={bundle}>
+            Build
+          </button>
         </div>
-        <span className="status-bar__meta">
-          {isPending ? "Updating preview..." : "Auto build enabled"}
-        </span>
+        <div className="status-bar-group">
+          <select
+            onChange={(e) =>
+              setSourceText(
+                JSON.stringify((templates as any)[e.target.value].src, null, 2),
+              )
+            }
+          >
+            {Object.entries(templates).map(([k, v]) => (
+              <option id={k} value={k}>
+                {v.title}
+              </option>
+            ))}
+          </select>
+          <span className="status-bar__meta">
+            {isPending ? "Updating preview..." : "Auto build enabled"}
+          </span>
+        </div>
       </header>
 
       {error ? <div className="error-banner">{error}</div> : null}

@@ -20,7 +20,12 @@ export const PosComp = T.Object({
 
 export const AnchorComp = T.Object({
   type: T.Literal("anchor"),
-  anchor: T.Union([Vec2, Anchor]),
+  anchor: Anchor,
+});
+
+export const RotateComp = T.Object({
+  type: T.Literal("rotate"),
+  angle: T.Number(),
 });
 
 export const BindingCall = T.Object({
@@ -50,7 +55,7 @@ export const EventBindingRef = T.Object({
 export const BindingRef = T.Union([EntityBindingRef, EventBindingRef]);
 export type BindingRefInput = T.Static<typeof BindingRef>;
 
-export const Component = T.Union([SpriteComp, PosComp, AnchorComp]);
+export const Component = T.Union([SpriteComp, PosComp, AnchorComp, RotateComp]);
 export type ComponentInput = T.Static<typeof Component>;
 
 const SystemArg = T.Union([T.String(), T.Number(), T.Boolean(), BindingRef]);
@@ -74,7 +79,25 @@ const DestroySystem = T.Object({
   args: EntityBindingRef,
 });
 
-const System = T.Union([DebugLogSystem, KaboomSystem, DestroySystem]);
+const MoveSystem = T.Object({
+  type: T.Literal("move"),
+  entityId: T.String(),
+  by: T.Union([Vec2, BindingRef]),
+});
+
+const RotateSystem = T.Object({
+  type: T.Literal("rotate"),
+  entityId: T.String(),
+  by: T.Number(),
+});
+
+const System = T.Union([
+  DebugLogSystem,
+  KaboomSystem,
+  DestroySystem,
+  MoveSystem,
+  RotateSystem,
+]);
 
 const EvtCallback = T.Union([System, BindingRef]);
 

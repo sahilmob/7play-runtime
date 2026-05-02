@@ -20,6 +20,7 @@ type Events = RootEntity["events"];
 type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
 type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
+type MoveBy = Extract<System, { type: "move" }>["by"];
 type Bindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
@@ -211,6 +212,8 @@ const buildComponents = (
           return `${root}.anchor(${JSON.stringify(c.anchor)})`;
         case "pos":
           return `${root}.pos(${c.pos.x}, ${c.pos.y})`;
+        case "rotate":
+          return `${root}.rotate(${c.angle})`;
         case "sprite":
           return `${root}.sprite(${JSON.stringify(bindings.get(getSpriteBindingKey(c.spriteId)))})`;
       }
@@ -252,7 +255,37 @@ const buildSystem = (
       return `${rootBinding}.addKaboom(${buildSystemArg(system.args[0], bindings)})`;
     case "destroy":
       return buildSystemArg(system.args, bindings);
+    case "move": {
+      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      if (!binding) {
+        throw new Error(`Unknown entity binding: ${system.entityId}`);
+      }
+      return `${binding}.move(${buildMoveBy(system.by, bindings, rootBinding)})`;
+    }
+    case "rotate": {
+      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      if (!binding) {
+        throw new Error(`Unknown entity binding: ${system.entityId}`);
+      }
+      return `${binding}.angle = ${binding}.angle + ${system.by} * ${rootBinding}.dt()`;
+    }
   }
+};
+
+const buildMoveBy = (
+  by: MoveBy,
+  bindings: Bindings,
+  rootBinding: string,
+) => {
+  if (typeof by === "object" && by !== null && "type" in by && by.type === "binding-ref") {
+    return buildSystemArg(by, bindings);
+  }
+
+  if (typeof by === "object" && by !== null && "x" in by && "y" in by) {
+    return `${rootBinding}.vec2(${by.x}, ${by.y})`;
+  }
+
+  throw new Error("Unsupported move vector");
 };
 
 const buildSystemArg = (arg: SystemArg, bindings: Bindings) => {

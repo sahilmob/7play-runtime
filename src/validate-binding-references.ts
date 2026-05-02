@@ -1,11 +1,14 @@
 import {
-  getEntityBindingTree,
-  getEventBindingTree,
   isValidBindingPath,
+  getEventBindingTree,
+  getEntityBindingTree,
 } from "./binding-ref";
-import { collectEntitiesById, visitEntityTree } from "./entity-tree";
+import type {
+  CompiledInput,
+  SemanticValidationError,
+} from "./validation-types";
 import type { BindingRefInput } from "./schema";
-import type { CompiledInput, SemanticValidationError } from "./validation-types";
+import { collectEntitiesById, visitEntityTree } from "./entity-tree";
 
 type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
 
@@ -33,7 +36,10 @@ export const validateBindingReferences = (
 ): SemanticValidationError[] => {
   const errors: SemanticValidationError[] = [];
   const entitiesById = collectEntitiesById(data.root);
-  const eventsById = new Map<string, NonNullable<CompiledInput["root"]["events"]>[number]>();
+  const eventsById = new Map<
+    string,
+    NonNullable<CompiledInput["root"]["events"]>[number]
+  >();
 
   visitEntityTree(data.root, (entity) => {
     for (const event of entity.events ?? []) {
@@ -62,7 +68,9 @@ export const validateBindingReferences = (
         return;
       }
 
-      if (isValidBindingPath(getEntityBindingTree(entity.components), value.path)) {
+      if (
+        isValidBindingPath(getEntityBindingTree(entity.components), value.path)
+      ) {
         return;
       }
 
@@ -116,6 +124,43 @@ export const validateBindingReferences = (
     }
   };
 
+  const validateEntityCapability = (
+    entityId: string,
+    path: BindingRefInput["path"],
+    instancePath: string,
+    message: string,
+  ) => {
+    const entity = entitiesById.get(entityId);
+
+    if (!entity) {
+      errors.push({
+        instancePath,
+        keyword: "bindingReferencesExist",
+        message: `must reference an existing entity id "${entityId}"`,
+        params: {
+          entityId,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return;
+    }
+
+    if (isValidBindingPath(getEntityBindingTree(entity.components), path)) {
+      return;
+    }
+
+    errors.push({
+      instancePath,
+      keyword: "bindingReferencesExist",
+      message,
+      params: {
+        entityId,
+        path,
+      },
+      schemaPath: "#/bindingReferencesExist",
+    });
+  };
+
   const validateSystem = (system: SystemInput, instancePath: string) => {
     switch (system.type) {
       case "debug-log":
@@ -124,12 +169,39 @@ export const validateBindingReferences = (
         return;
       case "destroy":
         validateBindingRef(system.args, `${instancePath}/args`);
+        return;
+      case "move":
+        validateEntityCapability(
+          system.entityId,
+          [{ type: "call", name: "move" }],
+          `${instancePath}/entityId`,
+          `must reference an entity that exposes move()`,
+        );
+        if (
+          typeof system.by === "object" &&
+          system.by !== null &&
+          "type" in system.by &&
+          system.by.type === "binding-ref"
+        ) {
+          validateBindingRef(system.by, `${instancePath}/by`);
+        }
+        return;
+      case "rotate":
+        validateEntityCapability(
+          system.entityId,
+          ["angle"],
+          `${instancePath}/entityId`,
+          `must reference an entity that exposes angle`,
+        );
     }
   };
 
   visitEntityTree(data.root, (entity, entityPath) => {
     for (const [systemIndex, system] of (entity.systems ?? []).entries()) {
-      validateSystem(system, `/${[...entityPath, "systems", systemIndex].join("/")}`);
+      validateSystem(
+        system,
+        `/${[...entityPath, "systems", systemIndex].join("/")}`,
+      );
     }
 
     for (const [eventIndex, event] of (entity.events ?? []).entries()) {

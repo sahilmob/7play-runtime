@@ -10,6 +10,9 @@ type BindingNode = {
 
 const componentBindingTrees: Record<ComponentType, BindingNode> = {
   pos: {
+    methods: {
+      move: {},
+    },
     properties: {
       pos: {
         properties: {
@@ -25,6 +28,11 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
     },
   },
   anchor: {},
+  rotate: {
+    properties: {
+      angle: {},
+    },
+  },
 };
 
 const mergeNodeMap = (

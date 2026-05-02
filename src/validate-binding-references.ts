@@ -3,8 +3,11 @@ import {
   getEventBindingTree,
   isValidBindingPath,
 } from "./binding-ref";
+import { collectEntitiesById, visitEntityTree } from "./entity-tree";
 import type { BindingRefInput } from "./schema";
 import type { CompiledInput, SemanticValidationError } from "./validation-types";
+
+type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
 
 const isBindingRef = (value: unknown): value is BindingRefInput => {
   if (typeof value !== "object" || value === null) {
@@ -29,10 +32,14 @@ export const validateBindingReferences = (
   data: CompiledInput,
 ): SemanticValidationError[] => {
   const errors: SemanticValidationError[] = [];
-  const entitiesById = new Map(
-    (data.entities ?? []).map((entity) => [entity.id, entity]),
-  );
-  const eventsById = new Map((data.events ?? []).map((event) => [event.id, event]));
+  const entitiesById = collectEntitiesById(data.root);
+  const eventsById = new Map<string, NonNullable<CompiledInput["root"]["events"]>[number]>();
+
+  visitEntityTree(data.root, (entity) => {
+    for (const event of entity.events ?? []) {
+      eventsById.set(event.id, event);
+    }
+  });
 
   const validateBindingRef = (value: unknown, instancePath: string) => {
     if (!isBindingRef(value)) {
@@ -103,31 +110,47 @@ export const validateBindingReferences = (
     });
   };
 
-  const validateDebugLogArgs = (args: unknown[], instancePath: string) => {
+  const validateArgs = (args: unknown[], instancePath: string) => {
     for (const [argIndex, arg] of args.entries()) {
       validateBindingRef(arg, `${instancePath}/args/${argIndex}`);
     }
   };
 
-  for (const [systemIndex, system] of (data.systems ?? []).entries()) {
-    if (system.type === "debug-log") {
-      validateDebugLogArgs(system.args, `/systems/${systemIndex}`);
+  const validateSystem = (system: SystemInput, instancePath: string) => {
+    switch (system.type) {
+      case "debug-log":
+      case "kaboom":
+        validateArgs(system.args, instancePath);
+        return;
+      case "destroy":
+        validateBindingRef(system.args, `${instancePath}/args`);
     }
-  }
+  };
 
-  for (const [eventIndex, event] of (data.events ?? []).entries()) {
-    for (const [callbackIndex, callback] of event.callbacks.entries()) {
-      if (callback.type === "debug-log") {
-        validateDebugLogArgs(
-          callback.args,
-          `/events/${eventIndex}/callbacks/${callbackIndex}`,
-        );
-        continue;
+  visitEntityTree(data.root, (entity, entityPath) => {
+    for (const [systemIndex, system] of (entity.systems ?? []).entries()) {
+      validateSystem(system, `/${[...entityPath, "systems", systemIndex].join("/")}`);
+    }
+
+    for (const [eventIndex, event] of (entity.events ?? []).entries()) {
+      for (const [callbackIndex, callback] of event.callbacks.entries()) {
+        const callbackPath = `/${[
+          ...entityPath,
+          "events",
+          eventIndex,
+          "callbacks",
+          callbackIndex,
+        ].join("/")}`;
+
+        if (callback.type === "binding-ref") {
+          validateBindingRef(callback, callbackPath);
+          continue;
+        }
+
+        validateSystem(callback, callbackPath);
       }
-
-      validateBindingRef(callback, `/events/${eventIndex}/callbacks/${callbackIndex}`);
     }
-  }
+  });
 
   return errors;
 };

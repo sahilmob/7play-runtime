@@ -6,15 +6,17 @@ import {
   buildBindingAccessExpression,
 } from "./binding-ref";
 import { Schema } from "./schema";
+import { visitEntityTree } from "./entity-tree";
 import { validateInput, type CompileFailure } from "./validate-input";
 
 type CompiledInput = T.Static<typeof Schema>;
-type RootConfig = CompiledInput["root"];
-type Entities = CompiledInput["entities"];
-type Components = NonNullable<Entities>[number]["components"];
-type Systems = CompiledInput["systems"];
+type GameOptions = CompiledInput["gameOptions"];
+type RootEntity = CompiledInput["root"];
+type Components = RootEntity["components"];
+type Component = NonNullable<Components>[number];
+type Systems = RootEntity["systems"];
 type Sprites = CompiledInput["sprites"];
-type Events = CompiledInput["events"];
+type Events = RootEntity["events"];
 type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
 type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
@@ -81,16 +83,16 @@ export const compile = async (
     return result;
   }
 
-  const rootSource = buildRoot(result.root);
+  const rootSource = buildRootSource(result.gameOptions);
   const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
   const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
   const bindings: Bindings = new Map();
   bindings.set(ROOT_BINDING, "k");
   const rootBinding = bindings.get(ROOT_BINDING)!;
   const spritesSrc = buildSprites(result.sprites, bindings);
-  const entitiesSrc = buildEntities(result.entities, bindings);
-  const systemsSrc = buildSystems(result.systems, bindings, rootBinding);
-  const eventsSrc = buildEvents(result.events, bindings, rootBinding);
+  registerEntityBindings(result.root, bindings);
+  registerNestedEventBindings(result.root, bindings);
+  const rootEntitySrc = buildRootEntity(result.root, bindings, rootBinding);
 
   return {
     html: await bundleJsToHtml({
@@ -98,9 +100,7 @@ export const compile = async (
       jsSource: [
         rootSource,
         spritesSrc,
-        entitiesSrc,
-        systemsSrc,
-        eventsSrc,
+        rootEntitySrc,
       ].join("\n"),
     }),
   };
@@ -136,10 +136,10 @@ export const injectScriptIntoHtml = (
   return `${htmlTemplate}${scriptTag}`;
 };
 
-const buildRoot = (root: RootConfig) => {
+const buildRootSource = (gameOptions: GameOptions) => {
   const rootConfig = JSON.stringify(
-    root && Object.keys(root).length > 0
-      ? { ...root, global: false }
+    gameOptions && Object.keys(gameOptions).length > 0
+      ? { ...gameOptions, global: false }
       : { global: false },
   );
 
@@ -150,22 +150,52 @@ const k = kaplay(${rootConfig});
 `;
 };
 
-const buildEntities = (
-  entities: Entities,
-  bindings: Map<string, string>,
+const registerEntityBindings = (root: RootEntity, bindings: Bindings) => {
+  visitEntityTree(root, (entity) => {
+    bindings.set(getEntityBindingKey(entity.id), `${entity.name}${entity.id}`);
+  });
+};
+
+const registerNestedEventBindings = (root: RootEntity, bindings: Bindings) => {
+  visitEntityTree(root, (entity) => {
+    for (const event of entity.events ?? []) {
+      bindings.set(getEventBindingKey(event.id), `event${event.id}`);
+    }
+  });
+};
+
+const buildRootEntity = (
+  root: RootEntity,
+  bindings: Bindings,
+  parentBinding: string,
+) => {
+  return buildEntity(root, bindings, parentBinding);
+};
+
+const buildEntity = (
+  entity: RootEntity,
+  bindings: Bindings,
+  parentBinding: string,
 ): string => {
-  return (entities || [])
-    ?.map((e) => {
-      const binding = e.name + e.id;
-      bindings.set(getEntityBindingKey(e.id), binding);
-      const events = buildEvents(e.events, bindings, binding);
-      return `const ${binding} = ${bindings.get("root")}.add([${buildComponents(
-        e.components,
-        bindings,
-      )}]);\n
-      ${events}
-      `;
-    })
+  const binding = bindings.get(getEntityBindingKey(entity.id));
+
+  if (!binding) {
+    throw new Error(`Unknown entity binding: ${entity.id}`);
+  }
+
+  const childrenSrc = (entity.children ?? [])
+    .map((child) => buildEntity(child as RootEntity, bindings, binding))
+    .join("\n");
+  const systemsSrc = buildSystems(entity.systems, bindings, binding);
+  const eventsSrc = buildEvents(entity.events, bindings, binding);
+
+  return [
+    `const ${binding} = ${parentBinding}.add([${buildComponents(entity.components, bindings)}]);`,
+    childrenSrc,
+    systemsSrc,
+    eventsSrc,
+  ]
+    .filter(Boolean)
     .join("\n");
 };
 
@@ -175,7 +205,7 @@ const buildComponents = (
 ): string => {
   const root = bindings.get(ROOT_BINDING);
   return (components || [])
-    ?.map((c) => {
+    ?.map((c: Component) => {
       switch (c.type) {
         case "anchor":
           return `${root}.anchor(${JSON.stringify(c.anchor)})`;
@@ -253,10 +283,6 @@ function buildEvents(
   bindings: Bindings,
   parentBinding: string,
 ) {
-  for (const event of events ?? []) {
-    bindings.set(getEventBindingKey(event.id), `event${event.id}`);
-  }
-
   return events
     ?.map((e) => {
       const binding = bindings.get(getEventBindingKey(e.id));

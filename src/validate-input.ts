@@ -3,6 +3,7 @@ import addKeywords from "ajv-keywords";
 
 import { Schema } from "./schema";
 import { validateBindingReferences } from "./validate-binding-references";
+import { validateEntityIds } from "./validate-entity-ids";
 import { validateSpriteReferences } from "./validate-sprite-references";
 import type {
   CompiledInput,
@@ -51,6 +52,9 @@ const createSemanticKeywordValidator = (
 const spriteReferencesExist = createSemanticKeywordValidator(
   validateSpriteReferences,
 );
+const entityIdsUnique = createSemanticKeywordValidator(
+  validateEntityIds,
+);
 const bindingReferencesExist = createSemanticKeywordValidator(
   validateBindingReferences,
 );
@@ -67,6 +71,13 @@ ajv.addKeyword({
   type: "object",
   errors: true,
   validate: spriteReferencesExist,
+});
+ajv.addKeyword({
+  keyword: "entityIdsUnique",
+  schemaType: "boolean",
+  type: "object",
+  errors: true,
+  validate: entityIdsUnique,
 });
 ajv.addKeyword({
   keyword: "bindingReferencesExist",

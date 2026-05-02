@@ -1,3 +1,4 @@
+import { visitEntityTree } from "./entity-tree";
 import type { CompiledInput, SemanticValidationError } from "./validation-types";
 
 export const validateSpriteReferences = (
@@ -6,14 +7,14 @@ export const validateSpriteReferences = (
   const errors: SemanticValidationError[] = [];
   const spriteIds = new Set((data.sprites ?? []).map((sprite) => sprite.id));
 
-  for (const [entityIndex, entity] of (data.entities ?? []).entries()) {
+  visitEntityTree(data.root, (entity, entityPath) => {
     for (const [componentIndex, component] of (entity.components ?? []).entries()) {
       if (component.type !== "sprite" || spriteIds.has(component.spriteId)) {
         continue;
       }
 
       errors.push({
-        instancePath: `/entities/${entityIndex}/components/${componentIndex}/spriteId`,
+        instancePath: `/${[...entityPath, "components", componentIndex, "spriteId"].join("/")}`,
         keyword: "spriteReferencesExist",
         message: `must reference an existing sprite id "${component.spriteId}"`,
         params: {
@@ -22,7 +23,7 @@ export const validateSpriteReferences = (
         schemaPath: "#/spriteReferencesExist",
       });
     }
-  }
+  });
 
   return errors;
 };

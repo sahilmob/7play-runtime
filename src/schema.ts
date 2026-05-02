@@ -92,28 +92,33 @@ const Sprite = T.Object({
   src: T.String(),
 });
 
-const Entity = T.Object({
-  id: T.String(),
-  name: T.String(),
-  events: T.Optional(T.Array(Event)),
-  systems: T.Optional(T.Array(System)),
-  components: T.Optional(T.Array(Component)),
-});
+export const Entity = T.Object(
+  {
+    id: T.String(),
+    name: T.String(),
+    children: T.Optional(
+      T.Array(T.Ref("Entity"), {
+        uniqueItemProperties: ["id"],
+      }),
+    ),
+    events: T.Optional(T.Array(Event)),
+    systems: T.Optional(T.Array(System)),
+    components: T.Optional(T.Array(Component)),
+  },
+  {
+    $id: "Entity",
+  },
+);
+export type EntityInput = T.Static<typeof Entity>;
 
 export const Schema = T.Object(
   {
-    root: T.Optional(
+    gameOptions: T.Optional(
       T.Object({
         background: T.Optional(T.String()),
       }),
     ),
-    events: T.Optional(T.Array(Event)),
-    entities: T.Optional(
-      T.Array(Entity, {
-        uniqueItemProperties: ["id"],
-      }),
-    ),
-    systems: T.Optional(T.Array(System)),
+    root: Entity,
     sprites: T.Optional(
       T.Array(Sprite, {
         uniqueItemProperties: ["id", "name"],
@@ -121,6 +126,7 @@ export const Schema = T.Object(
     ),
   },
   {
+    entityIdsUnique: true,
     spriteReferencesExist: true,
     bindingReferencesExist: true,
   },

@@ -28,6 +28,7 @@ const initializeEsbuild = () => {
 
 const MODEL_URI = "inmemory://model/runtime-schema.json";
 const JSON_SCHEMA_URI = "inmemory://schema/runtime-schema-definition.json";
+const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
 
 const initialHtmlTemplate = `<!doctype html>
 <html lang="en">
@@ -125,6 +126,16 @@ function SchemaEditor({
   );
 }
 
+console.log(
+  JSON.stringify(
+    (templates as any)[
+      sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
+    ].src,
+    null,
+    2,
+  ),
+);
+
 export function App() {
   const workspaceRef = useRef<HTMLElement | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
@@ -133,7 +144,13 @@ export function App() {
   > | null>(null);
   const shouldRefocusEditorRef = useRef(false);
   const [sourceText, setSourceText] = useState(
-    JSON.stringify(templates["firstGame"].src, null, 2),
+    JSON.stringify(
+      (templates as any)[
+        sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
+      ].src,
+      null,
+      2,
+    ),
   );
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
@@ -321,11 +338,15 @@ export function App() {
         </div>
         <div className="status-bar-group">
           <select
-            onChange={(e) =>
+            value={
+              sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
+            }
+            onChange={(e) => {
               setSourceText(
                 JSON.stringify((templates as any)[e.target.value].src, null, 2),
-              )
-            }
+              );
+              sessionStorage.setItem(SELECTED_TEMPLATE_ID_KEY, e.target.value);
+            }}
           >
             {Object.entries(templates).map(([k, v]) => (
               <option key={k} value={k}>

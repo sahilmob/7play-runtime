@@ -36,13 +36,18 @@ const System = T.Union([DebugLogSystem]);
 
 const EvtCallback = T.Union([System]);
 
+const onUpdateEvt = T.Object({
+  type: T.Literal("onUpdate"),
+  callbacks: T.Array(EvtCallback),
+});
+
 const OnKeyPressEvt = T.Object({
   type: T.Literal("onKeyPress"),
   key: T.String(),
   callbacks: T.Array(EvtCallback),
 });
 
-const Event = T.Union([OnKeyPressEvt]);
+const Event = T.Union([OnKeyPressEvt, onUpdateEvt]);
 
 const Sprite = T.Object({
   id: T.String(),

@@ -11,6 +11,7 @@ type Components = NonNullable<Entities>[number]["components"];
 type Systems = CompiledInput["systems"];
 type Sprites = CompiledInput["sprites"];
 type Events = CompiledInput["events"];
+type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
 type DebugLogArg = Extract<System, { type: "debug-log" }>["args"][number];
 type Bindings = Map<string, string>;
@@ -225,15 +226,23 @@ function buildEvents(events: Events, bindings: Bindings) {
     switch (e.type) {
       case "onKeyPress":
         return `${bindings.get(ROOT_BINDING)}.onKeyPress(${JSON.stringify(e.key)}, () => {
-            ${e.callbacks
-              .map((c) => {
-                switch (c.type) {
-                  case "debug-log":
-                    return buildSystem(c, bindings);
-                }
-              })
-              .join(";\n")}
+            ${buildCallbacks(e.callbacks, bindings)}
+        })`;
+      case "onUpdate":
+        return `${bindings.get(ROOT_BINDING)}.onUpdate(() => {
+            ${buildCallbacks(e.callbacks, bindings)}
         })`;
     }
   });
+}
+
+function buildCallbacks(callbacks: Callbacks, bindings: Bindings) {
+  return callbacks
+    .map((c) => {
+      switch (c.type) {
+        case "debug-log":
+          return buildSystem(c, bindings);
+      }
+    })
+    .join(";\n");
 }

@@ -72,6 +72,16 @@ export default {
             },
           ],
         },
+
+        {
+          type: "onUpdate",
+          callbacks: [
+            {
+              type: "debug-log",
+              args: ["This will show all the time!"],
+            },
+          ],
+        },
       ],
     },
   },

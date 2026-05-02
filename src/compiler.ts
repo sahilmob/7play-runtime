@@ -89,7 +89,11 @@ export const compile = async (
   const spritesSrc = buildSprites(result.sprites, bindings);
   const entitiesSrc = buildEntities(result.entities, bindings);
   const systemsSrc = buildSystems(result.systems, bindings);
-  const eventsSrc = buildEvents(result.events, bindings);
+  const eventsSrc = buildEvents(
+    result.events,
+    bindings,
+    bindings.get(ROOT_BINDING)!,
+  );
 
   return {
     html: await bundleJsToHtml({
@@ -157,10 +161,13 @@ const buildEntities = (
     ?.map((e) => {
       const binding = e.name + e.id;
       bindings.set(getEntityBindingKey(e.id), binding);
+      const events = buildEvents(e.events, bindings, binding);
       return `const ${binding} = ${bindings.get("root")}.add([${buildComponents(
         e.components,
         bindings,
-      )}]);`;
+      )}]);
+        ${events}
+      `;
     })
     .join("\n");
 };
@@ -202,6 +209,9 @@ const buildSystem = (system: System, bindings: Bindings) => {
   switch (system.type) {
     case "debug-log":
       return `${root}.debug.log(${system.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
+    case "kaboom":
+      console.log(system.args);
+      return `${root}.addKaboom(${buildSystemArg(system.args[0], bindings)})`;
   }
 };
 
@@ -228,7 +238,11 @@ const buildSystemArg = (arg: DebugLogArg, bindings: Bindings) => {
 
   throw new Error("Unsupported system argument");
 };
-function buildEvents(events: Events, bindings: Bindings) {
+function buildEvents(
+  events: Events,
+  bindings: Bindings,
+  parentBinding: string,
+) {
   for (const event of events ?? []) {
     bindings.set(getEventBindingKey(event.id), `event${event.id}`);
   }
@@ -238,11 +252,11 @@ function buildEvents(events: Events, bindings: Bindings) {
       const binding = bindings.get(getEventBindingKey(e.id));
       switch (e.type) {
         case "onKeyPress":
-          return `const ${binding} = ${bindings.get(ROOT_BINDING)}.onKeyPress(${JSON.stringify(e.key)}, () => {
+          return `const ${binding} = ${parentBinding}.onKeyPress(${JSON.stringify(e.key)}, () => {
             ${buildCallbacks(e.callbacks, bindings)}
         })`;
         case "onUpdate":
-          return `const ${binding} = ${bindings.get(ROOT_BINDING)}.onUpdate(() => {
+          return `const ${binding} = ${parentBinding}.onUpdate(() => {
             ${buildCallbacks(e.callbacks, bindings)}
         })`;
       }
@@ -255,6 +269,7 @@ function buildCallbacks(callbacks: Callbacks, bindings: Bindings) {
     .map((c) => {
       switch (c.type) {
         case "debug-log":
+        case "kaboom":
           return buildSystem(c, bindings);
         case "binding-ref":
           return buildSystemArg(c, bindings);

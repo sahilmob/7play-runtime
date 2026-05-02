@@ -47,11 +47,17 @@ const DebugLogSystem = T.Object({
   type: T.Literal("debug-log"),
   args: T.Array(SystemArg, {
     default: [],
-    title: "Array of debug-log arguments",
   }),
 });
 
-const System = T.Union([DebugLogSystem]);
+const KaboomSystem = T.Object({
+  type: T.Literal("kaboom"),
+  args: T.Array(SystemArg, {
+    minItems: 1,
+  }),
+});
+
+const System = T.Union([DebugLogSystem, KaboomSystem]);
 
 const EvtCallback = T.Union([System, BindingRef]);
 

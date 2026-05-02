@@ -2,10 +2,12 @@ import type { BindingPathSegmentInput, ComponentInput } from "./schema";
 
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];
+export type BindingValueType = "number" | "vec2" | "unknown";
 
 type BindingNode = {
   methods?: Record<string, BindingNode>;
   properties?: Record<string, BindingNode>;
+  valueType?: BindingValueType;
 };
 
 const componentBindingTrees: Record<ComponentType, BindingNode> = {
@@ -15,22 +17,31 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
     },
     properties: {
       pos: {
+        valueType: "vec2",
         properties: {
-          x: {},
-          y: {},
+          x: {
+            valueType: "number",
+          },
+          y: {
+            valueType: "number",
+          },
         },
       },
     },
   },
   sprite: {
     properties: {
-      sprite: {},
+      sprite: {
+        valueType: "unknown",
+      },
     },
   },
   anchor: {},
   rotate: {
     properties: {
-      angle: {},
+      angle: {
+        valueType: "number",
+      },
     },
   },
 };
@@ -69,7 +80,7 @@ const getComponentBindingTree = (
   return componentBindingTrees[component.type];
 };
 
-const getNormalizedSegmentName = (segment: BindingPathSegmentInput) => {
+const getNormalizedSegmentName = (segment: BindingPathSegmentInput): string => {
   return typeof segment === "string" ? segment : segment.name;
 };
 
@@ -106,6 +117,13 @@ export const isValidBindingPath = (
   root: BindingNode,
   path: BindingPathSegmentInput[],
 ): boolean => {
+  return getBindingPathNode(root, path) !== undefined;
+};
+
+export const getBindingPathNode = (
+  root: BindingNode,
+  path: BindingPathSegmentInput[],
+) => {
   let current: BindingNode = root;
 
   for (const segment of path) {
@@ -114,20 +132,27 @@ export const isValidBindingPath = (
       : current.properties?.[getNormalizedSegmentName(segment)];
 
     if (!next) {
-      return false;
+      return undefined;
     }
 
     current = next;
   }
 
-  return true;
+  return current;
+};
+
+export const getBindingValueType = (
+  root: BindingNode,
+  path: BindingPathSegmentInput[],
+) => {
+  return getBindingPathNode(root, path)?.valueType;
 };
 
 export const buildBindingAccessExpression = (
   binding: string,
   path: BindingPathSegmentInput[],
-) => {
-  return path.reduce((expression, segment) => {
+): string => {
+  return path.reduce<string>((expression, segment) => {
     const member = getNormalizedSegmentName(segment);
 
     if (isCallSegment(segment)) {

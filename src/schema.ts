@@ -55,10 +55,78 @@ export const EventBindingRef = T.Object({
 export const BindingRef = T.Union([EntityBindingRef, EventBindingRef]);
 export type BindingRefInput = T.Static<typeof BindingRef>;
 
+export const DtExpr = T.Object({
+  type: T.Literal("dt"),
+});
+
+const ScalarExprRef = T.Ref("ScalarExpr");
+
+export const ScalarAddExpr = T.Object({
+  type: T.Literal("add"),
+  left: ScalarExprRef,
+  right: ScalarExprRef,
+});
+
+export const ScalarSubExpr = T.Object({
+  type: T.Literal("sub"),
+  left: ScalarExprRef,
+  right: ScalarExprRef,
+});
+
+export const ScalarMulExpr = T.Object({
+  type: T.Literal("mul"),
+  left: ScalarExprRef,
+  right: ScalarExprRef,
+});
+
+export const ScalarDivExpr = T.Object({
+  type: T.Literal("div"),
+  left: ScalarExprRef,
+  right: ScalarExprRef,
+});
+
+export const ScalarExpr = T.Union(
+  [
+    T.Number(),
+    BindingRef,
+    DtExpr,
+    ScalarAddExpr,
+    ScalarSubExpr,
+    ScalarMulExpr,
+    ScalarDivExpr,
+  ],
+  {
+    $id: "ScalarExpr",
+  },
+);
+export type ScalarExprInput = T.Static<typeof ScalarExpr>;
+
+export const Vec2ConstructorExpr = T.Object({
+  type: T.Literal("vec2"),
+  x: ScalarExpr,
+  y: ScalarExpr,
+});
+
+export const Vec2ValueExpr = T.Union([Vec2, BindingRef, Vec2ConstructorExpr]);
+
+export const UnitVec2Expr = T.Object({
+  type: T.Literal("unit"),
+  value: Vec2ValueExpr,
+});
+
+export const ScaleVec2Expr = T.Object({
+  type: T.Literal("scale"),
+  value: T.Union([Vec2ValueExpr, UnitVec2Expr]),
+  by: ScalarExpr,
+});
+
+export const Vec2Expr = T.Union([Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr]);
+export type Vec2ExprInput = T.Static<typeof Vec2Expr>;
+
 export const Component = T.Union([SpriteComp, PosComp, AnchorComp, RotateComp]);
 export type ComponentInput = T.Static<typeof Component>;
 
-const SystemArg = T.Union([T.String(), T.Number(), T.Boolean(), BindingRef]);
+const SystemArg = T.Union([T.String(), T.Boolean(), ScalarExpr, Vec2Expr]);
 
 const DebugLogSystem = T.Object({
   type: T.Literal("debug-log"),
@@ -82,31 +150,31 @@ const DestroySystem = T.Object({
 const MoveSystem = T.Object({
   type: T.Literal("move"),
   entityId: T.String(),
-  by: T.Union([Vec2, BindingRef]),
+  by: Vec2Expr,
 });
 
 const RotateSystem = T.Object({
   type: T.Literal("rotate"),
   entityId: T.String(),
-  by: T.Number(),
+  by: ScalarExpr,
 });
 
 const ConstantVelocitySystem = T.Object({
   type: T.Literal("constant-velocity"),
   entityId: T.String(),
-  velocity: T.Union([Vec2, BindingRef]),
+  velocity: Vec2Expr,
 });
 
 const SpinSystem = T.Object({
   type: T.Literal("spin"),
   entityId: T.String(),
-  speed: T.Number(),
+  speed: ScalarExpr,
 });
 
 const ArrowKeysMovementSystem = T.Object({
   type: T.Literal("arrow-keys-movement"),
   entityId: T.String(),
-  speed: T.Number(),
+  speed: ScalarExpr,
 });
 
 const System = T.Union([

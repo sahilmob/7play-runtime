@@ -1,13 +1,15 @@
 import {
+  getBindingValueType,
   isValidBindingPath,
   getEventBindingTree,
   getEntityBindingTree,
+  type BindingValueType,
 } from "./binding-ref";
 import type {
   CompiledInput,
   SemanticValidationError,
 } from "./validation-types";
-import type { BindingRefInput } from "./schema";
+import type { BindingRefInput, Vec2ExprInput } from "./schema";
 import { collectEntitiesById, visitEntityTree } from "./entity-tree";
 
 type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
@@ -31,6 +33,48 @@ const isBindingRef = (value: unknown): value is BindingRefInput => {
   );
 };
 
+const isVec2Literal = (value: unknown): value is { x: number; y: number } => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "x" in value &&
+    "y" in value &&
+    !("type" in value)
+  );
+};
+
+const isVec2ConstructorExpr = (
+  value: unknown,
+): value is Extract<Vec2ExprInput, { type: "vec2" }> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === "vec2";
+};
+
+const isUnitVec2Expr = (
+  value: unknown,
+): value is Extract<Vec2ExprInput, { type: "unit" }> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === "unit";
+};
+
+const isScaleVec2Expr = (
+  value: unknown,
+): value is Extract<Vec2ExprInput, { type: "scale" }> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === "scale";
+};
+
+const isScalarBinaryExpr = (
+  value: unknown,
+): value is Extract<BindingRefInput | { type: "dt" } | { type: "add"; left: unknown; right: unknown } | { type: "sub"; left: unknown; right: unknown } | { type: "mul"; left: unknown; right: unknown } | { type: "div"; left: unknown; right: unknown }, { type: "add" | "sub" | "mul" | "div" }> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    (value.type === "add" ||
+      value.type === "sub" ||
+      value.type === "mul" ||
+      value.type === "div")
+  );
+};
+
 export const validateBindingReferences = (
   data: CompiledInput,
 ): SemanticValidationError[] => {
@@ -51,6 +95,17 @@ export const validateBindingReferences = (
     if (!isBindingRef(value)) {
       return;
     }
+    validateTypedBindingRef(value, instancePath);
+  };
+
+  const validateTypedBindingRef = (
+    value: BindingRefInput,
+    instancePath: string,
+    expectedType?: BindingValueType,
+  ) => {
+    const expectedTypeMessage = expectedType
+      ? ` and resolve to a ${expectedType} value`
+      : "";
 
     if ("entityId" in value) {
       const entity = entitiesById.get(value.entityId);
@@ -71,16 +126,42 @@ export const validateBindingReferences = (
       if (
         isValidBindingPath(getEntityBindingTree(entity.components), value.path)
       ) {
+        if (expectedType) {
+          const actualType = getBindingValueType(
+            getEntityBindingTree(entity.components),
+            value.path,
+          );
+
+          if (actualType === expectedType) {
+            return;
+          }
+
+          errors.push({
+            instancePath: `${instancePath}/path`,
+            keyword: "bindingReferencesExist",
+            message: `must reference a valid binding path on entity "${value.entityId}" that resolves to a ${expectedType} value`,
+            params: {
+              entityId: value.entityId,
+              path: value.path,
+              expectedType,
+              actualType,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+          return;
+        }
+
         return;
       }
 
       errors.push({
         instancePath: `${instancePath}/path`,
         keyword: "bindingReferencesExist",
-        message: `must reference a valid binding path on entity "${value.entityId}"`,
+        message: `must reference a valid binding path on entity "${value.entityId}"${expectedTypeMessage}`,
         params: {
           entityId: value.entityId,
           path: value.path,
+          expectedType,
         },
         schemaPath: "#/bindingReferencesExist",
       });
@@ -103,6 +184,21 @@ export const validateBindingReferences = (
     }
 
     if (isValidBindingPath(getEventBindingTree(), value.path)) {
+      if (expectedType) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a valid binding path on event "${event.id}" that resolves to a ${expectedType} value`,
+          params: {
+            eventId: value.eventId,
+            path: value.path,
+            expectedType,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return;
+      }
+
       return;
     }
 
@@ -120,7 +216,79 @@ export const validateBindingReferences = (
 
   const validateArgs = (args: unknown[], instancePath: string) => {
     for (const [argIndex, arg] of args.entries()) {
-      validateBindingRef(arg, `${instancePath}/args/${argIndex}`);
+      validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+    }
+  };
+
+  const validateScalarExpr = (value: unknown, instancePath: string) => {
+    if (typeof value === "number") {
+      return;
+    }
+
+    if (isBindingRef(value)) {
+      validateTypedBindingRef(value, instancePath, "number");
+      return;
+    }
+
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "type" in value &&
+      value.type === "dt"
+    ) {
+      return;
+    }
+
+    if (isScalarBinaryExpr(value)) {
+      validateScalarExpr(value.left, `${instancePath}/left`);
+      validateScalarExpr(value.right, `${instancePath}/right`);
+    }
+  };
+
+  const validateVec2Expr = (value: unknown, instancePath: string) => {
+    if (isBindingRef(value)) {
+      validateTypedBindingRef(value, instancePath, "vec2");
+      return;
+    }
+
+    if (isVec2Literal(value)) {
+      return;
+    }
+
+    if (isVec2ConstructorExpr(value)) {
+      validateScalarExpr(value.x, `${instancePath}/x`);
+      validateScalarExpr(value.y, `${instancePath}/y`);
+      return;
+    }
+
+    if (isUnitVec2Expr(value)) {
+      validateVec2Expr(value.value, `${instancePath}/value`);
+      return;
+    }
+
+    if (isScaleVec2Expr(value)) {
+      validateVec2Expr(value.value, `${instancePath}/value`);
+      validateScalarExpr(value.by, `${instancePath}/by`);
+    }
+  };
+
+  const validateValueExpr = (value: unknown, instancePath: string) => {
+    switch (typeof value) {
+      case "string":
+      case "boolean":
+      case "number":
+        return;
+      case "object":
+        if (value === null) {
+          return;
+        }
+
+        if (isBindingRef(value)) {
+          validateBindingRef(value, instancePath);
+          return;
+        }
+
+        validateVec2Expr(value as Vec2ExprInput, instancePath);
     }
   };
 
@@ -177,14 +345,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
         );
-        if (
-          typeof system.by === "object" &&
-          system.by !== null &&
-          "type" in system.by &&
-          system.by.type === "binding-ref"
-        ) {
-          validateBindingRef(system.by, `${instancePath}/by`);
-        }
+        validateVec2Expr(system.by, `${instancePath}/by`);
         return;
       case "rotate":
         validateEntityCapability(
@@ -193,6 +354,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
         );
+        validateScalarExpr(system.by, `${instancePath}/by`);
         return;
       case "constant-velocity":
         validateEntityCapability(
@@ -201,14 +363,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
         );
-        if (
-          typeof system.velocity === "object" &&
-          system.velocity !== null &&
-          "type" in system.velocity &&
-          system.velocity.type === "binding-ref"
-        ) {
-          validateBindingRef(system.velocity, `${instancePath}/velocity`);
-        }
+        validateVec2Expr(system.velocity, `${instancePath}/velocity`);
         return;
       case "spin":
         validateEntityCapability(
@@ -217,6 +372,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
         );
+        validateScalarExpr(system.speed, `${instancePath}/speed`);
         return;
       case "arrow-keys-movement":
         validateEntityCapability(
@@ -225,6 +381,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
         );
+        validateScalarExpr(system.speed, `${instancePath}/speed`);
         return;
     }
   };

@@ -5,6 +5,7 @@ import {
   getEntityBindingKey,
   buildBindingAccessExpression,
 } from "./binding-ref";
+import type { BindingRefInput, ScalarExprInput, Vec2ExprInput } from "./schema";
 import { Schema } from "./schema";
 import { visitEntityTree } from "./entity-tree";
 import { validateInput, type CompileFailure } from "./validate-input";
@@ -20,9 +21,12 @@ type Events = RootEntity["events"];
 type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
 type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
-type MoveBy = Extract<System, { type: "move" }>["by"];
-type Velocity = Extract<System, { type: "constant-velocity" }>["velocity"];
 type Bindings = Map<string, string>;
+type ScalarBinaryExpr = {
+  type: "add" | "sub" | "mul" | "div";
+  left: ScalarExprInput;
+  right: ScalarExprInput;
+};
 
 export type BundleJsToHtmlInput = {
   htmlTemplate: string;
@@ -247,24 +251,24 @@ const buildSystem = (
 
   switch (system.type) {
     case "debug-log":
-      return `${rootBinding}.debug.log(${system.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
+      return `${rootBinding}.debug.log(${system.args.map((arg) => buildValueExpression(arg, bindings, rootBinding)).join(",")})`;
     case "kaboom":
-      return `${rootBinding}.addKaboom(${buildSystemArg(system.args[0], bindings)})`;
+      return `${rootBinding}.addKaboom(${buildValueExpression(system.args[0], bindings, rootBinding)})`;
     case "destroy":
-      return buildSystemArg(system.args, bindings);
+      return buildBindingRefExpression(system.args, bindings);
     case "move": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.move(${buildMoveVector(system.by, bindings, rootBinding)})`;
+      return `${binding}.move(${buildVec2Expression(system.by, bindings, rootBinding)})`;
     }
     case "rotate": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.angle = ${binding}.angle + ${system.by} * ${rootBinding}.dt()`;
+      return `${binding}.angle = ${binding}.angle + (${buildScalarExpression(system.by, bindings)}) * ${rootBinding}.dt()`;
     }
     case "constant-velocity": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
@@ -272,7 +276,7 @@ const buildSystem = (
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.move(${buildMoveVector(system.velocity, bindings, rootBinding)});
+        ${binding}.move(${buildVec2Expression(system.velocity, bindings, rootBinding)});
       })`;
     }
     case "spin": {
@@ -281,7 +285,7 @@ const buildSystem = (
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.angle = ${binding}.angle + ${system.speed} * ${rootBinding}.dt();
+        ${binding}.angle = ${binding}.angle + (${buildScalarExpression(system.speed, bindings)}) * ${rootBinding}.dt();
       })`;
     }
     case "arrow-keys-movement": {
@@ -296,56 +300,146 @@ const buildSystem = (
         if (${rootBinding}.isKeyDown("up")) direction.y = -1;
         if (${rootBinding}.isKeyDown("down")) direction.y = 1;
         if (!direction.isZero()) {
-          ${binding}.move(direction.unit().scale(${system.speed}));
+          ${binding}.move(direction.unit().scale(${buildScalarExpression(system.speed, bindings)}));
         }
       })`;
     }
   }
 };
 
-const buildMoveVector = (
-  by: MoveBy | Velocity,
+const isBindingRef = (value: unknown): value is BindingRefInput => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === "binding-ref";
+};
+
+const isVec2Literal = (value: unknown): value is { x: number; y: number } => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "x" in value &&
+    "y" in value &&
+    !("type" in value)
+  );
+};
+
+const isScalarBinaryExpr = (value: unknown): value is ScalarBinaryExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    "left" in value &&
+    "right" in value &&
+    (value.type === "add" ||
+      value.type === "sub" ||
+      value.type === "mul" ||
+      value.type === "div")
+  );
+};
+
+const buildBindingRefExpression = (
+  arg: BindingRefInput,
+  bindings: Bindings,
+) => {
+  const binding =
+    "entityId" in arg
+      ? bindings.get(getEntityBindingKey(arg.entityId))
+      : bindings.get(getEventBindingKey(arg.eventId));
+
+  if (!binding) {
+    throw new Error("Unknown binding reference");
+  }
+
+  return buildBindingAccessExpression(binding, arg.path);
+};
+
+const buildScalarExpression = (
+  expr: ScalarExprInput,
+  bindings: Bindings,
+): string => {
+  const rootBinding = bindings.get(ROOT_BINDING)!;
+
+  if (typeof expr === "number") {
+    return JSON.stringify(expr);
+  }
+
+  if (isBindingRef(expr)) {
+    return buildBindingRefExpression(expr, bindings);
+  }
+
+  if (expr.type === "dt") {
+    return `${rootBinding}.dt()`;
+  }
+
+  if (isScalarBinaryExpr(expr)) {
+    switch (expr.type) {
+      case "add":
+        return `(${buildScalarExpression(expr.left, bindings)} + ${buildScalarExpression(expr.right, bindings)})`;
+      case "sub":
+        return `(${buildScalarExpression(expr.left, bindings)} - ${buildScalarExpression(expr.right, bindings)})`;
+      case "mul":
+        return `(${buildScalarExpression(expr.left, bindings)} * ${buildScalarExpression(expr.right, bindings)})`;
+      case "div":
+        return `(${buildScalarExpression(expr.left, bindings)} / ${buildScalarExpression(expr.right, bindings)})`;
+    }
+  }
+
+  throw new Error("Unsupported scalar expression");
+};
+
+const buildVec2Expression = (
+  expr: Vec2ExprInput,
+  bindings: Bindings,
+  rootBinding: string,
+): string => {
+  if (isBindingRef(expr)) {
+    return buildBindingRefExpression(expr as BindingRefInput, bindings);
+  }
+
+  if (isVec2Literal(expr)) {
+    return `${rootBinding}.vec2(${expr.x}, ${expr.y})`;
+  }
+
+  if (expr.type === "vec2") {
+    return `${rootBinding}.vec2(${buildScalarExpression(expr.x, bindings)}, ${buildScalarExpression(expr.y, bindings)})`;
+  }
+
+  if (expr.type === "unit") {
+    return `${buildVec2Expression(expr.value, bindings, rootBinding)}.unit()`;
+  }
+
+  if (expr.type === "scale") {
+    return `${buildVec2Expression(expr.value, bindings, rootBinding)}.scale(${buildScalarExpression(expr.by, bindings)})`;
+  }
+
+  throw new Error("Unsupported vec2 expression");
+};
+
+const buildValueExpression = (
+  arg: SystemArg,
   bindings: Bindings,
   rootBinding: string,
 ) => {
-  if (
-    typeof by === "object" &&
-    by !== null &&
-    "type" in by &&
-    by.type === "binding-ref"
-  ) {
-    return buildSystemArg(by, bindings);
-  }
-
-  if (typeof by === "object" && by !== null && "x" in by && "y" in by) {
-    return `${rootBinding}.vec2(${by.x}, ${by.y})`;
-  }
-
-  throw new Error("Unsupported move vector");
-};
-
-const buildSystemArg = (arg: SystemArg, bindings: Bindings) => {
   switch (typeof arg) {
     case "string":
     case "number":
     case "boolean":
       return JSON.stringify(arg);
     case "object":
-      if (arg && arg.type === "binding-ref") {
-        const binding =
-          "entityId" in arg
-            ? bindings.get(getEntityBindingKey(arg.entityId))
-            : bindings.get(getEventBindingKey(arg.eventId));
-
-        if (!binding) {
-          throw new Error("Unknown binding reference");
-        }
-
-        return buildBindingAccessExpression(binding, arg.path);
+      if (isBindingRef(arg)) {
+        return buildBindingRefExpression(arg, bindings);
       }
+
+      if (arg && "type" in arg && arg.type === "dt") {
+        return buildScalarExpression(arg, bindings);
+      }
+
+      if (isScalarBinaryExpr(arg)) {
+        return buildScalarExpression(arg, bindings);
+      }
+
+      return buildVec2Expression(arg as Vec2ExprInput, bindings, rootBinding);
   }
 
-  throw new Error("Unsupported system argument");
+  throw new Error("Unsupported value expression");
 };
 function buildEvents(
   events: Events,
@@ -381,7 +475,7 @@ function buildCallbacks(
   return callbacks
     .map((c) => {
       if (c.type === "binding-ref") {
-        return buildSystemArg(c, bindings);
+        return buildBindingRefExpression(c, bindings);
       }
 
       return buildSystem(c, bindings, parentBinding);

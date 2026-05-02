@@ -230,6 +230,27 @@ export default {
               },
             ],
           },
+          {
+            id: "enemy",
+            name: "enemy",
+            components: [
+              {
+                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+                type: "sprite",
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 300,
+                  y: 100,
+                },
+              },
+              {
+                type: "anchor",
+                anchor: "center",
+              },
+            ],
+          },
         ],
         systems: [
           {
@@ -241,6 +262,23 @@ export default {
             type: "spin",
             entityId: "player",
             speed: 90,
+          },
+          {
+            type: "constant-velocity",
+            entityId: "enemy",
+            velocity: {
+              type: "scale",
+              value: {
+                type: "vec2",
+                x: -1,
+                y: 0,
+              },
+              by: {
+                type: "mul",
+                left: 20,
+                right: 2,
+              },
+            },
           },
         ],
       },

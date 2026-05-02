@@ -5,10 +5,10 @@ import {
   getEntityBindingKey,
   buildBindingAccessExpression,
 } from "./binding-ref";
-import type { BindingRefInput, ScalarExprInput, Vec2ExprInput } from "./schema";
 import { Schema } from "./schema";
 import { visitEntityTree } from "./entity-tree";
 import { validateInput, type CompileFailure } from "./validate-input";
+import type { BindingRefInput, ScalarExprInput, Vec2ExprInput } from "./schema";
 
 type CompiledInput = T.Static<typeof Schema>;
 type GameOptions = CompiledInput["gameOptions"];
@@ -274,7 +274,7 @@ const buildSystem = (
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.angle = ${binding}.angle + ${buildScalarExpression(system.by, bindings)}`;
+      return `${binding}.angle = ${binding}.angle + ${buildScalarExpression(system.by as ScalarExprInput, bindings)}`;
     }
     case "set":
       return `${buildBindingRefExpression(system.target, bindings)} = ${buildValueExpression(system.value, bindings, rootBinding)}`;
@@ -284,7 +284,7 @@ const buildSystem = (
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.move(${buildVec2Expression(system.velocity, bindings, rootBinding)}.scale(${rootBinding}.dt()));
+        ${binding}.move(${buildVec2Expression(system.velocity, bindings, rootBinding)});
       })`;
     }
     case "spin": {
@@ -293,7 +293,7 @@ const buildSystem = (
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.angle = ${binding}.angle + (${buildScalarExpression(system.speed, bindings)}) * ${rootBinding}.dt();
+        ${binding}.angle = ${binding}.angle + (${buildScalarExpression(system.speed as ScalarExprInput, bindings)}) * ${rootBinding}.dt();
       })`;
     }
     case "arrow-keys-movement": {
@@ -308,7 +308,7 @@ const buildSystem = (
         if (${rootBinding}.isKeyDown("up")) direction.y = -1;
         if (${rootBinding}.isKeyDown("down")) direction.y = 1;
         if (!direction.isZero()) {
-          ${binding}.move(direction.unit().scale(${buildScalarExpression(system.speed, bindings)}).scale(${rootBinding}.dt()));
+          ${binding}.move(direction.unit().scale(${buildScalarExpression(system.speed as ScalarExprInput, bindings)}));
         }
       })`;
     }
@@ -316,7 +316,12 @@ const buildSystem = (
 };
 
 const isBindingRef = (value: unknown): value is BindingRefInput => {
-  return typeof value === "object" && value !== null && "type" in value && value.type === "binding-ref";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === "binding-ref"
+  );
 };
 
 const isVec2Literal = (value: unknown): value is { x: number; y: number } => {
@@ -407,7 +412,7 @@ const buildVec2Expression = (
   }
 
   if (expr.type === "vec2") {
-    return `${rootBinding}.vec2(${buildScalarExpression(expr.x, bindings)}, ${buildScalarExpression(expr.y, bindings)})`;
+    return `${rootBinding}.vec2(${buildScalarExpression(expr.x as ScalarExprInput, bindings)}, ${buildScalarExpression(expr.y as ScalarExprInput, bindings)})`;
   }
 
   if (expr.type === "unit") {
@@ -415,7 +420,7 @@ const buildVec2Expression = (
   }
 
   if (expr.type === "scale") {
-    return `${buildVec2Expression(expr.value, bindings, rootBinding)}.scale(${buildScalarExpression(expr.by, bindings)})`;
+    return `${buildVec2Expression(expr.value, bindings, rootBinding)}.scale(${buildScalarExpression(expr.by as ScalarExprInput, bindings)})`;
   }
 
   throw new Error("Unsupported vec2 expression");
@@ -437,11 +442,11 @@ const buildValueExpression = (
       }
 
       if (arg && "type" in arg && arg.type === "dt") {
-        return buildScalarExpression(arg, bindings);
+        return buildScalarExpression(arg as ScalarExprInput, bindings);
       }
 
       if (isScalarBinaryExpr(arg)) {
-        return buildScalarExpression(arg, bindings);
+        return buildScalarExpression(arg as ScalarExprInput, bindings);
       }
 
       return buildVec2Expression(arg as Vec2ExprInput, bindings, rootBinding);

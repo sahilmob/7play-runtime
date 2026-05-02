@@ -115,8 +115,8 @@ entity.move(vec2(...))
 ```
 
 `move` should be the low-level primitive and mean "apply this exact delta this
-frame". If frame-rate independent movement is needed, the caller or a preset
-should provide the time scaling explicitly.
+frame" should be avoided here, because KAPLAY `move(...)` already handles time
+scaling internally. So `move` should be treated as a velocity-style primitive.
 
 ### `set`
 
@@ -300,12 +300,12 @@ entity.angle = entity.angle + speed * dt();
 }
 ```
 
-Maps to a per-frame `move(...)` call.
+Maps to a `move(...)` call.
 
 `constant-velocity` should remain a preset over the lower-level move model:
 
 ```ts
-entity.move(velocity.scale(dt()));
+entity.move(velocity);
 ```
 
 ### `arrow-keys-movement`
@@ -325,7 +325,7 @@ before movement.
 model:
 
 ```ts
-entity.move(direction.unit().scale(speed).scale(dt()));
+entity.move(direction.unit().scale(speed));
 ```
 
 ### Deferred

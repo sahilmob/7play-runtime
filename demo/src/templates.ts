@@ -241,34 +241,6 @@ export default {
               },
             ],
           },
-          {
-            id: "enemy",
-            name: "enemy",
-            components: [
-              {
-                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-                type: "sprite",
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 300,
-                  y: 100,
-                },
-              },
-              {
-                type: "anchor",
-                anchor: "center",
-              },
-              {
-                type: "velocity",
-                velocity: {
-                  x: -40,
-                  y: 0,
-                },
-              },
-            ],
-          },
         ],
         systems: [
           {
@@ -293,15 +265,6 @@ export default {
               path: ["angle"],
             },
             value: 45,
-          },
-          {
-            type: "constant-velocity",
-            entityId: "enemy",
-            velocity: {
-              type: "binding-ref",
-              entityId: "enemy",
-              path: ["velocity"],
-            },
           },
         ],
       },

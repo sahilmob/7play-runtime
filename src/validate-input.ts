@@ -1,7 +1,7 @@
 import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
 
-import { Schema } from "./schema";
+import { ScalarExpr, Schema } from "./schema";
 import { validateBindingReferences } from "./validate-binding-references";
 import { validateEntityIds } from "./validate-entity-ids";
 import { validateSpriteReferences } from "./validate-sprite-references";
@@ -65,6 +65,7 @@ const ajv = new Ajv({
 });
 
 addKeywords(ajv, ["uniqueItemProperties"]);
+ajv.addSchema(ScalarExpr);
 ajv.addKeyword({
   keyword: "spriteReferencesExist",
   schemaType: "boolean",

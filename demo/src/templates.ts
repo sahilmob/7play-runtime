@@ -114,6 +114,10 @@ export default {
               y: 100,
               type: "pos",
             },
+            {
+              type: "anchor",
+              anchor: "center",
+            },
           ],
           events: [
             {

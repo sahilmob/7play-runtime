@@ -11,6 +11,11 @@ export const PosComp = T.Object({
   y: T.Number(),
 });
 
+const AnchorComp = T.Object({
+  type: T.Literal("anchor"),
+  anchor: T.Union([T.Literal("center")]),
+});
+
 export const BindingCall = T.Object({
   type: T.Literal("call"),
   name: T.String(),
@@ -38,7 +43,7 @@ export const EventBindingRef = T.Object({
 export const BindingRef = T.Union([EntityBindingRef, EventBindingRef]);
 export type BindingRefInput = T.Static<typeof BindingRef>;
 
-export const Component = T.Union([SpriteComp, PosComp]);
+export const Component = T.Union([SpriteComp, PosComp, AnchorComp]);
 export type ComponentInput = T.Static<typeof Component>;
 
 const SystemArg = T.Union([T.String(), T.Number(), T.Boolean(), BindingRef]);

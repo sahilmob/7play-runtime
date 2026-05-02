@@ -165,8 +165,8 @@ const buildEntities = (
       return `const ${binding} = ${bindings.get("root")}.add([${buildComponents(
         e.components,
         bindings,
-      )}]);
-        ${events}
+      )}]);\n
+      ${events}
       `;
     })
     .join("\n");
@@ -180,6 +180,8 @@ const buildComponents = (
   return (components || [])
     ?.map((c) => {
       switch (c.type) {
+        case "anchor":
+          return `${root}.anchor(${JSON.stringify(c.anchor)})`;
         case "pos":
           return `${root}.pos(${c.x}, ${c.y})`;
         case "sprite":

@@ -210,7 +210,7 @@ const buildComponents = (
         case "anchor":
           return `${root}.anchor(${JSON.stringify(c.anchor)})`;
         case "pos":
-          return `${root}.pos(${c.x}, ${c.y})`;
+          return `${root}.pos(${c.pos.x}, ${c.pos.y})`;
         case "sprite":
           return `${root}.sprite(${JSON.stringify(bindings.get(getSpriteBindingKey(c.spriteId)))})`;
       }

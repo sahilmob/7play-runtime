@@ -123,9 +123,11 @@ export default {
                 type: "sprite",
               },
               {
-                x: 100,
-                y: 100,
                 type: "pos",
+                pos: {
+                  x: 100,
+                  y: 100,
+                },
               },
               {
                 type: "anchor",

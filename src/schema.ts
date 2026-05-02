@@ -1,5 +1,13 @@
 import T from "typebox";
 
+export const Vec2 = T.Object({
+  x: T.Number(),
+  y: T.Number(),
+});
+export type Vec2Input = T.Static<typeof Vec2>;
+export const Anchor = T.Union([T.Literal("center")]);
+export type AnchorInput = T.Static<typeof Anchor>;
+
 export const SpriteComp = T.Object({
   spriteId: T.String(),
   type: T.Literal("sprite"),
@@ -7,13 +15,12 @@ export const SpriteComp = T.Object({
 
 export const PosComp = T.Object({
   type: T.Literal("pos"),
-  x: T.Number(),
-  y: T.Number(),
+  pos: Vec2,
 });
 
 export const AnchorComp = T.Object({
   type: T.Literal("anchor"),
-  anchor: T.Union([T.Literal("center")]),
+  anchor: T.Union([Vec2, Anchor]),
 });
 
 export const BindingCall = T.Object({
@@ -121,7 +128,7 @@ export const Schema = T.Object(
     root: Entity,
     sprites: T.Optional(
       T.Array(Sprite, {
-        uniqueItemProperties: ["id", "name"],
+        uniqueItemProperties: ["id"],
       }),
     ),
   },

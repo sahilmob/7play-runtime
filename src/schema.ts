@@ -28,6 +28,21 @@ export const RotateComp = T.Object({
   angle: T.Number(),
 });
 
+export const DirComp = T.Object({
+  type: T.Literal("dir"),
+  dir: Vec2,
+});
+
+export const VelocityComp = T.Object({
+  type: T.Literal("velocity"),
+  velocity: Vec2,
+});
+
+export const SpeedComp = T.Object({
+  type: T.Literal("speed"),
+  speed: T.Number(),
+});
+
 export const BindingCall = T.Object({
   type: T.Literal("call"),
   name: T.String(),
@@ -123,7 +138,15 @@ export const ScaleVec2Expr = T.Object({
 export const Vec2Expr = T.Union([Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr]);
 export type Vec2ExprInput = T.Static<typeof Vec2Expr>;
 
-export const Component = T.Union([SpriteComp, PosComp, AnchorComp, RotateComp]);
+export const Component = T.Union([
+  SpriteComp,
+  PosComp,
+  AnchorComp,
+  RotateComp,
+  DirComp,
+  VelocityComp,
+  SpeedComp,
+]);
 export type ComponentInput = T.Static<typeof Component>;
 
 const SystemArg = T.Union([T.String(), T.Boolean(), ScalarExpr, Vec2Expr]);
@@ -159,6 +182,12 @@ const RotateSystem = T.Object({
   by: ScalarExpr,
 });
 
+const SetSystem = T.Object({
+  type: T.Literal("set"),
+  target: EntityBindingRef,
+  value: T.Union([ScalarExpr, Vec2Expr]),
+});
+
 const ConstantVelocitySystem = T.Object({
   type: T.Literal("constant-velocity"),
   entityId: T.String(),
@@ -183,6 +212,7 @@ const System = T.Union([
   DestroySystem,
   MoveSystem,
   RotateSystem,
+  SetSystem,
   ConstantVelocitySystem,
   SpinSystem,
   ArrowKeysMovementSystem,

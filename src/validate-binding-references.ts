@@ -329,6 +329,74 @@ export const validateBindingReferences = (
     });
   };
 
+  const validateSetTarget = (
+    target: BindingRefInput,
+    instancePath: string,
+  ) => {
+    if (!("entityId" in target)) {
+      errors.push({
+        instancePath: `${instancePath}/eventId`,
+        keyword: "bindingReferencesExist",
+        message: "must reference an entity binding path for assignment",
+        params: {
+          path: target.path,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return undefined;
+    }
+
+    const entity = entitiesById.get(target.entityId);
+
+    if (!entity) {
+      errors.push({
+        instancePath: `${instancePath}/entityId`,
+        keyword: "bindingReferencesExist",
+        message: `must reference an existing entity id "${target.entityId}"`,
+        params: {
+          entityId: target.entityId,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return undefined;
+    }
+
+    const bindingTree = getEntityBindingTree(entity.components);
+
+    if (!isValidBindingPath(bindingTree, target.path)) {
+      errors.push({
+        instancePath: `${instancePath}/path`,
+        keyword: "bindingReferencesExist",
+        message: `must reference a valid writable binding path on entity "${target.entityId}"`,
+        params: {
+          entityId: target.entityId,
+          path: target.path,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return undefined;
+    }
+
+    const valueType = getBindingValueType(bindingTree, target.path);
+
+    if (valueType !== "number" && valueType !== "vec2") {
+      errors.push({
+        instancePath: `${instancePath}/path`,
+        keyword: "bindingReferencesExist",
+        message: `must reference a writable number or vec2 binding path on entity "${target.entityId}"`,
+        params: {
+          entityId: target.entityId,
+          path: target.path,
+          valueType,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return undefined;
+    }
+
+    return valueType;
+  };
+
   const validateSystem = (system: SystemInput, instancePath: string) => {
     switch (system.type) {
       case "debug-log":
@@ -356,6 +424,19 @@ export const validateBindingReferences = (
         );
         validateScalarExpr(system.by, `${instancePath}/by`);
         return;
+      case "set": {
+        const targetType = validateSetTarget(system.target, `${instancePath}/target`);
+
+        if (targetType === "number") {
+          validateScalarExpr(system.value, `${instancePath}/value`);
+          return;
+        }
+
+        if (targetType === "vec2") {
+          validateVec2Expr(system.value, `${instancePath}/value`);
+        }
+        return;
+      }
       case "constant-velocity":
         validateEntityCapability(
           system.entityId,

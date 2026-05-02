@@ -44,6 +44,43 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
       },
     },
   },
+  dir: {
+    properties: {
+      dir: {
+        valueType: "vec2",
+        properties: {
+          x: {
+            valueType: "number",
+          },
+          y: {
+            valueType: "number",
+          },
+        },
+      },
+    },
+  },
+  velocity: {
+    properties: {
+      velocity: {
+        valueType: "vec2",
+        properties: {
+          x: {
+            valueType: "number",
+          },
+          y: {
+            valueType: "number",
+          },
+        },
+      },
+    },
+  },
+  speed: {
+    properties: {
+      speed: {
+        valueType: "number",
+      },
+    },
+  },
 };
 
 const mergeNodeMap = (

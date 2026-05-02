@@ -211,12 +211,18 @@ const buildComponents = (
       switch (c.type) {
         case "anchor":
           return `${root}.anchor(${JSON.stringify(c.anchor)})`;
+        case "dir":
+          return `{ dir: ${root}.vec2(${c.dir.x}, ${c.dir.y}) }`;
         case "pos":
           return `${root}.pos(${c.pos.x}, ${c.pos.y})`;
         case "rotate":
           return `${root}.rotate(${c.angle})`;
+        case "speed":
+          return `{ speed: ${c.speed} }`;
         case "sprite":
           return `${root}.sprite(${JSON.stringify(bindings.get(getSpriteBindingKey(c.spriteId)))})`;
+        case "velocity":
+          return `{ velocity: ${root}.vec2(${c.velocity.x}, ${c.velocity.y}) }`;
       }
     })
     .join(",");
@@ -268,15 +274,17 @@ const buildSystem = (
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.angle = ${binding}.angle + (${buildScalarExpression(system.by, bindings)}) * ${rootBinding}.dt()`;
+      return `${binding}.angle = ${binding}.angle + ${buildScalarExpression(system.by, bindings)}`;
     }
+    case "set":
+      return `${buildBindingRefExpression(system.target, bindings)} = ${buildValueExpression(system.value, bindings, rootBinding)}`;
     case "constant-velocity": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.move(${buildVec2Expression(system.velocity, bindings, rootBinding)});
+        ${binding}.move(${buildVec2Expression(system.velocity, bindings, rootBinding)}.scale(${rootBinding}.dt()));
       })`;
     }
     case "spin": {
@@ -300,7 +308,7 @@ const buildSystem = (
         if (${rootBinding}.isKeyDown("up")) direction.y = -1;
         if (${rootBinding}.isKeyDown("down")) direction.y = 1;
         if (!direction.isZero()) {
-          ${binding}.move(direction.unit().scale(${buildScalarExpression(system.speed, bindings)}));
+          ${binding}.move(direction.unit().scale(${buildScalarExpression(system.speed, bindings)}).scale(${rootBinding}.dt()));
         }
       })`;
     }

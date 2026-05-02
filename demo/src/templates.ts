@@ -225,6 +225,17 @@ export default {
                 angle: 0,
               },
               {
+                type: "dir",
+                dir: {
+                  x: 0,
+                  y: 0,
+                },
+              },
+              {
+                type: "speed",
+                speed: 200,
+              },
+              {
                 type: "anchor",
                 anchor: "center",
               },
@@ -249,6 +260,13 @@ export default {
                 type: "anchor",
                 anchor: "center",
               },
+              {
+                type: "velocity",
+                velocity: {
+                  x: -40,
+                  y: 0,
+                },
+              },
             ],
           },
         ],
@@ -256,7 +274,11 @@ export default {
           {
             type: "arrow-keys-movement",
             entityId: "player",
-            speed: 200,
+            speed: {
+              type: "binding-ref",
+              entityId: "player",
+              path: ["speed"],
+            },
           },
           {
             type: "spin",
@@ -264,20 +286,21 @@ export default {
             speed: 90,
           },
           {
+            type: "set",
+            target: {
+              type: "binding-ref",
+              entityId: "player",
+              path: ["angle"],
+            },
+            value: 45,
+          },
+          {
             type: "constant-velocity",
             entityId: "enemy",
             velocity: {
-              type: "scale",
-              value: {
-                type: "vec2",
-                x: -1,
-                y: 0,
-              },
-              by: {
-                type: "mul",
-                left: 20,
-                right: 2,
-              },
+              type: "binding-ref",
+              entityId: "enemy",
+              path: ["velocity"],
             },
           },
         ],

@@ -60,6 +60,34 @@ Why:
 For automatic motion, a `velocity: Vec2` shape is a better future primitive than
 `speedX` / `speedY`.
 
+### Declarative Movement State
+
+Movement-related runtime state should be modeled explicitly as components:
+
+- `dir: Vec2`
+- `velocity: Vec2`
+- `speed: number`
+
+That keeps movement state addressable through typed binding refs and reusable by:
+
+- `set`
+- `move`
+- `constant-velocity`
+- `arrow-keys-movement`
+- future higher-level presets
+
+Example:
+
+```json
+{
+  "components": [
+    { "type": "dir", "dir": { "x": 0, "y": 0 } },
+    { "type": "speed", "speed": 200 },
+    { "type": "velocity", "velocity": { "x": 0, "y": 0 } }
+  ]
+}
+```
+
 ## Primitive Actions
 
 Phase 1 adds low-level actions only.
@@ -86,6 +114,47 @@ This maps to:
 entity.move(vec2(...))
 ```
 
+`move` should be the low-level primitive and mean "apply this exact delta this
+frame". If frame-rate independent movement is needed, the caller or a preset
+should provide the time scaling explicitly.
+
+### `set`
+
+Assign a scalar or vec2 expression into a writable binding property.
+
+Candidate shapes:
+
+```json
+{
+  "type": "set",
+  "target": {
+    "type": "binding-ref",
+    "entityId": "player",
+    "path": ["angle"]
+  },
+  "value": 0
+}
+```
+
+```json
+{
+  "type": "set",
+  "target": {
+    "type": "binding-ref",
+    "entityId": "player",
+    "path": ["pos"]
+  },
+  "value": {
+    "type": "vec2",
+    "x": 100,
+    "y": 200
+  }
+}
+```
+
+This is the generic mutation primitive that lets the expression layer update
+runtime state directly instead of only feeding specialized systems.
+
 ### `rotate`
 
 Increment a target entity angle.
@@ -103,10 +172,31 @@ Candidate shape:
 This maps to:
 
 ```ts
-entity.angle = entity.angle + by * dt()
+entity.angle = entity.angle + by * dt();
 ```
 
 This is intentionally an action, not a component.
+
+Time should be explicit at the expression level. So the primitive `rotate`
+action should mean:
+
+```ts
+entity.angle = entity.angle + by;
+```
+
+If frame-rate independent rotation is needed, the caller should provide it:
+
+```json
+{
+  "type": "rotate",
+  "entityId": "spinner",
+  "by": {
+    "type": "mul",
+    "left": 90,
+    "right": { "type": "dt" }
+  }
+}
+```
 
 ## Validation Rules
 
@@ -194,6 +284,12 @@ introducing a full expression AST immediately.
 
 Maps to a per-frame angle increment using `dt()`.
 
+`spin` remains a preset over the lower-level rotation model:
+
+```ts
+entity.angle = entity.angle + speed * dt();
+```
+
 ### `constant-velocity`
 
 ```json
@@ -205,6 +301,12 @@ Maps to a per-frame angle increment using `dt()`.
 ```
 
 Maps to a per-frame `move(...)` call.
+
+`constant-velocity` should remain a preset over the lower-level move model:
+
+```ts
+entity.move(velocity.scale(dt()));
+```
 
 ### `arrow-keys-movement`
 
@@ -218,6 +320,13 @@ Maps to a per-frame `move(...)` call.
 
 Maps to a per-frame direction vector built from the arrow keys and normalized
 before movement.
+
+`arrow-keys-movement` should also remain a preset over the lower-level move
+model:
+
+```ts
+entity.move(direction.unit().scale(speed).scale(dt()));
+```
 
 ### Deferred
 

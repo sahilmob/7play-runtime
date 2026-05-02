@@ -1,75 +1,108 @@
-import type { ComponentInput } from "./schema";
+import type {
+  BindingPathSegmentInput,
+  ComponentInput,
+} from "./schema";
 
-type BindingTree = true | { [key: string]: BindingTree };
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];
 
-const componentBindingTrees: Record<
-  ComponentType,
-  Record<string, BindingTree>
-> = {
+type BindingNode = {
+  methods?: Record<string, BindingNode>;
+  properties?: Record<string, BindingNode>;
+};
+
+const componentBindingTrees: Record<ComponentType, BindingNode> = {
   pos: {
-    pos: {
-      x: true,
-      y: true,
+    properties: {
+      pos: {
+        properties: {
+          x: {},
+          y: {},
+        },
+      },
     },
   },
   sprite: {
-    sprite: true,
+    properties: {
+      sprite: {},
+    },
   },
 };
 
-const mergeBindingTree = (
-  target: Record<string, BindingTree>,
-  source: Record<string, BindingTree>,
+const mergeNodeMap = (
+  target: Record<string, BindingNode>,
+  source: Record<string, BindingNode>,
 ) => {
-  for (const [key, nextValue] of Object.entries(source)) {
-    const currentValue = target[key];
+  for (const [key, nextNode] of Object.entries(source)) {
+    const currentNode = target[key];
 
-    if (!currentValue) {
-      target[key] = nextValue;
+    if (!currentNode) {
+      target[key] = nextNode;
       continue;
     }
 
-    if (currentValue === true || nextValue === true) {
-      target[key] = true;
-      continue;
-    }
+    mergeBindingNode(currentNode, nextNode);
+  }
+};
 
-    mergeBindingTree(currentValue, nextValue);
+const mergeBindingNode = (target: BindingNode, source: BindingNode) => {
+  if (source.properties) {
+    target.properties ??= {};
+    mergeNodeMap(target.properties, source.properties);
+  }
+
+  if (source.methods) {
+    target.methods ??= {};
+    mergeNodeMap(target.methods, source.methods);
   }
 };
 
 const getComponentBindingTree = (
   component: SupportedComponent,
-): Record<string, BindingTree> => {
+): BindingNode => {
   return componentBindingTrees[component.type];
+};
+
+const getNormalizedSegmentName = (segment: BindingPathSegmentInput) => {
+  return typeof segment === "string" ? segment : segment.name;
+};
+
+const isCallSegment = (segment: BindingPathSegmentInput) => {
+  return typeof segment === "object" && segment.type === "call";
 };
 
 export const getEntityBindingTree = (
   components: readonly SupportedComponent[] | undefined,
 ) => {
-  const tree: Record<string, BindingTree> = {};
+  const tree: BindingNode = {
+    properties: {},
+  };
 
   for (const component of components ?? []) {
-    mergeBindingTree(tree, getComponentBindingTree(component));
+    mergeBindingNode(tree, getComponentBindingTree(component));
   }
 
   return tree;
 };
 
+export const getEventBindingTree = (): BindingNode => {
+  return {
+    methods: {
+      cancel: {},
+    },
+  };
+};
+
 export const isValidBindingPath = (
-  components: readonly SupportedComponent[] | undefined,
-  path: string[],
+  root: BindingNode,
+  path: BindingPathSegmentInput[],
 ): boolean => {
-  let current: BindingTree = getEntityBindingTree(components);
+  let current: BindingNode = root;
 
   for (const segment of path) {
-    if (current === true) {
-      return false;
-    }
-
-    const next: BindingTree | undefined = current[segment];
+    const next: BindingNode | undefined = isCallSegment(segment)
+      ? current.methods?.[getNormalizedSegmentName(segment)]
+      : current.properties?.[getNormalizedSegmentName(segment)];
 
     if (!next) {
       return false;
@@ -81,4 +114,20 @@ export const isValidBindingPath = (
   return true;
 };
 
+export const buildBindingAccessExpression = (
+  binding: string,
+  path: BindingPathSegmentInput[],
+) => {
+  return path.reduce((expression, segment) => {
+    const member = getNormalizedSegmentName(segment);
+
+    if (isCallSegment(segment)) {
+      return `${expression}.${member}()`;
+    }
+
+    return `${expression}.${member}`;
+  }, binding);
+};
+
 export const getEntityBindingKey = (id: string) => `entity:${id}`;
+export const getEventBindingKey = (id: string) => `event:${id}`;

@@ -1,11 +1,13 @@
 import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
-import T from "typebox";
 
-import { isValidBindingPath } from "./binding-ref";
 import { Schema } from "./schema";
-
-type CompiledInput = T.Static<typeof Schema>;
+import { validateBindingReferences } from "./validate-binding-references";
+import { validateSpriteReferences } from "./validate-sprite-references";
+import type {
+  CompiledInput,
+  SemanticValidationError,
+} from "./validation-types";
 
 export type CompileIssue = {
   instancePath: string;
@@ -23,94 +25,35 @@ const toIssue = (error: ErrorObject): CompileIssue => {
   };
 };
 
-const spriteReferencesExist = (
-  _schema: boolean,
-  data: CompiledInput,
-): boolean => {
-  const errors: ErrorObject[] = [];
-  const spriteIds = new Set((data.sprites ?? []).map((sprite) => sprite.id));
-
-  for (const [entityIndex, entity] of (data.entities ?? []).entries()) {
-    for (const [componentIndex, component] of (entity.components ?? []).entries()) {
-      if (component.type !== "sprite") {
-        continue;
-      }
-
-      if (spriteIds.has(component.spriteId)) {
-        continue;
-      }
-
-      errors.push({
-        instancePath: `/entities/${entityIndex}/components/${componentIndex}/spriteId`,
-        keyword: "spriteReferencesExist",
-        message: `must reference an existing sprite id "${component.spriteId}"`,
-        params: {
-          spriteId: component.spriteId,
-        },
-        schemaPath: "#/spriteReferencesExist",
-      });
-    }
-  }
-
-  spriteReferencesExist.errors = errors;
-  return errors.length === 0;
+const toErrorObject = (error: SemanticValidationError): ErrorObject => {
+  return {
+    instancePath: error.instancePath,
+    keyword: error.keyword,
+    message: error.message,
+    params: error.params,
+    schemaPath: error.schemaPath,
+  };
 };
 
-spriteReferencesExist.errors = [] as ErrorObject[];
+const createSemanticKeywordValidator = (
+  validate: (data: CompiledInput) => SemanticValidationError[],
+) => {
+  const validator = (_schema: boolean, data: CompiledInput): boolean => {
+    const errors = validate(data).map(toErrorObject);
+    validator.errors = errors;
+    return errors.length === 0;
+  };
 
-const bindingReferencesExist = (
-  _schema: boolean,
-  data: CompiledInput,
-): boolean => {
-  const errors: ErrorObject[] = [];
-  const entitiesById = new Map((data.entities ?? []).map((entity) => [entity.id, entity]));
-
-  for (const [systemIndex, system] of (data.systems ?? []).entries()) {
-    switch (system.type) {
-      case "debug-log":
-        for (const [argIndex, arg] of system.args.entries()) {
-          if (typeof arg !== "object" || arg === null || arg.type !== "binding-ref") {
-            continue;
-          }
-
-          const entity = entitiesById.get(arg.entityId);
-
-          if (!entity) {
-            errors.push({
-              instancePath: `/systems/${systemIndex}/args/${argIndex}/entityId`,
-              keyword: "bindingReferencesExist",
-              message: `must reference an existing entity id "${arg.entityId}"`,
-              params: {
-                entityId: arg.entityId,
-              },
-              schemaPath: "#/bindingReferencesExist",
-            });
-            continue;
-          }
-
-          if (isValidBindingPath(entity.components, arg.path)) {
-            continue;
-          }
-
-          errors.push({
-            instancePath: `/systems/${systemIndex}/args/${argIndex}/path`,
-            keyword: "bindingReferencesExist",
-            message: `must reference a valid binding path on entity "${arg.entityId}"`,
-            params: {
-              entityId: arg.entityId,
-              path: arg.path,
-            },
-            schemaPath: "#/bindingReferencesExist",
-          });
-        }
-    }
-  }
-
-  bindingReferencesExist.errors = errors;
-  return errors.length === 0;
+  validator.errors = [] as ErrorObject[];
+  return validator;
 };
 
-bindingReferencesExist.errors = [] as ErrorObject[];
+const spriteReferencesExist = createSemanticKeywordValidator(
+  validateSpriteReferences,
+);
+const bindingReferencesExist = createSemanticKeywordValidator(
+  validateBindingReferences,
+);
 
 const ajv = new Ajv({
   allErrors: true,

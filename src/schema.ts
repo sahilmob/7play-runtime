@@ -11,13 +11,32 @@ export const PosComp = T.Object({
   y: T.Number(),
 });
 
-export const BindingRef = T.Object({
+export const BindingCall = T.Object({
+  type: T.Literal("call"),
+  name: T.String(),
+});
+
+export const BindingPathSegment = T.Union([T.String(), BindingCall]);
+export type BindingPathSegmentInput = T.Static<typeof BindingPathSegment>;
+
+export const EntityBindingRef = T.Object({
   type: T.Literal("binding-ref"),
   entityId: T.String(),
-  path: T.Array(T.String(), {
+  path: T.Array(BindingPathSegment, {
     minItems: 1,
   }),
 });
+
+export const EventBindingRef = T.Object({
+  type: T.Literal("binding-ref"),
+  eventId: T.String(),
+  path: T.Array(BindingPathSegment, {
+    minItems: 1,
+  }),
+});
+
+export const BindingRef = T.Union([EntityBindingRef, EventBindingRef]);
+export type BindingRefInput = T.Static<typeof BindingRef>;
 
 export const Component = T.Union([SpriteComp, PosComp]);
 export type ComponentInput = T.Static<typeof Component>;
@@ -34,14 +53,16 @@ const DebugLogSystem = T.Object({
 
 const System = T.Union([DebugLogSystem]);
 
-const EvtCallback = T.Union([System]);
+const EvtCallback = T.Union([System, BindingRef]);
 
 const onUpdateEvt = T.Object({
+  id: T.String(),
   type: T.Literal("onUpdate"),
   callbacks: T.Array(EvtCallback),
 });
 
 const OnKeyPressEvt = T.Object({
+  id: T.String(),
   type: T.Literal("onKeyPress"),
   key: T.String(),
   callbacks: T.Array(EvtCallback),

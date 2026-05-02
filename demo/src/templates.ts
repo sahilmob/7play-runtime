@@ -63,17 +63,28 @@ export default {
       ],
       events: [
         {
+          id: "12345",
           type: "onKeyPress",
           key: "space",
           callbacks: [
+            {
+              type: "binding-ref",
+              eventId: "3456546",
+              path: [
+                {
+                  type: "call",
+                  name: "cancel",
+                },
+              ],
+            },
             {
               type: "debug-log",
               args: ["Space key press!"],
             },
           ],
         },
-
         {
+          id: "3456546",
           type: "onUpdate",
           callbacks: [
             {

@@ -1,6 +1,10 @@
 import T from "typebox";
 
-import { getEntityBindingKey } from "./binding-ref";
+import {
+  buildBindingAccessExpression,
+  getEntityBindingKey,
+  getEventBindingKey,
+} from "./binding-ref";
 import { Schema } from "./schema";
 import { validateInput, type CompileFailure } from "./validate-input";
 
@@ -189,7 +193,7 @@ const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
 };
 
 const buildSystems = (systems: Systems, bindings: Bindings) => {
-  return (systems || []).map((s) => {}).join(";");
+  return (systems || []).map((s) => buildSystem(s, bindings)).join(";");
 };
 
 const buildSystem = (system: System, bindings: Bindings) => {
@@ -209,31 +213,41 @@ const buildSystemArg = (arg: DebugLogArg, bindings: Bindings) => {
       return JSON.stringify(arg);
     case "object":
       if (arg && arg.type === "binding-ref") {
-        const binding = bindings.get(getEntityBindingKey(arg.entityId));
+        const binding =
+          "entityId" in arg
+            ? bindings.get(getEntityBindingKey(arg.entityId))
+            : bindings.get(getEventBindingKey(arg.eventId));
 
         if (!binding) {
-          throw new Error(`Unknown entity binding: ${arg.entityId}`);
+          throw new Error("Unknown binding reference");
         }
 
-        return [binding, ...arg.path].join(".");
+        return buildBindingAccessExpression(binding, arg.path);
       }
   }
 
   throw new Error("Unsupported system argument");
 };
 function buildEvents(events: Events, bindings: Bindings) {
-  return events?.map((e) => {
-    switch (e.type) {
-      case "onKeyPress":
-        return `${bindings.get(ROOT_BINDING)}.onKeyPress(${JSON.stringify(e.key)}, () => {
+  for (const event of events ?? []) {
+    bindings.set(getEventBindingKey(event.id), `event${event.id}`);
+  }
+
+  return events
+    ?.map((e) => {
+      const binding = bindings.get(getEventBindingKey(e.id));
+      switch (e.type) {
+        case "onKeyPress":
+          return `const ${binding} = ${bindings.get(ROOT_BINDING)}.onKeyPress(${JSON.stringify(e.key)}, () => {
             ${buildCallbacks(e.callbacks, bindings)}
         })`;
-      case "onUpdate":
-        return `${bindings.get(ROOT_BINDING)}.onUpdate(() => {
+        case "onUpdate":
+          return `const ${binding} = ${bindings.get(ROOT_BINDING)}.onUpdate(() => {
             ${buildCallbacks(e.callbacks, bindings)}
         })`;
-    }
-  });
+      }
+    })
+    .join(";\n");
 }
 
 function buildCallbacks(callbacks: Callbacks, bindings: Bindings) {
@@ -242,6 +256,8 @@ function buildCallbacks(callbacks: Callbacks, bindings: Bindings) {
       switch (c.type) {
         case "debug-log":
           return buildSystem(c, bindings);
+        case "binding-ref":
+          return buildSystemArg(c, bindings);
       }
     })
     .join(";\n");

@@ -198,4 +198,59 @@ export default {
       ],
     },
   },
+  components: {
+    title: "Components",
+    src: {
+      root: {
+        id: "root",
+        name: "root",
+        children: [
+          {
+            id: "player",
+            name: "player",
+            components: [
+              {
+                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+                type: "sprite",
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 100,
+                  y: 100,
+                },
+              },
+              {
+                type: "rotate",
+                angle: 0,
+              },
+              {
+                type: "anchor",
+                anchor: "center",
+              },
+            ],
+          },
+        ],
+        systems: [
+          {
+            type: "arrow-keys-movement",
+            entityId: "player",
+            speed: 200,
+          },
+          {
+            type: "spin",
+            entityId: "player",
+            speed: 90,
+          },
+        ],
+      },
+      sprites: [
+        {
+          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+          name: "bean",
+          src: "/src/assets/sprites/bean.png",
+        },
+      ],
+    },
+  },
 };

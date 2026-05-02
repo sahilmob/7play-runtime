@@ -91,12 +91,33 @@ const RotateSystem = T.Object({
   by: T.Number(),
 });
 
+const ConstantVelocitySystem = T.Object({
+  type: T.Literal("constant-velocity"),
+  entityId: T.String(),
+  velocity: T.Union([Vec2, BindingRef]),
+});
+
+const SpinSystem = T.Object({
+  type: T.Literal("spin"),
+  entityId: T.String(),
+  speed: T.Number(),
+});
+
+const ArrowKeysMovementSystem = T.Object({
+  type: T.Literal("arrow-keys-movement"),
+  entityId: T.String(),
+  speed: T.Number(),
+});
+
 const System = T.Union([
   DebugLogSystem,
   KaboomSystem,
   DestroySystem,
   MoveSystem,
   RotateSystem,
+  ConstantVelocitySystem,
+  SpinSystem,
+  ArrowKeysMovementSystem,
 ]);
 
 const EvtCallback = T.Union([System, BindingRef]);
@@ -114,7 +135,14 @@ const OnKeyPressEvt = T.Object({
   callbacks: T.Array(EvtCallback),
 });
 
-const Event = T.Union([OnKeyPressEvt, onUpdateEvt]);
+const OnKeyDownEvt = T.Object({
+  id: T.String(),
+  type: T.Literal("onKeyDown"),
+  key: T.String(),
+  callbacks: T.Array(EvtCallback),
+});
+
+const Event = T.Union([OnKeyPressEvt, OnKeyDownEvt, onUpdateEvt]);
 
 const Sprite = T.Object({
   id: T.String(),

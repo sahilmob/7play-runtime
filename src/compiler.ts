@@ -1,8 +1,8 @@
 import T from "typebox";
 
 import {
-  getEntityBindingKey,
   getEventBindingKey,
+  getEntityBindingKey,
   buildBindingAccessExpression,
 } from "./binding-ref";
 import { Schema } from "./schema";
@@ -21,6 +21,7 @@ type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
 type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
 type MoveBy = Extract<System, { type: "move" }>["by"];
+type Velocity = Extract<System, { type: "constant-velocity" }>["velocity"];
 type Bindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
@@ -98,11 +99,7 @@ export const compile = async (
   return {
     html: await bundleJsToHtml({
       htmlTemplate,
-      jsSource: [
-        rootSource,
-        spritesSrc,
-        rootEntitySrc,
-      ].join("\n"),
+      jsSource: [rootSource, spritesSrc, rootEntitySrc].join("\n"),
     }),
   };
 };
@@ -260,7 +257,7 @@ const buildSystem = (
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.move(${buildMoveBy(system.by, bindings, rootBinding)})`;
+      return `${binding}.move(${buildMoveVector(system.by, bindings, rootBinding)})`;
     }
     case "rotate": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
@@ -269,15 +266,54 @@ const buildSystem = (
       }
       return `${binding}.angle = ${binding}.angle + ${system.by} * ${rootBinding}.dt()`;
     }
+    case "constant-velocity": {
+      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      if (!binding) {
+        throw new Error(`Unknown entity binding: ${system.entityId}`);
+      }
+      return `${binding}.onUpdate(() => {
+        ${binding}.move(${buildMoveVector(system.velocity, bindings, rootBinding)});
+      })`;
+    }
+    case "spin": {
+      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      if (!binding) {
+        throw new Error(`Unknown entity binding: ${system.entityId}`);
+      }
+      return `${binding}.onUpdate(() => {
+        ${binding}.angle = ${binding}.angle + ${system.speed} * ${rootBinding}.dt();
+      })`;
+    }
+    case "arrow-keys-movement": {
+      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      if (!binding) {
+        throw new Error(`Unknown entity binding: ${system.entityId}`);
+      }
+      return `${binding}.onUpdate(() => {
+        const direction = ${rootBinding}.vec2(0, 0);
+        if (${rootBinding}.isKeyDown("left")) direction.x = -1;
+        if (${rootBinding}.isKeyDown("right")) direction.x = 1;
+        if (${rootBinding}.isKeyDown("up")) direction.y = -1;
+        if (${rootBinding}.isKeyDown("down")) direction.y = 1;
+        if (!direction.isZero()) {
+          ${binding}.move(direction.unit().scale(${system.speed}));
+        }
+      })`;
+    }
   }
 };
 
-const buildMoveBy = (
-  by: MoveBy,
+const buildMoveVector = (
+  by: MoveBy | Velocity,
   bindings: Bindings,
   rootBinding: string,
 ) => {
-  if (typeof by === "object" && by !== null && "type" in by && by.type === "binding-ref") {
+  if (
+    typeof by === "object" &&
+    by !== null &&
+    "type" in by &&
+    by.type === "binding-ref"
+  ) {
     return buildSystemArg(by, bindings);
   }
 
@@ -324,6 +360,10 @@ function buildEvents(
           return `const ${binding} = ${parentBinding}.onKeyPress(${JSON.stringify(e.key)}, () => {
             ${buildCallbacks(e.callbacks, bindings, parentBinding)}
         })`;
+        case "onKeyDown":
+          return `const ${binding} = ${parentBinding}.onKeyDown(${JSON.stringify(e.key)}, () => {
+            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+        })`;
         case "onUpdate":
           return `const ${binding} = ${parentBinding}.onUpdate(() => {
             ${buildCallbacks(e.callbacks, bindings, parentBinding)}
@@ -340,14 +380,11 @@ function buildCallbacks(
 ) {
   return callbacks
     .map((c) => {
-      switch (c.type) {
-        case "debug-log":
-        case "kaboom":
-        case "destroy":
-          return buildSystem(c, bindings, parentBinding);
-        case "binding-ref":
-          return buildSystemArg(c, bindings);
+      if (c.type === "binding-ref") {
+        return buildSystemArg(c, bindings);
       }
+
+      return buildSystem(c, bindings, parentBinding);
     })
     .join(";\n");
 }

@@ -126,16 +126,6 @@ function SchemaEditor({
   );
 }
 
-console.log(
-  JSON.stringify(
-    (templates as any)[
-      sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
-    ].src,
-    null,
-    2,
-  ),
-);
-
 export function App() {
   const workspaceRef = useRef<HTMLElement | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
@@ -147,7 +137,7 @@ export function App() {
     JSON.stringify(
       (templates as any)[
         sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
-      ].src,
+      ]?.src ?? (templates as any)["firstGame"].src,
       null,
       2,
     ),

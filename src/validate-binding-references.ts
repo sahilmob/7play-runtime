@@ -193,6 +193,39 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
         );
+        return;
+      case "constant-velocity":
+        validateEntityCapability(
+          system.entityId,
+          [{ type: "call", name: "move" }],
+          `${instancePath}/entityId`,
+          `must reference an entity that exposes move()`,
+        );
+        if (
+          typeof system.velocity === "object" &&
+          system.velocity !== null &&
+          "type" in system.velocity &&
+          system.velocity.type === "binding-ref"
+        ) {
+          validateBindingRef(system.velocity, `${instancePath}/velocity`);
+        }
+        return;
+      case "spin":
+        validateEntityCapability(
+          system.entityId,
+          ["angle"],
+          `${instancePath}/entityId`,
+          `must reference an entity that exposes angle`,
+        );
+        return;
+      case "arrow-keys-movement":
+        validateEntityCapability(
+          system.entityId,
+          [{ type: "call", name: "move" }],
+          `${instancePath}/entityId`,
+          `must reference an entity that exposes move()`,
+        );
+        return;
     }
   };
 

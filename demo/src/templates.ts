@@ -135,16 +135,16 @@ export default {
               type: "onKeyPress",
               key: "space",
               callbacks: [
-                // {
-                //   type: "binding-ref",
-                //   eventId: "3456546",
-                //   path: [
-                //     {
-                //       type: "call",
-                //       name: "cancel",
-                //     },
-                //   ],
-                // },
+                {
+                  type: "binding-ref",
+                  eventId: "3456546",
+                  path: [
+                    {
+                      type: "call",
+                      name: "cancel",
+                    },
+                  ],
+                },
                 {
                   type: "kaboom",
                   args: [
@@ -154,6 +154,19 @@ export default {
                       path: ["pos"],
                     },
                   ],
+                },
+                {
+                  type: "destroy",
+                  args: {
+                    type: "binding-ref",
+                    entityId: "12344",
+                    path: [
+                      {
+                        type: "call",
+                        name: "destroy",
+                      },
+                    ],
+                  },
                 },
               ],
             },

@@ -1,7 +1,4 @@
-import type {
-  BindingPathSegmentInput,
-  ComponentInput,
-} from "./schema";
+import type { BindingPathSegmentInput, ComponentInput } from "./schema";
 
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];
@@ -27,6 +24,7 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
       sprite: {},
     },
   },
+  anchor: {},
 };
 
 const mergeNodeMap = (
@@ -75,6 +73,9 @@ export const getEntityBindingTree = (
   components: readonly SupportedComponent[] | undefined,
 ) => {
   const tree: BindingNode = {
+    methods: {
+      destroy: {},
+    },
     properties: {},
   };
 

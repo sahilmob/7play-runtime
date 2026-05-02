@@ -11,7 +11,7 @@ export const PosComp = T.Object({
   y: T.Number(),
 });
 
-const AnchorComp = T.Object({
+export const AnchorComp = T.Object({
   type: T.Literal("anchor"),
   anchor: T.Union([T.Literal("center")]),
 });
@@ -62,7 +62,12 @@ const KaboomSystem = T.Object({
   }),
 });
 
-const System = T.Union([DebugLogSystem, KaboomSystem]);
+const DestroySystem = T.Object({
+  type: T.Literal("destroy"),
+  args: EntityBindingRef,
+});
+
+const System = T.Union([DebugLogSystem, KaboomSystem, DestroySystem]);
 
 const EvtCallback = T.Union([System, BindingRef]);
 

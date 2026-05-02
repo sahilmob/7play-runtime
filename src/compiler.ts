@@ -1,9 +1,9 @@
 import T from "typebox";
 
 import {
-  buildBindingAccessExpression,
   getEntityBindingKey,
   getEventBindingKey,
+  buildBindingAccessExpression,
 } from "./binding-ref";
 import { Schema } from "./schema";
 import { validateInput, type CompileFailure } from "./validate-input";
@@ -17,7 +17,7 @@ type Sprites = CompiledInput["sprites"];
 type Events = CompiledInput["events"];
 type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
-type DebugLogArg = Extract<System, { type: "debug-log" }>["args"][number];
+type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
 type Bindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
@@ -86,14 +86,11 @@ export const compile = async (
   const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
   const bindings: Bindings = new Map();
   bindings.set(ROOT_BINDING, "k");
+  const rootBinding = bindings.get(ROOT_BINDING)!;
   const spritesSrc = buildSprites(result.sprites, bindings);
   const entitiesSrc = buildEntities(result.entities, bindings);
-  const systemsSrc = buildSystems(result.systems, bindings);
-  const eventsSrc = buildEvents(
-    result.events,
-    bindings,
-    bindings.get(ROOT_BINDING)!,
-  );
+  const systemsSrc = buildSystems(result.systems, bindings, rootBinding);
+  const eventsSrc = buildEvents(result.events, bindings, rootBinding);
 
   return {
     html: await bundleJsToHtml({
@@ -201,23 +198,34 @@ const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
     .join("\n");
 };
 
-const buildSystems = (systems: Systems, bindings: Bindings) => {
-  return (systems || []).map((s) => buildSystem(s, bindings)).join(";");
+const buildSystems = (
+  systems: Systems,
+  bindings: Bindings,
+  parentBinding: string,
+) => {
+  return (systems || [])
+    .map((s) => buildSystem(s, bindings, parentBinding))
+    .join(";");
 };
 
-const buildSystem = (system: System, bindings: Bindings) => {
-  const root = bindings.get(ROOT_BINDING);
+const buildSystem = (
+  system: System,
+  bindings: Bindings,
+  _parentBinding: string,
+) => {
+  const rootBinding = bindings.get(ROOT_BINDING)!;
 
   switch (system.type) {
     case "debug-log":
-      return `${root}.debug.log(${system.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
+      return `${rootBinding}.debug.log(${system.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
     case "kaboom":
-      console.log(system.args);
-      return `${root}.addKaboom(${buildSystemArg(system.args[0], bindings)})`;
+      return `${rootBinding}.addKaboom(${buildSystemArg(system.args[0], bindings)})`;
+    case "destroy":
+      return buildSystemArg(system.args, bindings);
   }
 };
 
-const buildSystemArg = (arg: DebugLogArg, bindings: Bindings) => {
+const buildSystemArg = (arg: SystemArg, bindings: Bindings) => {
   switch (typeof arg) {
     case "string":
     case "number":
@@ -255,24 +263,29 @@ function buildEvents(
       switch (e.type) {
         case "onKeyPress":
           return `const ${binding} = ${parentBinding}.onKeyPress(${JSON.stringify(e.key)}, () => {
-            ${buildCallbacks(e.callbacks, bindings)}
+            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
         })`;
         case "onUpdate":
           return `const ${binding} = ${parentBinding}.onUpdate(() => {
-            ${buildCallbacks(e.callbacks, bindings)}
+            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
         })`;
       }
     })
     .join(";\n");
 }
 
-function buildCallbacks(callbacks: Callbacks, bindings: Bindings) {
+function buildCallbacks(
+  callbacks: Callbacks,
+  bindings: Bindings,
+  parentBinding: string,
+) {
   return callbacks
     .map((c) => {
       switch (c.type) {
         case "debug-log":
         case "kaboom":
-          return buildSystem(c, bindings);
+        case "destroy":
+          return buildSystem(c, bindings, parentBinding);
         case "binding-ref":
           return buildSystemArg(c, bindings);
       }

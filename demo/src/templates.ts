@@ -36,7 +36,18 @@ export default {
           src: "/src/assets/sprites/bean.png",
         },
       ],
-      systems: [],
+      systems: [
+        {
+          type: "debug-log",
+          args: [
+            {
+              type: "binding-ref",
+              entityId: "12344",
+              path: ["sprite"],
+            },
+          ],
+        },
+      ],
     },
   },
 };

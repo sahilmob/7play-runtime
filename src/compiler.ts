@@ -1,5 +1,6 @@
 import T from "typebox";
 
+import { getEntityBindingKey } from "./binding-ref";
 import { Schema } from "./schema";
 import { validateInput, type CompileFailure } from "./validate-input";
 
@@ -9,6 +10,8 @@ type Entities = CompiledInput["entities"];
 type Components = NonNullable<Entities>[number]["components"];
 type Systems = CompiledInput["systems"];
 type Sprites = CompiledInput["sprites"];
+type System = NonNullable<Systems>[number];
+type DebugLogArg = Extract<System, { type: "debug-log" }>["args"][number];
 type Bindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
@@ -35,7 +38,6 @@ export type CompileOptions = {
 
 const ROOT_BINDING = "root";
 const getSpriteBindingKey = (id: string) => `sprite:${id}`;
-const getEntityBindingKey = (id: string) => `entity:${id}`;
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -183,8 +185,29 @@ const buildSystems = (systems: Systems, bindings: Bindings) => {
     .map((s) => {
       switch (s.type) {
         case "debug-log":
-          return `${root}.debug.log(${s.args.map((str) => "'" + str + "'").join(",")})`;
+          return `${root}.debug.log(${s.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
       }
     })
     .join(";");
+};
+
+const buildSystemArg = (arg: DebugLogArg, bindings: Bindings) => {
+  switch (typeof arg) {
+    case "string":
+    case "number":
+    case "boolean":
+      return JSON.stringify(arg);
+    case "object":
+      if (arg && arg.type === "binding-ref") {
+        const binding = bindings.get(getEntityBindingKey(arg.entityId));
+
+        if (!binding) {
+          throw new Error(`Unknown entity binding: ${arg.entityId}`);
+        }
+
+        return [binding, ...arg.path].join(".");
+      }
+  }
+
+  throw new Error("Unsupported system argument");
 };

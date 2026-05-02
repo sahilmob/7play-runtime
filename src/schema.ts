@@ -1,24 +1,34 @@
 import T from "typebox";
 
-const SpriteComp = T.Object({
+export const SpriteComp = T.Object({
   spriteId: T.String(),
   type: T.Literal("sprite"),
 });
 
-const PosComp = T.Object({
+export const PosComp = T.Object({
   type: T.Literal("pos"),
   x: T.Number(),
   y: T.Number(),
 });
 
-const Component = T.Union([SpriteComp, PosComp]);
+export const BindingRef = T.Object({
+  type: T.Literal("binding-ref"),
+  entityId: T.String(),
+  path: T.Array(T.String(), {
+    minItems: 1,
+  }),
+});
+
+export const Component = T.Union([SpriteComp, PosComp]);
+export type ComponentInput = T.Static<typeof Component>;
+
+const SystemArg = T.Union([T.String(), T.Number(), T.Boolean(), BindingRef]);
 
 const DebugLogSystem = T.Object({
   type: T.Literal("debug-log"),
-  args: T.Array(T.String(), {
+  args: T.Array(SystemArg, {
     default: [],
-    title: "Array of string(s) of string like elements",
-    examples: ["Hello world"],
+    title: "Array of debug-log arguments",
   }),
 });
 
@@ -70,5 +80,6 @@ export const Schema = T.Object(
   },
   {
     spriteReferencesExist: true,
+    bindingReferencesExist: true,
   },
 );

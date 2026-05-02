@@ -2,6 +2,7 @@ import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
 import T from "typebox";
 
+import { isValidBindingPath } from "./binding-ref";
 import { Schema } from "./schema";
 
 type CompiledInput = T.Static<typeof Schema>;
@@ -57,6 +58,60 @@ const spriteReferencesExist = (
 
 spriteReferencesExist.errors = [] as ErrorObject[];
 
+const bindingReferencesExist = (
+  _schema: boolean,
+  data: CompiledInput,
+): boolean => {
+  const errors: ErrorObject[] = [];
+  const entitiesById = new Map((data.entities ?? []).map((entity) => [entity.id, entity]));
+
+  for (const [systemIndex, system] of (data.systems ?? []).entries()) {
+    switch (system.type) {
+      case "debug-log":
+        for (const [argIndex, arg] of system.args.entries()) {
+          if (typeof arg !== "object" || arg === null || arg.type !== "binding-ref") {
+            continue;
+          }
+
+          const entity = entitiesById.get(arg.entityId);
+
+          if (!entity) {
+            errors.push({
+              instancePath: `/systems/${systemIndex}/args/${argIndex}/entityId`,
+              keyword: "bindingReferencesExist",
+              message: `must reference an existing entity id "${arg.entityId}"`,
+              params: {
+                entityId: arg.entityId,
+              },
+              schemaPath: "#/bindingReferencesExist",
+            });
+            continue;
+          }
+
+          if (isValidBindingPath(entity.components, arg.path)) {
+            continue;
+          }
+
+          errors.push({
+            instancePath: `/systems/${systemIndex}/args/${argIndex}/path`,
+            keyword: "bindingReferencesExist",
+            message: `must reference a valid binding path on entity "${arg.entityId}"`,
+            params: {
+              entityId: arg.entityId,
+              path: arg.path,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+        }
+    }
+  }
+
+  bindingReferencesExist.errors = errors;
+  return errors.length === 0;
+};
+
+bindingReferencesExist.errors = [] as ErrorObject[];
+
 const ajv = new Ajv({
   allErrors: true,
   strict: false,
@@ -69,6 +124,13 @@ ajv.addKeyword({
   type: "object",
   errors: true,
   validate: spriteReferencesExist,
+});
+ajv.addKeyword({
+  keyword: "bindingReferencesExist",
+  schemaType: "boolean",
+  type: "object",
+  errors: true,
+  validate: bindingReferencesExist,
 });
 
 const validateInputSchema = ajv.compile<CompiledInput>(Schema);

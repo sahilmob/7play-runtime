@@ -34,16 +34,15 @@ const DebugLogSystem = T.Object({
 
 const System = T.Union([DebugLogSystem]);
 
+const EvtCallback = T.Union([System]);
+
 const OnKeyPressEvt = T.Object({
   type: T.Literal("onKeyPress"),
   key: T.String(),
-  callbacks: T.Array(
-    T.Object({
-      name: T.String(),
-      args: T.Object({}),
-    }),
-  ),
+  callbacks: T.Array(EvtCallback),
 });
+
+const Event = T.Union([OnKeyPressEvt]);
 
 const Sprite = T.Object({
   id: T.String(),
@@ -54,9 +53,9 @@ const Sprite = T.Object({
 const Entity = T.Object({
   id: T.String(),
   name: T.String(),
+  events: T.Optional(T.Array(Event)),
   systems: T.Optional(T.Array(System)),
   components: T.Optional(T.Array(Component)),
-  events: T.Optional(T.Array(T.Union([OnKeyPressEvt]))),
 });
 
 export const Schema = T.Object(
@@ -66,6 +65,7 @@ export const Schema = T.Object(
         background: T.Optional(T.String()),
       }),
     ),
+    events: T.Optional(T.Array(Event)),
     entities: T.Optional(
       T.Array(Entity, {
         uniqueItemProperties: ["id"],

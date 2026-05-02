@@ -50,4 +50,29 @@ export default {
       ],
     },
   },
+  events: {
+    title: "Events",
+    src: {
+      entities: [],
+      sprites: [
+        {
+          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+          name: "bean",
+          src: "/src/assets/sprites/bean.png",
+        },
+      ],
+      events: [
+        {
+          type: "onKeyPress",
+          key: "space",
+          callbacks: [
+            {
+              type: "debug-log",
+              args: ["Space key press!"],
+            },
+          ],
+        },
+      ],
+    },
+  },
 };

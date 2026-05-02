@@ -10,6 +10,7 @@ type Entities = CompiledInput["entities"];
 type Components = NonNullable<Entities>[number]["components"];
 type Systems = CompiledInput["systems"];
 type Sprites = CompiledInput["sprites"];
+type Events = CompiledInput["events"];
 type System = NonNullable<Systems>[number];
 type DebugLogArg = Extract<System, { type: "debug-log" }>["args"][number];
 type Bindings = Map<string, string>;
@@ -83,11 +84,18 @@ export const compile = async (
   const spritesSrc = buildSprites(result.sprites, bindings);
   const entitiesSrc = buildEntities(result.entities, bindings);
   const systemsSrc = buildSystems(result.systems, bindings);
+  const eventsSrc = buildEvents(result.events, bindings);
 
   return {
     html: await bundleJsToHtml({
       htmlTemplate,
-      jsSource: [rootSource, spritesSrc, entitiesSrc, systemsSrc].join("\n"),
+      jsSource: [
+        rootSource,
+        spritesSrc,
+        entitiesSrc,
+        systemsSrc,
+        eventsSrc,
+      ].join("\n"),
     }),
   };
 };
@@ -180,15 +188,16 @@ const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
 };
 
 const buildSystems = (systems: Systems, bindings: Bindings) => {
+  return (systems || []).map((s) => {}).join(";");
+};
+
+const buildSystem = (system: System, bindings: Bindings) => {
   const root = bindings.get(ROOT_BINDING);
-  return (systems || [])
-    .map((s) => {
-      switch (s.type) {
-        case "debug-log":
-          return `${root}.debug.log(${s.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
-      }
-    })
-    .join(";");
+
+  switch (system.type) {
+    case "debug-log":
+      return `${root}.debug.log(${system.args.map((arg) => buildSystemArg(arg, bindings)).join(",")})`;
+  }
 };
 
 const buildSystemArg = (arg: DebugLogArg, bindings: Bindings) => {
@@ -211,3 +220,20 @@ const buildSystemArg = (arg: DebugLogArg, bindings: Bindings) => {
 
   throw new Error("Unsupported system argument");
 };
+function buildEvents(events: Events, bindings: Bindings) {
+  return events?.map((e) => {
+    switch (e.type) {
+      case "onKeyPress":
+        return `${bindings.get(ROOT_BINDING)}.onKeyPress(${JSON.stringify(e.key)}, () => {
+            ${e.callbacks
+              .map((c) => {
+                switch (c.type) {
+                  case "debug-log":
+                    return buildSystem(c, bindings);
+                }
+              })
+              .join(";\n")}
+        })`;
+    }
+  });
+}

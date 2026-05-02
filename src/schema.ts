@@ -56,7 +56,11 @@ export const Schema = T.Object(
         background: T.Optional(T.String()),
       }),
     ),
-    entities: T.Optional(T.Array(Entity)),
+    entities: T.Optional(
+      T.Array(Entity, {
+        uniqueItemProperties: ["id"],
+      }),
+    ),
     systems: T.Optional(T.Array(System)),
     sprites: T.Optional(
       T.Array(Sprite, {

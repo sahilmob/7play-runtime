@@ -1,4 +1,5 @@
-import type { BindingPathSegmentInput, ComponentInput } from "./schema";
+import { ComponentInput } from "./components";
+import { BindingPathSegmentInput } from "./types";
 
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];

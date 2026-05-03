@@ -1,2 +1,2 @@
-export { compileWithEsbuild } from "./esbuild-bundler";
+export { compileWithEsbuild } from "./bundler/esbuild-bundler";
 export { Schema } from "./schema";

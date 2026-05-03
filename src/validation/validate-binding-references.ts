@@ -4,13 +4,13 @@ import {
   getEventBindingTree,
   getEntityBindingTree,
   type BindingValueType,
-} from "./binding-ref";
+} from "../schema/binding-ref";
 import type {
   CompiledInput,
   SemanticValidationError,
 } from "./validation-types";
-import type { BindingRefInput, Vec2ExprInput } from "./schema";
-import { collectEntitiesById, visitEntityTree } from "./entity-tree";
+import type { BindingRefInput, Vec2ExprInput } from "../schema/types";
+import { collectEntitiesById, visitEntityTree } from "../compiler/entity-tree";
 
 type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
 
@@ -46,24 +46,47 @@ const isVec2Literal = (value: unknown): value is { x: number; y: number } => {
 const isVec2ConstructorExpr = (
   value: unknown,
 ): value is Extract<Vec2ExprInput, { type: "vec2" }> => {
-  return typeof value === "object" && value !== null && "type" in value && value.type === "vec2";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === "vec2"
+  );
 };
 
 const isUnitVec2Expr = (
   value: unknown,
 ): value is Extract<Vec2ExprInput, { type: "unit" }> => {
-  return typeof value === "object" && value !== null && "type" in value && value.type === "unit";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === "unit"
+  );
 };
 
 const isScaleVec2Expr = (
   value: unknown,
 ): value is Extract<Vec2ExprInput, { type: "scale" }> => {
-  return typeof value === "object" && value !== null && "type" in value && value.type === "scale";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === "scale"
+  );
 };
 
 const isScalarBinaryExpr = (
   value: unknown,
-): value is Extract<BindingRefInput | { type: "dt" } | { type: "add"; left: unknown; right: unknown } | { type: "sub"; left: unknown; right: unknown } | { type: "mul"; left: unknown; right: unknown } | { type: "div"; left: unknown; right: unknown }, { type: "add" | "sub" | "mul" | "div" }> => {
+): value is Extract<
+  | BindingRefInput
+  | { type: "dt" }
+  | { type: "add"; left: unknown; right: unknown }
+  | { type: "sub"; left: unknown; right: unknown }
+  | { type: "mul"; left: unknown; right: unknown }
+  | { type: "div"; left: unknown; right: unknown },
+  { type: "add" | "sub" | "mul" | "div" }
+> => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -329,10 +352,7 @@ export const validateBindingReferences = (
     });
   };
 
-  const validateSetTarget = (
-    target: BindingRefInput,
-    instancePath: string,
-  ) => {
+  const validateSetTarget = (target: BindingRefInput, instancePath: string) => {
     if (!("entityId" in target)) {
       errors.push({
         instancePath: `${instancePath}/eventId`,
@@ -425,7 +445,10 @@ export const validateBindingReferences = (
         validateScalarExpr(system.by, `${instancePath}/by`);
         return;
       case "set": {
-        const targetType = validateSetTarget(system.target, `${instancePath}/target`);
+        const targetType = validateSetTarget(
+          system.target,
+          `${instancePath}/target`,
+        );
 
         if (targetType === "number") {
           validateScalarExpr(system.value, `${instancePath}/value`);

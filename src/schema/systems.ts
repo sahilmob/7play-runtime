@@ -1,0 +1,71 @@
+import T from "typebox";
+import { EntityBindingRef, ScalarExprRef, Vec2Expr } from "./types";
+
+const SystemArg = T.Union([T.String(), T.Boolean(), ScalarExprRef, Vec2Expr]);
+
+const DebugLogSystem = T.Object({
+  type: T.Literal("debug-log"),
+  args: T.Array(SystemArg, {
+    default: [],
+  }),
+});
+
+const KaboomSystem = T.Object({
+  type: T.Literal("kaboom"),
+  args: T.Array(SystemArg, {
+    minItems: 1,
+  }),
+});
+
+const DestroySystem = T.Object({
+  type: T.Literal("destroy"),
+  args: EntityBindingRef,
+});
+
+const MoveSystem = T.Object({
+  type: T.Literal("move"),
+  entityId: T.String(),
+  by: Vec2Expr,
+});
+
+const RotateSystem = T.Object({
+  type: T.Literal("rotate"),
+  entityId: T.String(),
+  by: ScalarExprRef,
+});
+
+const SetSystem = T.Object({
+  type: T.Literal("set"),
+  target: EntityBindingRef,
+  value: T.Union([ScalarExprRef, Vec2Expr]),
+});
+
+const ConstantVelocitySystem = T.Object({
+  type: T.Literal("constant-velocity"),
+  entityId: T.String(),
+  velocity: Vec2Expr,
+});
+
+const SpinSystem = T.Object({
+  type: T.Literal("spin"),
+  entityId: T.String(),
+  speed: ScalarExprRef,
+});
+
+const ArrowKeysMovementSystem = T.Object({
+  type: T.Literal("arrow-keys-movement"),
+  entityId: T.String(),
+  speed: ScalarExprRef,
+});
+
+export const System = T.Union([
+  DebugLogSystem,
+  KaboomSystem,
+  DestroySystem,
+  MoveSystem,
+  RotateSystem,
+  SetSystem,
+  ConstantVelocitySystem,
+  SpinSystem,
+  ArrowKeysMovementSystem,
+]);

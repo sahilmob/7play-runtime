@@ -1,6 +1,6 @@
 import T from "typebox";
 
-import { Schema } from "./schema";
+import { Schema } from "../schema";
 
 export type CompiledInput = T.Static<typeof Schema>;
 

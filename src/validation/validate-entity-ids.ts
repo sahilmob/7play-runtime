@@ -1,5 +1,8 @@
-import { visitEntityTree } from "./entity-tree";
-import type { CompiledInput, SemanticValidationError } from "./validation-types";
+import { visitEntityTree } from "../compiler/entity-tree";
+import type {
+  CompiledInput,
+  SemanticValidationError,
+} from "./validation-types";
 
 export const validateEntityIds = (
   data: CompiledInput,

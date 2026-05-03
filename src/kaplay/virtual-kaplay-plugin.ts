@@ -1,10 +1,7 @@
 import type { Plugin } from "esbuild";
 
-import {
-  KAPLAY_MODULE_ID,
-  KAPLAY_MODULE_NAMESPACE,
-} from "./kaplay-module";
-import { kaplayModuleSource } from "./generated/kaplay-source";
+import { KAPLAY_MODULE_ID, KAPLAY_MODULE_NAMESPACE } from "./kaplay-module";
+import { kaplayModuleSource } from "../generated/kaplay-source";
 
 export const createVirtualKaplayPlugin = (): Plugin => ({
   name: "virtual-kaplay",

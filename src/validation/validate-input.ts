@@ -1,7 +1,7 @@
 import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
 
-import { ScalarExpr, Schema } from "./schema";
+import { ScalarExpr } from "../schema/types";
 import { validateBindingReferences } from "./validate-binding-references";
 import { validateEntityIds } from "./validate-entity-ids";
 import { validateSpriteReferences } from "./validate-sprite-references";
@@ -9,6 +9,7 @@ import type {
   CompiledInput,
   SemanticValidationError,
 } from "./validation-types";
+import { Schema } from "../schema";
 
 export type CompileIssue = {
   instancePath: string;
@@ -52,9 +53,7 @@ const createSemanticKeywordValidator = (
 const spriteReferencesExist = createSemanticKeywordValidator(
   validateSpriteReferences,
 );
-const entityIdsUnique = createSemanticKeywordValidator(
-  validateEntityIds,
-);
+const entityIdsUnique = createSemanticKeywordValidator(validateEntityIds);
 const bindingReferencesExist = createSemanticKeywordValidator(
   validateBindingReferences,
 );
@@ -90,7 +89,9 @@ ajv.addKeyword({
 
 const validateInputSchema = ajv.compile<CompiledInput>(Schema);
 
-export const validateInput = (source: unknown): CompiledInput | CompileFailure => {
+export const validateInput = (
+  source: unknown,
+): CompiledInput | CompileFailure => {
   if (validateInputSchema(source)) {
     return source;
   }

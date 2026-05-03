@@ -6,9 +6,9 @@ import type {
   CompileResult,
   BundleJsToHtmlInput,
   PublicCompileOptions,
-} from "./compiler";
-import { createVirtualKaplayPlugin } from "./virtual-kaplay-plugin";
-import { compile, getBundledJs, injectScriptIntoHtml } from "./compiler";
+} from "../compiler";
+import { createVirtualKaplayPlugin } from "../kaplay/virtual-kaplay-plugin";
+import { compile, getBundledJs, injectScriptIntoHtml } from "../compiler";
 
 type BrowserEsbuild = {
   build(options: {

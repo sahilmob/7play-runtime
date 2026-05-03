@@ -4,11 +4,18 @@ import {
   getEventBindingKey,
   getEntityBindingKey,
   buildBindingAccessExpression,
-} from "./binding-ref";
-import { Schema } from "./schema";
+} from "../schema/binding-ref";
+import { Schema } from "../schema";
 import { visitEntityTree } from "./entity-tree";
-import { validateInput, type CompileFailure } from "./validate-input";
-import type { BindingRefInput, ScalarExprInput, Vec2ExprInput } from "./schema";
+import {
+  validateInput,
+  type CompileFailure,
+} from "../validation/validate-input";
+import type {
+  BindingRefInput,
+  ScalarExprInput,
+  Vec2ExprInput,
+} from "../schema/types";
 
 type CompiledInput = T.Static<typeof Schema>;
 type GameOptions = CompiledInput["gameOptions"];

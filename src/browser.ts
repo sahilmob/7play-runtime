@@ -1,2 +1,2 @@
-export { createBrowserCompiler } from "./browser-bundler";
+export { createBrowserCompiler } from "./bundler/browser-bundler";
 export { Schema } from "./schema";

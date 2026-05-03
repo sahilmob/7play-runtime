@@ -230,6 +230,7 @@ export const Vec2Expr = T.Union(
   },
 );
 export type Vec2ExprInput = T.Static<typeof Vec2Expr>;
+export const Vec2ExprRef = T.Ref("Vec2Expr");
 export type Vec2Input = T.Static<typeof Vec2>;
 export const Anchor = T.Union([
   T.Literal("center"),

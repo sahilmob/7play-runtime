@@ -6,7 +6,7 @@ import {
   ScalarExprRef,
   SoundControllerBindingRef,
   StringExprRef,
-  Vec2Expr,
+  Vec2ExprRef,
 } from "./types";
 
 const DebugLogSystem = T.Object({
@@ -26,7 +26,7 @@ const KaboomSystem = T.Object({
 const MoveSystem = T.Object({
   type: T.Literal("move"),
   entityId: T.String(),
-  by: Vec2Expr,
+  by: Vec2ExprRef,
 });
 
 const RotateSystem = T.Object({
@@ -38,13 +38,13 @@ const RotateSystem = T.Object({
 const SetSystem = T.Object({
   type: T.Literal("set"),
   target: BindingRef,
-  value: T.Union([BooleanExprRef, ScalarExprRef, Vec2Expr, StringExprRef]),
+  value: T.Union([BooleanExprRef, ScalarExprRef, Vec2ExprRef, StringExprRef]),
 });
 
 const ConstantVelocitySystem = T.Object({
   type: T.Literal("constant-velocity"),
   entityId: T.String(),
-  velocity: Vec2Expr,
+  velocity: Vec2ExprRef,
 });
 
 const SpinSystem = T.Object({
@@ -101,7 +101,7 @@ const PlaySoundOnceSystem = T.Object({
 
 const DrawRectSystem = T.Object({
   type: T.Literal("draw-rect"),
-  pos: Vec2Expr,
+  pos: Vec2ExprRef,
   width: ScalarExprRef,
   height: ScalarExprRef,
   color: T.Optional(T.String()),

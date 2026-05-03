@@ -326,7 +326,7 @@ const buildComponents = (
         case "dir":
           return `{ dir: ${root}.vec2(${c.dir.x}, ${c.dir.y}) }`;
         case "pos":
-          return `${root}.pos(${buildExpression("vec2", c.pos, expressionContext)})`;
+          return `${root}.pos(${buildExpression("vec2", c.pos as Vec2ExprInput, expressionContext)})`;
         case "rotate":
           return `${root}.rotate(${c.angle})`;
         case "scale":
@@ -427,7 +427,7 @@ const buildSystem = (
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.move(${buildExpression("vec2", system.by, expressionContext)})`;
+      return `${binding}.move(${buildExpression("vec2", system.by as Vec2ExprInput, expressionContext)})`;
     }
     case "rotate": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
@@ -444,7 +444,7 @@ const buildSystem = (
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.move(${buildExpression("vec2", system.velocity, expressionContext)});
+        ${binding}.move(${buildExpression("vec2", system.velocity as Vec2ExprInput, expressionContext)});
       })`;
     }
     case "spin": {
@@ -544,7 +544,7 @@ const buildSystem = (
     }
     case "draw-rect": {
       const drawRectOptions = [
-        `pos: ${buildExpression("vec2", system.pos, expressionContext)}`,
+        `pos: ${buildExpression("vec2", system.pos as Vec2ExprInput, expressionContext)}`,
         `width: ${buildExpression("scalar", system.width as ScalarExprInput, expressionContext)}`,
         `height: ${buildExpression("scalar", system.height as ScalarExprInput, expressionContext)}`,
       ];

@@ -138,6 +138,7 @@ const toIdentifier = (value: string) => {
 };
 const getSoundControllerVarName = (id: string) =>
   `soundController_${toIdentifier(id)}`;
+const getEventVarName = (id: string) => `event_${toIdentifier(id)}`;
 
 const isExprType = <T extends string>(
   value: unknown,
@@ -198,6 +199,7 @@ export const compile = async (
   const bitmapFontsSrc = buildBitmapFonts(result.bitmapFonts, bindings);
   registerEntityBindings(result.root, bindings);
   registerNestedEventBindings(result.root, bindings);
+  registerSoundControllerBindings(result.root, bindings);
   const rootEntitySrc = buildRootEntity(result.root, bindings, rootBinding);
 
   return {
@@ -270,7 +272,23 @@ const registerEntityBindings = (root: RootEntity, bindings: Bindings) => {
 const registerNestedEventBindings = (root: RootEntity, bindings: Bindings) => {
   visitEntityTree(root, (entity) => {
     for (const event of entity.events ?? []) {
-      bindings.set(getEventBindingKey(event.id), `event${event.id}`);
+      bindings.set(getEventBindingKey(event.id), getEventVarName(event.id));
+    }
+  });
+};
+
+const registerSoundControllerBindings = (
+  root: RootEntity,
+  bindings: Bindings,
+) => {
+  visitEntityTree(root, (entity) => {
+    for (const system of (entity.systems ?? []) as System[]) {
+      if (system.type === "sound-controller") {
+        bindings.set(
+          getSoundControllerBindingKey(system.id),
+          getSoundControllerVarName(system.id),
+        );
+      }
     }
   });
 };
@@ -474,7 +492,7 @@ const buildSystem = (
       })`;
     }
     case "set-volume":
-      return `${rootBinding}.volume(${buildExpression("scalar", system.value as ScalarExprInput, expressionContext)})`;
+      return `${rootBinding}.setVolume(${buildExpression("scalar", system.value as ScalarExprInput, expressionContext)})`;
     case "sound-controller": {
       const sound = bindings.get(getSoundBindingKey(system.soundId));
       if (!sound) {

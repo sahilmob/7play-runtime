@@ -1,2 +1,10 @@
 export { createBrowserCompiler } from "./bundler/browser-bundler";
-export { Schema } from "./schema";
+export {
+  BooleanExpr,
+  Entity,
+  ScalarExpr,
+  Schema,
+  StringExpr,
+  System,
+  Vec2Expr,
+} from "./schema";

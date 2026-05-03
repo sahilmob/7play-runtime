@@ -1,2 +1,10 @@
 export { compileWithEsbuild } from "./bundler/esbuild-bundler";
-export { Schema } from "./schema";
+export {
+  BooleanExpr,
+  Entity,
+  ScalarExpr,
+  Schema,
+  StringExpr,
+  System,
+  Vec2Expr,
+} from "./schema";

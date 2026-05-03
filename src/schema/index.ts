@@ -126,3 +126,7 @@ export const Schema = T.Object(
     bindingReferencesExist: true,
   },
 );
+
+export { Event };
+export { System } from "./systems";
+export { BooleanExpr, ScalarExpr, StringExpr, Vec2Expr } from "./types";

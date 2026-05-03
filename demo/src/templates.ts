@@ -841,7 +841,7 @@ export default {
                       },
                       digits: 2,
                     },
-                    "\n\n[space] play/pause\n[up/down] volume\n[left/right] speed\n[a...k] piano",
+                    "\n\n\\[space] play/pause\n\\[up/down] volume\n\\[left/right] speed\n\\[a...k] piano",
                   ],
                 },
               },

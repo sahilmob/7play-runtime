@@ -10,7 +10,16 @@ import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
 
 import templates from "./templates";
-import { createBrowserCompiler, Schema } from "tsdown-starter/browser";
+import {
+  BooleanExpr,
+  createBrowserCompiler,
+  Entity,
+  ScalarExpr,
+  Schema,
+  StringExpr,
+  System,
+  Vec2Expr,
+} from "tsdown-starter/browser";
 import AssetsSelect from "./AssetsSelect";
 
 let esbuildInitialization: Promise<void> | null = null;
@@ -28,6 +37,12 @@ const initializeEsbuild = () => {
 
 const MODEL_URI = "inmemory://model/runtime-schema.json";
 const JSON_SCHEMA_URI = "inmemory://schema/runtime-schema-definition.json";
+const ENTITY_SCHEMA_URI = "inmemory://schema/Entity";
+const SYSTEM_SCHEMA_URI = "inmemory://schema/System";
+const BOOLEAN_EXPR_SCHEMA_URI = "inmemory://schema/BooleanExpr";
+const SCALAR_EXPR_SCHEMA_URI = "inmemory://schema/ScalarExpr";
+const STRING_EXPR_SCHEMA_URI = "inmemory://schema/StringExpr";
+const VEC2_EXPR_SCHEMA_URI = "inmemory://schema/Vec2Expr";
 const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
 
 const initialHtmlTemplate = `<!doctype html>
@@ -100,6 +115,36 @@ function SchemaEditor({
           uri: JSON_SCHEMA_URI,
           fileMatch: [MODEL_URI],
           schema: Schema,
+        },
+        {
+          uri: ENTITY_SCHEMA_URI,
+          fileMatch: [],
+          schema: Entity,
+        },
+        {
+          uri: SYSTEM_SCHEMA_URI,
+          fileMatch: [],
+          schema: System,
+        },
+        {
+          uri: BOOLEAN_EXPR_SCHEMA_URI,
+          fileMatch: [],
+          schema: BooleanExpr,
+        },
+        {
+          uri: SCALAR_EXPR_SCHEMA_URI,
+          fileMatch: [],
+          schema: ScalarExpr,
+        },
+        {
+          uri: STRING_EXPR_SCHEMA_URI,
+          fileMatch: [],
+          schema: StringExpr,
+        },
+        {
+          uri: VEC2_EXPR_SCHEMA_URI,
+          fileMatch: [],
+          schema: Vec2Expr,
         },
       ],
     });

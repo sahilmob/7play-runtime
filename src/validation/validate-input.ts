@@ -1,7 +1,13 @@
 import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
 
-import { BooleanExpr, ScalarExpr, StringExpr } from "../schema/types";
+import { System } from "../schema/systems";
+import {
+  BooleanExpr,
+  ScalarExpr,
+  StringExpr,
+  Vec2Expr,
+} from "../schema/types";
 import { validateBindingReferences } from "./validate-binding-references";
 import { validateEntityIds } from "./validate-entity-ids";
 import { validateSpriteReferences } from "./validate-sprite-references";
@@ -67,6 +73,8 @@ addKeywords(ajv, ["uniqueItemProperties"]);
 ajv.addSchema(ScalarExpr);
 ajv.addSchema(BooleanExpr);
 ajv.addSchema(StringExpr);
+ajv.addSchema(Vec2Expr);
+ajv.addSchema(System);
 ajv.addKeyword({
   keyword: "spriteReferencesExist",
   schemaType: "boolean",

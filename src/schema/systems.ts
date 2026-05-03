@@ -2,29 +2,23 @@ import T from "typebox";
 import {
   BindingRef,
   BooleanExprRef,
+  CallArg,
   ScalarExprRef,
   SoundControllerBindingRef,
   StringExprRef,
   Vec2Expr,
 } from "./types";
 
-const SystemArg = T.Union([
-  StringExprRef,
-  BooleanExprRef,
-  ScalarExprRef,
-  Vec2Expr,
-]);
-
 const DebugLogSystem = T.Object({
   type: T.Literal("debug-log"),
-  args: T.Array(SystemArg, {
+  args: T.Array(CallArg, {
     default: [],
   }),
 });
 
 const KaboomSystem = T.Object({
   type: T.Literal("kaboom"),
-  args: T.Array(SystemArg, {
+  args: T.Array(CallArg, {
     minItems: 1,
   }),
 });
@@ -63,6 +57,11 @@ const ArrowKeysMovementSystem = T.Object({
   type: T.Literal("arrow-keys-movement"),
   entityId: T.String(),
   speed: ScalarExprRef,
+});
+
+const SetVolumeSystem = T.Object({
+  type: T.Literal("set-volume"),
+  value: ScalarExprRef,
 });
 
 const SoundControllerSystem = T.Object({
@@ -108,28 +107,50 @@ const DrawRectSystem = T.Object({
   color: T.Optional(T.String()),
 });
 
+const RecursiveSystemRef = T.Ref("System");
+
 const CallSystem = T.Object({
   type: T.Literal("call"),
   target: BindingRef,
-  args: T.Array(SystemArg, {
+  args: T.Array(CallArg, {
     default: [],
   }),
 });
 
-export const System = T.Union([
-  DebugLogSystem,
-  KaboomSystem,
-  MoveSystem,
-  RotateSystem,
-  SetSystem,
-  ConstantVelocitySystem,
-  SpinSystem,
-  ArrowKeysMovementSystem,
-  ResumeSoundSystem,
-  SoundControllerSystem,
-  PauseSoundSystem,
-  ToggleSoundSystem,
-  PlaySoundOnceSystem,
-  DrawRectSystem,
-  CallSystem,
-]);
+const IfSystem = T.Object({
+  type: T.Literal("if"),
+  condition: BooleanExprRef,
+  then: T.Array(RecursiveSystemRef, {
+    default: [],
+  }),
+  else: T.Optional(
+    T.Array(RecursiveSystemRef, {
+      default: [],
+    }),
+  ),
+});
+
+export const System = T.Union(
+  [
+    DebugLogSystem,
+    KaboomSystem,
+    MoveSystem,
+    RotateSystem,
+    SetSystem,
+    ConstantVelocitySystem,
+    SpinSystem,
+    ArrowKeysMovementSystem,
+    SetVolumeSystem,
+    ResumeSoundSystem,
+    SoundControllerSystem,
+    PauseSoundSystem,
+    ToggleSoundSystem,
+    PlaySoundOnceSystem,
+    DrawRectSystem,
+    CallSystem,
+    IfSystem,
+  ],
+  {
+    $id: "System",
+  },
+);

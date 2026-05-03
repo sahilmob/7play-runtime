@@ -15,6 +15,7 @@ import {
 import type {
   BooleanExprInput,
   BindingRefInput,
+  CallArgInput,
   ScalarExprInput,
   StringExprInput,
   Vec2ExprInput,
@@ -62,6 +63,25 @@ type StringFixedExpr = {
 type BooleanNotExpr = {
   type: "not";
   value: BooleanExprInput;
+};
+type BooleanScalarComparisonExpr = {
+  type: "eq" | "ne" | "gt" | "gte" | "lt" | "lte";
+  left: ScalarExprInput;
+  right: ScalarExprInput;
+};
+type ScalarCallExpr = {
+  type: "call";
+  target: BindingRefInput;
+  args?: CallArgInput[];
+};
+type UnitVec2Expr = {
+  type: "unit";
+  value: Vec2ExprInput;
+};
+type ScaleVec2Expr = {
+  type: "scale";
+  value: Vec2ExprInput;
+  by: ScalarExprInput;
 };
 type BuildExpressionKind = "boolean" | "scalar" | "string" | "vec2" | "value";
 
@@ -306,7 +326,7 @@ const buildComponents = (
         case "dir":
           return `{ dir: ${root}.vec2(${c.dir.x}, ${c.dir.y}) }`;
         case "pos":
-          return `${root}.pos(${c.pos.x}, ${c.pos.y})`;
+          return `${root}.pos(${buildExpression("vec2", c.pos, expressionContext)})`;
         case "rotate":
           return `${root}.rotate(${c.angle})`;
         case "scale":
@@ -390,7 +410,7 @@ const buildSystem = (
   system: System,
   bindings: Bindings,
   _parentBinding: string,
-) => {
+): string => {
   const rootBinding = bindings.get(ROOT_BINDING)!;
   const expressionContext: ExpressionBuildContext = {
     bindings,
@@ -452,6 +472,8 @@ const buildSystem = (
         }
       })`;
     }
+    case "set-volume":
+      return `${rootBinding}.volume(${buildExpression("scalar", system.value as ScalarExprInput, expressionContext)})`;
     case "sound-controller": {
       const sound = bindings.get(getSoundBindingKey(system.soundId));
       if (!sound) {
@@ -538,6 +560,26 @@ const buildSystem = (
         system.args,
         expressionContext,
       );
+    case "if": {
+      const thenSystems = system.then as System[];
+      const elseSystems = (system.else ?? []) as System[];
+      const thenSrc: string = thenSystems
+        .map((s) => buildSystem(s, bindings, _parentBinding))
+        .join(";\n");
+      const elseSrc: string = elseSystems.length
+        ? elseSystems.map((s) => buildSystem(s, bindings, _parentBinding)).join(";\n")
+        : "";
+
+      return elseSrc
+        ? `if (${buildExpression("boolean", system.condition as BooleanExprInput, expressionContext)}) {
+        ${thenSrc}
+      } else {
+        ${elseSrc}
+      }`
+        : `if (${buildExpression("boolean", system.condition as BooleanExprInput, expressionContext)}) {
+        ${thenSrc}
+      }`;
+    }
   }
 };
 
@@ -625,6 +667,60 @@ const isBooleanNotExpr = (value: unknown): value is BooleanNotExpr => {
   );
 };
 
+const isBooleanScalarComparisonExpr = (
+  value: unknown,
+): value is BooleanScalarComparisonExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "left" in value &&
+    "right" in value &&
+    "type" in value &&
+    (value.type === "eq" ||
+      value.type === "ne" ||
+      value.type === "gt" ||
+      value.type === "gte" ||
+      value.type === "lt" ||
+      value.type === "lte")
+  );
+};
+
+const isScalarCallExpr = (value: unknown): value is ScalarCallExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "target" in value &&
+    isExprType(value, "call")
+  );
+};
+
+const isCenterExpr = (value: unknown): value is ExprWithType<"center"> => {
+  return isExprType(value, "center");
+};
+
+const isUnitVec2Expr = (
+  value: unknown,
+): value is UnitVec2Expr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    isExprType(value, "unit")
+  );
+};
+
+const isScaleVec2Expr = (
+  value: unknown,
+): value is ScaleVec2Expr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    "by" in value &&
+    isExprType(value, "scale")
+  );
+};
+
 const buildBindingRefExpression = (
   arg: BindingRefInput,
   bindings: Bindings,
@@ -647,7 +743,7 @@ const buildBindingRefExpression = (
 
 const buildBindingInvocationExpression = (
   arg: BindingRefInput,
-  args: SystemArg[],
+  args: CallArgInput[],
   context: ExpressionBuildContext,
 ) => {
   if (!("path" in arg) || !arg.path || arg.path.length === 0) {
@@ -731,6 +827,24 @@ const buildBooleanExpression = (
     return `(!${buildExpression("boolean", expr.value, context)})`;
   }
 
+  if (isBooleanScalarComparisonExpr(expr)) {
+    const left = buildExpression("scalar", expr.left, context);
+    const right = buildExpression("scalar", expr.right, context);
+    const operator = expr.type === "eq"
+      ? "==="
+      : expr.type === "ne"
+        ? "!=="
+        : expr.type === "gt"
+          ? ">"
+          : expr.type === "gte"
+            ? ">="
+            : expr.type === "lt"
+              ? "<"
+              : "<=";
+
+    return `(${left} ${operator} ${right})`;
+  }
+
   throw new Error("Unsupported boolean expression");
 };
 
@@ -750,6 +864,14 @@ const buildScalarExpression = (
     return `${context.rootBinding}.dt()`;
   }
 
+  if (isExprType(expr, "width")) {
+    return `${context.rootBinding}.width()`;
+  }
+
+  if (isExprType(expr, "height")) {
+    return `${context.rootBinding}.height()`;
+  }
+
   if (isScalarBinaryExpr(expr)) {
     switch (expr.type) {
       case "add":
@@ -761,6 +883,14 @@ const buildScalarExpression = (
       case "div":
         return `(${buildExpression("scalar", expr.left, context)} / ${buildExpression("scalar", expr.right, context)})`;
     }
+  }
+
+  if (isScalarCallExpr(expr)) {
+    return buildBindingInvocationExpression(
+      expr.target,
+      expr.args ?? [],
+      context,
+    );
   }
 
   throw new Error("Unsupported scalar expression");
@@ -811,11 +941,15 @@ const buildVec2Expression = (
     return `${context.rootBinding}.vec2(${buildExpression("scalar", expr.x as ScalarExprInput, context)}, ${buildExpression("scalar", expr.y as ScalarExprInput, context)})`;
   }
 
-  if (isExprType(expr, "unit")) {
+  if (isCenterExpr(expr)) {
+    return `${context.rootBinding}.center()`;
+  }
+
+  if (isUnitVec2Expr(expr)) {
     return `${buildExpression("vec2", expr.value, context)}.unit()`;
   }
 
-  if (isExprType(expr, "scale")) {
+  if (isScaleVec2Expr(expr)) {
     return `${buildExpression("vec2", expr.value, context)}.scale(${buildExpression("scalar", expr.by as ScalarExprInput, context)})`;
   }
 
@@ -843,7 +977,10 @@ const buildValueExpression = (
     typeof arg === "number" ||
     isBindingRef(arg) ||
     isExprType(arg, "dt") ||
-    isScalarBinaryExpr(arg)
+    isExprType(arg, "width") ||
+    isExprType(arg, "height") ||
+    isScalarBinaryExpr(arg) ||
+    isScalarCallExpr(arg)
   ) {
     return buildExpression("scalar", arg as ScalarExprInput, context);
   }

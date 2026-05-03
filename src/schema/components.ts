@@ -1,5 +1,5 @@
 import T from "typebox";
-import { Anchor, StringExprRef, Vec2 } from "./types";
+import { Anchor, StringExprRef, Vec2, Vec2Expr } from "./types";
 
 export const SpriteComp = T.Object({
   spriteId: T.String(),
@@ -8,7 +8,7 @@ export const SpriteComp = T.Object({
 
 export const PosComp = T.Object({
   type: T.Literal("pos"),
-  pos: Vec2,
+  pos: Vec2Expr,
 });
 
 export const AnchorComp = T.Object({

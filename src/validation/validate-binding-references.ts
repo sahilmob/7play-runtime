@@ -149,6 +149,38 @@ const isBooleanNotExpr = (
   );
 };
 
+const isBooleanScalarComparisonExpr = (
+  value: unknown,
+): value is Extract<
+  BooleanExprInput,
+  { type: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" }
+> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "left" in value &&
+    "right" in value &&
+    "type" in value &&
+    (value.type === "eq" ||
+      value.type === "ne" ||
+      value.type === "gt" ||
+      value.type === "gte" ||
+      value.type === "lt" ||
+      value.type === "lte")
+  );
+};
+
+const isScalarCallExpr = (
+  value: unknown,
+): value is Extract<ScalarExprInput, { type: "call" }> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "target" in value &&
+    isExprType(value, "call")
+  );
+};
+
 const isStringConcatExpr = (
   value: unknown,
 ): value is Extract<StringExprInput, { type: "concat" }> => {
@@ -453,6 +485,12 @@ export const validateBindingReferences = (
 
     if (isBooleanNotExpr(value)) {
       validateBooleanExpr(value.value, `${instancePath}/value`);
+      return;
+    }
+
+    if (isBooleanScalarComparisonExpr(value)) {
+      validateScalarExpr(value.left, `${instancePath}/left`);
+      validateScalarExpr(value.right, `${instancePath}/right`);
     }
   };
 
@@ -470,7 +508,9 @@ export const validateBindingReferences = (
       typeof value === "object" &&
       value !== null &&
       "type" in value &&
-      value.type === "dt"
+      (value.type === "dt" ||
+        value.type === "width" ||
+        value.type === "height")
     ) {
       return;
     }
@@ -478,6 +518,14 @@ export const validateBindingReferences = (
     if (isScalarBinaryExpr(value)) {
       validateScalarExpr(value.left, `${instancePath}/left`);
       validateScalarExpr(value.right, `${instancePath}/right`);
+      return;
+    }
+
+    if (isScalarCallExpr(value)) {
+      validateCallTarget(value.target, `${instancePath}/target`, "number");
+      for (const [argIndex, arg] of (value.args ?? []).entries()) {
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+      }
     }
   };
 
@@ -494,6 +542,10 @@ export const validateBindingReferences = (
     if (isVec2ConstructorExpr(value)) {
       validateScalarExpr(value.x, `${instancePath}/x`);
       validateScalarExpr(value.y, `${instancePath}/y`);
+      return;
+    }
+
+    if (isExprType(value, "center")) {
       return;
     }
 
@@ -529,12 +581,28 @@ export const validateBindingReferences = (
           return;
         }
 
+        if (isBooleanScalarComparisonExpr(value)) {
+          validateBooleanExpr(value, instancePath);
+          return;
+        }
+
         if (
           isStringConcatExpr(value) ||
           isStringIfExpr(value) ||
           isStringFixedExpr(value)
         ) {
           validateStringExpr(value, instancePath);
+          return;
+        }
+
+        if (
+          isExprType(value, "dt") ||
+          isExprType(value, "width") ||
+          isExprType(value, "height") ||
+          isScalarBinaryExpr(value) ||
+          isScalarCallExpr(value)
+        ) {
+          validateScalarExpr(value, instancePath);
           return;
         }
 
@@ -579,8 +647,16 @@ export const validateBindingReferences = (
     });
   };
 
-  const validateCallTarget = (target: BindingRefInput, instancePath: string) => {
-    validateBindingRef(target, instancePath);
+  const validateCallTarget = (
+    target: BindingRefInput,
+    instancePath: string,
+    expectedType?: BindingValueType,
+  ) => {
+    if (expectedType) {
+      validateTypedBindingRef(target, instancePath, expectedType);
+    } else {
+      validateBindingRef(target, instancePath);
+    }
 
     if (!("path" in target) || !target.path || target.path.length === 0) {
       errors.push({
@@ -816,6 +892,9 @@ export const validateBindingReferences = (
         );
         validateScalarExpr(system.speed, `${instancePath}/speed`);
         return;
+      case "set-volume":
+        validateScalarExpr(system.value, `${instancePath}/value`);
+        return;
       case "sound-controller":
         if (!soundIds.has(system.soundId)) {
           errors.push({
@@ -853,6 +932,18 @@ export const validateBindingReferences = (
           validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
         }
         return;
+      case "if":
+        validateBooleanExpr(
+          system.condition as BooleanExprInput,
+          `${instancePath}/condition`,
+        );
+        for (const [systemIndex, nestedSystem] of (system.then as SystemInput[]).entries()) {
+          validateSystem(nestedSystem, `${instancePath}/then/${systemIndex}`);
+        }
+        for (const [systemIndex, nestedSystem] of ((system.else ?? []) as SystemInput[]).entries()) {
+          validateSystem(nestedSystem, `${instancePath}/else/${systemIndex}`);
+        }
+        return;
       case "resume-sound":
       case "pause-sound":
       case "toggle-sound":
@@ -867,6 +958,13 @@ export const validateBindingReferences = (
         validateStringExpr(
           component.content,
           `/${[...entityPath, "components", componentIndex, "content"].join("/")}`,
+        );
+      }
+
+      if (component.type === "pos") {
+        validateVec2Expr(
+          component.pos,
+          `/${[...entityPath, "components", componentIndex, "pos"].join("/")}`,
         );
       }
     }

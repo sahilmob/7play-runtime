@@ -100,6 +100,7 @@ export const Schema = T.Object(
     gameOptions: T.Optional(
       T.Object({
         background: T.Optional(T.String()),
+        backgroundAudio: T.Optional(T.Boolean()),
       }),
     ),
     root: Entity,

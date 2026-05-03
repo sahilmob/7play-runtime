@@ -50,18 +50,47 @@ export const DtExpr = T.Object({
   type: T.Literal("dt"),
 });
 
+export const WidthExpr = T.Object({
+  type: T.Literal("width"),
+});
+
+export const HeightExpr = T.Object({
+  type: T.Literal("height"),
+});
+
+export const CenterExpr = T.Object({
+  type: T.Literal("center"),
+});
+
 export const RecursiveBooleanExprRef = T.Ref("BooleanExpr");
 export const RecursiveScalarExprRef = T.Ref("ScalarExpr");
 export const RecursiveStringExprRef = T.Ref("StringExpr");
+export const RecursiveVec2ExprRef = T.Ref("Vec2Expr");
 
 export const BooleanNotExpr = T.Object({
   type: T.Literal("not"),
   value: RecursiveBooleanExprRef,
 });
 
-export const BooleanExpr = T.Union([T.Boolean(), BindingRef, BooleanNotExpr], {
-  $id: "BooleanExpr",
+export const BooleanScalarComparisonExpr = T.Object({
+  type: T.Union([
+    T.Literal("eq"),
+    T.Literal("ne"),
+    T.Literal("gt"),
+    T.Literal("gte"),
+    T.Literal("lt"),
+    T.Literal("lte"),
+  ]),
+  left: RecursiveScalarExprRef,
+  right: RecursiveScalarExprRef,
 });
+
+export const BooleanExpr = T.Union(
+  [T.Boolean(), BindingRef, BooleanNotExpr, BooleanScalarComparisonExpr],
+  {
+    $id: "BooleanExpr",
+  },
+);
 export type BooleanExprInput = T.Static<typeof BooleanExpr>;
 export const BooleanExprRef = T.Ref("BooleanExpr");
 
@@ -89,15 +118,34 @@ export const ScalarDivExpr = T.Object({
   right: RecursiveScalarExprRef,
 });
 
+export const CallArg = T.Union([
+  RecursiveStringExprRef,
+  RecursiveBooleanExprRef,
+  RecursiveScalarExprRef,
+  RecursiveVec2ExprRef,
+]);
+export type CallArgInput = T.Static<typeof CallArg>;
+
+export const ScalarCallExpr = T.Object({
+  type: T.Literal("call"),
+  target: BindingRef,
+  args: T.Array(CallArg, {
+    default: [],
+  }),
+});
+
 export const ScalarExpr = T.Union(
   [
     T.Number(),
     BindingRef,
     DtExpr,
+    WidthExpr,
+    HeightExpr,
     ScalarAddExpr,
     ScalarSubExpr,
     ScalarMulExpr,
     ScalarDivExpr,
+    ScalarCallExpr,
   ],
   {
     $id: "ScalarExpr",
@@ -143,20 +191,30 @@ export const Vec2ConstructorExpr = T.Object({
   y: ScalarExprRef,
 });
 
-export const Vec2ValueExpr = T.Union([Vec2, BindingRef, Vec2ConstructorExpr]);
+export const Vec2ValueExpr = T.Union([
+  Vec2,
+  BindingRef,
+  Vec2ConstructorExpr,
+  CenterExpr,
+]);
 
 export const UnitVec2Expr = T.Object({
   type: T.Literal("unit"),
-  value: Vec2ValueExpr,
+  value: RecursiveVec2ExprRef,
 });
 
 export const ScaleVec2Expr = T.Object({
   type: T.Literal("scale"),
-  value: T.Union([Vec2ValueExpr, UnitVec2Expr]),
+  value: RecursiveVec2ExprRef,
   by: ScalarExprRef,
 });
 
-export const Vec2Expr = T.Union([Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr]);
+export const Vec2Expr = T.Union(
+  [Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr],
+  {
+    $id: "Vec2Expr",
+  },
+);
 export type Vec2ExprInput = T.Static<typeof Vec2Expr>;
 export type Vec2Input = T.Static<typeof Vec2>;
 export const Anchor = T.Union([

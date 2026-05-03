@@ -29,7 +29,16 @@ export const EventBindingRef = T.Object({
   }),
 });
 
-export const BindingRef = T.Union([EntityBindingRef, EventBindingRef]);
+export const SoundControllerBindingRef = T.Object({
+  soundControllerId: T.String(),
+  type: T.Literal("binding-ref"),
+});
+
+export const BindingRef = T.Union([
+  EntityBindingRef,
+  EventBindingRef,
+  SoundControllerBindingRef,
+]);
 export type BindingRefInput = T.Static<typeof BindingRef>;
 
 export const DtExpr = T.Object({

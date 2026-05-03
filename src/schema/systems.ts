@@ -1,5 +1,10 @@
 import T from "typebox";
-import { EntityBindingRef, ScalarExprRef, Vec2Expr } from "./types";
+import {
+  EntityBindingRef,
+  ScalarExprRef,
+  SoundControllerBindingRef,
+  Vec2Expr,
+} from "./types";
 
 const SystemArg = T.Union([T.String(), T.Boolean(), ScalarExprRef, Vec2Expr]);
 
@@ -58,6 +63,27 @@ const ArrowKeysMovementSystem = T.Object({
   speed: ScalarExprRef,
 });
 
+const SoundControllerSystem = T.Object({
+  id: T.String(),
+  type: T.Literal("sound-controller"),
+  soundId: T.String(),
+});
+
+const PlaySoundSystem = T.Object({
+  type: T.Literal("play-sound"),
+  soundIdController: SoundControllerBindingRef,
+});
+
+const PauseSoundSystem = T.Object({
+  type: T.Literal("pause-sound"),
+  soundIdController: SoundControllerBindingRef,
+});
+
+const ToggleSoundSystem = T.Object({
+  type: T.Literal("toggle-sound"),
+  soundIdController: SoundControllerBindingRef,
+});
+
 export const System = T.Union([
   DebugLogSystem,
   KaboomSystem,
@@ -68,4 +94,8 @@ export const System = T.Union([
   ConstantVelocitySystem,
   SpinSystem,
   ArrowKeysMovementSystem,
+  PlaySoundSystem,
+  SoundControllerSystem,
+  PauseSoundSystem,
+  ToggleSoundSystem,
 ]);

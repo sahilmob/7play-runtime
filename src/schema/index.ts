@@ -33,6 +33,12 @@ const Sprite = T.Object({
   src: T.String(),
 });
 
+const Sound = T.Object({
+  id: T.String(),
+  name: T.String(),
+  src: T.String(),
+});
+
 const BitmapFont = T.Object({
   id: T.String(),
   name: T.String(),
@@ -74,6 +80,11 @@ export const Schema = T.Object(
     root: Entity,
     sprites: T.Optional(
       T.Array(Sprite, {
+        uniqueItemProperties: ["id"],
+      }),
+    ),
+    sounds: T.Optional(
+      T.Array(Sound, {
         uniqueItemProperties: ["id"],
       }),
     ),

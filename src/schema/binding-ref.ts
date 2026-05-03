@@ -247,8 +247,10 @@ export const getBindingValueType = (
 
 export const buildBindingAccessExpression = (
   binding: string,
-  path: BindingPathSegmentInput[],
+  path?: BindingPathSegmentInput[],
 ): string => {
+  if (!path) return binding;
+
   return path.reduce<string>((expression, segment) => {
     const member = getNormalizedSegmentName(segment);
 

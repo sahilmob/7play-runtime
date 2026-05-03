@@ -25,6 +25,7 @@ type Components = RootEntity["components"];
 type Component = NonNullable<Components>[number];
 type Systems = RootEntity["systems"];
 type Sprites = CompiledInput["sprites"];
+type Sounds = CompiledInput["sounds"];
 type BitmapFonts = CompiledInput["bitmapFonts"];
 type Events = RootEntity["events"];
 type Callbacks = NonNullable<Events>[number]["callbacks"];
@@ -61,11 +62,11 @@ export type CompileOptions = {
 
 const ROOT_BINDING = "root";
 const getSpriteBindingKey = (id: string) => `sprite:${id}`;
+const getSoundBindingKey = (id: string) => `sound:${id}`;
+const getSoundControllerBindingKey = (id: string) => `soundController:${id}`;
 const toIdentifier = (value: string) => {
   const sanitized = value.replace(/[^A-Za-z0-9_$]/g, "_");
-  const prefixed = /^[A-Za-z_$]/.test(sanitized)
-    ? sanitized
-    : `_${sanitized}`;
+  const prefixed = /^[A-Za-z_$]/.test(sanitized) ? sanitized : `_${sanitized}`;
 
   return prefixed || "_binding";
 };
@@ -113,6 +114,7 @@ export const compile = async (
   bindings.set(ROOT_BINDING, "k");
   const rootBinding = bindings.get(ROOT_BINDING)!;
   const spritesSrc = buildSprites(result.sprites, bindings);
+  const soundsSrc = buildSounds(result.sounds, bindings);
   const bitmapFontsSrc = buildBitmapFonts(result.bitmapFonts, bindings);
   registerEntityBindings(result.root, bindings);
   registerNestedEventBindings(result.root, bindings);
@@ -121,7 +123,13 @@ export const compile = async (
   return {
     html: await bundleJsToHtml({
       htmlTemplate,
-      jsSource: [rootSource, spritesSrc, bitmapFontsSrc, rootEntitySrc].join("\n"),
+      jsSource: [
+        rootSource,
+        spritesSrc,
+        soundsSrc,
+        bitmapFontsSrc,
+        rootEntitySrc,
+      ].join("\n"),
     }),
   };
 };
@@ -278,6 +286,16 @@ const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
     .join("\n");
 };
 
+const buildSounds = (sounds: Sounds, bindings: Bindings): string => {
+  const root = bindings.get(ROOT_BINDING);
+  return (sounds ?? [])
+    .map((sound) => {
+      bindings.set(getSoundBindingKey(sound.id), sound.name);
+      return `${root}.loadSound(${JSON.stringify(sound.name)}, ${JSON.stringify(sound.src)});`;
+    })
+    .join("\n");
+};
+
 const buildBitmapFonts = (
   bitmapFonts: BitmapFonts,
   bindings: Bindings,
@@ -365,6 +383,59 @@ const buildSystem = (
         }
       })`;
     }
+    case "sound-controller": {
+      const sound = bindings.get(getSoundBindingKey(system.soundId));
+      if (!sound) {
+        throw new Error(`Unknown sound binding: ${system.soundId}`);
+      }
+      const soundControllerBinding = getSoundControllerBindingKey(system.id);
+      bindings.set(system.id, soundControllerBinding);
+      return `
+        const ${soundControllerBinding} = ${rootBinding}.play(${stringify(sound)});
+      `;
+    }
+    case "play-sound": {
+      const soundController = bindings.get(
+        getSoundControllerBindingKey(
+          system.soundIdController.soundControllerId,
+        ),
+      );
+      if (!soundController) {
+        throw new Error(
+          `Unknown sound controller binding: ${system.soundIdController}`,
+        );
+      }
+
+      return `${soundController}.paused = false;`;
+    }
+    case "pause-sound": {
+      const soundController = bindings.get(
+        getSoundControllerBindingKey(
+          system.soundIdController.soundControllerId,
+        ),
+      );
+      if (!soundController) {
+        throw new Error(
+          `Unknown sound controller binding: ${system.soundIdController}`,
+        );
+      }
+
+      return `${soundController}.paused = true;`;
+    }
+    case "toggle-sound": {
+      const soundController = bindings.get(
+        getSoundControllerBindingKey(
+          system.soundIdController.soundControllerId,
+        ),
+      );
+      if (!soundController) {
+        throw new Error(
+          `Unknown sound controller binding: ${system.soundIdController}`,
+        );
+      }
+
+      return `${soundController}.paused = !${soundController}.paused;`;
+    }
   }
 };
 
@@ -408,13 +479,17 @@ const buildBindingRefExpression = (
   const binding =
     "entityId" in arg
       ? bindings.get(getEntityBindingKey(arg.entityId))
-      : bindings.get(getEventBindingKey(arg.eventId));
+      : "soundControllerId" in arg
+        ? getSoundControllerBindingKey(arg.soundControllerId)
+        : bindings.get(getEventBindingKey(arg.eventId));
 
   if (!binding) {
     throw new Error("Unknown binding reference");
   }
 
-  return buildBindingAccessExpression(binding, arg.path);
+  return "path" in arg
+    ? buildBindingAccessExpression(binding, arg.path)
+    : buildBindingAccessExpression(binding);
 };
 
 const buildScalarExpression = (

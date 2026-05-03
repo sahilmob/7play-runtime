@@ -16,6 +16,7 @@ import type {
   ScalarExprInput,
   Vec2ExprInput,
 } from "../schema/types";
+import { kvStr, stringify } from "../lib/helper";
 
 type CompiledInput = T.Static<typeof Schema>;
 type GameOptions = CompiledInput["gameOptions"];
@@ -24,6 +25,7 @@ type Components = RootEntity["components"];
 type Component = NonNullable<Components>[number];
 type Systems = RootEntity["systems"];
 type Sprites = CompiledInput["sprites"];
+type BitmapFonts = CompiledInput["bitmapFonts"];
 type Events = RootEntity["events"];
 type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
@@ -59,6 +61,14 @@ export type CompileOptions = {
 
 const ROOT_BINDING = "root";
 const getSpriteBindingKey = (id: string) => `sprite:${id}`;
+const toIdentifier = (value: string) => {
+  const sanitized = value.replace(/[^A-Za-z0-9_$]/g, "_");
+  const prefixed = /^[A-Za-z_$]/.test(sanitized)
+    ? sanitized
+    : `_${sanitized}`;
+
+  return prefixed || "_binding";
+};
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -103,6 +113,7 @@ export const compile = async (
   bindings.set(ROOT_BINDING, "k");
   const rootBinding = bindings.get(ROOT_BINDING)!;
   const spritesSrc = buildSprites(result.sprites, bindings);
+  const bitmapFontsSrc = buildBitmapFonts(result.bitmapFonts, bindings);
   registerEntityBindings(result.root, bindings);
   registerNestedEventBindings(result.root, bindings);
   const rootEntitySrc = buildRootEntity(result.root, bindings, rootBinding);
@@ -110,7 +121,7 @@ export const compile = async (
   return {
     html: await bundleJsToHtml({
       htmlTemplate,
-      jsSource: [rootSource, spritesSrc, rootEntitySrc].join("\n"),
+      jsSource: [rootSource, spritesSrc, bitmapFontsSrc, rootEntitySrc].join("\n"),
     }),
   };
 };
@@ -161,7 +172,10 @@ const k = kaplay(${rootConfig});
 
 const registerEntityBindings = (root: RootEntity, bindings: Bindings) => {
   visitEntityTree(root, (entity) => {
-    bindings.set(getEntityBindingKey(entity.id), `${entity.name}${entity.id}`);
+    bindings.set(
+      getEntityBindingKey(entity.id),
+      `${toIdentifier(entity.name)}_${toIdentifier(entity.id)}`,
+    );
   });
 };
 
@@ -227,9 +241,28 @@ const buildComponents = (
         case "speed":
           return `{ speed: ${c.speed} }`;
         case "sprite":
-          return `${root}.sprite(${JSON.stringify(bindings.get(getSpriteBindingKey(c.spriteId)))})`;
+          return `${root}.sprite(${stringify(bindings.get(getSpriteBindingKey(c.spriteId)))})`;
         case "velocity":
           return `{ velocity: ${root}.vec2(${c.velocity.x}, ${c.velocity.y}) }`;
+        case "hex-color":
+          return `${root}.color(${stringify(c.hex)})`;
+        case "rgb-color":
+          return `${root}.color(${c.r},${c.g},${c.b})`;
+        case "opacity":
+          return `${root}.opacity(${c.opacity})`;
+        case "outline":
+          const args = [String(c.width)];
+          if (c.color !== undefined) args.push(stringify(c.color));
+          if (c.opacity !== undefined) args.push(String(c.opacity));
+          return `${root}.outline(${args.join(", ")})`;
+        case "polygon":
+          return `${root}.polygon([${c.vertices.map((v) => `${root}.vec2(${v.x}, ${v.y})`).join(", ")}])`;
+        case "circle":
+          return `${root}.circle(${c.radius})`;
+        case "rect":
+          return `${root}.rect(${c.width}, ${c.height})`;
+        case "text":
+          return `${root}.text(${stringify(c.content)}, ${kvStr(c, ["content"])})`;
       }
     })
     .join(",");
@@ -241,6 +274,19 @@ const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
     .map((sprite) => {
       bindings.set(getSpriteBindingKey(sprite.id), sprite.name);
       return `${root}.loadSprite(${JSON.stringify(sprite.name)}, ${JSON.stringify(sprite.src)});`;
+    })
+    .join("\n");
+};
+
+const buildBitmapFonts = (
+  bitmapFonts: BitmapFonts,
+  bindings: Bindings,
+): string => {
+  const root = bindings.get(ROOT_BINDING);
+
+  return (bitmapFonts ?? [])
+    .map((font) => {
+      return `${root}.loadBitmapFont(${JSON.stringify(font.name)}, ${JSON.stringify(font.src)}, ${font.gridW}, ${font.gridH});`;
     })
     .join("\n");
 };

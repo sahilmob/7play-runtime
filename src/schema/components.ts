@@ -47,6 +47,13 @@ const RectComp = T.Object({
   }),
 });
 
+const CircleComp = T.Object({
+  type: T.Literal("circle"),
+  radius: T.Number({
+    exclusiveMinimum: 0,
+  }),
+});
+
 const RGBColorComp = T.Object({
   type: T.Literal("rgb-color"),
   r: T.Number({
@@ -72,7 +79,7 @@ const HexColorComp = T.Object({
 
 const OutlineComp = T.Object({
   type: T.Literal("outline"),
-  width: T.Optional(T.Number({ default: 1 })),
+  width: T.Number({ default: 1 }),
   color: T.Optional(T.String({ default: "#000000" })),
   opacity: T.Optional(T.Number({ default: 1, minimum: 0, maximum: 1 })),
 });
@@ -104,6 +111,7 @@ export const Component = T.Union([
   VelocityComp,
   SpeedComp,
   RectComp,
+  CircleComp,
   RGBColorComp,
   HexColorComp,
   OutlineComp,

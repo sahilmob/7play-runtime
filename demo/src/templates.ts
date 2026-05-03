@@ -277,4 +277,170 @@ export default {
       ],
     },
   },
+  renderComponents: {
+    title: "Render Components",
+    src: {
+      gameOptions: {
+        background: "#873e84",
+      },
+      root: {
+        id: "root",
+        name: "root",
+
+        children: [
+          {
+            id: "bean",
+            name: "bean",
+            components: [
+              {
+                type: "sprite",
+                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 10,
+                  y: 10,
+                },
+              },
+            ],
+          },
+          {
+            id: "rect-shape",
+            name: "rect shape",
+            components: [
+              {
+                type: "rect",
+                width: 60,
+                height: 60,
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 110,
+                  y: 10,
+                },
+              },
+              {
+                type: "outline",
+                width: 4,
+              },
+              {
+                type: "rgb-color",
+                r: 109,
+                g: 128,
+                b: 250,
+              },
+            ],
+          },
+          {
+            id: "text-hi",
+            name: "text hi",
+            components: [
+              {
+                type: "text",
+                content: "hi!",
+                font: "happy",
+                size: 36,
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 310,
+                  y: 10,
+                },
+              },
+            ],
+          },
+          {
+            id: "circle-shape",
+            name: "circle shape",
+            components: [
+              {
+                type: "circle",
+                radius: 30,
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 210,
+                  y: 10,
+                },
+              },
+              {
+                type: "outline",
+                width: 4,
+              },
+              {
+                type: "anchor",
+                anchor: "topleft",
+              },
+              {
+                type: "opacity",
+                opacity: 0.5,
+              },
+            ],
+          },
+          {
+            id: "poly-shape",
+            name: "poly shape",
+            components: [
+              {
+                type: "polygon",
+                vertices: [
+                  {
+                    x: 5,
+                    y: 0,
+                  },
+                  {
+                    x: 50,
+                    y: 5,
+                  },
+                  {
+                    x: 50,
+                    y: 50,
+                  },
+                  {
+                    x: 0,
+                    y: 20,
+                  },
+                ],
+              },
+              {
+                type: "pos",
+                pos: {
+                  x: 410,
+                  y: 10,
+                },
+              },
+              {
+                type: "outline",
+                width: 4,
+              },
+              {
+                type: "hex-color",
+                hex: "#d46eb3",
+              },
+            ],
+          },
+        ],
+      },
+      sprites: [
+        {
+          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
+          name: "bean",
+          src: "/src/assets/sprites/bean.png",
+        },
+      ],
+      bitmapFonts: [
+        {
+          id: "font-happy",
+          name: "happy",
+          src: "/src/assets/fonts/happy.png",
+          gridW: 28,
+          gridH: 36,
+        },
+      ],
+    },
+  },
 };

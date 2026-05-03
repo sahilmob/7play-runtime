@@ -37,7 +37,7 @@ const RotateSystem = T.Object({
 const SetSystem = T.Object({
   type: T.Literal("set"),
   target: EntityBindingRef,
-  value: T.Union([ScalarExprRef, Vec2Expr]),
+  value: T.Union([ScalarExprRef, Vec2Expr, T.String()]),
 });
 
 const ConstantVelocitySystem = T.Object({

@@ -56,6 +56,7 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
       },
     },
   },
+  circle: {},
   rect: {},
   outline: {
     properties: {

@@ -13,8 +13,10 @@ import {
   type CompileFailure,
 } from "../validation/validate-input";
 import type {
+  BooleanExprInput,
   BindingRefInput,
   ScalarExprInput,
+  StringExprInput,
   Vec2ExprInput,
 } from "../schema/types";
 import { kvStr, stringify } from "../lib/helper";
@@ -33,10 +35,53 @@ type Callbacks = NonNullable<Events>[number]["callbacks"];
 type System = NonNullable<Systems>[number];
 type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
 type Bindings = Map<string, string>;
+type BinaryExprType = "add" | "sub" | "mul" | "div";
 type ScalarBinaryExpr = {
-  type: "add" | "sub" | "mul" | "div";
+  type: BinaryExprType;
   left: ScalarExprInput;
   right: ScalarExprInput;
+};
+type ExprWithType<T extends string> = {
+  type: T;
+};
+type StringConcatExpr = {
+  type: "concat";
+  parts: StringExprInput[];
+};
+type StringIfExpr = {
+  type: "if";
+  condition: BooleanExprInput;
+  then: StringExprInput;
+  else: StringExprInput;
+};
+type StringFixedExpr = {
+  type: "fixed";
+  value: ScalarExprInput;
+  digits: number;
+};
+type BooleanNotExpr = {
+  type: "not";
+  value: BooleanExprInput;
+};
+type BuildExpressionKind = "boolean" | "scalar" | "string" | "vec2" | "value";
+
+type ExpressionBuildContext = {
+  bindings: Bindings;
+  rootBinding: string;
+};
+type ExpressionInputByKind = {
+  boolean: BooleanExprInput;
+  scalar: ScalarExprInput;
+  string: StringExprInput;
+  vec2: Vec2ExprInput;
+  value: SystemArg;
+};
+type ExpressionOutputByKind = {
+  boolean: string;
+  scalar: string;
+  string: string;
+  vec2: string;
+  value: string;
 };
 
 export type BundleJsToHtmlInput = {
@@ -72,6 +117,18 @@ const toIdentifier = (value: string) => {
 };
 const getSoundControllerVarName = (id: string) =>
   `soundController_${toIdentifier(id)}`;
+
+const isExprType = <T extends string>(
+  value: unknown,
+  type: T,
+): value is ExprWithType<T> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === type
+  );
+};
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -237,6 +294,10 @@ const buildComponents = (
   bindings: Bindings,
 ): string => {
   const root = bindings.get(ROOT_BINDING);
+  const expressionContext: ExpressionBuildContext = {
+    bindings,
+    rootBinding: root!,
+  };
   return (components || [])
     ?.map((c: Component) => {
       switch (c.type) {
@@ -276,7 +337,7 @@ const buildComponents = (
         case "rect":
           return `${root}.rect(${c.width}, ${c.height})`;
         case "text":
-          return `${root}.text(${stringify(c.content)}, ${kvStr(c, ["content"])})`;
+          return `${root}.text(${buildExpression("string", (c.content ?? "") as StringExprInput, expressionContext)}, ${kvStr(c, ["content"])})`;
       }
     })
     .join(",");
@@ -331,12 +392,16 @@ const buildSystem = (
   _parentBinding: string,
 ) => {
   const rootBinding = bindings.get(ROOT_BINDING)!;
+  const expressionContext: ExpressionBuildContext = {
+    bindings,
+    rootBinding,
+  };
 
   switch (system.type) {
     case "debug-log":
-      return `${rootBinding}.debug.log(${system.args.map((arg) => buildValueExpression(arg, bindings, rootBinding)).join(",")})`;
+      return `${rootBinding}.debug.log(${system.args.map((arg) => buildExpression("value", arg, expressionContext)).join(",")})`;
     case "kaboom":
-      return `${rootBinding}.addKaboom(${buildValueExpression(system.args[0], bindings, rootBinding)})`;
+      return `${rootBinding}.addKaboom(${buildExpression("value", system.args[0], expressionContext)})`;
     case "destroy":
       return buildBindingRefExpression(system.args, bindings);
     case "move": {
@@ -344,24 +409,24 @@ const buildSystem = (
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.move(${buildVec2Expression(system.by, bindings, rootBinding)})`;
+      return `${binding}.move(${buildExpression("vec2", system.by, expressionContext)})`;
     }
     case "rotate": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
-      return `${binding}.angle = ${binding}.angle + ${buildScalarExpression(system.by as ScalarExprInput, bindings)}`;
+      return `${binding}.angle = ${binding}.angle + ${buildExpression("scalar", system.by as ScalarExprInput, expressionContext)}`;
     }
     case "set":
-      return `${buildBindingRefExpression(system.target, bindings)} = ${buildValueExpression(system.value, bindings, rootBinding)}`;
+      return `${buildBindingRefExpression(system.target, bindings)} = ${buildExpression("value", system.value, expressionContext)}`;
     case "constant-velocity": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.move(${buildVec2Expression(system.velocity, bindings, rootBinding)});
+        ${binding}.move(${buildExpression("vec2", system.velocity, expressionContext)});
       })`;
     }
     case "spin": {
@@ -370,7 +435,7 @@ const buildSystem = (
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.onUpdate(() => {
-        ${binding}.angle = ${binding}.angle + (${buildScalarExpression(system.speed as ScalarExprInput, bindings)}) * ${rootBinding}.dt();
+        ${binding}.angle = ${binding}.angle + (${buildExpression("scalar", system.speed as ScalarExprInput, expressionContext)}) * ${rootBinding}.dt();
       })`;
     }
     case "arrow-keys-movement": {
@@ -385,7 +450,7 @@ const buildSystem = (
         if (${rootBinding}.isKeyDown("up")) direction.y = -1;
         if (${rootBinding}.isKeyDown("down")) direction.y = 1;
         if (!direction.isZero()) {
-          ${binding}.move(direction.unit().scale(${buildScalarExpression(system.speed as ScalarExprInput, bindings)}));
+          ${binding}.move(direction.unit().scale(${buildExpression("scalar", system.speed as ScalarExprInput, expressionContext)}));
         }
       })`;
     }
@@ -459,9 +524,9 @@ const buildSystem = (
     }
     case "draw-rect": {
       const drawRectOptions = [
-        `pos: ${buildVec2Expression(system.pos, bindings, rootBinding)}`,
-        `width: ${buildScalarExpression(system.width as ScalarExprInput, bindings)}`,
-        `height: ${buildScalarExpression(system.height as ScalarExprInput, bindings)}`,
+        `pos: ${buildExpression("vec2", system.pos, expressionContext)}`,
+        `width: ${buildExpression("scalar", system.width as ScalarExprInput, expressionContext)}`,
+        `height: ${buildExpression("scalar", system.height as ScalarExprInput, expressionContext)}`,
       ];
       if (system.color !== undefined) {
         drawRectOptions.push(`color: ${stringify(system.color)}`);
@@ -505,6 +570,45 @@ const isScalarBinaryExpr = (value: unknown): value is ScalarBinaryExpr => {
   );
 };
 
+const isStringConcatExpr = (value: unknown): value is StringConcatExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "parts" in value &&
+    isExprType(value, "concat")
+  );
+};
+
+const isStringIfExpr = (value: unknown): value is StringIfExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "condition" in value &&
+    "then" in value &&
+    "else" in value &&
+    isExprType(value, "if")
+  );
+};
+
+const isStringFixedExpr = (value: unknown): value is StringFixedExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    "digits" in value &&
+    isExprType(value, "fixed")
+  );
+};
+
+const isBooleanNotExpr = (value: unknown): value is BooleanNotExpr => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    isExprType(value, "not")
+  );
+};
+
 const buildBindingRefExpression = (
   arg: BindingRefInput,
   bindings: Bindings,
@@ -525,63 +629,142 @@ const buildBindingRefExpression = (
     : buildBindingAccessExpression(binding);
 };
 
+const buildExpression = <K extends BuildExpressionKind>(
+  kind: K,
+  expr: ExpressionInputByKind[K],
+  context: ExpressionBuildContext,
+): ExpressionOutputByKind[K] => {
+  switch (kind) {
+    case "boolean":
+      return buildBooleanExpression(
+        expr as ExpressionInputByKind["boolean"],
+        context,
+      ) as ExpressionOutputByKind[K];
+    case "scalar":
+      return buildScalarExpression(
+        expr as ExpressionInputByKind["scalar"],
+        context,
+      ) as ExpressionOutputByKind[K];
+    case "string":
+      return buildStringExpression(
+        expr as ExpressionInputByKind["string"],
+        context,
+      ) as ExpressionOutputByKind[K];
+    case "vec2":
+      return buildVec2Expression(
+        expr as ExpressionInputByKind["vec2"],
+        context,
+      ) as ExpressionOutputByKind[K];
+    case "value":
+      return buildValueExpression(
+        expr as ExpressionInputByKind["value"],
+        context,
+      ) as ExpressionOutputByKind[K];
+  }
+};
+
+const buildBooleanExpression = (
+  expr: BooleanExprInput,
+  context: ExpressionBuildContext,
+): string => {
+  if (typeof expr === "boolean") {
+    return JSON.stringify(expr);
+  }
+
+  if (isBindingRef(expr)) {
+    return buildBindingRefExpression(expr, context.bindings);
+  }
+
+  if (isBooleanNotExpr(expr)) {
+    return `(!${buildExpression("boolean", expr.value, context)})`;
+  }
+
+  throw new Error("Unsupported boolean expression");
+};
+
 const buildScalarExpression = (
   expr: ScalarExprInput,
-  bindings: Bindings,
+  context: ExpressionBuildContext,
 ): string => {
-  const rootBinding = bindings.get(ROOT_BINDING)!;
-
   if (typeof expr === "number") {
     return JSON.stringify(expr);
   }
 
   if (isBindingRef(expr)) {
-    return buildBindingRefExpression(expr, bindings);
+    return buildBindingRefExpression(expr, context.bindings);
   }
 
-  if (expr.type === "dt") {
-    return `${rootBinding}.dt()`;
+  if (isExprType(expr, "dt")) {
+    return `${context.rootBinding}.dt()`;
   }
 
   if (isScalarBinaryExpr(expr)) {
     switch (expr.type) {
       case "add":
-        return `(${buildScalarExpression(expr.left, bindings)} + ${buildScalarExpression(expr.right, bindings)})`;
+        return `(${buildExpression("scalar", expr.left, context)} + ${buildExpression("scalar", expr.right, context)})`;
       case "sub":
-        return `(${buildScalarExpression(expr.left, bindings)} - ${buildScalarExpression(expr.right, bindings)})`;
+        return `(${buildExpression("scalar", expr.left, context)} - ${buildExpression("scalar", expr.right, context)})`;
       case "mul":
-        return `(${buildScalarExpression(expr.left, bindings)} * ${buildScalarExpression(expr.right, bindings)})`;
+        return `(${buildExpression("scalar", expr.left, context)} * ${buildExpression("scalar", expr.right, context)})`;
       case "div":
-        return `(${buildScalarExpression(expr.left, bindings)} / ${buildScalarExpression(expr.right, bindings)})`;
+        return `(${buildExpression("scalar", expr.left, context)} / ${buildExpression("scalar", expr.right, context)})`;
     }
   }
 
   throw new Error("Unsupported scalar expression");
 };
 
+const buildStringExpression = (
+  expr: StringExprInput,
+  context: ExpressionBuildContext,
+): string => {
+  if (typeof expr === "string") {
+    return JSON.stringify(expr);
+  }
+
+  if (isBindingRef(expr)) {
+    return buildBindingRefExpression(expr, context.bindings);
+  }
+
+  if (isStringConcatExpr(expr)) {
+    return expr.parts
+      .map((part) => buildExpression("string", part, context))
+      .join(" + ");
+  }
+
+  if (isStringIfExpr(expr)) {
+    return `(${buildExpression("boolean", expr.condition, context)} ? ${buildExpression("string", expr.then, context)} : ${buildExpression("string", expr.else, context)})`;
+  }
+
+  if (isStringFixedExpr(expr)) {
+    return `${buildExpression("scalar", expr.value, context)}.toFixed(${expr.digits})`;
+  }
+
+  throw new Error("Unsupported string expression");
+};
+
 const buildVec2Expression = (
   expr: Vec2ExprInput,
-  bindings: Bindings,
-  rootBinding: string,
+  context: ExpressionBuildContext,
 ): string => {
   if (isBindingRef(expr)) {
-    return buildBindingRefExpression(expr as BindingRefInput, bindings);
+    return buildBindingRefExpression(expr as BindingRefInput, context.bindings);
   }
 
   if (isVec2Literal(expr)) {
-    return `${rootBinding}.vec2(${expr.x}, ${expr.y})`;
+    return `${context.rootBinding}.vec2(${expr.x}, ${expr.y})`;
   }
 
-  if (expr.type === "vec2") {
-    return `${rootBinding}.vec2(${buildScalarExpression(expr.x as ScalarExprInput, bindings)}, ${buildScalarExpression(expr.y as ScalarExprInput, bindings)})`;
+  if (isExprType(expr, "vec2")) {
+    return `${context.rootBinding}.vec2(${buildExpression("scalar", expr.x as ScalarExprInput, context)}, ${buildExpression("scalar", expr.y as ScalarExprInput, context)})`;
   }
 
-  if (expr.type === "unit") {
-    return `${buildVec2Expression(expr.value, bindings, rootBinding)}.unit()`;
+  if (isExprType(expr, "unit")) {
+    return `${buildExpression("vec2", expr.value, context)}.unit()`;
   }
 
-  if (expr.type === "scale") {
-    return `${buildVec2Expression(expr.value, bindings, rootBinding)}.scale(${buildScalarExpression(expr.by as ScalarExprInput, bindings)})`;
+  if (isExprType(expr, "scale")) {
+    return `${buildExpression("vec2", expr.value, context)}.scale(${buildExpression("scalar", expr.by as ScalarExprInput, context)})`;
   }
 
   throw new Error("Unsupported vec2 expression");
@@ -589,31 +772,31 @@ const buildVec2Expression = (
 
 const buildValueExpression = (
   arg: SystemArg,
-  bindings: Bindings,
-  rootBinding: string,
+  context: ExpressionBuildContext,
 ) => {
-  switch (typeof arg) {
-    case "string":
-    case "number":
-    case "boolean":
-      return JSON.stringify(arg);
-    case "object":
-      if (isBindingRef(arg)) {
-        return buildBindingRefExpression(arg, bindings);
-      }
-
-      if (arg && "type" in arg && arg.type === "dt") {
-        return buildScalarExpression(arg as ScalarExprInput, bindings);
-      }
-
-      if (isScalarBinaryExpr(arg)) {
-        return buildScalarExpression(arg as ScalarExprInput, bindings);
-      }
-
-      return buildVec2Expression(arg as Vec2ExprInput, bindings, rootBinding);
+  if (
+    typeof arg === "string" ||
+    isStringConcatExpr(arg) ||
+    isStringIfExpr(arg) ||
+    isStringFixedExpr(arg)
+  ) {
+    return buildExpression("string", arg as StringExprInput, context);
   }
 
-  throw new Error("Unsupported value expression");
+  if (typeof arg === "boolean" || isBooleanNotExpr(arg)) {
+    return buildExpression("boolean", arg as BooleanExprInput, context);
+  }
+
+  if (
+    typeof arg === "number" ||
+    isBindingRef(arg) ||
+    isExprType(arg, "dt") ||
+    isScalarBinaryExpr(arg)
+  ) {
+    return buildExpression("scalar", arg as ScalarExprInput, context);
+  }
+
+  return buildExpression("vec2", arg as Vec2ExprInput, context);
 };
 function buildEvents(
   events: Events,

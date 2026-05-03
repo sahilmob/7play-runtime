@@ -1,5 +1,5 @@
 import T from "typebox";
-import { Anchor, Vec2 } from "./types";
+import { Anchor, StringExprRef, Vec2 } from "./types";
 
 export const SpriteComp = T.Object({
   spriteId: T.String(),
@@ -91,7 +91,7 @@ const OutlineComp = T.Object({
 
 const TextComp = T.Object({
   type: T.Literal("text"),
-  content: T.String({ default: "" }),
+  content: T.Optional(StringExprRef),
   size: T.Optional(T.Number()),
   width: T.Optional(T.Number()),
   font: T.Optional(T.String()),

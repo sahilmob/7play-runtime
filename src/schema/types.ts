@@ -50,7 +50,20 @@ export const DtExpr = T.Object({
   type: T.Literal("dt"),
 });
 
+export const RecursiveBooleanExprRef = T.Ref("BooleanExpr");
 export const RecursiveScalarExprRef = T.Ref("ScalarExpr");
+export const RecursiveStringExprRef = T.Ref("StringExpr");
+
+export const BooleanNotExpr = T.Object({
+  type: T.Literal("not"),
+  value: RecursiveBooleanExprRef,
+});
+
+export const BooleanExpr = T.Union([T.Boolean(), BindingRef, BooleanNotExpr], {
+  $id: "BooleanExpr",
+});
+export type BooleanExprInput = T.Static<typeof BooleanExpr>;
+export const BooleanExprRef = T.Ref("BooleanExpr");
 
 export const ScalarAddExpr = T.Object({
   type: T.Literal("add"),
@@ -92,6 +105,37 @@ export const ScalarExpr = T.Union(
 );
 export type ScalarExprInput = T.Static<typeof ScalarExpr>;
 export const ScalarExprRef = T.Ref("ScalarExpr");
+
+export const StringConcatExpr = T.Object({
+  type: T.Literal("concat"),
+  parts: T.Array(RecursiveStringExprRef, {
+    minItems: 1,
+  }),
+});
+
+export const StringIfExpr = T.Object({
+  type: T.Literal("if"),
+  condition: BooleanExprRef,
+  then: RecursiveStringExprRef,
+  else: RecursiveStringExprRef,
+});
+
+export const StringFixedExpr = T.Object({
+  type: T.Literal("fixed"),
+  value: ScalarExprRef,
+  digits: T.Number({
+    minimum: 0,
+  }),
+});
+
+export const StringExpr = T.Union(
+  [T.String(), BindingRef, StringConcatExpr, StringIfExpr, StringFixedExpr],
+  {
+    $id: "StringExpr",
+  },
+);
+export type StringExprInput = T.Static<typeof StringExpr>;
+export const StringExprRef = T.Ref("StringExpr");
 
 export const Vec2ConstructorExpr = T.Object({
   type: T.Literal("vec2"),

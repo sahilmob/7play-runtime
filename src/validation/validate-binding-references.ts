@@ -11,13 +11,19 @@ import type {
   SemanticValidationError,
 } from "./validation-types";
 import type {
+  BooleanExprInput,
   BindingPathSegmentInput,
   BindingRefInput,
+  ScalarExprInput,
+  StringExprInput,
   Vec2ExprInput,
 } from "../schema/types";
 import { collectEntitiesById, visitEntityTree } from "../compiler/entity-tree";
 
 type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
+type ExprWithType<T extends string> = {
+  type: T;
+};
 
 const isBindingRef = (value: unknown): value is BindingRefInput => {
   if (typeof value !== "object" || value === null) {
@@ -105,6 +111,65 @@ const isScalarBinaryExpr = (
       value.type === "sub" ||
       value.type === "mul" ||
       value.type === "div")
+  );
+};
+
+const isExprType = <T extends string>(
+  value: unknown,
+  type: T,
+): value is ExprWithType<T> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === type
+  );
+};
+
+const isBooleanNotExpr = (
+  value: unknown,
+): value is Extract<BooleanExprInput, { type: "not" }> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    isExprType(value, "not")
+  );
+};
+
+const isStringConcatExpr = (
+  value: unknown,
+): value is Extract<StringExprInput, { type: "concat" }> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "parts" in value &&
+    isExprType(value, "concat")
+  );
+};
+
+const isStringIfExpr = (
+  value: unknown,
+): value is Extract<StringExprInput, { type: "if" }> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "condition" in value &&
+    "then" in value &&
+    "else" in value &&
+    isExprType(value, "if")
+  );
+};
+
+const isStringFixedExpr = (
+  value: unknown,
+): value is Extract<StringExprInput, { type: "fixed" }> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    "digits" in value &&
+    isExprType(value, "fixed")
   );
 };
 
@@ -343,6 +408,25 @@ export const validateBindingReferences = (
       validateTypedBindingRef(value, instancePath, "string");
       return;
     }
+
+    if (isStringConcatExpr(value)) {
+      for (const [partIndex, part] of value.parts.entries()) {
+        validateStringExpr(part, `${instancePath}/parts/${partIndex}`);
+      }
+      return;
+    }
+
+    if (isStringIfExpr(value)) {
+      validateBooleanExpr(value.condition, `${instancePath}/condition`);
+      validateStringExpr(value.then, `${instancePath}/then`);
+      validateStringExpr(value.else, `${instancePath}/else`);
+      return;
+    }
+
+    if (isStringFixedExpr(value)) {
+      validateScalarExpr(value.value, `${instancePath}/value`);
+      return;
+    }
   };
 
   const validateBooleanExpr = (value: unknown, instancePath: string) => {
@@ -352,6 +436,11 @@ export const validateBindingReferences = (
 
     if (isBindingRef(value)) {
       validateTypedBindingRef(value, instancePath, "boolean");
+      return;
+    }
+
+    if (isBooleanNotExpr(value)) {
+      validateBooleanExpr(value.value, `${instancePath}/value`);
     }
   };
 
@@ -420,6 +509,20 @@ export const validateBindingReferences = (
 
         if (isBindingRef(value)) {
           validateBindingRef(value, instancePath);
+          return;
+        }
+
+        if (isBooleanNotExpr(value)) {
+          validateBooleanExpr(value, instancePath);
+          return;
+        }
+
+        if (
+          isStringConcatExpr(value) ||
+          isStringIfExpr(value) ||
+          isStringFixedExpr(value)
+        ) {
+          validateStringExpr(value, instancePath);
           return;
         }
 
@@ -716,6 +819,15 @@ export const validateBindingReferences = (
   };
 
   visitEntityTree(data.root, (entity, entityPath) => {
+    for (const [componentIndex, component] of (entity.components ?? []).entries()) {
+      if (component.type === "text" && component.content !== undefined) {
+        validateStringExpr(
+          component.content,
+          `/${[...entityPath, "components", componentIndex, "content"].join("/")}`,
+        );
+      }
+    }
+
     for (const [systemIndex, system] of (entity.systems ?? []).entries()) {
       validateSystem(
         system,

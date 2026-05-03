@@ -1,13 +1,20 @@
 import T from "typebox";
 import {
   BindingRef,
+  BooleanExprRef,
   EntityBindingRef,
   ScalarExprRef,
   SoundControllerBindingRef,
+  StringExprRef,
   Vec2Expr,
 } from "./types";
 
-const SystemArg = T.Union([T.String(), T.Boolean(), ScalarExprRef, Vec2Expr]);
+const SystemArg = T.Union([
+  StringExprRef,
+  BooleanExprRef,
+  ScalarExprRef,
+  Vec2Expr,
+]);
 
 const DebugLogSystem = T.Object({
   type: T.Literal("debug-log"),
@@ -43,7 +50,7 @@ const RotateSystem = T.Object({
 const SetSystem = T.Object({
   type: T.Literal("set"),
   target: BindingRef,
-  value: T.Union([T.Boolean(), ScalarExprRef, Vec2Expr, T.String()]),
+  value: T.Union([BooleanExprRef, ScalarExprRef, Vec2Expr, StringExprRef]),
 });
 
 const ConstantVelocitySystem = T.Object({

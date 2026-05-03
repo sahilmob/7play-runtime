@@ -248,6 +248,10 @@ const buildComponents = (
           return `${root}.pos(${c.pos.x}, ${c.pos.y})`;
         case "rotate":
           return `${root}.rotate(${c.angle})`;
+        case "scale":
+          return typeof c.scale === "number"
+            ? `${root}.scale(${c.scale})`
+            : `${root}.scale(${c.scale.x}, ${c.scale.y})`;
         case "speed":
           return `{ speed: ${c.speed} }`;
         case "sprite":
@@ -453,6 +457,18 @@ const buildSystem = (
 
       return `${rootBinding}.play(${stringify(sound)}${hasSoundOptions ? `, ${soundOptions}` : ""});`;
     }
+    case "draw-rect": {
+      const drawRectOptions = [
+        `pos: ${buildVec2Expression(system.pos, bindings, rootBinding)}`,
+        `width: ${buildScalarExpression(system.width as ScalarExprInput, bindings)}`,
+        `height: ${buildScalarExpression(system.height as ScalarExprInput, bindings)}`,
+      ];
+      if (system.color !== undefined) {
+        drawRectOptions.push(`color: ${stringify(system.color)}`);
+      }
+
+      return `${rootBinding}.drawRect({ ${drawRectOptions.join(", ")} })`;
+    }
   }
 };
 
@@ -622,6 +638,10 @@ function buildEvents(
         })`;
         case "onTouchStart":
           return `const ${binding} = ${parentBinding}.onTouchStart(() => {
+            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+        })`;
+        case "onDraw":
+          return `const ${binding} = ${parentBinding}.onDraw(() => {
             ${buildCallbacks(e.callbacks, bindings, parentBinding)}
         })`;
         case "onUpdate":

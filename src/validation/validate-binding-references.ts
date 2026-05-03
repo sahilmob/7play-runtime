@@ -702,6 +702,11 @@ export const validateBindingReferences = (
           });
         }
         return;
+      case "draw-rect":
+        validateVec2Expr(system.pos, `${instancePath}/pos`);
+        validateScalarExpr(system.width, `${instancePath}/width`);
+        validateScalarExpr(system.height, `${instancePath}/height`);
+        return;
       case "resume-sound":
       case "pause-sound":
       case "toggle-sound":

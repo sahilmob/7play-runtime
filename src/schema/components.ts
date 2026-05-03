@@ -36,6 +36,11 @@ export const SpeedComp = T.Object({
   speed: T.Number(),
 });
 
+const ScaleComp = T.Object({
+  type: T.Literal("scale"),
+  scale: T.Union([T.Number(), Vec2]),
+});
+
 const RectComp = T.Object({
   type: T.Literal("rect"),
 
@@ -110,6 +115,7 @@ export const Component = T.Union([
   DirComp,
   VelocityComp,
   SpeedComp,
+  ScaleComp,
   RectComp,
   CircleComp,
   RGBColorComp,

@@ -38,11 +38,18 @@ const OnTouchStartEvt = T.Object({
   callbacks: T.Array(EvtCallback),
 });
 
+const OnDrawEvt = T.Object({
+  id: T.String(),
+  type: T.Literal("onDraw"),
+  callbacks: T.Array(EvtCallback),
+});
+
 const Event = T.Union([
   OnKeyPressEvt,
   OnKeyDownEvt,
   OnKeyPressRepeatEvt,
   OnTouchStartEvt,
+  OnDrawEvt,
   onUpdateEvt,
 ]);
 

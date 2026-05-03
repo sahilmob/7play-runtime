@@ -146,6 +146,21 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
       },
     },
   },
+  scale: {
+    properties: {
+      scale: {
+        valueType: "vec2",
+        properties: {
+          x: {
+            valueType: "number",
+          },
+          y: {
+            valueType: "number",
+          },
+        },
+      },
+    },
+  },
 };
 
 const mergeNodeMap = (

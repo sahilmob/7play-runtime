@@ -99,6 +99,14 @@ const PlaySoundOnceSystem = T.Object({
   detune: T.Optional(T.Number()),
 });
 
+const DrawRectSystem = T.Object({
+  type: T.Literal("draw-rect"),
+  pos: Vec2Expr,
+  width: ScalarExprRef,
+  height: ScalarExprRef,
+  color: T.Optional(T.String()),
+});
+
 export const System = T.Union([
   DebugLogSystem,
   KaboomSystem,
@@ -114,4 +122,5 @@ export const System = T.Union([
   PauseSoundSystem,
   ToggleSoundSystem,
   PlaySoundOnceSystem,
+  DrawRectSystem,
 ]);

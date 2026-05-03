@@ -170,9 +170,12 @@ const isBooleanScalarComparisonExpr = (
   );
 };
 
-const isScalarCallExpr = (
+const isValueCallExpr = (
   value: unknown,
-): value is Extract<ScalarExprInput, { type: "call" }> => {
+): value is Extract<
+  BooleanExprInput | ScalarExprInput | StringExprInput | Vec2ExprInput,
+  { type: "call" }
+> => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -471,6 +474,14 @@ export const validateBindingReferences = (
       validateScalarExpr(value.value, `${instancePath}/value`);
       return;
     }
+
+    if (isValueCallExpr(value)) {
+      validateCallTarget(value.target, `${instancePath}/target`, "string");
+      for (const [argIndex, arg] of (value.args ?? []).entries()) {
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+      }
+      return;
+    }
   };
 
   const validateBooleanExpr = (value: unknown, instancePath: string) => {
@@ -491,6 +502,14 @@ export const validateBindingReferences = (
     if (isBooleanScalarComparisonExpr(value)) {
       validateScalarExpr(value.left, `${instancePath}/left`);
       validateScalarExpr(value.right, `${instancePath}/right`);
+      return;
+    }
+
+    if (isValueCallExpr(value)) {
+      validateCallTarget(value.target, `${instancePath}/target`, "boolean");
+      for (const [argIndex, arg] of (value.args ?? []).entries()) {
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+      }
     }
   };
 
@@ -521,11 +540,12 @@ export const validateBindingReferences = (
       return;
     }
 
-    if (isScalarCallExpr(value)) {
+    if (isValueCallExpr(value)) {
       validateCallTarget(value.target, `${instancePath}/target`, "number");
       for (const [argIndex, arg] of (value.args ?? []).entries()) {
         validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
       }
+      return;
     }
   };
 
@@ -546,6 +566,14 @@ export const validateBindingReferences = (
     }
 
     if (isExprType(value, "center")) {
+      return;
+    }
+
+    if (isValueCallExpr(value)) {
+      validateCallTarget(value.target, `${instancePath}/target`, "vec2");
+      for (const [argIndex, arg] of (value.args ?? []).entries()) {
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+      }
       return;
     }
 
@@ -600,7 +628,7 @@ export const validateBindingReferences = (
           isExprType(value, "width") ||
           isExprType(value, "height") ||
           isScalarBinaryExpr(value) ||
-          isScalarCallExpr(value)
+          isValueCallExpr(value)
         ) {
           validateScalarExpr(value, instancePath);
           return;

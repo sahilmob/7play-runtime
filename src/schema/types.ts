@@ -85,8 +85,30 @@ export const BooleanScalarComparisonExpr = T.Object({
   right: RecursiveScalarExprRef,
 });
 
+export const CallArg = T.Union([
+  RecursiveStringExprRef,
+  RecursiveBooleanExprRef,
+  RecursiveScalarExprRef,
+  RecursiveVec2ExprRef,
+]);
+export type CallArgInput = T.Static<typeof CallArg>;
+
+export const ValueCallExpr = T.Object({
+  type: T.Literal("call"),
+  target: BindingRef,
+  args: T.Array(CallArg, {
+    default: [],
+  }),
+});
+
 export const BooleanExpr = T.Union(
-  [T.Boolean(), BindingRef, BooleanNotExpr, BooleanScalarComparisonExpr],
+  [
+    T.Boolean(),
+    BindingRef,
+    BooleanNotExpr,
+    BooleanScalarComparisonExpr,
+    ValueCallExpr,
+  ],
   {
     $id: "BooleanExpr",
   },
@@ -118,22 +140,6 @@ export const ScalarDivExpr = T.Object({
   right: RecursiveScalarExprRef,
 });
 
-export const CallArg = T.Union([
-  RecursiveStringExprRef,
-  RecursiveBooleanExprRef,
-  RecursiveScalarExprRef,
-  RecursiveVec2ExprRef,
-]);
-export type CallArgInput = T.Static<typeof CallArg>;
-
-export const ScalarCallExpr = T.Object({
-  type: T.Literal("call"),
-  target: BindingRef,
-  args: T.Array(CallArg, {
-    default: [],
-  }),
-});
-
 export const ScalarExpr = T.Union(
   [
     T.Number(),
@@ -145,7 +151,7 @@ export const ScalarExpr = T.Union(
     ScalarSubExpr,
     ScalarMulExpr,
     ScalarDivExpr,
-    ScalarCallExpr,
+    ValueCallExpr,
   ],
   {
     $id: "ScalarExpr",
@@ -177,7 +183,14 @@ export const StringFixedExpr = T.Object({
 });
 
 export const StringExpr = T.Union(
-  [T.String(), BindingRef, StringConcatExpr, StringIfExpr, StringFixedExpr],
+  [
+    T.String(),
+    BindingRef,
+    StringConcatExpr,
+    StringIfExpr,
+    StringFixedExpr,
+    ValueCallExpr,
+  ],
   {
     $id: "StringExpr",
   },
@@ -196,6 +209,7 @@ export const Vec2ValueExpr = T.Union([
   BindingRef,
   Vec2ConstructorExpr,
   CenterExpr,
+  ValueCallExpr,
 ]);
 
 export const UnitVec2Expr = T.Object({

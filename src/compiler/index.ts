@@ -69,7 +69,7 @@ type BooleanScalarComparisonExpr = {
   left: ScalarExprInput;
   right: ScalarExprInput;
 };
-type ScalarCallExpr = {
+type ValueCallExpr = {
   type: "call";
   target: BindingRefInput;
   args?: CallArgInput[];
@@ -685,7 +685,7 @@ const isBooleanScalarComparisonExpr = (
   );
 };
 
-const isScalarCallExpr = (value: unknown): value is ScalarCallExpr => {
+const isValueCallExpr = (value: unknown): value is ValueCallExpr => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -845,6 +845,14 @@ const buildBooleanExpression = (
     return `(${left} ${operator} ${right})`;
   }
 
+  if (isValueCallExpr(expr)) {
+    return buildBindingInvocationExpression(
+      expr.target,
+      expr.args ?? [],
+      context,
+    );
+  }
+
   throw new Error("Unsupported boolean expression");
 };
 
@@ -885,7 +893,7 @@ const buildScalarExpression = (
     }
   }
 
-  if (isScalarCallExpr(expr)) {
+  if (isValueCallExpr(expr)) {
     return buildBindingInvocationExpression(
       expr.target,
       expr.args ?? [],
@@ -922,6 +930,14 @@ const buildStringExpression = (
     return `${buildExpression("scalar", expr.value, context)}.toFixed(${expr.digits})`;
   }
 
+  if (isValueCallExpr(expr)) {
+    return buildBindingInvocationExpression(
+      expr.target,
+      expr.args ?? [],
+      context,
+    );
+  }
+
   throw new Error("Unsupported string expression");
 };
 
@@ -943,6 +959,14 @@ const buildVec2Expression = (
 
   if (isCenterExpr(expr)) {
     return `${context.rootBinding}.center()`;
+  }
+
+  if (isValueCallExpr(expr)) {
+    return buildBindingInvocationExpression(
+      expr.target,
+      expr.args ?? [],
+      context,
+    );
   }
 
   if (isUnitVec2Expr(expr)) {
@@ -980,7 +1004,7 @@ const buildValueExpression = (
     isExprType(arg, "width") ||
     isExprType(arg, "height") ||
     isScalarBinaryExpr(arg) ||
-    isScalarCallExpr(arg)
+    isValueCallExpr(arg)
   ) {
     return buildExpression("scalar", arg as ScalarExprInput, context);
   }

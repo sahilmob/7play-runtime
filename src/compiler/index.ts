@@ -13,6 +13,7 @@ import {
   validateInput,
   type CompileFailure,
 } from "../validation/validate-input";
+import { normalizeSystems } from "./normalize-systems";
 import type {
   BooleanExprInput,
   BindingRefInput,
@@ -420,7 +421,7 @@ const buildSystems = (
   bindings: Bindings,
   parentBinding: string,
 ) => {
-  return (systems || [])
+  return normalizeSystems(systems)
     .map((s) => buildSystem(s, bindings, parentBinding))
     .join(";");
 };
@@ -514,42 +515,6 @@ const buildSystem = (
         const ${soundControllerBinding} = ${rootBinding}.play(${stringify(sound)}${hasSoundControllerOptions ? `, ${soundControllerOptions}` : ""});
       `;
     }
-    case "resume-sound": {
-      const soundController = bindings.get(
-        getSoundControllerBindingKey(system.controller.soundControllerId),
-      );
-      if (!soundController) {
-        throw new Error(
-          `Unknown sound controller binding: ${system.controller.soundControllerId}`,
-        );
-      }
-
-      return `${soundController}.paused = false;`;
-    }
-    case "pause-sound": {
-      const soundController = bindings.get(
-        getSoundControllerBindingKey(system.controller.soundControllerId),
-      );
-      if (!soundController) {
-        throw new Error(
-          `Unknown sound controller binding: ${system.controller.soundControllerId}`,
-        );
-      }
-
-      return `${soundController}.paused = true;`;
-    }
-    case "toggle-sound": {
-      const soundController = bindings.get(
-        getSoundControllerBindingKey(system.controller.soundControllerId),
-      );
-      if (!soundController) {
-        throw new Error(
-          `Unknown sound controller binding: ${system.controller.soundControllerId}`,
-        );
-      }
-
-      return `${soundController}.paused = !${soundController}.paused;`;
-    }
     case "play-sound-once": {
       const sound = bindings.get(getSoundBindingKey(system.soundId));
       if (!sound) {
@@ -600,6 +565,8 @@ const buildSystem = (
       }`;
     }
   }
+
+  throw new Error(`Unknown system type: ${(system as { type?: string }).type}`);
 };
 
 const isBindingRef = (value: unknown): value is BindingRefInput => {

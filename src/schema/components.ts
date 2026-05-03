@@ -36,6 +36,65 @@ export const SpeedComp = T.Object({
   speed: T.Number(),
 });
 
+const RectComp = T.Object({
+  type: T.Literal("rect"),
+
+  width: T.Number({
+    exclusiveMinimum: 0,
+  }),
+  height: T.Number({
+    exclusiveMinimum: 0,
+  }),
+});
+
+const RGBColorComp = T.Object({
+  type: T.Literal("rgb-color"),
+  r: T.Number({
+    minimum: 0,
+    maximum: 255,
+  }),
+  g: T.Number({
+    minimum: 0,
+    maximum: 255,
+  }),
+  b: T.Number({
+    minimum: 0,
+    maximum: 255,
+  }),
+});
+
+const HexColorComp = T.Object({
+  type: T.Literal("hex-color"),
+  hex: T.String({
+    pattern: "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+  }),
+});
+
+const OutlineComp = T.Object({
+  type: T.Literal("outline"),
+  width: T.Optional(T.Number({ default: 1 })),
+  color: T.Optional(T.String({ default: "#000000" })),
+  opacity: T.Optional(T.Number({ default: 1, minimum: 0, maximum: 1 })),
+});
+
+const TextComp = T.Object({
+  type: T.Literal("text"),
+  content: T.String({ default: "" }),
+  size: T.Optional(T.Number()),
+  width: T.Optional(T.Number()),
+  font: T.Optional(T.String()),
+});
+
+const PolygonComp = T.Object({
+  type: T.Literal("polygon"),
+  vertices: T.Array(Vec2),
+});
+
+const OpacityComp = T.Object({
+  type: T.Literal("opacity"),
+  opacity: T.Number({ default: 1, minimum: 0, maximum: 1 }),
+});
+
 export const Component = T.Union([
   SpriteComp,
   PosComp,
@@ -44,5 +103,12 @@ export const Component = T.Union([
   DirComp,
   VelocityComp,
   SpeedComp,
+  RectComp,
+  RGBColorComp,
+  HexColorComp,
+  OutlineComp,
+  TextComp,
+  PolygonComp,
+  OpacityComp,
 ]);
 export type ComponentInput = T.Static<typeof Component>;

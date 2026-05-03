@@ -243,6 +243,17 @@ export const validateBindingReferences = (
     }
   };
 
+  const validateStringExpr = (value: unknown, instancePath: string) => {
+    if (typeof value === "string") {
+      return;
+    }
+
+    if (isBindingRef(value)) {
+      validateTypedBindingRef(value, instancePath, "string");
+      return;
+    }
+  };
+
   const validateScalarExpr = (value: unknown, instancePath: string) => {
     if (typeof value === "number") {
       return;
@@ -399,11 +410,15 @@ export const validateBindingReferences = (
 
     const valueType = getBindingValueType(bindingTree, target.path);
 
-    if (valueType !== "number" && valueType !== "vec2") {
+    if (
+      valueType !== "number" &&
+      valueType !== "vec2" &&
+      valueType !== "string"
+    ) {
       errors.push({
         instancePath: `${instancePath}/path`,
         keyword: "bindingReferencesExist",
-        message: `must reference a writable number or vec2 binding path on entity "${target.entityId}"`,
+        message: `must reference a writable number, string or vec2 binding path on entity "${target.entityId}"`,
         params: {
           entityId: target.entityId,
           path: target.path,
@@ -457,6 +472,10 @@ export const validateBindingReferences = (
 
         if (targetType === "vec2") {
           validateVec2Expr(system.value, `${instancePath}/value`);
+        }
+
+        if (targetType === "string") {
+          validateStringExpr(system.value, `${instancePath}/value`);
         }
         return;
       }

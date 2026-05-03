@@ -101,5 +101,11 @@ export const ScaleVec2Expr = T.Object({
 export const Vec2Expr = T.Union([Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr]);
 export type Vec2ExprInput = T.Static<typeof Vec2Expr>;
 export type Vec2Input = T.Static<typeof Vec2>;
-export const Anchor = T.Union([T.Literal("center")]);
+export const Anchor = T.Union([
+  T.Literal("center"),
+  T.Literal("topleft"),
+  T.Literal("topright"),
+  T.Literal("bottomleft"),
+  T.Literal("bottomright"),
+]);
 export type AnchorInput = T.Static<typeof Anchor>;

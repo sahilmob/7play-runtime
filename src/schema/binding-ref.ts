@@ -3,7 +3,7 @@ import { BindingPathSegmentInput } from "./types";
 
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];
-export type BindingValueType = "number" | "vec2" | "unknown";
+export type BindingValueType = "number" | "string" | "vec2" | "unknown";
 
 type BindingNode = {
   methods?: Record<string, BindingNode>;
@@ -30,6 +30,64 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
       },
     },
   },
+  "hex-color": {
+    properties: {
+      r: {
+        valueType: "number",
+      },
+      g: {
+        valueType: "number",
+      },
+      b: {
+        valueType: "number",
+      },
+    },
+  },
+  "rgb-color": {
+    properties: {
+      r: {
+        valueType: "number",
+      },
+      g: {
+        valueType: "number",
+      },
+      b: {
+        valueType: "number",
+      },
+    },
+  },
+  rect: {},
+  outline: {
+    properties: {
+      width: {
+        valueType: "number",
+      },
+      color: {
+        valueType: "string",
+      },
+      opacity: {
+        valueType: "number",
+      },
+    },
+  },
+  text: {
+    properties: {
+      text: {
+        valueType: "string",
+      },
+      textSize: {
+        valueType: "number",
+      },
+    },
+  },
+  opacity: {
+    properties: {
+      opacity: {
+        valueType: "number",
+      },
+    },
+  },
+  polygon: {},
   sprite: {
     properties: {
       sprite: {

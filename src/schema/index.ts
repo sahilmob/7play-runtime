@@ -1,9 +1,8 @@
 import T from "typebox";
 import { System } from "./systems";
-import { BindingRef } from "./types";
 import { Component } from "./components";
 
-const EvtCallback = T.Union([System, BindingRef]);
+const EvtCallback = System;
 
 const onUpdateEvt = T.Object({
   id: T.String(),

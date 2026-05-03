@@ -402,8 +402,6 @@ const buildSystem = (
       return `${rootBinding}.debug.log(${system.args.map((arg) => buildExpression("value", arg, expressionContext)).join(",")})`;
     case "kaboom":
       return `${rootBinding}.addKaboom(${buildExpression("value", system.args[0], expressionContext)})`;
-    case "destroy":
-      return buildBindingRefExpression(system.args, bindings);
     case "move": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
@@ -534,6 +532,12 @@ const buildSystem = (
 
       return `${rootBinding}.drawRect({ ${drawRectOptions.join(", ")} })`;
     }
+    case "call":
+      return buildBindingInvocationExpression(
+        system.target,
+        system.args,
+        expressionContext,
+      );
   }
 };
 
@@ -543,6 +547,18 @@ const isBindingRef = (value: unknown): value is BindingRefInput => {
     value !== null &&
     "type" in value &&
     value.type === "binding-ref"
+  );
+};
+
+const isCallSegment = (
+  value: unknown,
+): value is { type: "call"; name: string } => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === "call" &&
+    "name" in value
   );
 };
 
@@ -627,6 +643,42 @@ const buildBindingRefExpression = (
   return "path" in arg
     ? buildBindingAccessExpression(binding, arg.path)
     : buildBindingAccessExpression(binding);
+};
+
+const buildBindingInvocationExpression = (
+  arg: BindingRefInput,
+  args: SystemArg[],
+  context: ExpressionBuildContext,
+) => {
+  if (!("path" in arg) || !arg.path || arg.path.length === 0) {
+    throw new Error("Call target must include a callable path");
+  }
+
+  const lastSegment = arg.path[arg.path.length - 1];
+  if (!isCallSegment(lastSegment)) {
+    throw new Error("Call target path must end with a call segment");
+  }
+
+  const methodPath = arg.path.slice(0, -1);
+  const binding =
+    "entityId" in arg
+      ? context.bindings.get(getEntityBindingKey(arg.entityId))
+      : "soundControllerId" in arg
+        ? context.bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
+        : context.bindings.get(getEventBindingKey(arg.eventId));
+
+  if (!binding) {
+    throw new Error("Unknown binding reference");
+  }
+
+  const targetExpression = methodPath.length > 0
+    ? buildBindingAccessExpression(binding, methodPath)
+    : binding;
+  const argExpressions = args.map((value) =>
+    buildExpression("value", value, context),
+  );
+
+  return `${targetExpression}.${lastSegment.name}(${argExpressions.join(", ")})`;
 };
 
 const buildExpression = <K extends BuildExpressionKind>(
@@ -842,12 +894,6 @@ function buildCallbacks(
   parentBinding: string,
 ) {
   return callbacks
-    .map((c) => {
-      if (c.type === "binding-ref") {
-        return buildBindingRefExpression(c, bindings);
-      }
-
-      return buildSystem(c, bindings, parentBinding);
-    })
+    .map((c) => buildSystem(c, bindings, parentBinding))
     .join(";\n");
 }

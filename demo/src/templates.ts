@@ -70,14 +70,18 @@ export default {
             key: "space",
             callbacks: [
               {
-                type: "binding-ref",
-                eventId: "3456546",
-                path: [
-                  {
-                    type: "call",
-                    name: "cancel",
-                  },
-                ],
+                type: "call",
+                target: {
+                  type: "binding-ref",
+                  eventId: "3456546",
+                  path: [
+                    {
+                      type: "call",
+                      name: "cancel",
+                    },
+                  ],
+                },
+                args: [],
               },
               {
                 type: "debug-log",
@@ -151,14 +155,18 @@ export default {
                 key: "space",
                 callbacks: [
                   {
-                    type: "binding-ref",
-                    eventId: "3456546",
-                    path: [
-                      {
-                        type: "call",
-                        name: "cancel",
-                      },
-                    ],
+                    type: "call",
+                    target: {
+                      type: "binding-ref",
+                      eventId: "3456546",
+                      path: [
+                        {
+                          type: "call",
+                          name: "cancel",
+                        },
+                      ],
+                    },
+                    args: [],
                   },
                   {
                     type: "kaboom",
@@ -171,8 +179,8 @@ export default {
                     ],
                   },
                   {
-                    type: "destroy",
-                    args: {
+                    type: "call",
+                    target: {
                       type: "binding-ref",
                       entityId: "12344",
                       path: [
@@ -182,6 +190,7 @@ export default {
                         },
                       ],
                     },
+                    args: [],
                   },
                 ],
               },

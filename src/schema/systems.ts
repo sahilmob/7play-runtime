@@ -2,7 +2,6 @@ import T from "typebox";
 import {
   BindingRef,
   BooleanExprRef,
-  EntityBindingRef,
   ScalarExprRef,
   SoundControllerBindingRef,
   StringExprRef,
@@ -28,11 +27,6 @@ const KaboomSystem = T.Object({
   args: T.Array(SystemArg, {
     minItems: 1,
   }),
-});
-
-const DestroySystem = T.Object({
-  type: T.Literal("destroy"),
-  args: EntityBindingRef,
 });
 
 const MoveSystem = T.Object({
@@ -114,10 +108,17 @@ const DrawRectSystem = T.Object({
   color: T.Optional(T.String()),
 });
 
+const CallSystem = T.Object({
+  type: T.Literal("call"),
+  target: BindingRef,
+  args: T.Array(SystemArg, {
+    default: [],
+  }),
+});
+
 export const System = T.Union([
   DebugLogSystem,
   KaboomSystem,
-  DestroySystem,
   MoveSystem,
   RotateSystem,
   SetSystem,
@@ -130,4 +131,5 @@ export const System = T.Union([
   ToggleSoundSystem,
   PlaySoundOnceSystem,
   DrawRectSystem,
+  CallSystem,
 ]);

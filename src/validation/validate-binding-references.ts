@@ -126,6 +126,18 @@ const isExprType = <T extends string>(
   );
 };
 
+const isCallSegment = (
+  value: unknown,
+): value is { type: "call"; name: string } => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === "call" &&
+    "name" in value
+  );
+};
+
 const isBooleanNotExpr = (
   value: unknown,
 ): value is Extract<BooleanExprInput, { type: "not" }> => {
@@ -567,6 +579,34 @@ export const validateBindingReferences = (
     });
   };
 
+  const validateCallTarget = (target: BindingRefInput, instancePath: string) => {
+    validateBindingRef(target, instancePath);
+
+    if (!("path" in target) || !target.path || target.path.length === 0) {
+      errors.push({
+        instancePath: `${instancePath}/path`,
+        keyword: "bindingReferencesExist",
+        message: "must reference a callable binding path",
+        params: {},
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return;
+    }
+
+    const lastSegment = target.path[target.path.length - 1];
+    if (!isCallSegment(lastSegment)) {
+      errors.push({
+        instancePath: `${instancePath}/path`,
+        keyword: "bindingReferencesExist",
+        message: "must reference a binding path ending in a method call",
+        params: {
+          path: target.path,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+    }
+  };
+
   const validateSetTarget = (target: BindingRefInput, instancePath: string) => {
     if (!("path" in target) || !target.path || target.path.length === 0) {
       errors.push({
@@ -706,9 +746,6 @@ export const validateBindingReferences = (
       case "kaboom":
         validateArgs(system.args, instancePath);
         return;
-      case "destroy":
-        validateBindingRef(system.args, `${instancePath}/args`);
-        return;
       case "move":
         validateEntityCapability(
           system.entityId,
@@ -810,6 +847,12 @@ export const validateBindingReferences = (
         validateScalarExpr(system.width, `${instancePath}/width`);
         validateScalarExpr(system.height, `${instancePath}/height`);
         return;
+      case "call":
+        validateCallTarget(system.target, `${instancePath}/target`);
+        for (const [argIndex, arg] of system.args.entries()) {
+          validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+        }
+        return;
       case "resume-sound":
       case "pause-sound":
       case "toggle-sound":
@@ -844,11 +887,6 @@ export const validateBindingReferences = (
           "callbacks",
           callbackIndex,
         ].join("/")}`;
-
-        if (callback.type === "binding-ref") {
-          validateBindingRef(callback, callbackPath);
-          continue;
-        }
 
         validateSystem(callback, callbackPath);
       }

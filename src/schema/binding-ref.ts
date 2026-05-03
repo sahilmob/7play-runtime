@@ -248,15 +248,16 @@ export const getSoundControllerBindingTree = (): BindingNode => {
       detune: {
         valueType: "number",
       },
-      time: {
-        valueType: "number",
-      },
-      seek: {
-        valueType: "number",
-      },
     },
     methods: {
       stop: {},
+      seek: {},
+      time: {
+        valueType: "number",
+      },
+      duration: {
+        valueType: "number",
+      },
     },
   };
 };

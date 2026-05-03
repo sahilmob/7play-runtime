@@ -1,5 +1,6 @@
 import T from "typebox";
 import {
+  BindingRef,
   EntityBindingRef,
   ScalarExprRef,
   SoundControllerBindingRef,
@@ -41,8 +42,8 @@ const RotateSystem = T.Object({
 
 const SetSystem = T.Object({
   type: T.Literal("set"),
-  target: EntityBindingRef,
-  value: T.Union([ScalarExprRef, Vec2Expr, T.String()]),
+  target: BindingRef,
+  value: T.Union([T.Boolean(), ScalarExprRef, Vec2Expr, T.String()]),
 });
 
 const ConstantVelocitySystem = T.Object({
@@ -67,21 +68,25 @@ const SoundControllerSystem = T.Object({
   id: T.String(),
   type: T.Literal("sound-controller"),
   soundId: T.String(),
+  loop: T.Optional(T.Boolean()),
+  paused: T.Optional(T.Boolean()),
+  volume: T.Optional(T.Number()),
+  speed: T.Optional(T.Number()),
 });
 
 const PlaySoundSystem = T.Object({
   type: T.Literal("play-sound"),
-  soundIdController: SoundControllerBindingRef,
+  controller: SoundControllerBindingRef,
 });
 
 const PauseSoundSystem = T.Object({
   type: T.Literal("pause-sound"),
-  soundIdController: SoundControllerBindingRef,
+  controller: SoundControllerBindingRef,
 });
 
 const ToggleSoundSystem = T.Object({
   type: T.Literal("toggle-sound"),
-  soundIdController: SoundControllerBindingRef,
+  controller: SoundControllerBindingRef,
 });
 
 export const System = T.Union([

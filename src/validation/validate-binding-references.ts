@@ -3,13 +3,18 @@ import {
   isValidBindingPath,
   getEventBindingTree,
   getEntityBindingTree,
+  getSoundControllerBindingTree,
   type BindingValueType,
 } from "../schema/binding-ref";
 import type {
   CompiledInput,
   SemanticValidationError,
 } from "./validation-types";
-import type { BindingRefInput, Vec2ExprInput } from "../schema/types";
+import type {
+  BindingPathSegmentInput,
+  BindingRefInput,
+  Vec2ExprInput,
+} from "../schema/types";
 import { collectEntitiesById, visitEntityTree } from "../compiler/entity-tree";
 
 type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
@@ -23,13 +28,18 @@ const isBindingRef = (value: unknown): value is BindingRefInput => {
     return false;
   }
 
-  if (!("path" in value) || !Array.isArray(value.path)) {
-    return false;
-  }
-
   return (
-    ("entityId" in value && typeof value.entityId === "string") ||
-    ("eventId" in value && typeof value.eventId === "string")
+    ("entityId" in value &&
+      typeof value.entityId === "string" &&
+      "path" in value &&
+      Array.isArray(value.path)) ||
+    ("eventId" in value &&
+      typeof value.eventId === "string" &&
+      "path" in value &&
+      Array.isArray(value.path)) ||
+    ("soundControllerId" in value &&
+      typeof value.soundControllerId === "string" &&
+      (!("path" in value) || Array.isArray(value.path)))
   );
 };
 
@@ -103,14 +113,22 @@ export const validateBindingReferences = (
 ): SemanticValidationError[] => {
   const errors: SemanticValidationError[] = [];
   const entitiesById = collectEntitiesById(data.root);
+  const soundIds = new Set((data.sounds ?? []).map((sound) => sound.id));
   const eventsById = new Map<
     string,
     NonNullable<CompiledInput["root"]["events"]>[number]
   >();
+  const soundControllerIds = new Set<string>();
 
   visitEntityTree(data.root, (entity) => {
     for (const event of entity.events ?? []) {
       eventsById.set(event.id, event);
+    }
+
+    for (const system of entity.systems ?? []) {
+      if (system.type === "sound-controller") {
+        soundControllerIds.add(system.id);
+      }
     }
   });
 
@@ -191,6 +209,79 @@ export const validateBindingReferences = (
       return;
     }
 
+    if ("soundControllerId" in value) {
+      if (!soundControllerIds.has(value.soundControllerId)) {
+        errors.push({
+          instancePath: `${instancePath}/soundControllerId`,
+          keyword: "bindingReferencesExist",
+          message: `must reference an existing sound controller id "${value.soundControllerId}"`,
+          params: {
+            soundControllerId: value.soundControllerId,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return;
+      }
+
+      if (!value.path || value.path.length === 0) {
+        if (expectedType) {
+          errors.push({
+            instancePath,
+            keyword: "bindingReferencesExist",
+            message: `must reference a valid binding path on sound controller "${value.soundControllerId}" that resolves to a ${expectedType} value`,
+            params: {
+              soundControllerId: value.soundControllerId,
+              expectedType,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+        }
+        return;
+      }
+
+      if (isValidBindingPath(getSoundControllerBindingTree(), value.path)) {
+        if (expectedType) {
+          const actualType = getBindingValueType(
+            getSoundControllerBindingTree(),
+            value.path,
+          );
+
+          if (actualType === expectedType) {
+            return;
+          }
+
+          errors.push({
+            instancePath: `${instancePath}/path`,
+            keyword: "bindingReferencesExist",
+            message: `must reference a valid binding path on sound controller "${value.soundControllerId}" that resolves to a ${expectedType} value`,
+            params: {
+              soundControllerId: value.soundControllerId,
+              path: value.path,
+              expectedType,
+              actualType,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+          return;
+        }
+
+        return;
+      }
+
+      errors.push({
+        instancePath: `${instancePath}/path`,
+        keyword: "bindingReferencesExist",
+        message: `must reference a valid binding path on sound controller "${value.soundControllerId}"${expectedTypeMessage}`,
+        params: {
+          soundControllerId: value.soundControllerId,
+          path: value.path,
+          expectedType,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return;
+    }
+
     const event = eventsById.get(value.eventId);
 
     if (!event) {
@@ -251,6 +342,16 @@ export const validateBindingReferences = (
     if (isBindingRef(value)) {
       validateTypedBindingRef(value, instancePath, "string");
       return;
+    }
+  };
+
+  const validateBooleanExpr = (value: unknown, instancePath: string) => {
+    if (typeof value === "boolean") {
+      return;
+    }
+
+    if (isBindingRef(value)) {
+      validateTypedBindingRef(value, instancePath, "boolean");
     }
   };
 
@@ -328,7 +429,7 @@ export const validateBindingReferences = (
 
   const validateEntityCapability = (
     entityId: string,
-    path: BindingRefInput["path"],
+    path: BindingPathSegmentInput[],
     instancePath: string,
     message: string,
   ) => {
@@ -364,72 +465,136 @@ export const validateBindingReferences = (
   };
 
   const validateSetTarget = (target: BindingRefInput, instancePath: string) => {
-    if (!("entityId" in target)) {
-      errors.push({
-        instancePath: `${instancePath}/eventId`,
-        keyword: "bindingReferencesExist",
-        message: "must reference an entity binding path for assignment",
-        params: {
-          path: target.path,
-        },
-        schemaPath: "#/bindingReferencesExist",
-      });
-      return undefined;
-    }
-
-    const entity = entitiesById.get(target.entityId);
-
-    if (!entity) {
-      errors.push({
-        instancePath: `${instancePath}/entityId`,
-        keyword: "bindingReferencesExist",
-        message: `must reference an existing entity id "${target.entityId}"`,
-        params: {
-          entityId: target.entityId,
-        },
-        schemaPath: "#/bindingReferencesExist",
-      });
-      return undefined;
-    }
-
-    const bindingTree = getEntityBindingTree(entity.components);
-
-    if (!isValidBindingPath(bindingTree, target.path)) {
+    if (!("path" in target) || !target.path || target.path.length === 0) {
       errors.push({
         instancePath: `${instancePath}/path`,
         keyword: "bindingReferencesExist",
-        message: `must reference a valid writable binding path on entity "${target.entityId}"`,
-        params: {
-          entityId: target.entityId,
-          path: target.path,
-        },
+        message: "must reference a writable binding path for assignment",
+        params: {},
         schemaPath: "#/bindingReferencesExist",
       });
       return undefined;
     }
 
-    const valueType = getBindingValueType(bindingTree, target.path);
+    if ("entityId" in target) {
+      const entity = entitiesById.get(target.entityId);
 
-    if (
-      valueType !== "number" &&
-      valueType !== "vec2" &&
-      valueType !== "string"
-    ) {
-      errors.push({
-        instancePath: `${instancePath}/path`,
-        keyword: "bindingReferencesExist",
-        message: `must reference a writable number, string or vec2 binding path on entity "${target.entityId}"`,
-        params: {
-          entityId: target.entityId,
-          path: target.path,
-          valueType,
-        },
-        schemaPath: "#/bindingReferencesExist",
-      });
-      return undefined;
+      if (!entity) {
+        errors.push({
+          instancePath: `${instancePath}/entityId`,
+          keyword: "bindingReferencesExist",
+          message: `must reference an existing entity id "${target.entityId}"`,
+          params: {
+            entityId: target.entityId,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      const bindingTree = getEntityBindingTree(entity.components);
+
+      if (!isValidBindingPath(bindingTree, target.path)) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a valid writable binding path on entity "${target.entityId}"`,
+          params: {
+            entityId: target.entityId,
+            path: target.path,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      const valueType = getBindingValueType(bindingTree, target.path);
+
+      if (
+        valueType !== "boolean" &&
+        valueType !== "number" &&
+        valueType !== "vec2" &&
+        valueType !== "string"
+      ) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a writable boolean, number, string or vec2 binding path on entity "${target.entityId}"`,
+          params: {
+            entityId: target.entityId,
+            path: target.path,
+            valueType,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      return valueType;
     }
 
-    return valueType;
+    if ("soundControllerId" in target) {
+      if (!soundControllerIds.has(target.soundControllerId)) {
+        errors.push({
+          instancePath: `${instancePath}/soundControllerId`,
+          keyword: "bindingReferencesExist",
+          message: `must reference an existing sound controller id "${target.soundControllerId}"`,
+          params: {
+            soundControllerId: target.soundControllerId,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      const bindingTree = getSoundControllerBindingTree();
+
+      if (!isValidBindingPath(bindingTree, target.path)) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a valid writable binding path on sound controller "${target.soundControllerId}"`,
+          params: {
+            soundControllerId: target.soundControllerId,
+            path: target.path,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      const valueType = getBindingValueType(bindingTree, target.path);
+
+      if (
+        valueType !== "boolean" &&
+        valueType !== "number" &&
+        valueType !== "string"
+      ) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a writable boolean, number or string binding path on sound controller "${target.soundControllerId}"`,
+          params: {
+            soundControllerId: target.soundControllerId,
+            path: target.path,
+            valueType,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      return valueType;
+    }
+
+    errors.push({
+      instancePath: `${instancePath}/eventId`,
+      keyword: "bindingReferencesExist",
+      message: "must reference an entity or sound controller binding path for assignment",
+      params: {},
+      schemaPath: "#/bindingReferencesExist",
+    });
+    return undefined;
   };
 
   const validateSystem = (system: SystemInput, instancePath: string) => {
@@ -470,6 +635,11 @@ export const validateBindingReferences = (
           return;
         }
 
+        if (targetType === "boolean") {
+          validateBooleanExpr(system.value, `${instancePath}/value`);
+          return;
+        }
+
         if (targetType === "vec2") {
           validateVec2Expr(system.value, `${instancePath}/value`);
         }
@@ -505,6 +675,24 @@ export const validateBindingReferences = (
           `must reference an entity that exposes move()`,
         );
         validateScalarExpr(system.speed, `${instancePath}/speed`);
+        return;
+      case "sound-controller":
+        if (!soundIds.has(system.soundId)) {
+          errors.push({
+            instancePath: `${instancePath}/soundId`,
+            keyword: "bindingReferencesExist",
+            message: `must reference an existing sound id "${system.soundId}"`,
+            params: {
+              soundId: system.soundId,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+        }
+        return;
+      case "play-sound":
+      case "pause-sound":
+      case "toggle-sound":
+        validateBindingRef(system.controller, `${instancePath}/controller`);
         return;
     }
   };

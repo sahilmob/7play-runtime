@@ -3,6 +3,7 @@ import T from "typebox";
 import {
   getEventBindingKey,
   getEntityBindingKey,
+  getSoundControllerBindingKey,
   buildBindingAccessExpression,
 } from "../schema/binding-ref";
 import { Schema } from "../schema";
@@ -63,13 +64,14 @@ export type CompileOptions = {
 const ROOT_BINDING = "root";
 const getSpriteBindingKey = (id: string) => `sprite:${id}`;
 const getSoundBindingKey = (id: string) => `sound:${id}`;
-const getSoundControllerBindingKey = (id: string) => `soundController:${id}`;
 const toIdentifier = (value: string) => {
   const sanitized = value.replace(/[^A-Za-z0-9_$]/g, "_");
   const prefixed = /^[A-Za-z_$]/.test(sanitized) ? sanitized : `_${sanitized}`;
 
   return prefixed || "_binding";
 };
+const getSoundControllerVarName = (id: string) =>
+  `soundController_${toIdentifier(id)}`;
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -388,21 +390,29 @@ const buildSystem = (
       if (!sound) {
         throw new Error(`Unknown sound binding: ${system.soundId}`);
       }
-      const soundControllerBinding = getSoundControllerBindingKey(system.id);
-      bindings.set(system.id, soundControllerBinding);
+      const soundControllerBinding = getSoundControllerVarName(system.id);
+      bindings.set(
+        getSoundControllerBindingKey(system.id),
+        soundControllerBinding,
+      );
+      const soundControllerOptions = kvStr(system, [
+        "id",
+        "type",
+        "soundId",
+      ]);
+      const hasSoundControllerOptions =
+        soundControllerOptions !== "{}";
       return `
-        const ${soundControllerBinding} = ${rootBinding}.play(${stringify(sound)});
+        const ${soundControllerBinding} = ${rootBinding}.play(${stringify(sound)}${hasSoundControllerOptions ? `, ${soundControllerOptions}` : ""});
       `;
     }
     case "play-sound": {
       const soundController = bindings.get(
-        getSoundControllerBindingKey(
-          system.soundIdController.soundControllerId,
-        ),
+        getSoundControllerBindingKey(system.controller.soundControllerId),
       );
       if (!soundController) {
         throw new Error(
-          `Unknown sound controller binding: ${system.soundIdController}`,
+          `Unknown sound controller binding: ${system.controller.soundControllerId}`,
         );
       }
 
@@ -410,13 +420,11 @@ const buildSystem = (
     }
     case "pause-sound": {
       const soundController = bindings.get(
-        getSoundControllerBindingKey(
-          system.soundIdController.soundControllerId,
-        ),
+        getSoundControllerBindingKey(system.controller.soundControllerId),
       );
       if (!soundController) {
         throw new Error(
-          `Unknown sound controller binding: ${system.soundIdController}`,
+          `Unknown sound controller binding: ${system.controller.soundControllerId}`,
         );
       }
 
@@ -424,13 +432,11 @@ const buildSystem = (
     }
     case "toggle-sound": {
       const soundController = bindings.get(
-        getSoundControllerBindingKey(
-          system.soundIdController.soundControllerId,
-        ),
+        getSoundControllerBindingKey(system.controller.soundControllerId),
       );
       if (!soundController) {
         throw new Error(
-          `Unknown sound controller binding: ${system.soundIdController}`,
+          `Unknown sound controller binding: ${system.controller.soundControllerId}`,
         );
       }
 
@@ -480,7 +486,7 @@ const buildBindingRefExpression = (
     "entityId" in arg
       ? bindings.get(getEntityBindingKey(arg.entityId))
       : "soundControllerId" in arg
-        ? getSoundControllerBindingKey(arg.soundControllerId)
+        ? bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
         : bindings.get(getEventBindingKey(arg.eventId));
 
   if (!binding) {

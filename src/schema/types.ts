@@ -32,6 +32,11 @@ export const EventBindingRef = T.Object({
 export const SoundControllerBindingRef = T.Object({
   soundControllerId: T.String(),
   type: T.Literal("binding-ref"),
+  path: T.Optional(
+    T.Array(BindingPathSegment, {
+      minItems: 1,
+    }),
+  ),
 });
 
 export const BindingRef = T.Union([

@@ -3,7 +3,12 @@ import { BindingPathSegmentInput } from "./types";
 
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];
-export type BindingValueType = "number" | "string" | "vec2" | "unknown";
+export type BindingValueType =
+  | "boolean"
+  | "number"
+  | "string"
+  | "vec2"
+  | "unknown";
 
 type BindingNode = {
   methods?: Record<string, BindingNode>;
@@ -210,6 +215,37 @@ export const getEventBindingTree = (): BindingNode => {
   };
 };
 
+export const getSoundControllerBindingTree = (): BindingNode => {
+  return {
+    properties: {
+      paused: {
+        valueType: "boolean",
+      },
+      loop: {
+        valueType: "boolean",
+      },
+      volume: {
+        valueType: "number",
+      },
+      speed: {
+        valueType: "number",
+      },
+      detune: {
+        valueType: "number",
+      },
+      time: {
+        valueType: "number",
+      },
+      seek: {
+        valueType: "number",
+      },
+    },
+    methods: {
+      stop: {},
+    },
+  };
+};
+
 export const isValidBindingPath = (
   root: BindingNode,
   path: BindingPathSegmentInput[],
@@ -264,3 +300,5 @@ export const buildBindingAccessExpression = (
 
 export const getEntityBindingKey = (id: string) => `entity:${id}`;
 export const getEventBindingKey = (id: string) => `event:${id}`;
+export const getSoundControllerBindingKey = (id: string) =>
+  `soundController:${id}`;

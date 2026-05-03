@@ -89,6 +89,16 @@ const ToggleSoundSystem = T.Object({
   controller: SoundControllerBindingRef,
 });
 
+const PlaySoundOnceSystem = T.Object({
+  type: T.Literal("play-sound-once"),
+  soundId: T.String(),
+  loop: T.Optional(T.Boolean()),
+  paused: T.Optional(T.Boolean()),
+  volume: T.Optional(T.Number()),
+  speed: T.Optional(T.Number()),
+  detune: T.Optional(T.Number()),
+});
+
 export const System = T.Union([
   DebugLogSystem,
   KaboomSystem,
@@ -103,4 +113,5 @@ export const System = T.Union([
   SoundControllerSystem,
   PauseSoundSystem,
   ToggleSoundSystem,
+  PlaySoundOnceSystem,
 ]);

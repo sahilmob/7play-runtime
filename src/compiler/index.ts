@@ -442,6 +442,17 @@ const buildSystem = (
 
       return `${soundController}.paused = !${soundController}.paused;`;
     }
+    case "play-sound-once": {
+      const sound = bindings.get(getSoundBindingKey(system.soundId));
+      if (!sound) {
+        throw new Error(`Unknown sound binding: ${system.soundId}`);
+      }
+
+      const soundOptions = kvStr(system, ["type", "soundId"]);
+      const hasSoundOptions = soundOptions !== "{}";
+
+      return `${rootBinding}.play(${stringify(sound)}${hasSoundOptions ? `, ${soundOptions}` : ""});`;
+    }
   }
 };
 
@@ -603,6 +614,14 @@ function buildEvents(
         })`;
         case "onKeyDown":
           return `const ${binding} = ${parentBinding}.onKeyDown(${JSON.stringify(e.key)}, () => {
+            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+        })`;
+        case "onKeyPressRepeat":
+          return `const ${binding} = ${parentBinding}.onKeyPressRepeat(${JSON.stringify(e.key)}, () => {
+            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+        })`;
+        case "onTouchStart":
+          return `const ${binding} = ${parentBinding}.onTouchStart(() => {
             ${buildCallbacks(e.callbacks, bindings, parentBinding)}
         })`;
         case "onUpdate":

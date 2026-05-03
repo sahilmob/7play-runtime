@@ -25,7 +25,26 @@ const OnKeyDownEvt = T.Object({
   callbacks: T.Array(EvtCallback),
 });
 
-const Event = T.Union([OnKeyPressEvt, OnKeyDownEvt, onUpdateEvt]);
+const OnKeyPressRepeatEvt = T.Object({
+  id: T.String(),
+  type: T.Literal("onKeyPressRepeat"),
+  key: T.String(),
+  callbacks: T.Array(EvtCallback),
+});
+
+const OnTouchStartEvt = T.Object({
+  id: T.String(),
+  type: T.Literal("onTouchStart"),
+  callbacks: T.Array(EvtCallback),
+});
+
+const Event = T.Union([
+  OnKeyPressEvt,
+  OnKeyDownEvt,
+  OnKeyPressRepeatEvt,
+  OnTouchStartEvt,
+  onUpdateEvt,
+]);
 
 const Sprite = T.Object({
   id: T.String(),

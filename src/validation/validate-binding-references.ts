@@ -689,6 +689,19 @@ export const validateBindingReferences = (
           });
         }
         return;
+      case "play-sound-once":
+        if (!soundIds.has(system.soundId)) {
+          errors.push({
+            instancePath: `${instancePath}/soundId`,
+            keyword: "bindingReferencesExist",
+            message: `must reference an existing sound id "${system.soundId}"`,
+            params: {
+              soundId: system.soundId,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+        }
+        return;
       case "resume-sound":
       case "pause-sound":
       case "toggle-sound":

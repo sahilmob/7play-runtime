@@ -7,6 +7,7 @@ import {
   buildBindingAccessExpression,
 } from "../schema/binding-ref";
 import { Schema } from "../schema";
+import { System as SystemSchema } from "../schema/systems";
 import { visitEntityTree } from "./entity-tree";
 import {
   validateInput,
@@ -27,13 +28,13 @@ type GameOptions = CompiledInput["gameOptions"];
 type RootEntity = CompiledInput["root"];
 type Components = RootEntity["components"];
 type Component = NonNullable<Components>[number];
-type Systems = RootEntity["systems"];
+type System = T.Static<typeof SystemSchema>;
+type Systems = readonly System[] | undefined;
 type Sprites = CompiledInput["sprites"];
 type Sounds = CompiledInput["sounds"];
 type BitmapFonts = CompiledInput["bitmapFonts"];
 type Events = RootEntity["events"];
-type Callbacks = NonNullable<Events>[number]["callbacks"];
-type System = NonNullable<Systems>[number];
+type Callbacks = readonly System[];
 type SystemArg = Extract<System, { type: "debug-log" }>["args"][number];
 type Bindings = Map<string, string>;
 type BinaryExprType = "add" | "sub" | "mul" | "div";
@@ -296,7 +297,7 @@ const buildEntity = (
   const childrenSrc = (entity.children ?? [])
     .map((child) => buildEntity(child as RootEntity, bindings, binding))
     .join("\n");
-  const systemsSrc = buildSystems(entity.systems, bindings, binding);
+  const systemsSrc = buildSystems(entity.systems as Systems, bindings, binding);
   const eventsSrc = buildEvents(entity.events, bindings, binding);
 
   return [
@@ -1022,27 +1023,27 @@ function buildEvents(
       switch (e.type) {
         case "onKeyPress":
           return `const ${binding} = ${parentBinding}.onKeyPress(${JSON.stringify(e.key)}, () => {
-            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+            ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onKeyDown":
           return `const ${binding} = ${parentBinding}.onKeyDown(${JSON.stringify(e.key)}, () => {
-            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+            ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onKeyPressRepeat":
           return `const ${binding} = ${parentBinding}.onKeyPressRepeat(${JSON.stringify(e.key)}, () => {
-            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+            ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onTouchStart":
           return `const ${binding} = ${parentBinding}.onTouchStart(() => {
-            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+            ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onDraw":
           return `const ${binding} = ${parentBinding}.onDraw(() => {
-            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+            ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onUpdate":
           return `const ${binding} = ${parentBinding}.onUpdate(() => {
-            ${buildCallbacks(e.callbacks, bindings, parentBinding)}
+            ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
       }
     })

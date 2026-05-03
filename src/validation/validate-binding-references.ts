@@ -1,3 +1,5 @@
+import T from "typebox";
+
 import {
   getBindingValueType,
   isValidBindingPath,
@@ -6,6 +8,7 @@ import {
   getSoundControllerBindingTree,
   type BindingValueType,
 } from "../schema/binding-ref";
+import { System as SystemSchema } from "../schema/systems";
 import type {
   CompiledInput,
   SemanticValidationError,
@@ -20,7 +23,7 @@ import type {
 } from "../schema/types";
 import { collectEntitiesById, visitEntityTree } from "../compiler/entity-tree";
 
-type SystemInput = NonNullable<CompiledInput["root"]["systems"]>[number];
+type SystemInput = T.Static<typeof SystemSchema>;
 type ExprWithType<T extends string> = {
   type: T;
 };
@@ -237,7 +240,7 @@ export const validateBindingReferences = (
       eventsById.set(event.id, event);
     }
 
-    for (const system of entity.systems ?? []) {
+    for (const system of (entity.systems ?? []) as SystemInput[]) {
       if (system.type === "sound-controller") {
         soundControllerIds.add(system.id);
       }
@@ -997,7 +1000,7 @@ export const validateBindingReferences = (
       }
     }
 
-    for (const [systemIndex, system] of (entity.systems ?? []).entries()) {
+    for (const [systemIndex, system] of ((entity.systems ?? []) as SystemInput[]).entries()) {
       validateSystem(
         system,
         `/${[...entityPath, "systems", systemIndex].join("/")}`,
@@ -1005,7 +1008,7 @@ export const validateBindingReferences = (
     }
 
     for (const [eventIndex, event] of (entity.events ?? []).entries()) {
-      for (const [callbackIndex, callback] of event.callbacks.entries()) {
+      for (const [callbackIndex, callback] of (event.callbacks as SystemInput[]).entries()) {
         const callbackPath = `/${[
           ...entityPath,
           "events",

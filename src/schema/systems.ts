@@ -154,3 +154,5 @@ export const System = T.Union(
     $id: "System",
   },
 );
+
+export const SystemRef = T.Ref("System");

@@ -1,8 +1,8 @@
 import T from "typebox";
-import { System } from "./systems";
+import { System, SystemRef } from "./systems";
 import { Component } from "./components";
 
-const EvtCallback = System;
+const EvtCallback = SystemRef;
 
 const onUpdateEvt = T.Object({
   id: T.String(),
@@ -86,7 +86,7 @@ export const Entity = T.Object(
       }),
     ),
     events: T.Optional(T.Array(Event)),
-    systems: T.Optional(T.Array(System)),
+    systems: T.Optional(T.Array(SystemRef)),
     components: T.Optional(T.Array(Component)),
   },
   {

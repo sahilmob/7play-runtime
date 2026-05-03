@@ -406,7 +406,7 @@ const buildSystem = (
         const ${soundControllerBinding} = ${rootBinding}.play(${stringify(sound)}${hasSoundControllerOptions ? `, ${soundControllerOptions}` : ""});
       `;
     }
-    case "play-sound": {
+    case "resume-sound": {
       const soundController = bindings.get(
         getSoundControllerBindingKey(system.controller.soundControllerId),
       );

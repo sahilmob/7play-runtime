@@ -74,8 +74,8 @@ const SoundControllerSystem = T.Object({
   speed: T.Optional(T.Number()),
 });
 
-const PlaySoundSystem = T.Object({
-  type: T.Literal("play-sound"),
+const ResumeSoundSystem = T.Object({
+  type: T.Literal("resume-sound"),
   controller: SoundControllerBindingRef,
 });
 
@@ -99,7 +99,7 @@ export const System = T.Union([
   ConstantVelocitySystem,
   SpinSystem,
   ArrowKeysMovementSystem,
-  PlaySoundSystem,
+  ResumeSoundSystem,
   SoundControllerSystem,
   PauseSoundSystem,
   ToggleSoundSystem,

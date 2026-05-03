@@ -689,7 +689,7 @@ export const validateBindingReferences = (
           });
         }
         return;
-      case "play-sound":
+      case "resume-sound":
       case "pause-sound":
       case "toggle-sound":
         validateBindingRef(system.controller, `${instancePath}/controller`);

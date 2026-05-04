@@ -13,7 +13,7 @@ import {
   validateInput,
   type CompileFailure,
 } from "../validation/validate-input";
-import { normalizeSystems } from "./normalize-systems";
+import { normalizeRootEntity, normalizeSystems } from "./normalize-systems";
 import type {
   BooleanExprInput,
   BindingRefInput,
@@ -189,6 +189,7 @@ export const compile = async (
     return result;
   }
 
+  const normalizedRoot = normalizeRootEntity(result.root);
   const rootSource = buildRootSource(result.gameOptions);
   const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
   const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
@@ -198,10 +199,10 @@ export const compile = async (
   const spritesSrc = buildSprites(result.sprites, bindings);
   const soundsSrc = buildSounds(result.sounds, bindings);
   const bitmapFontsSrc = buildBitmapFonts(result.bitmapFonts, bindings);
-  registerEntityBindings(result.root, bindings);
-  registerNestedEventBindings(result.root, bindings);
-  registerSoundControllerBindings(result.root, bindings);
-  const rootEntitySrc = buildRootEntity(result.root, bindings, rootBinding);
+  registerEntityBindings(normalizedRoot, bindings);
+  registerNestedEventBindings(normalizedRoot, bindings);
+  registerSoundControllerBindings(normalizedRoot, bindings);
+  const rootEntitySrc = buildRootEntity(normalizedRoot, bindings, rootBinding);
 
   return {
     html: await bundleJsToHtml({
@@ -458,24 +459,6 @@ const buildSystem = (
     }
     case "set":
       return `${buildBindingRefExpression(system.target, bindings)} = ${buildExpression("value", system.value, expressionContext)}`;
-    case "constant-velocity": {
-      const binding = bindings.get(getEntityBindingKey(system.entityId));
-      if (!binding) {
-        throw new Error(`Unknown entity binding: ${system.entityId}`);
-      }
-      return `${binding}.onUpdate(() => {
-        ${binding}.move(${buildExpression("vec2", system.velocity as Vec2ExprInput, expressionContext)});
-      })`;
-    }
-    case "spin": {
-      const binding = bindings.get(getEntityBindingKey(system.entityId));
-      if (!binding) {
-        throw new Error(`Unknown entity binding: ${system.entityId}`);
-      }
-      return `${binding}.onUpdate(() => {
-        ${binding}.angle = ${binding}.angle + (${buildExpression("scalar", system.speed as ScalarExprInput, expressionContext)}) * ${rootBinding}.dt();
-      })`;
-    }
     case "arrow-keys-movement": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
@@ -504,13 +487,8 @@ const buildSystem = (
         getSoundControllerBindingKey(system.id),
         soundControllerBinding,
       );
-      const soundControllerOptions = kvStr(system, [
-        "id",
-        "type",
-        "soundId",
-      ]);
-      const hasSoundControllerOptions =
-        soundControllerOptions !== "{}";
+      const soundControllerOptions = kvStr(system, ["id", "type", "soundId"]);
+      const hasSoundControllerOptions = soundControllerOptions !== "{}";
       return `
         const ${soundControllerBinding} = ${rootBinding}.play(${stringify(sound)}${hasSoundControllerOptions ? `, ${soundControllerOptions}` : ""});
       `;
@@ -551,7 +529,9 @@ const buildSystem = (
         .map((s) => buildSystem(s, bindings, _parentBinding))
         .join(";\n");
       const elseSrc: string = elseSystems.length
-        ? elseSystems.map((s) => buildSystem(s, bindings, _parentBinding)).join(";\n")
+        ? elseSystems
+            .map((s) => buildSystem(s, bindings, _parentBinding))
+            .join(";\n")
         : "";
 
       return elseSrc
@@ -684,9 +664,7 @@ const isCenterExpr = (value: unknown): value is ExprWithType<"center"> => {
   return isExprType(value, "center");
 };
 
-const isUnitVec2Expr = (
-  value: unknown,
-): value is UnitVec2Expr => {
+const isUnitVec2Expr = (value: unknown): value is UnitVec2Expr => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -695,9 +673,7 @@ const isUnitVec2Expr = (
   );
 };
 
-const isScaleVec2Expr = (
-  value: unknown,
-): value is ScaleVec2Expr => {
+const isScaleVec2Expr = (value: unknown): value is ScaleVec2Expr => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -746,16 +722,19 @@ const buildBindingInvocationExpression = (
     "entityId" in arg
       ? context.bindings.get(getEntityBindingKey(arg.entityId))
       : "soundControllerId" in arg
-        ? context.bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
+        ? context.bindings.get(
+            getSoundControllerBindingKey(arg.soundControllerId),
+          )
         : context.bindings.get(getEventBindingKey(arg.eventId));
 
   if (!binding) {
     throw new Error("Unknown binding reference");
   }
 
-  const targetExpression = methodPath.length > 0
-    ? buildBindingAccessExpression(binding, methodPath)
-    : binding;
+  const targetExpression =
+    methodPath.length > 0
+      ? buildBindingAccessExpression(binding, methodPath)
+      : binding;
   const argExpressions = args.map((value) =>
     buildExpression("value", value, context),
   );
@@ -816,17 +795,18 @@ const buildBooleanExpression = (
   if (isBooleanScalarComparisonExpr(expr)) {
     const left = buildExpression("scalar", expr.left, context);
     const right = buildExpression("scalar", expr.right, context);
-    const operator = expr.type === "eq"
-      ? "==="
-      : expr.type === "ne"
-        ? "!=="
-        : expr.type === "gt"
-          ? ">"
-          : expr.type === "gte"
-            ? ">="
-            : expr.type === "lt"
-              ? "<"
-              : "<=";
+    const operator =
+      expr.type === "eq"
+        ? "==="
+        : expr.type === "ne"
+          ? "!=="
+          : expr.type === "gt"
+            ? ">"
+            : expr.type === "gte"
+              ? ">="
+              : expr.type === "lt"
+                ? "<"
+                : "<=";
 
     return `(${left} ${operator} ${right})`;
   }

@@ -119,6 +119,12 @@ Normalize pure aliases that are already expressible in the current core:
 
 Introduce a normalization pass over entity trees and events so high-level systems can emit event-backed behavior.
 
+Status:
+
+- implemented for entity/event tree normalization
+- implemented for `spin`
+- implemented for `constant-velocity`
+
 ### Phase 3
 
 Add any missing local/value primitives needed for movement/input presets.
@@ -136,3 +142,5 @@ to normalized core forms and remove their bespoke compiler branches where practi
 ## Current Decision
 
 Start normalization now for the sound-controller aliases, because they already fit the existing core model cleanly and remove real compiler duplication immediately.
+
+After that, move `spin` and `constant-velocity` onto generated `onUpdate` events, because they already normalize cleanly into existing core systems.

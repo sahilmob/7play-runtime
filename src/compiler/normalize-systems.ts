@@ -1,8 +1,10 @@
 import T from "typebox";
 
+import { Event as EventSchema, type EntityInput } from "../schema";
 import type { BindingRefInput } from "../schema/types";
 import { System as SystemSchema } from "../schema/systems";
 
+type Event = T.Static<typeof EventSchema>;
 type System = T.Static<typeof SystemSchema>;
 
 const getSoundControllerPausedTarget = (
@@ -12,6 +14,12 @@ const getSoundControllerPausedTarget = (
   soundControllerId,
   path: ["paused"],
 });
+
+const createNormalizedEventId = (
+  entityId: string,
+  systemType: string,
+  index: number,
+) => `__normalized_${entityId}_${systemType}_${index}`;
 
 const normalizeSoundControllerAlias = (system: System): System | null => {
   switch (system.type) {
@@ -49,24 +57,108 @@ const normalizeSoundControllerAlias = (system: System): System | null => {
   }
 };
 
-export const normalizeSystem = (system: System): System => {
-  const normalizedAlias = normalizeSoundControllerAlias(system);
-
-  if (normalizedAlias) {
-    return normalizedAlias;
-  }
-
+const normalizeGeneratedSystem = (system: System): System => {
   if (system.type === "if") {
     return {
       ...system,
-      then: (system.then as System[]).map(normalizeSystem),
-      else: system.else ? (system.else as System[]).map(normalizeSystem) : [],
+      then: (system.then as System[]).map(normalizeGeneratedSystem),
+      else: system.else
+        ? (system.else as System[]).map(normalizeGeneratedSystem)
+        : [],
     } as System;
   }
 
-  return system;
+  return normalizeSoundControllerAlias(system) ?? system;
 };
 
-export const normalizeSystems = (systems: readonly System[] | undefined) => {
+const expandHighLevelSystemToEvent = (
+  system: System,
+  entityId: string,
+  index: number,
+): Event | null => {
+  switch (system.type) {
+    case "spin":
+      return {
+        id: createNormalizedEventId(entityId, system.type, index),
+        type: "onUpdate",
+        callbacks: [
+          {
+            type: "rotate",
+            entityId: system.entityId,
+            by: {
+              type: "mul",
+              left: system.speed,
+              right: {
+                type: "dt",
+              },
+            },
+          },
+        ],
+      } as Event;
+    case "constant-velocity":
+      return {
+        id: createNormalizedEventId(entityId, system.type, index),
+        type: "onUpdate",
+        callbacks: [
+          {
+            type: "move",
+            entityId: system.entityId,
+            by: system.velocity,
+          },
+        ],
+      } as Event;
+    default:
+      return null;
+  }
+};
+
+const normalizeEvent = (event: Event): Event => ({
+  ...event,
+  callbacks: normalizeSystems(event.callbacks as System[]),
+});
+
+export const normalizeSystem = (system: System): System =>
+  normalizeGeneratedSystem(system);
+
+export const normalizeSystems = (
+  systems: readonly System[] | undefined,
+): System[] => {
   return (systems ?? []).map(normalizeSystem);
+};
+
+const normalizeEntity = (entity: EntityInput): EntityInput => {
+  const rawSystems = (entity.systems ?? []) as System[];
+  const retainedSystems: System[] = [];
+  const generatedEvents: Event[] = [];
+
+  rawSystems.forEach((system, index) => {
+    const generatedEvent = expandHighLevelSystemToEvent(
+      system,
+      entity.id,
+      index,
+    );
+
+    if (generatedEvent) {
+      generatedEvents.push(normalizeEvent(generatedEvent));
+      return;
+    }
+
+    retainedSystems.push(normalizeSystem(system));
+  });
+
+  const normalizedEvents = (entity.events ?? []).map(normalizeEvent);
+  const normalizedChildren = (entity.children ?? []).map((child) =>
+    normalizeEntity(child as EntityInput),
+  );
+
+  return {
+    ...entity,
+    children: normalizedChildren,
+    events: [...normalizedEvents, ...generatedEvents],
+    systems: retainedSystems,
+  };
+};
+
+export const normalizeRootEntity = (root: EntityInput): EntityInput => {
+  return normalizeEntity(root);
 };

@@ -31,7 +31,7 @@ type Components = RootEntity["components"];
 type Component = NonNullable<Components>[number];
 type System = T.Static<typeof SystemSchema>;
 type Systems = readonly System[] | undefined;
-type Sprites = CompiledInput["sprites"];
+export type Sprites = CompiledInput["sprites"];
 type Sounds = CompiledInput["sounds"];
 type BitmapFonts = CompiledInput["bitmapFonts"];
 type Events = RootEntity["events"];
@@ -136,8 +136,8 @@ export type CompileOptions = {
   htmlTemplate?: string;
 };
 
-const ROOT_BINDING = "root";
-const getSpriteBindingKey = (id: string) => `sprite:${id}`;
+export const ROOT_BINDING = "root";
+export const getSpriteBindingKey = (id: string) => `sprite:${id}`;
 const getSoundBindingKey = (id: string) => `sound:${id}`;
 const toIdentifier = (value: string) => {
   const sanitized = value.replace(/[^A-Za-z0-9_$]/g, "_");
@@ -339,7 +339,7 @@ const buildEntity = (
     .join("\n");
 };
 
-const buildComponents = (
+export const buildComponents = (
   components: Components,
   bindings: Bindings,
 ): string => {
@@ -372,7 +372,7 @@ const buildComponents = (
         case "hex-color":
           return `${root}.color(${stringify(c.hex)})`;
         case "rgb-color":
-          return `${root}.color(${c.r},${c.g},${c.b})`;
+          return `${root}.color(${c.r}, ${c.g}, ${c.b})`;
         case "opacity":
           return `${root}.opacity(${c.opacity})`;
         case "outline":
@@ -390,10 +390,10 @@ const buildComponents = (
           return `${root}.text(${buildExpression("string", (c.content ?? "") as StringExprInput, expressionContext)}, ${kvStr(c, ["content"])})`;
       }
     })
-    .join(",");
+    .join(", ");
 };
 
-const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
+export const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
   const root = bindings.get(ROOT_BINDING);
   return (sprites ?? [])
     .map((sprite) => {
@@ -711,7 +711,9 @@ const buildBindingRefExpression = (
     "entityId" in arg
       ? context.bindings.get(getEntityBindingKey(arg.entityId))
       : "soundControllerId" in arg
-          ? context.bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
+        ? context.bindings.get(
+            getSoundControllerBindingKey(arg.soundControllerId),
+          )
         : "localId" in arg
           ? context.localBindings?.get(arg.localId)
           : context.bindings.get(getEventBindingKey(arg.eventId));

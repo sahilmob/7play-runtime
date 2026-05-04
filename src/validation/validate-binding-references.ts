@@ -338,6 +338,7 @@ export const validateBindingReferences = (
     }
 
     if (
+      isExprType(value, "is-key-down") ||
       isBooleanNotExpr(value) ||
       isBooleanScalarComparisonExpr(value)
     ) {
@@ -714,6 +715,10 @@ export const validateBindingReferences = (
 
     if (isBindingRef(value)) {
       validateTypedBindingRef(value, instancePath, localScope, "boolean");
+      return;
+    }
+
+    if (isExprType(value, "is-key-down")) {
       return;
     }
 

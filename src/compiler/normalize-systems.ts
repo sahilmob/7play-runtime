@@ -15,6 +15,15 @@ const getSoundControllerPausedTarget = (
   path: ["paused"],
 });
 
+const getLocalTarget = (
+  localId: string,
+  path?: BindingRefInput["path"],
+): BindingRefInput => ({
+  type: "binding-ref",
+  localId,
+  path,
+});
+
 const createNormalizedEventId = (
   entityId: string,
   systemType: string,
@@ -104,6 +113,96 @@ const expandHighLevelSystemToEvent = (
             type: "move",
             entityId: system.entityId,
             by: system.velocity,
+          },
+        ],
+      } as Event;
+    case "arrow-keys-movement":
+      return {
+        id: createNormalizedEventId(entityId, system.type, index),
+        type: "onUpdate",
+        callbacks: [
+          {
+            type: "let",
+            id: "direction",
+            value: {
+              type: "vec2",
+              x: 0,
+              y: 0,
+            },
+          },
+          {
+            type: "if",
+            condition: { type: "is-key-down", key: "left" },
+            then: [
+              {
+                type: "set",
+                target: getLocalTarget("direction", ["x"]),
+                value: -1,
+              },
+            ],
+          },
+          {
+            type: "if",
+            condition: { type: "is-key-down", key: "right" },
+            then: [
+              {
+                type: "set",
+                target: getLocalTarget("direction", ["x"]),
+                value: 1,
+              },
+            ],
+          },
+          {
+            type: "if",
+            condition: { type: "is-key-down", key: "up" },
+            then: [
+              {
+                type: "set",
+                target: getLocalTarget("direction", ["y"]),
+                value: -1,
+              },
+            ],
+          },
+          {
+            type: "if",
+            condition: { type: "is-key-down", key: "down" },
+            then: [
+              {
+                type: "set",
+                target: getLocalTarget("direction", ["y"]),
+                value: 1,
+              },
+            ],
+          },
+          {
+            type: "if",
+            condition: {
+              type: "not",
+              value: {
+                type: "call",
+                target: getLocalTarget("direction", [
+                  { type: "call", name: "isZero" },
+                ]),
+                args: [],
+              },
+            },
+            then: [
+              {
+                type: "move",
+                entityId: system.entityId,
+                by: {
+                  type: "scale",
+                  value: {
+                    type: "call",
+                    target: getLocalTarget("direction", [
+                      { type: "call", name: "unit" },
+                    ]),
+                    args: [],
+                  },
+                  by: system.speed,
+                },
+              },
+            ],
           },
         ],
       } as Event;

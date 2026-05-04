@@ -478,22 +478,6 @@ const buildSystem = (
     }
     case "set":
       return `${buildBindingRefExpression(system.target, expressionContext)} = ${buildExpression("value", system.value, expressionContext)}`;
-    case "arrow-keys-movement": {
-      const binding = bindings.get(getEntityBindingKey(system.entityId));
-      if (!binding) {
-        throw new Error(`Unknown entity binding: ${system.entityId}`);
-      }
-      return `${binding}.onUpdate(() => {
-        const direction = ${rootBinding}.vec2(0, 0);
-        if (${rootBinding}.isKeyDown("left")) direction.x = -1;
-        if (${rootBinding}.isKeyDown("right")) direction.x = 1;
-        if (${rootBinding}.isKeyDown("up")) direction.y = -1;
-        if (${rootBinding}.isKeyDown("down")) direction.y = 1;
-        if (!direction.isZero()) {
-          ${binding}.move(direction.unit().scale(${buildExpression("scalar", system.speed as ScalarExprInput, expressionContext)}));
-        }
-      })`;
-    }
     case "set-volume":
       return `${rootBinding}.setVolume(${buildExpression("scalar", system.value as ScalarExprInput, expressionContext)})`;
     case "sound-controller": {
@@ -826,6 +810,10 @@ const buildBooleanExpression = (
 
   if (isBindingRef(expr)) {
     return buildBindingRefExpression(expr, context);
+  }
+
+  if (isExprType(expr, "is-key-down")) {
+    return `${context.rootBinding}.isKeyDown(${JSON.stringify(expr.key)})`;
   }
 
   if (isBooleanNotExpr(expr)) {

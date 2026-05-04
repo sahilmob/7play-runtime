@@ -124,10 +124,17 @@ Status:
 - implemented for entity/event tree normalization
 - implemented for `spin`
 - implemented for `constant-velocity`
+- implemented for `arrow-keys-movement`
 
 ### Phase 3
 
 Add any missing local/value primitives needed for movement/input presets.
+
+Status:
+
+- `let` implemented
+- local refs implemented
+- `is-key-down` implemented
 
 ### Phase 4
 

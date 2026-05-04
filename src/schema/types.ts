@@ -73,6 +73,11 @@ export const CenterExpr = T.Object({
   type: T.Literal("center"),
 });
 
+export const IsKeyDownExpr = T.Object({
+  type: T.Literal("is-key-down"),
+  key: T.String(),
+});
+
 export const RecursiveBooleanExprRef = T.Ref("BooleanExpr");
 export const RecursiveScalarExprRef = T.Ref("ScalarExpr");
 export const RecursiveStringExprRef = T.Ref("StringExpr");
@@ -116,6 +121,7 @@ export const BooleanExpr = T.Union(
   [
     T.Boolean(),
     BindingRef,
+    IsKeyDownExpr,
     BooleanNotExpr,
     BooleanScalarComparisonExpr,
     ValueCallExpr,

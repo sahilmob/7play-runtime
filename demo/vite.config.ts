@@ -10,6 +10,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "@": path.resolve(demoDir, "../src"),
+      "@demo": path.resolve(demoDir, "./src"),
       "tsdown-starter/browser": path.resolve(demoDir, "../src/browser.ts"),
     },
   },

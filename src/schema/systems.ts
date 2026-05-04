@@ -41,6 +41,12 @@ const SetSystem = T.Object({
   value: T.Union([BooleanExprRef, ScalarExprRef, Vec2ExprRef, StringExprRef]),
 });
 
+const LetSystem = T.Object({
+  type: T.Literal("let"),
+  id: T.String(),
+  value: T.Union([BooleanExprRef, ScalarExprRef, Vec2ExprRef, StringExprRef]),
+});
+
 const ConstantVelocitySystem = T.Object({
   type: T.Literal("constant-velocity"),
   entityId: T.String(),
@@ -137,6 +143,7 @@ export const System = T.Union(
     MoveSystem,
     RotateSystem,
     SetSystem,
+    LetSystem,
     ConstantVelocitySystem,
     SpinSystem,
     ArrowKeysMovementSystem,

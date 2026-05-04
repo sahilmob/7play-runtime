@@ -87,10 +87,17 @@ type ScaleVec2Expr = {
 };
 type BuildExpressionKind = "boolean" | "scalar" | "string" | "vec2" | "value";
 
-type ExpressionBuildContext = {
+type BaseExpressionBuildContext = {
   bindings: Bindings;
+  localBindings?: LocalBindings;
   rootBinding: string;
 };
+type StatementExpressionBuildContext = BaseExpressionBuildContext & {
+  localBindings: LocalBindings;
+};
+type ExpressionBuildContext =
+  | BaseExpressionBuildContext
+  | StatementExpressionBuildContext;
 type ExpressionInputByKind = {
   boolean: BooleanExprInput;
   scalar: ScalarExprInput;
@@ -105,6 +112,7 @@ type ExpressionOutputByKind = {
   vec2: string;
   value: string;
 };
+type LocalBindings = Map<string, string>;
 
 export type BundleJsToHtmlInput = {
   htmlTemplate: string;
@@ -140,6 +148,7 @@ const toIdentifier = (value: string) => {
 const getSoundControllerVarName = (id: string) =>
   `soundController_${toIdentifier(id)}`;
 const getEventVarName = (id: string) => `event_${toIdentifier(id)}`;
+const getLocalVarName = (id: string) => `local_${toIdentifier(id)}`;
 
 const isExprType = <T extends string>(
   value: unknown,
@@ -335,7 +344,7 @@ const buildComponents = (
   bindings: Bindings,
 ): string => {
   const root = bindings.get(ROOT_BINDING);
-  const expressionContext: ExpressionBuildContext = {
+  const expressionContext: BaseExpressionBuildContext = {
     bindings,
     rootBinding: root!,
   };
@@ -422,19 +431,24 @@ const buildSystems = (
   bindings: Bindings,
   parentBinding: string,
 ) => {
-  return normalizeSystems(systems)
-    .map((s) => buildSystem(s, bindings, parentBinding))
-    .join(";");
+  return buildSystemBlock(
+    normalizeSystems(systems),
+    bindings,
+    parentBinding,
+    new Map(),
+  );
 };
 
 const buildSystem = (
   system: System,
   bindings: Bindings,
   _parentBinding: string,
+  localBindings: LocalBindings,
 ): string => {
   const rootBinding = bindings.get(ROOT_BINDING)!;
-  const expressionContext: ExpressionBuildContext = {
+  const expressionContext: StatementExpressionBuildContext = {
     bindings,
+    localBindings,
     rootBinding,
   };
 
@@ -457,8 +471,13 @@ const buildSystem = (
       }
       return `${binding}.angle = ${binding}.angle + ${buildExpression("scalar", system.by as ScalarExprInput, expressionContext)}`;
     }
+    case "let": {
+      const localVarName = getLocalVarName(system.id);
+      localBindings.set(system.id, localVarName);
+      return `let ${localVarName} = ${buildExpression("value", system.value, expressionContext)}`;
+    }
     case "set":
-      return `${buildBindingRefExpression(system.target, bindings)} = ${buildExpression("value", system.value, expressionContext)}`;
+      return `${buildBindingRefExpression(system.target, expressionContext)} = ${buildExpression("value", system.value, expressionContext)}`;
     case "arrow-keys-movement": {
       const binding = bindings.get(getEntityBindingKey(system.entityId));
       if (!binding) {
@@ -525,13 +544,19 @@ const buildSystem = (
     case "if": {
       const thenSystems = system.then as System[];
       const elseSystems = (system.else ?? []) as System[];
-      const thenSrc: string = thenSystems
-        .map((s) => buildSystem(s, bindings, _parentBinding))
-        .join(";\n");
+      const thenSrc = buildSystemBlock(
+        thenSystems,
+        bindings,
+        _parentBinding,
+        new Map(localBindings),
+      );
       const elseSrc: string = elseSystems.length
-        ? elseSystems
-            .map((s) => buildSystem(s, bindings, _parentBinding))
-            .join(";\n")
+        ? buildSystemBlock(
+            elseSystems,
+            bindings,
+            _parentBinding,
+            new Map(localBindings),
+          )
         : "";
 
       return elseSrc
@@ -547,6 +572,17 @@ const buildSystem = (
   }
 
   throw new Error(`Unknown system type: ${(system as { type?: string }).type}`);
+};
+
+const buildSystemBlock = (
+  systems: readonly System[],
+  bindings: Bindings,
+  parentBinding: string,
+  localBindings: LocalBindings,
+) => {
+  return systems
+    .map((s) => buildSystem(s, bindings, parentBinding, localBindings))
+    .join(";\n");
 };
 
 const isBindingRef = (value: unknown): value is BindingRefInput => {
@@ -685,14 +721,16 @@ const isScaleVec2Expr = (value: unknown): value is ScaleVec2Expr => {
 
 const buildBindingRefExpression = (
   arg: BindingRefInput,
-  bindings: Bindings,
+  context: ExpressionBuildContext,
 ) => {
   const binding =
     "entityId" in arg
-      ? bindings.get(getEntityBindingKey(arg.entityId))
+      ? context.bindings.get(getEntityBindingKey(arg.entityId))
       : "soundControllerId" in arg
-        ? bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
-        : bindings.get(getEventBindingKey(arg.eventId));
+          ? context.bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
+        : "localId" in arg
+          ? context.localBindings?.get(arg.localId)
+          : context.bindings.get(getEventBindingKey(arg.eventId));
 
   if (!binding) {
     throw new Error("Unknown binding reference");
@@ -725,7 +763,9 @@ const buildBindingInvocationExpression = (
         ? context.bindings.get(
             getSoundControllerBindingKey(arg.soundControllerId),
           )
-        : context.bindings.get(getEventBindingKey(arg.eventId));
+        : "localId" in arg
+          ? context.localBindings?.get(arg.localId)
+          : context.bindings.get(getEventBindingKey(arg.eventId));
 
   if (!binding) {
     throw new Error("Unknown binding reference");
@@ -785,7 +825,7 @@ const buildBooleanExpression = (
   }
 
   if (isBindingRef(expr)) {
-    return buildBindingRefExpression(expr, context.bindings);
+    return buildBindingRefExpression(expr, context);
   }
 
   if (isBooleanNotExpr(expr)) {
@@ -831,7 +871,7 @@ const buildScalarExpression = (
   }
 
   if (isBindingRef(expr)) {
-    return buildBindingRefExpression(expr, context.bindings);
+    return buildBindingRefExpression(expr, context);
   }
 
   if (isExprType(expr, "dt")) {
@@ -879,7 +919,7 @@ const buildStringExpression = (
   }
 
   if (isBindingRef(expr)) {
-    return buildBindingRefExpression(expr, context.bindings);
+    return buildBindingRefExpression(expr, context);
   }
 
   if (isStringConcatExpr(expr)) {
@@ -912,7 +952,7 @@ const buildVec2Expression = (
   context: ExpressionBuildContext,
 ): string => {
   if (isBindingRef(expr)) {
-    return buildBindingRefExpression(expr as BindingRefInput, context.bindings);
+    return buildBindingRefExpression(expr as BindingRefInput, context);
   }
 
   if (isVec2Literal(expr)) {
@@ -1020,7 +1060,5 @@ function buildCallbacks(
   bindings: Bindings,
   parentBinding: string,
 ) {
-  return callbacks
-    .map((c) => buildSystem(c, bindings, parentBinding))
-    .join(";\n");
+  return buildSystemBlock(callbacks, bindings, parentBinding, new Map());
 }

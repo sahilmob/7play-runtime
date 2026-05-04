@@ -39,10 +39,21 @@ export const SoundControllerBindingRef = T.Object({
   ),
 });
 
+export const LocalBindingRef = T.Object({
+  localId: T.String(),
+  type: T.Literal("binding-ref"),
+  path: T.Optional(
+    T.Array(BindingPathSegment, {
+      minItems: 1,
+    }),
+  ),
+});
+
 export const BindingRef = T.Union([
   EntityBindingRef,
   EventBindingRef,
   SoundControllerBindingRef,
+  LocalBindingRef,
 ]);
 export type BindingRefInput = T.Static<typeof BindingRef>;
 

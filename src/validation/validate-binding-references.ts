@@ -24,6 +24,7 @@ import type {
 import { collectEntitiesById, visitEntityTree } from "../compiler/entity-tree";
 
 type SystemInput = T.Static<typeof SystemSchema>;
+type LocalScope = Map<string, BindingValueType>;
 type ExprWithType<T extends string> = {
   type: T;
 };
@@ -48,6 +49,9 @@ const isBindingRef = (value: unknown): value is BindingRefInput => {
       Array.isArray(value.path)) ||
     ("soundControllerId" in value &&
       typeof value.soundControllerId === "string" &&
+      (!("path" in value) || Array.isArray(value.path))) ||
+    ("localId" in value &&
+      typeof value.localId === "string" &&
       (!("path" in value) || Array.isArray(value.path)))
   );
 };
@@ -247,21 +251,225 @@ export const validateBindingReferences = (
     }
   });
 
-  const validateBindingRef = (value: unknown, instancePath: string) => {
+  const getLocalBindingTree = (valueType: BindingValueType) => {
+    if (valueType === "vec2") {
+      return {
+        valueType: "vec2" as const,
+        properties: {
+          x: { valueType: "number" as const },
+          y: { valueType: "number" as const },
+        },
+        methods: {
+          isZero: { valueType: "boolean" as const },
+          scale: { valueType: "vec2" as const },
+          unit: { valueType: "vec2" as const },
+        },
+      };
+    }
+
+    return {
+      valueType,
+    };
+  };
+
+  const resolveBindingValueType = (
+    value: BindingRefInput,
+    localScope: LocalScope,
+  ): BindingValueType | undefined => {
+    if ("localId" in value) {
+      const localType = localScope.get(value.localId);
+      if (!localType) {
+        return undefined;
+      }
+
+      if (!value.path || value.path.length === 0) {
+        return localType;
+      }
+
+      return getBindingValueType(getLocalBindingTree(localType), value.path);
+    }
+
+    if ("entityId" in value) {
+      const entity = entitiesById.get(value.entityId);
+      if (!entity) {
+        return undefined;
+      }
+
+      if (!value.path || value.path.length === 0) {
+        return undefined;
+      }
+
+      return getBindingValueType(getEntityBindingTree(entity.components), value.path);
+    }
+
+    if ("soundControllerId" in value) {
+      if (!value.path || value.path.length === 0) {
+        return undefined;
+      }
+
+      return getBindingValueType(getSoundControllerBindingTree(), value.path);
+    }
+
+    if (!value.path || value.path.length === 0) {
+      return undefined;
+    }
+
+    return getBindingValueType(getEventBindingTree(), value.path);
+  };
+
+  const inferValueType = (
+    value: unknown,
+    localScope: LocalScope,
+  ): BindingValueType | undefined => {
+    if (typeof value === "string") {
+      return "string";
+    }
+
+    if (typeof value === "boolean") {
+      return "boolean";
+    }
+
+    if (typeof value === "number") {
+      return "number";
+    }
+
+    if (isBindingRef(value)) {
+      return resolveBindingValueType(value, localScope);
+    }
+
+    if (
+      isBooleanNotExpr(value) ||
+      isBooleanScalarComparisonExpr(value)
+    ) {
+      return "boolean";
+    }
+
+    if (
+      isStringConcatExpr(value) ||
+      isStringIfExpr(value) ||
+      isStringFixedExpr(value)
+    ) {
+      return "string";
+    }
+
+    if (
+      isExprType(value, "dt") ||
+      isExprType(value, "width") ||
+      isExprType(value, "height") ||
+      isScalarBinaryExpr(value)
+    ) {
+      return "number";
+    }
+
+    if (
+      isVec2Literal(value) ||
+      isVec2ConstructorExpr(value) ||
+      isExprType(value, "center") ||
+      isUnitVec2Expr(value) ||
+      isScaleVec2Expr(value)
+    ) {
+      return "vec2";
+    }
+
+    if (isValueCallExpr(value)) {
+      return resolveBindingValueType(value.target, localScope);
+    }
+
+    return undefined;
+  };
+
+  const validateBindingRef = (
+    value: unknown,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     if (!isBindingRef(value)) {
       return;
     }
-    validateTypedBindingRef(value, instancePath);
+    validateTypedBindingRef(value, instancePath, localScope);
   };
 
   const validateTypedBindingRef = (
     value: BindingRefInput,
     instancePath: string,
+    localScope: LocalScope,
     expectedType?: BindingValueType,
   ) => {
     const expectedTypeMessage = expectedType
       ? ` and resolve to a ${expectedType} value`
       : "";
+
+    if ("localId" in value) {
+      const localType = localScope.get(value.localId);
+
+      if (!localType) {
+        errors.push({
+          instancePath: `${instancePath}/localId`,
+          keyword: "bindingReferencesExist",
+          message: `must reference an existing local id "${value.localId}"`,
+          params: {
+            localId: value.localId,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return;
+      }
+
+      if (!value.path || value.path.length === 0) {
+        if (expectedType && localType !== expectedType) {
+          errors.push({
+            instancePath,
+            keyword: "bindingReferencesExist",
+            message: `must reference local "${value.localId}" as a ${expectedType} value`,
+            params: {
+              localId: value.localId,
+              expectedType,
+              actualType: localType,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+        }
+        return;
+      }
+
+      const bindingTree = getLocalBindingTree(localType);
+
+      if (isValidBindingPath(bindingTree, value.path)) {
+        if (expectedType) {
+          const actualType = getBindingValueType(bindingTree, value.path);
+          if (actualType === expectedType) {
+            return;
+          }
+
+          errors.push({
+            instancePath: `${instancePath}/path`,
+            keyword: "bindingReferencesExist",
+            message: `must reference a valid binding path on local "${value.localId}" that resolves to a ${expectedType} value`,
+            params: {
+              localId: value.localId,
+              path: value.path,
+              expectedType,
+              actualType,
+            },
+            schemaPath: "#/bindingReferencesExist",
+          });
+        }
+        return;
+      }
+
+      errors.push({
+        instancePath: `${instancePath}/path`,
+        keyword: "bindingReferencesExist",
+        message: `must reference a valid binding path on local "${value.localId}"${expectedTypeMessage}`,
+        params: {
+          localId: value.localId,
+          path: value.path,
+          expectedType,
+        },
+        schemaPath: "#/bindingReferencesExist",
+      });
+      return;
+    }
 
     if ("entityId" in value) {
       const entity = entitiesById.get(value.entityId);
@@ -443,86 +651,102 @@ export const validateBindingReferences = (
     });
   };
 
-  const validateArgs = (args: unknown[], instancePath: string) => {
+  const validateArgs = (
+    args: unknown[],
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     for (const [argIndex, arg] of args.entries()) {
-      validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+      validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
     }
   };
 
-  const validateStringExpr = (value: unknown, instancePath: string) => {
+  const validateStringExpr = (
+    value: unknown,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     if (typeof value === "string") {
       return;
     }
 
     if (isBindingRef(value)) {
-      validateTypedBindingRef(value, instancePath, "string");
+      validateTypedBindingRef(value, instancePath, localScope, "string");
       return;
     }
 
     if (isStringConcatExpr(value)) {
       for (const [partIndex, part] of value.parts.entries()) {
-        validateStringExpr(part, `${instancePath}/parts/${partIndex}`);
+        validateStringExpr(part, `${instancePath}/parts/${partIndex}`, localScope);
       }
       return;
     }
 
     if (isStringIfExpr(value)) {
-      validateBooleanExpr(value.condition, `${instancePath}/condition`);
-      validateStringExpr(value.then, `${instancePath}/then`);
-      validateStringExpr(value.else, `${instancePath}/else`);
+      validateBooleanExpr(value.condition, `${instancePath}/condition`, localScope);
+      validateStringExpr(value.then, `${instancePath}/then`, localScope);
+      validateStringExpr(value.else, `${instancePath}/else`, localScope);
       return;
     }
 
     if (isStringFixedExpr(value)) {
-      validateScalarExpr(value.value, `${instancePath}/value`);
+      validateScalarExpr(value.value, `${instancePath}/value`, localScope);
       return;
     }
 
     if (isValueCallExpr(value)) {
-      validateCallTarget(value.target, `${instancePath}/target`, "string");
+      validateCallTarget(value.target, `${instancePath}/target`, localScope, "string");
       for (const [argIndex, arg] of (value.args ?? []).entries()) {
-        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
       }
       return;
     }
   };
 
-  const validateBooleanExpr = (value: unknown, instancePath: string) => {
+  const validateBooleanExpr = (
+    value: unknown,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     if (typeof value === "boolean") {
       return;
     }
 
     if (isBindingRef(value)) {
-      validateTypedBindingRef(value, instancePath, "boolean");
+      validateTypedBindingRef(value, instancePath, localScope, "boolean");
       return;
     }
 
     if (isBooleanNotExpr(value)) {
-      validateBooleanExpr(value.value, `${instancePath}/value`);
+      validateBooleanExpr(value.value, `${instancePath}/value`, localScope);
       return;
     }
 
     if (isBooleanScalarComparisonExpr(value)) {
-      validateScalarExpr(value.left, `${instancePath}/left`);
-      validateScalarExpr(value.right, `${instancePath}/right`);
+      validateScalarExpr(value.left, `${instancePath}/left`, localScope);
+      validateScalarExpr(value.right, `${instancePath}/right`, localScope);
       return;
     }
 
     if (isValueCallExpr(value)) {
-      validateCallTarget(value.target, `${instancePath}/target`, "boolean");
+      validateCallTarget(value.target, `${instancePath}/target`, localScope, "boolean");
       for (const [argIndex, arg] of (value.args ?? []).entries()) {
-        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
       }
     }
   };
 
-  const validateScalarExpr = (value: unknown, instancePath: string) => {
+  const validateScalarExpr = (
+    value: unknown,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     if (typeof value === "number") {
       return;
     }
 
     if (isBindingRef(value)) {
-      validateTypedBindingRef(value, instancePath, "number");
+      validateTypedBindingRef(value, instancePath, localScope, "number");
       return;
     }
 
@@ -538,23 +762,27 @@ export const validateBindingReferences = (
     }
 
     if (isScalarBinaryExpr(value)) {
-      validateScalarExpr(value.left, `${instancePath}/left`);
-      validateScalarExpr(value.right, `${instancePath}/right`);
+      validateScalarExpr(value.left, `${instancePath}/left`, localScope);
+      validateScalarExpr(value.right, `${instancePath}/right`, localScope);
       return;
     }
 
     if (isValueCallExpr(value)) {
-      validateCallTarget(value.target, `${instancePath}/target`, "number");
+      validateCallTarget(value.target, `${instancePath}/target`, localScope, "number");
       for (const [argIndex, arg] of (value.args ?? []).entries()) {
-        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
       }
       return;
     }
   };
 
-  const validateVec2Expr = (value: unknown, instancePath: string) => {
+  const validateVec2Expr = (
+    value: unknown,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     if (isBindingRef(value)) {
-      validateTypedBindingRef(value, instancePath, "vec2");
+      validateTypedBindingRef(value, instancePath, localScope, "vec2");
       return;
     }
 
@@ -563,8 +791,8 @@ export const validateBindingReferences = (
     }
 
     if (isVec2ConstructorExpr(value)) {
-      validateScalarExpr(value.x, `${instancePath}/x`);
-      validateScalarExpr(value.y, `${instancePath}/y`);
+      validateScalarExpr(value.x, `${instancePath}/x`, localScope);
+      validateScalarExpr(value.y, `${instancePath}/y`, localScope);
       return;
     }
 
@@ -573,25 +801,29 @@ export const validateBindingReferences = (
     }
 
     if (isValueCallExpr(value)) {
-      validateCallTarget(value.target, `${instancePath}/target`, "vec2");
+      validateCallTarget(value.target, `${instancePath}/target`, localScope, "vec2");
       for (const [argIndex, arg] of (value.args ?? []).entries()) {
-        validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+        validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
       }
       return;
     }
 
     if (isUnitVec2Expr(value)) {
-      validateVec2Expr(value.value, `${instancePath}/value`);
+      validateVec2Expr(value.value, `${instancePath}/value`, localScope);
       return;
     }
 
     if (isScaleVec2Expr(value)) {
-      validateVec2Expr(value.value, `${instancePath}/value`);
-      validateScalarExpr(value.by, `${instancePath}/by`);
+      validateVec2Expr(value.value, `${instancePath}/value`, localScope);
+      validateScalarExpr(value.by, `${instancePath}/by`, localScope);
     }
   };
 
-  const validateValueExpr = (value: unknown, instancePath: string) => {
+  const validateValueExpr = (
+    value: unknown,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     switch (typeof value) {
       case "string":
       case "boolean":
@@ -603,17 +835,17 @@ export const validateBindingReferences = (
         }
 
         if (isBindingRef(value)) {
-          validateBindingRef(value, instancePath);
+          validateBindingRef(value, instancePath, localScope);
           return;
         }
 
         if (isBooleanNotExpr(value)) {
-          validateBooleanExpr(value, instancePath);
+          validateBooleanExpr(value, instancePath, localScope);
           return;
         }
 
         if (isBooleanScalarComparisonExpr(value)) {
-          validateBooleanExpr(value, instancePath);
+          validateBooleanExpr(value, instancePath, localScope);
           return;
         }
 
@@ -622,7 +854,7 @@ export const validateBindingReferences = (
           isStringIfExpr(value) ||
           isStringFixedExpr(value)
         ) {
-          validateStringExpr(value, instancePath);
+          validateStringExpr(value, instancePath, localScope);
           return;
         }
 
@@ -633,11 +865,11 @@ export const validateBindingReferences = (
           isScalarBinaryExpr(value) ||
           isValueCallExpr(value)
         ) {
-          validateScalarExpr(value, instancePath);
+          validateScalarExpr(value, instancePath, localScope);
           return;
         }
 
-        validateVec2Expr(value as Vec2ExprInput, instancePath);
+        validateVec2Expr(value as Vec2ExprInput, instancePath, localScope);
     }
   };
 
@@ -681,12 +913,13 @@ export const validateBindingReferences = (
   const validateCallTarget = (
     target: BindingRefInput,
     instancePath: string,
+    localScope: LocalScope,
     expectedType?: BindingValueType,
   ) => {
     if (expectedType) {
-      validateTypedBindingRef(target, instancePath, expectedType);
+      validateTypedBindingRef(target, instancePath, localScope, expectedType);
     } else {
-      validateBindingRef(target, instancePath);
+      validateBindingRef(target, instancePath, localScope);
     }
 
     if (!("path" in target) || !target.path || target.path.length === 0) {
@@ -714,7 +947,11 @@ export const validateBindingReferences = (
     }
   };
 
-  const validateSetTarget = (target: BindingRefInput, instancePath: string) => {
+  const validateSetTarget = (
+    target: BindingRefInput,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     if (!("path" in target) || !target.path || target.path.length === 0) {
       errors.push({
         instancePath: `${instancePath}/path`,
@@ -724,6 +961,63 @@ export const validateBindingReferences = (
         schemaPath: "#/bindingReferencesExist",
       });
       return undefined;
+    }
+
+    if ("localId" in target) {
+      const localType = localScope.get(target.localId);
+
+      if (!localType) {
+        errors.push({
+          instancePath: `${instancePath}/localId`,
+          keyword: "bindingReferencesExist",
+          message: `must reference an existing local id "${target.localId}"`,
+          params: {
+            localId: target.localId,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      const bindingTree = getLocalBindingTree(localType);
+
+      if (!target.path || !isValidBindingPath(bindingTree, target.path)) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a valid writable binding path on local "${target.localId}"`,
+          params: {
+            localId: target.localId,
+            path: target.path,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      const valueType = getBindingValueType(bindingTree, target.path);
+
+      if (
+        valueType !== "boolean" &&
+        valueType !== "number" &&
+        valueType !== "vec2" &&
+        valueType !== "string"
+      ) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: `must reference a writable boolean, number, string or vec2 binding path on local "${target.localId}"`,
+          params: {
+            localId: target.localId,
+            path: target.path,
+            valueType,
+          },
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
+
+      return valueType;
     }
 
     if ("entityId" in target) {
@@ -847,11 +1141,15 @@ export const validateBindingReferences = (
     return undefined;
   };
 
-  const validateSystem = (system: SystemInput, instancePath: string) => {
+  const validateSystem = (
+    system: SystemInput,
+    instancePath: string,
+    localScope: LocalScope,
+  ) => {
     switch (system.type) {
       case "debug-log":
       case "kaboom":
-        validateArgs(system.args, instancePath);
+        validateArgs(system.args, instancePath, localScope);
         return;
       case "move":
         validateEntityCapability(
@@ -860,7 +1158,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
         );
-        validateVec2Expr(system.by, `${instancePath}/by`);
+        validateVec2Expr(system.by, `${instancePath}/by`, localScope);
         return;
       case "rotate":
         validateEntityCapability(
@@ -869,30 +1167,38 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
         );
-        validateScalarExpr(system.by, `${instancePath}/by`);
+        validateScalarExpr(system.by, `${instancePath}/by`, localScope);
+        return;
+      case "let":
+        validateValueExpr(system.value, `${instancePath}/value`, localScope);
+        const inferredType = inferValueType(system.value, localScope);
+        if (inferredType) {
+          localScope.set(system.id, inferredType);
+        }
         return;
       case "set": {
         const targetType = validateSetTarget(
           system.target,
           `${instancePath}/target`,
+          localScope,
         );
 
         if (targetType === "number") {
-          validateScalarExpr(system.value, `${instancePath}/value`);
+          validateScalarExpr(system.value, `${instancePath}/value`, localScope);
           return;
         }
 
         if (targetType === "boolean") {
-          validateBooleanExpr(system.value, `${instancePath}/value`);
+          validateBooleanExpr(system.value, `${instancePath}/value`, localScope);
           return;
         }
 
         if (targetType === "vec2") {
-          validateVec2Expr(system.value, `${instancePath}/value`);
+          validateVec2Expr(system.value, `${instancePath}/value`, localScope);
         }
 
         if (targetType === "string") {
-          validateStringExpr(system.value, `${instancePath}/value`);
+          validateStringExpr(system.value, `${instancePath}/value`, localScope);
         }
         return;
       }
@@ -903,7 +1209,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
         );
-        validateVec2Expr(system.velocity, `${instancePath}/velocity`);
+        validateVec2Expr(system.velocity, `${instancePath}/velocity`, localScope);
         return;
       case "spin":
         validateEntityCapability(
@@ -912,7 +1218,7 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
         );
-        validateScalarExpr(system.speed, `${instancePath}/speed`);
+        validateScalarExpr(system.speed, `${instancePath}/speed`, localScope);
         return;
       case "arrow-keys-movement":
         validateEntityCapability(
@@ -921,10 +1227,10 @@ export const validateBindingReferences = (
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
         );
-        validateScalarExpr(system.speed, `${instancePath}/speed`);
+        validateScalarExpr(system.speed, `${instancePath}/speed`, localScope);
         return;
       case "set-volume":
-        validateScalarExpr(system.value, `${instancePath}/value`);
+        validateScalarExpr(system.value, `${instancePath}/value`, localScope);
         return;
       case "sound-controller":
         if (!soundIds.has(system.soundId)) {
@@ -953,32 +1259,41 @@ export const validateBindingReferences = (
         }
         return;
       case "draw-rect":
-        validateVec2Expr(system.pos, `${instancePath}/pos`);
-        validateScalarExpr(system.width, `${instancePath}/width`);
-        validateScalarExpr(system.height, `${instancePath}/height`);
+        validateVec2Expr(system.pos, `${instancePath}/pos`, localScope);
+        validateScalarExpr(system.width, `${instancePath}/width`, localScope);
+        validateScalarExpr(system.height, `${instancePath}/height`, localScope);
         return;
       case "call":
-        validateCallTarget(system.target, `${instancePath}/target`);
+        validateCallTarget(system.target, `${instancePath}/target`, localScope);
         for (const [argIndex, arg] of system.args.entries()) {
-          validateValueExpr(arg, `${instancePath}/args/${argIndex}`);
+          validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
         }
         return;
       case "if":
         validateBooleanExpr(
           system.condition as BooleanExprInput,
           `${instancePath}/condition`,
+          localScope,
         );
         for (const [systemIndex, nestedSystem] of (system.then as SystemInput[]).entries()) {
-          validateSystem(nestedSystem, `${instancePath}/then/${systemIndex}`);
+          validateSystem(
+            nestedSystem,
+            `${instancePath}/then/${systemIndex}`,
+            new Map(localScope),
+          );
         }
         for (const [systemIndex, nestedSystem] of ((system.else ?? []) as SystemInput[]).entries()) {
-          validateSystem(nestedSystem, `${instancePath}/else/${systemIndex}`);
+          validateSystem(
+            nestedSystem,
+            `${instancePath}/else/${systemIndex}`,
+            new Map(localScope),
+          );
         }
         return;
       case "resume-sound":
       case "pause-sound":
       case "toggle-sound":
-        validateBindingRef(system.controller, `${instancePath}/controller`);
+        validateBindingRef(system.controller, `${instancePath}/controller`, localScope);
         return;
     }
   };
@@ -989,6 +1304,7 @@ export const validateBindingReferences = (
         validateStringExpr(
           component.content,
           `/${[...entityPath, "components", componentIndex, "content"].join("/")}`,
+          new Map(),
         );
       }
 
@@ -996,18 +1312,22 @@ export const validateBindingReferences = (
         validateVec2Expr(
           component.pos,
           `/${[...entityPath, "components", componentIndex, "pos"].join("/")}`,
+          new Map(),
         );
       }
     }
 
+    const systemScope: LocalScope = new Map();
     for (const [systemIndex, system] of ((entity.systems ?? []) as SystemInput[]).entries()) {
       validateSystem(
         system,
         `/${[...entityPath, "systems", systemIndex].join("/")}`,
+        systemScope,
       );
     }
 
     for (const [eventIndex, event] of (entity.events ?? []).entries()) {
+      const callbackScope: LocalScope = new Map();
       for (const [callbackIndex, callback] of (event.callbacks as SystemInput[]).entries()) {
         const callbackPath = `/${[
           ...entityPath,
@@ -1017,7 +1337,7 @@ export const validateBindingReferences = (
           callbackIndex,
         ].join("/")}`;
 
-        validateSystem(callback, callbackPath);
+        validateSystem(callback, callbackPath, callbackScope);
       }
     }
   });

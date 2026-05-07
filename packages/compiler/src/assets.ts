@@ -6,7 +6,7 @@ import {
   stringify,
 } from "@/lib/helper";
 import { Bindings, BitmapFonts, RootEntity, Sounds, Sprites, System } from "@/types";
-import { visitEntityTree } from "@/entity-tree";
+import { visitEntityTree } from "@7play/core/entity-tree";
 import { getSoundControllerBindingKey } from "@7play/types/schema/binding-ref";
 
 export const buildSprites = (sprites: Sprites, bindings: Bindings): string => {

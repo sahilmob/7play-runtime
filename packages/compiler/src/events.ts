@@ -1,7 +1,7 @@
 import { buildSystemBlock } from "@/systems";
 import { Bindings, Callbacks, Events, RootEntity } from "@/types";
 import { getEventBindingKey } from "@7play/types/schema/binding-ref";
-import { visitEntityTree } from "@/entity-tree";
+import { visitEntityTree } from "@7play/core/entity-tree";
 import { getEventVarName } from "@/lib/helper";
 
 export function buildEvents(events: Events, bindings: Bindings, parentBinding: string) {

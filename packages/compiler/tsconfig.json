@@ -11,7 +11,6 @@
       "@7play/compiler": ["src/index.ts"],
       "@7play/compiler/browser": ["src/browser.ts"],
       "@7play/compiler/esbuild": ["src/esbuild.ts"],
-      "@7play/compiler/entity-tree": ["src/entity-tree.ts"],
       "@7play/compiler/normalize-systems": ["src/normalize-systems.ts"],
       "@7play/core": ["../core/src/index.ts"],
       "@7play/core/entity-tree": ["../core/src/entity-tree.ts"],

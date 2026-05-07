@@ -3,7 +3,7 @@ import { buildComponents } from "@/components";
 import { buildEvents } from "@/events";
 import { buildSystems } from "@/systems";
 import { Bindings, RootEntity, Systems } from "@/types";
-import { visitEntityTree } from "@/entity-tree";
+import { visitEntityTree } from "@7play/core/entity-tree";
 import { toIdentifier } from "@/lib/helper";
 
 export const buildRootEntity = (root: RootEntity, bindings: Bindings, parentBinding: string) => {

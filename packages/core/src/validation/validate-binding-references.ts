@@ -348,7 +348,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
       }
 
       if (!value.path || value.path.length === 0) {
-        if (expectedType && localType !== expectedType) {
+        if (localType !== expectedType) {
           errors.push({
             instancePath,
             keyword: "bindingReferencesExist",
@@ -620,6 +620,17 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
       }
       return;
     }
+
+    errors.push({
+      instancePath,
+      keyword: "expressionType",
+      message: "must be a valid string expression",
+      params: {
+        expectedType: "string",
+        value,
+      },
+      schemaPath: "#/expressionType",
+    });
   };
 
   const validateBooleanExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
@@ -652,7 +663,19 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
       for (const [argIndex, arg] of (value.args ?? []).entries()) {
         validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
       }
+      return;
     }
+
+    errors.push({
+      instancePath,
+      keyword: "expressionType",
+      message: "must be a valid boolean expression",
+      params: {
+        expectedType: "boolean",
+        value,
+      },
+      schemaPath: "#/expressionType",
+    });
   };
 
   const validateScalarExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
@@ -687,6 +710,17 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
       }
       return;
     }
+
+    errors.push({
+      instancePath,
+      keyword: "expressionType",
+      message: "must be a valid number expression",
+      params: {
+        expectedType: "number",
+        value,
+      },
+      schemaPath: "#/expressionType",
+    });
   };
 
   const validateVec2Expr = (value: unknown, instancePath: string, localScope: LocalScope) => {
@@ -725,7 +759,19 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
     if (isScaleVec2Expr(value)) {
       validateVec2Expr(value.value, `${instancePath}/value`, localScope);
       validateScalarExpr(value.by, `${instancePath}/by`, localScope);
+      return;
     }
+
+    errors.push({
+      instancePath,
+      keyword: "expressionType",
+      message: "must be a valid vec2 expression",
+      params: {
+        expectedType: "vec2",
+        value,
+      },
+      schemaPath: "#/expressionType",
+    });
   };
 
   const validateValueExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
@@ -853,17 +899,6 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
     instancePath: string,
     localScope: LocalScope,
   ) => {
-    if (!("path" in target) || !target.path || target.path.length === 0) {
-      errors.push({
-        instancePath: `${instancePath}/path`,
-        keyword: "bindingReferencesExist",
-        message: "must reference a writable binding path for assignment",
-        params: {},
-        schemaPath: "#/bindingReferencesExist",
-      });
-      return undefined;
-    }
-
     if ("localId" in target) {
       const localType = localScope.get(target.localId);
 
@@ -878,6 +913,10 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
           schemaPath: "#/bindingReferencesExist",
         });
         return undefined;
+      }
+
+      if (!target.path || target.path.length === 0) {
+        return localType;
       }
 
       const bindingTree = getLocalBindingTree(localType);
@@ -993,6 +1032,17 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
       }
 
       const bindingTree = getSoundControllerBindingTree();
+
+      if (!("path" in target) || !target.path || target.path.length === 0) {
+        errors.push({
+          instancePath: `${instancePath}/path`,
+          keyword: "bindingReferencesExist",
+          message: "must reference a writable binding path for assignment",
+          params: {},
+          schemaPath: "#/bindingReferencesExist",
+        });
+        return undefined;
+      }
 
       if (!isValidBindingPath(bindingTree, target.path)) {
         errors.push({
@@ -1154,7 +1204,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
         return;
       case "call":
         validateCallTarget(system.target, `${instancePath}/target`, localScope);
-        for (const [argIndex, arg] of system.args.entries()) {
+        for (const [argIndex, arg] of system?.args?.entries() ?? []) {
           validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
         }
         return;

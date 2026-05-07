@@ -87,7 +87,9 @@ ajv.addKeyword({
 
 const validateInputSchema = ajv.compile<CompiledInput>(Schema);
 
-export const validateInput = (source: unknown): CompiledInput | CompileFailure => {
+export function validateInput(source: CompiledInput): CompiledInput | CompileFailure;
+export function validateInput(source: unknown): CompiledInput | CompileFailure;
+export function validateInput(source: unknown): CompiledInput | CompileFailure {
   if (validateInputSchema(source)) {
     return source;
   }
@@ -95,4 +97,4 @@ export const validateInput = (source: unknown): CompiledInput | CompileFailure =
   return {
     errors: (validateInputSchema.errors ?? []).map(toIssue),
   };
-};
+}

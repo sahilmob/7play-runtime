@@ -85,7 +85,7 @@ export default {
               },
               {
                 type: "debug-log",
-                args: ["Space key press!"],
+                args: ["Space key pressed!"],
               },
             ],
           },

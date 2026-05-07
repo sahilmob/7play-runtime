@@ -118,9 +118,11 @@ const RecursiveSystemRef = T.Ref("System");
 const CallSystem = T.Object({
   type: T.Literal("call"),
   target: BindingRef,
-  args: T.Array(CallArg, {
-    default: [],
-  }),
+  args: T.Optional(
+    T.Array(CallArg, {
+      default: [],
+    }),
+  ),
 });
 
 const IfSystem = T.Object({

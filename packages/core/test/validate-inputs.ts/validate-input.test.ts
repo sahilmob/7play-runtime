@@ -282,7 +282,7 @@ describe("validateInput local scope", () => {
     ]);
   });
 
-  it("accept call target when value", () => {
+  it("accept call target when value is valid", () => {
     const input = createInput({
       root: {
         id: "root",

@@ -7,7 +7,7 @@ import type {
   PublicCompileOptions,
 } from "./index";
 import { compile, getBundledJs, injectScriptIntoHtml } from "./index";
-import { createVirtualKaplayPlugin } from "./kaplay/virtual-kaplay-plugin";
+import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
 
 export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   htmlTemplate,

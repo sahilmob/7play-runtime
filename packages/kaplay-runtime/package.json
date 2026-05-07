@@ -1,0 +1,23 @@
+{
+  "name": "@7play/kaplay-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "KAPLAY runtime integration and virtual module tooling",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./esbuild-plugin": "./dist/esbuild-plugin.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "pnpm sync:source && tsdown --config tsdown.config.ts",
+    "dev": "tsdown --config tsdown.config.ts --watch",
+    "dev:sync": "node --watch scripts/generate-kaplay-source.mjs",
+    "sync:source": "node scripts/generate-kaplay-source.mjs",
+    "test": "echo \"@7play/kaplay-runtime has no tests yet\"",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "kaplay": "^3001.0.19"
+  }
+}

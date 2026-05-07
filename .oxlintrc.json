@@ -1,7 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc"],
-  "ignorePatterns": [".turbo/**", "**/dist/**", "**/.tsbuild/**"],
+  "ignorePatterns": [
+    ".turbo/**",
+    "**/dist/**",
+    "**/.tsbuild/**",
+    "packages/kaplay-runtime/src/generated/**"
+  ],
   "categories": {
     "correctness": "error"
   },

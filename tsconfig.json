@@ -9,6 +9,7 @@
   "references": [
     { "path": "./packages/types" },
     { "path": "./packages/core" },
+    { "path": "./packages/kaplay-runtime" },
     { "path": "./packages/compiler" },
     { "path": "./packages/templates" },
     { "path": "./packages/api" },

@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@7play/core": "workspace:*",
+    "@7play/kaplay-runtime": "workspace:*",
     "@7play/types": "workspace:*"
   }
 }

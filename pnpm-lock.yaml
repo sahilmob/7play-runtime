@@ -93,6 +93,9 @@ importers:
       '@7play/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@7play/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
 
   packages/api:
     dependencies:
@@ -108,6 +111,9 @@ importers:
       '@7play/core':
         specifier: workspace:*
         version: link:../core
+      '@7play/kaplay-runtime':
+        specifier: workspace:*
+        version: link:../kaplay-runtime
       '@7play/types':
         specifier: workspace:*
         version: link:../types
@@ -117,6 +123,12 @@ importers:
       '@7play/types':
         specifier: workspace:*
         version: link:../types
+
+  packages/kaplay-runtime:
+    dependencies:
+      kaplay:
+        specifier: ^3001.0.19
+        version: 3001.0.19
 
   packages/language:
     dependencies:
@@ -133,11 +145,7 @@ importers:
         specifier: workspace:*
         version: link:../language
 
-  packages/templates:
-    dependencies:
-      '@7play/core':
-        specifier: workspace:*
-        version: link:../core
+  packages/templates: {}
 
   packages/types: {}
 

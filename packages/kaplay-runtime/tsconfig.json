@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/kaplay-runtime.tsbuildinfo",
+    "outDir": ".tsbuild",
+    "paths": {
+      "@7play/kaplay-runtime": ["src/index.ts"],
+      "@7play/kaplay-runtime/esbuild-plugin": ["src/esbuild-plugin.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

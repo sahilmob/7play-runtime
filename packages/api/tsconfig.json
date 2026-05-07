@@ -13,10 +13,12 @@
       "@7play/compiler": ["../compiler/src/index.ts"],
       "@7play/compiler/browser": ["../compiler/src/browser.ts"],
       "@7play/compiler/esbuild": ["../compiler/src/esbuild.ts"],
+      "@7play/kaplay-runtime": ["../kaplay-runtime/src/index.ts"],
+      "@7play/kaplay-runtime/esbuild-plugin": ["../kaplay-runtime/src/esbuild-plugin.ts"],
       "@7play/types": ["../types/src/index.ts"],
       "@7play/types/schema": ["../types/src/schema/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../types" }, { "path": "../compiler" }]
+  "references": [{ "path": "../types" }, { "path": "../kaplay-runtime" }, { "path": "../compiler" }]
 }

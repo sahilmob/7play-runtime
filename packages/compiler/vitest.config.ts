@@ -18,6 +18,14 @@ export default defineConfig({
         replacement: path.resolve(packageDir, "../core/src/entity-tree.ts"),
       },
       {
+        find: /^@7play\/kaplay-runtime$/,
+        replacement: path.resolve(packageDir, "../kaplay-runtime/src/index.ts"),
+      },
+      {
+        find: /^@7play\/kaplay-runtime\/esbuild-plugin$/,
+        replacement: path.resolve(packageDir, "../kaplay-runtime/src/esbuild-plugin.ts"),
+      },
+      {
         find: /^@\//,
         replacement: `${path.resolve(packageDir, "src")}/`,
       },

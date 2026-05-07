@@ -2,8 +2,8 @@
   "name": "@7play/types",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Shared domain schema and type contracts",
+  "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",

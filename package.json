@@ -1,21 +1,36 @@
 {
   "name": "7play-runtime-workspace",
-  "type": "module",
   "version": "0.0.0",
   "private": true,
   "description": "Workspace root for the 7play runtime monorepo",
+  "type": "module",
   "scripts": {
     "build:workspace": "turbo run build",
     "test:workspace": "turbo run test",
     "typecheck:workspace": "turbo run typecheck",
     "dev:workspace": "turbo run dev",
+    "prepare": "simple-git-hooks",
     "demo:dev": "pnpm --filter @7play/demo dev",
     "demo:build": "pnpm --filter @7play/demo build",
     "generate:kaplay-source": "node scripts/generate-kaplay-source.mjs",
     "build": "turbo run build --filter=@7play/core --filter=@7play/compiler --filter=@7play/api",
     "dev": "pnpm --filter @7play/compiler dev",
+    "lint": "oxlint . --deny-warnings",
+    "lint:fix": "oxlint . --fix",
+    "format": "oxfmt .",
+    "format:check": "oxfmt . --check",
+    "check:style": "pnpm lint && pnpm format:check",
+    "fix": "pnpm lint:fix && pnpm format",
     "test": "pnpm --filter @7play/core test && pnpm --filter @7play/compiler test",
     "test:watch": "pnpm --filter @7play/core test:watch"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-keywords": "^5.1.0",
+    "esbuild": "^0.28.0",
+    "kaplay": "^3001.0.19",
+    "ramda": "^0.32.0",
+    "typebox": "^1.1.35"
   },
   "devDependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -25,8 +40,12 @@
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.0.4",
     "esbuild-wasm": "^0.25.9",
+    "lint-staged": "^17.0.2",
+    "oxfmt": "^0.48.0",
+    "oxlint": "^1.63.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "simple-git-hooks": "^2.13.1",
     "tsdown": "^0.21.7",
     "turbo": "^2.5.3",
     "typescript": "^6.0.2",
@@ -35,12 +54,17 @@
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^3.2.4"
   },
-  "dependencies": {
-    "ajv": "^8.17.1",
-    "ajv-keywords": "^5.1.0",
-    "esbuild": "^0.28.0",
-    "kaplay": "^3001.0.19",
-    "ramda": "^0.32.0",
-    "typebox": "^1.1.35"
-  }
+  "simple-git-hooks": {
+    "pre-commit": "pnpm lint-staged"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}": [
+      "oxlint --fix --deny-warnings",
+      "oxfmt"
+    ],
+    "*.{json,jsonc,json5,md,mdx,yml,yaml,toml,css,scss,html}": [
+      "oxfmt"
+    ]
+  },
+  "packageManager": "pnpm@10.25.0"
 }

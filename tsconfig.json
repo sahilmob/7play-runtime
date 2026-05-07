@@ -10,6 +10,7 @@
     { "path": "./packages/types" },
     { "path": "./packages/core" },
     { "path": "./packages/compiler" },
+    { "path": "./packages/templates" },
     { "path": "./packages/api" },
     { "path": "./apps/demo" }
   ]

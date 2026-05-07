@@ -1,8 +1,4 @@
-import {
-  getSpriteBindingKey,
-  ROOT_BINDING,
-  Sprites,
-} from "../src";
+import { getSpriteBindingKey, ROOT_BINDING, Sprites } from "../src";
 
 export const buildBindings = (sprites?: Sprites) => {
   const map = new Map();

@@ -17,12 +17,9 @@ export const createVirtualKaplayPlugin = (): Plugin => ({
       };
     });
 
-    build.onLoad(
-      { filter: /^kaplay$/, namespace: KAPLAY_MODULE_NAMESPACE },
-      () => ({
-        contents: kaplayModuleSource,
-        loader: "js",
-      }),
-    );
+    build.onLoad({ filter: /^kaplay$/, namespace: KAPLAY_MODULE_NAMESPACE }, () => ({
+      contents: kaplayModuleSource,
+      loader: "js",
+    }));
   },
 });

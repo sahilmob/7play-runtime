@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "ignorePatterns": [".turbo/**", "**/dist/**", "**/.tsbuild/**"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "unicorn/no-thenable": "off"
+  },
+  "env": {
+    "builtin": true
+  }
+}

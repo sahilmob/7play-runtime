@@ -7,9 +7,7 @@ export const visitEntityTree = (
 ) => {
   visitor(root, path);
 
-  for (const [index, child] of (
-    (root.children as EntityInput[] | undefined) ?? []
-  ).entries()) {
+  for (const [index, child] of ((root.children as EntityInput[] | undefined) ?? []).entries()) {
     visitEntityTree(child, visitor, [...path, "children", index]);
   }
 };

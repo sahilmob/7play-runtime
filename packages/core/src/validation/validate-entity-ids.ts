@@ -1,12 +1,7 @@
 import { visitEntityTree } from "../entity-tree";
-import type {
-  CompiledInput,
-  SemanticValidationError,
-} from "./validation-types";
+import type { CompiledInput, SemanticValidationError } from "./validation-types";
 
-export const validateEntityIds = (
-  data: CompiledInput,
-): SemanticValidationError[] => {
+export const validateEntityIds = (data: CompiledInput): SemanticValidationError[] => {
   const errors: SemanticValidationError[] = [];
   const entityIdPaths = new Map<string, Array<string | number>>();
 

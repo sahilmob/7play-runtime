@@ -11,11 +11,10 @@
       "@7play/api": ["../../packages/api/src/index.ts"],
       "@7play/api/browser": ["../../packages/api/src/browser.ts"],
       "@7play/api/esbuild": ["../../packages/api/src/esbuild.ts"],
-      "@7play/api/schema": ["../../packages/api/src/schema.ts"]
+      "@7play/api/schema": ["../../packages/api/src/schema.ts"],
+      "@7play/templates/demo": ["../../packages/templates/src/demo.ts"]
     }
   },
   "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite.config.ts"],
-  "references": [
-    { "path": "../../packages/api" }
-  ]
+  "references": [{ "path": "../../packages/api" }, { "path": "../../packages/templates" }]
 }

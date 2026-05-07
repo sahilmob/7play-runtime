@@ -92,9 +92,7 @@ type BaseExpressionBuildContext = {
 type StatementExpressionBuildContext = BaseExpressionBuildContext & {
   localBindings: LocalBindings;
 };
-type ExpressionBuildContext =
-  | BaseExpressionBuildContext
-  | StatementExpressionBuildContext;
+type ExpressionBuildContext = BaseExpressionBuildContext | StatementExpressionBuildContext;
 type ExpressionInputByKind = {
   boolean: BooleanExprInput;
   scalar: ScalarExprInput;
@@ -124,9 +122,7 @@ export type BuildResult = {
   outputFiles?: BuildOutputFile[];
 };
 
-export type BundleJsToHtml = (
-  input: BundleJsToHtmlInput,
-) => Promise<string> | string;
+export type BundleJsToHtml = (input: BundleJsToHtmlInput) => Promise<string> | string;
 
 export type CompileOptions = {
   bundleJsToHtml?: BundleJsToHtml;
@@ -142,21 +138,12 @@ const toIdentifier = (value: string) => {
 
   return prefixed || "_binding";
 };
-const getSoundControllerVarName = (id: string) =>
-  `soundController_${toIdentifier(id)}`;
+const getSoundControllerVarName = (id: string) => `soundController_${toIdentifier(id)}`;
 const getEventVarName = (id: string) => `event_${toIdentifier(id)}`;
 const getLocalVarName = (id: string) => `local_${toIdentifier(id)}`;
 
-const isExprType = <T extends string>(
-  value: unknown,
-  type: T,
-): value is ExprWithType<T> => {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === type
-  );
+const isExprType = <T extends string>(value: unknown, type: T): value is ExprWithType<T> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === type;
 };
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
@@ -213,21 +200,12 @@ export const compile = async (
   return {
     html: await bundleJsToHtml({
       htmlTemplate,
-      jsSource: [
-        rootSource,
-        spritesSrc,
-        soundsSrc,
-        bitmapFontsSrc,
-        rootEntitySrc,
-      ].join("\n"),
+      jsSource: [rootSource, spritesSrc, soundsSrc, bitmapFontsSrc, rootEntitySrc].join("\n"),
     }),
   };
 };
 
-export const inlineJsIntoHtml = ({
-  htmlTemplate,
-  jsSource,
-}: BundleJsToHtmlInput) => {
+export const inlineJsIntoHtml = ({ htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
   return injectScriptIntoHtml(htmlTemplate, jsSource);
 };
 
@@ -241,10 +219,7 @@ export const getBundledJs = (result: BuildResult) => {
   return js;
 };
 
-export const injectScriptIntoHtml = (
-  htmlTemplate: string,
-  jsSource: string,
-) => {
+export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => {
   const scriptTag = `<script type="module">${jsSource}</script>`;
 
   if (htmlTemplate.includes("</body>")) {
@@ -285,35 +260,21 @@ const registerNestedEventBindings = (root: RootEntity, bindings: Bindings) => {
   });
 };
 
-const registerSoundControllerBindings = (
-  root: RootEntity,
-  bindings: Bindings,
-) => {
+const registerSoundControllerBindings = (root: RootEntity, bindings: Bindings) => {
   visitEntityTree(root, (entity) => {
     for (const system of (entity.systems ?? []) as System[]) {
       if (system.type === "sound-controller") {
-        bindings.set(
-          getSoundControllerBindingKey(system.id),
-          getSoundControllerVarName(system.id),
-        );
+        bindings.set(getSoundControllerBindingKey(system.id), getSoundControllerVarName(system.id));
       }
     }
   });
 };
 
-const buildRootEntity = (
-  root: RootEntity,
-  bindings: Bindings,
-  parentBinding: string,
-) => {
+const buildRootEntity = (root: RootEntity, bindings: Bindings, parentBinding: string) => {
   return buildEntity(root, bindings, parentBinding);
 };
 
-const buildEntity = (
-  entity: RootEntity,
-  bindings: Bindings,
-  parentBinding: string,
-): string => {
+const buildEntity = (entity: RootEntity, bindings: Bindings, parentBinding: string): string => {
   const binding = bindings.get(getEntityBindingKey(entity.id));
 
   if (!binding) {
@@ -336,10 +297,7 @@ const buildEntity = (
     .join("\n");
 };
 
-export const buildComponents = (
-  components: Components,
-  bindings: Bindings,
-): string => {
+export const buildComponents = (components: Components, bindings: Bindings): string => {
   const root = bindings.get(ROOT_BINDING);
   const expressionContext: BaseExpressionBuildContext = {
     bindings,
@@ -410,10 +368,7 @@ const buildSounds = (sounds: Sounds, bindings: Bindings): string => {
     .join("\n");
 };
 
-const buildBitmapFonts = (
-  bitmapFonts: BitmapFonts,
-  bindings: Bindings,
-): string => {
+const buildBitmapFonts = (bitmapFonts: BitmapFonts, bindings: Bindings): string => {
   const root = bindings.get(ROOT_BINDING);
 
   return (bitmapFonts ?? [])
@@ -423,17 +378,8 @@ const buildBitmapFonts = (
     .join("\n");
 };
 
-const buildSystems = (
-  systems: Systems,
-  bindings: Bindings,
-  parentBinding: string,
-) => {
-  return buildSystemBlock(
-    normalizeSystems(systems),
-    bindings,
-    parentBinding,
-    new Map(),
-  );
+const buildSystems = (systems: Systems, bindings: Bindings, parentBinding: string) => {
+  return buildSystemBlock(normalizeSystems(systems), bindings, parentBinding, new Map());
 };
 
 const buildSystem = (
@@ -483,10 +429,7 @@ const buildSystem = (
         throw new Error(`Unknown sound binding: ${system.soundId}`);
       }
       const soundControllerBinding = getSoundControllerVarName(system.id);
-      bindings.set(
-        getSoundControllerBindingKey(system.id),
-        soundControllerBinding,
-      );
+      bindings.set(getSoundControllerBindingKey(system.id), soundControllerBinding);
       const soundControllerOptions = kvStr(system, ["id", "type", "soundId"]);
       const hasSoundControllerOptions = soundControllerOptions !== "{}";
       return `
@@ -517,11 +460,7 @@ const buildSystem = (
       return `${rootBinding}.drawRect({ ${drawRectOptions.join(", ")} })`;
     }
     case "call":
-      return buildBindingInvocationExpression(
-        system.target,
-        system.args,
-        expressionContext,
-      );
+      return buildBindingInvocationExpression(system.target, system.args, expressionContext);
     case "if": {
       const thenSystems = system.then as System[];
       const elseSystems = (system.else ?? []) as System[];
@@ -532,12 +471,7 @@ const buildSystem = (
         new Map(localBindings),
       );
       const elseSrc: string = elseSystems.length
-        ? buildSystemBlock(
-            elseSystems,
-            bindings,
-            _parentBinding,
-            new Map(localBindings),
-          )
+        ? buildSystemBlock(elseSystems, bindings, _parentBinding, new Map(localBindings))
         : "";
 
       return elseSrc
@@ -561,23 +495,16 @@ const buildSystemBlock = (
   parentBinding: string,
   localBindings: LocalBindings,
 ) => {
-  return systems
-    .map((s) => buildSystem(s, bindings, parentBinding, localBindings))
-    .join(";\n");
+  return systems.map((s) => buildSystem(s, bindings, parentBinding, localBindings)).join(";\n");
 };
 
 const isBindingRef = (value: unknown): value is BindingRefInput => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === "binding-ref"
+    typeof value === "object" && value !== null && "type" in value && value.type === "binding-ref"
   );
 };
 
-const isCallSegment = (
-  value: unknown,
-): value is { type: "call"; name: string } => {
+const isCallSegment = (value: unknown): value is { type: "call"; name: string } => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -604,19 +531,13 @@ const isScalarBinaryExpr = (value: unknown): value is ScalarBinaryExpr => {
     "type" in value &&
     "left" in value &&
     "right" in value &&
-    (value.type === "add" ||
-      value.type === "sub" ||
-      value.type === "mul" ||
-      value.type === "div")
+    (value.type === "add" || value.type === "sub" || value.type === "mul" || value.type === "div")
   );
 };
 
 const isStringConcatExpr = (value: unknown): value is StringConcatExpr => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "parts" in value &&
-    isExprType(value, "concat")
+    typeof value === "object" && value !== null && "parts" in value && isExprType(value, "concat")
   );
 };
 
@@ -643,16 +564,11 @@ const isStringFixedExpr = (value: unknown): value is StringFixedExpr => {
 
 const isBooleanNotExpr = (value: unknown): value is BooleanNotExpr => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "value" in value &&
-    isExprType(value, "not")
+    typeof value === "object" && value !== null && "value" in value && isExprType(value, "not")
   );
 };
 
-const isBooleanScalarComparisonExpr = (
-  value: unknown,
-): value is BooleanScalarComparisonExpr => {
+const isBooleanScalarComparisonExpr = (value: unknown): value is BooleanScalarComparisonExpr => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -670,10 +586,7 @@ const isBooleanScalarComparisonExpr = (
 
 const isValueCallExpr = (value: unknown): value is ValueCallExpr => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "target" in value &&
-    isExprType(value, "call")
+    typeof value === "object" && value !== null && "target" in value && isExprType(value, "call")
   );
 };
 
@@ -683,10 +596,7 @@ const isCenterExpr = (value: unknown): value is ExprWithType<"center"> => {
 
 const isUnitVec2Expr = (value: unknown): value is UnitVec2Expr => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "value" in value &&
-    isExprType(value, "unit")
+    typeof value === "object" && value !== null && "value" in value && isExprType(value, "unit")
   );
 };
 
@@ -700,17 +610,12 @@ const isScaleVec2Expr = (value: unknown): value is ScaleVec2Expr => {
   );
 };
 
-const buildBindingRefExpression = (
-  arg: BindingRefInput,
-  context: ExpressionBuildContext,
-) => {
+const buildBindingRefExpression = (arg: BindingRefInput, context: ExpressionBuildContext) => {
   const binding =
     "entityId" in arg
       ? context.bindings.get(getEntityBindingKey(arg.entityId))
       : "soundControllerId" in arg
-        ? context.bindings.get(
-            getSoundControllerBindingKey(arg.soundControllerId),
-          )
+        ? context.bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
         : "localId" in arg
           ? context.localBindings?.get(arg.localId)
           : context.bindings.get(getEventBindingKey(arg.eventId));
@@ -743,9 +648,7 @@ const buildBindingInvocationExpression = (
     "entityId" in arg
       ? context.bindings.get(getEntityBindingKey(arg.entityId))
       : "soundControllerId" in arg
-        ? context.bindings.get(
-            getSoundControllerBindingKey(arg.soundControllerId),
-          )
+        ? context.bindings.get(getSoundControllerBindingKey(arg.soundControllerId))
         : "localId" in arg
           ? context.localBindings?.get(arg.localId)
           : context.bindings.get(getEventBindingKey(arg.eventId));
@@ -755,12 +658,8 @@ const buildBindingInvocationExpression = (
   }
 
   const targetExpression =
-    methodPath.length > 0
-      ? buildBindingAccessExpression(binding, methodPath)
-      : binding;
-  const argExpressions = args.map((value) =>
-    buildExpression("value", value, context),
-  );
+    methodPath.length > 0 ? buildBindingAccessExpression(binding, methodPath) : binding;
+  const argExpressions = args.map((value) => buildExpression("value", value, context));
 
   return `${targetExpression}.${lastSegment.name}(${argExpressions.join(", ")})`;
 };
@@ -839,20 +738,13 @@ const buildBooleanExpression = (
   }
 
   if (isValueCallExpr(expr)) {
-    return buildBindingInvocationExpression(
-      expr.target,
-      expr.args ?? [],
-      context,
-    );
+    return buildBindingInvocationExpression(expr.target, expr.args ?? [], context);
   }
 
   throw new Error("Unsupported boolean expression");
 };
 
-const buildScalarExpression = (
-  expr: ScalarExprInput,
-  context: ExpressionBuildContext,
-): string => {
+const buildScalarExpression = (expr: ScalarExprInput, context: ExpressionBuildContext): string => {
   if (typeof expr === "number") {
     return JSON.stringify(expr);
   }
@@ -887,20 +779,13 @@ const buildScalarExpression = (
   }
 
   if (isValueCallExpr(expr)) {
-    return buildBindingInvocationExpression(
-      expr.target,
-      expr.args ?? [],
-      context,
-    );
+    return buildBindingInvocationExpression(expr.target, expr.args ?? [], context);
   }
 
   throw new Error("Unsupported scalar expression");
 };
 
-const buildStringExpression = (
-  expr: StringExprInput,
-  context: ExpressionBuildContext,
-): string => {
+const buildStringExpression = (expr: StringExprInput, context: ExpressionBuildContext): string => {
   if (typeof expr === "string") {
     return JSON.stringify(expr);
   }
@@ -910,9 +795,7 @@ const buildStringExpression = (
   }
 
   if (isStringConcatExpr(expr)) {
-    return expr.parts
-      .map((part) => buildExpression("string", part, context))
-      .join(" + ");
+    return expr.parts.map((part) => buildExpression("string", part, context)).join(" + ");
   }
 
   if (isStringIfExpr(expr)) {
@@ -924,20 +807,13 @@ const buildStringExpression = (
   }
 
   if (isValueCallExpr(expr)) {
-    return buildBindingInvocationExpression(
-      expr.target,
-      expr.args ?? [],
-      context,
-    );
+    return buildBindingInvocationExpression(expr.target, expr.args ?? [], context);
   }
 
   throw new Error("Unsupported string expression");
 };
 
-const buildVec2Expression = (
-  expr: Vec2ExprInput,
-  context: ExpressionBuildContext,
-): string => {
+const buildVec2Expression = (expr: Vec2ExprInput, context: ExpressionBuildContext): string => {
   if (isBindingRef(expr)) {
     return buildBindingRefExpression(expr as BindingRefInput, context);
   }
@@ -955,11 +831,7 @@ const buildVec2Expression = (
   }
 
   if (isValueCallExpr(expr)) {
-    return buildBindingInvocationExpression(
-      expr.target,
-      expr.args ?? [],
-      context,
-    );
+    return buildBindingInvocationExpression(expr.target, expr.args ?? [], context);
   }
 
   if (isUnitVec2Expr(expr)) {
@@ -973,10 +845,7 @@ const buildVec2Expression = (
   throw new Error("Unsupported vec2 expression");
 };
 
-const buildValueExpression = (
-  arg: SystemArg,
-  context: ExpressionBuildContext,
-) => {
+const buildValueExpression = (arg: SystemArg, context: ExpressionBuildContext) => {
   if (
     typeof arg === "string" ||
     isStringConcatExpr(arg) ||
@@ -1004,11 +873,7 @@ const buildValueExpression = (
 
   return buildExpression("vec2", arg as Vec2ExprInput, context);
 };
-function buildEvents(
-  events: Events,
-  bindings: Bindings,
-  parentBinding: string,
-) {
+function buildEvents(events: Events, bindings: Bindings, parentBinding: string) {
   return events
     ?.map((e) => {
       const binding = bindings.get(getEventBindingKey(e.id));
@@ -1042,10 +907,6 @@ function buildEvents(
     .join(";\n");
 }
 
-function buildCallbacks(
-  callbacks: Callbacks,
-  bindings: Bindings,
-  parentBinding: string,
-) {
+function buildCallbacks(callbacks: Callbacks, bindings: Bindings, parentBinding: string) {
   return buildSystemBlock(callbacks, bindings, parentBinding, new Map());
 }

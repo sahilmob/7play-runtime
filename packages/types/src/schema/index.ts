@@ -1,5 +1,5 @@
 import T from "typebox";
-import { System, SystemRef } from "./systems";
+import { SystemRef } from "./systems";
 import { Component } from "./components";
 
 const EvtCallback = SystemRef;

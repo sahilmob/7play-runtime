@@ -2,19 +2,11 @@ import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
 
 import { System } from "@7play/types/schema/systems";
-import {
-  BooleanExpr,
-  ScalarExpr,
-  StringExpr,
-  Vec2Expr,
-} from "@7play/types/schema/types";
+import { BooleanExpr, ScalarExpr, StringExpr, Vec2Expr } from "@7play/types/schema/types";
 import { validateBindingReferences } from "./validate-binding-references";
 import { validateEntityIds } from "./validate-entity-ids";
 import { validateSpriteReferences } from "./validate-sprite-references";
-import type {
-  CompiledInput,
-  SemanticValidationError,
-} from "./validation-types";
+import type { CompiledInput, SemanticValidationError } from "./validation-types";
 import { Schema } from "@7play/types/schema";
 
 export type CompileIssue = {
@@ -56,13 +48,9 @@ const createSemanticKeywordValidator = (
   return validator;
 };
 
-const spriteReferencesExist = createSemanticKeywordValidator(
-  validateSpriteReferences,
-);
+const spriteReferencesExist = createSemanticKeywordValidator(validateSpriteReferences);
 const entityIdsUnique = createSemanticKeywordValidator(validateEntityIds);
-const bindingReferencesExist = createSemanticKeywordValidator(
-  validateBindingReferences,
-);
+const bindingReferencesExist = createSemanticKeywordValidator(validateBindingReferences);
 
 const ajv = new Ajv({
   allErrors: true,
@@ -99,9 +87,7 @@ ajv.addKeyword({
 
 const validateInputSchema = ajv.compile<CompiledInput>(Schema);
 
-export const validateInput = (
-  source: unknown,
-): CompiledInput | CompileFailure => {
+export const validateInput = (source: unknown): CompiledInput | CompileFailure => {
   if (validateInputSchema(source)) {
     return source;
   }

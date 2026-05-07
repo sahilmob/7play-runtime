@@ -39,9 +39,7 @@ type BrowserEsbuild = {
   }): Promise<BuildResult>;
 };
 
-export const createBrowserBundleJsToHtml = (
-  esbuild: BrowserEsbuild,
-): BundleJsToHtml => {
+export const createBrowserBundleJsToHtml = (esbuild: BrowserEsbuild): BundleJsToHtml => {
   return async ({ htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
     const result = await esbuild.build({
       stdin: {
@@ -66,10 +64,7 @@ export const createBrowserBundleJsToHtml = (
 export const createBrowserCompiler = (esbuild: BrowserEsbuild) => {
   const bundleJsToHtml = createBrowserBundleJsToHtml(esbuild);
 
-  return (
-    source: unknown,
-    options: PublicCompileOptions = {},
-  ): Promise<CompileResult> => {
+  return (source: unknown, options: PublicCompileOptions = {}): Promise<CompileResult> => {
     return compile(source, {
       ...options,
       bundleJsToHtml,

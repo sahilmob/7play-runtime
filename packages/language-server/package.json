@@ -2,19 +2,19 @@
   "name": "@7play/language-server",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Language server scaffold",
+  "type": "module",
   "exports": {
     ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "@7play/core": "workspace:*",
-    "@7play/language": "workspace:*"
   },
   "scripts": {
     "build": "echo \"@7play/language-server scaffold: wire build after migration\"",
     "dev": "echo \"@7play/language-server scaffold: wire dev after migration\"",
     "test": "echo \"@7play/language-server scaffold: no tests yet\"",
     "typecheck": "echo \"@7play/language-server scaffold: no typecheck yet\""
+  },
+  "dependencies": {
+    "@7play/core": "workspace:*",
+    "@7play/language": "workspace:*"
   }
 }

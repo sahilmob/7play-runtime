@@ -2,14 +2,11 @@
   "name": "@7play/core",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Core validation, normalization, and traversal package",
+  "type": "module",
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
-  },
-  "dependencies": {
-    "@7play/types": "workspace:*"
   },
   "scripts": {
     "build": "tsdown --config tsdown.config.ts",
@@ -17,5 +14,8 @@
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
     "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@7play/types": "workspace:*"
   }
 }

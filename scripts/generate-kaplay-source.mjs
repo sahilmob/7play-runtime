@@ -3,10 +3,7 @@ import path from "node:path";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const inputPath = path.join(projectRoot, "node_modules/kaplay/dist/kaplay.mjs");
-const outputPath = path.join(
-  projectRoot,
-  "src/generated/kaplay-source.ts",
-);
+const outputPath = path.join(projectRoot, "src/generated/kaplay-source.ts");
 
 const kaplaySource = readFileSync(inputPath, "utf8");
 

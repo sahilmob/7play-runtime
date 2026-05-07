@@ -1,9 +1,9 @@
 {
   "name": "@7play/demo",
-  "private": true,
   "version": "0.0.0",
-  "type": "module",
+  "private": true,
   "description": "Demo app for the 7play runtime workspace",
+  "type": "module",
   "scripts": {
     "build": "vite build",
     "dev": "vite",
@@ -11,6 +11,7 @@
     "typecheck": "tsc -b tsconfig.json"
   },
   "dependencies": {
-    "@7play/api": "workspace:*"
+    "@7play/api": "workspace:*",
+    "@7play/templates": "workspace:*"
   }
 }

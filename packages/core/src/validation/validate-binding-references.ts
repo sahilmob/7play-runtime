@@ -9,10 +9,7 @@ import {
   type BindingValueType,
 } from "@7play/types/schema/binding-ref";
 import { System as SystemSchema } from "@7play/types/schema/systems";
-import type {
-  CompiledInput,
-  SemanticValidationError,
-} from "./validation-types";
+import type { CompiledInput, SemanticValidationError } from "./validation-types";
 import type {
   BooleanExprInput,
   BindingPathSegmentInput,
@@ -21,10 +18,7 @@ import type {
   StringExprInput,
   Vec2ExprInput,
 } from "@7play/types/schema/types";
-import {
-  collectEntitiesById,
-  visitEntityTree,
-} from "../entity-tree";
+import { collectEntitiesById, visitEntityTree } from "../entity-tree";
 
 type SystemInput = T.Static<typeof SystemSchema>;
 type LocalScope = Map<string, BindingValueType>;
@@ -72,34 +66,15 @@ const isVec2Literal = (value: unknown): value is { x: number; y: number } => {
 const isVec2ConstructorExpr = (
   value: unknown,
 ): value is Extract<Vec2ExprInput, { type: "vec2" }> => {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === "vec2"
-  );
+  return typeof value === "object" && value !== null && "type" in value && value.type === "vec2";
 };
 
-const isUnitVec2Expr = (
-  value: unknown,
-): value is Extract<Vec2ExprInput, { type: "unit" }> => {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === "unit"
-  );
+const isUnitVec2Expr = (value: unknown): value is Extract<Vec2ExprInput, { type: "unit" }> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === "unit";
 };
 
-const isScaleVec2Expr = (
-  value: unknown,
-): value is Extract<Vec2ExprInput, { type: "scale" }> => {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === "scale"
-  );
+const isScaleVec2Expr = (value: unknown): value is Extract<Vec2ExprInput, { type: "scale" }> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === "scale";
 };
 
 const isScalarBinaryExpr = (
@@ -117,28 +92,15 @@ const isScalarBinaryExpr = (
     typeof value === "object" &&
     value !== null &&
     "type" in value &&
-    (value.type === "add" ||
-      value.type === "sub" ||
-      value.type === "mul" ||
-      value.type === "div")
+    (value.type === "add" || value.type === "sub" || value.type === "mul" || value.type === "div")
   );
 };
 
-const isExprType = <T extends string>(
-  value: unknown,
-  type: T,
-): value is ExprWithType<T> => {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === type
-  );
+const isExprType = <T extends string>(value: unknown, type: T): value is ExprWithType<T> => {
+  return typeof value === "object" && value !== null && "type" in value && value.type === type;
 };
 
-const isCallSegment = (
-  value: unknown,
-): value is { type: "call"; name: string } => {
+const isCallSegment = (value: unknown): value is { type: "call"; name: string } => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -148,23 +110,15 @@ const isCallSegment = (
   );
 };
 
-const isBooleanNotExpr = (
-  value: unknown,
-): value is Extract<BooleanExprInput, { type: "not" }> => {
+const isBooleanNotExpr = (value: unknown): value is Extract<BooleanExprInput, { type: "not" }> => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "value" in value &&
-    isExprType(value, "not")
+    typeof value === "object" && value !== null && "value" in value && isExprType(value, "not")
   );
 };
 
 const isBooleanScalarComparisonExpr = (
   value: unknown,
-): value is Extract<
-  BooleanExprInput,
-  { type: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" }
-> => {
+): value is Extract<BooleanExprInput, { type: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" }> => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -187,10 +141,7 @@ const isValueCallExpr = (
   { type: "call" }
 > => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "target" in value &&
-    isExprType(value, "call")
+    typeof value === "object" && value !== null && "target" in value && isExprType(value, "call")
   );
 };
 
@@ -198,16 +149,11 @@ const isStringConcatExpr = (
   value: unknown,
 ): value is Extract<StringExprInput, { type: "concat" }> => {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "parts" in value &&
-    isExprType(value, "concat")
+    typeof value === "object" && value !== null && "parts" in value && isExprType(value, "concat")
   );
 };
 
-const isStringIfExpr = (
-  value: unknown,
-): value is Extract<StringExprInput, { type: "if" }> => {
+const isStringIfExpr = (value: unknown): value is Extract<StringExprInput, { type: "if" }> => {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -230,16 +176,11 @@ const isStringFixedExpr = (
   );
 };
 
-export const validateBindingReferences = (
-  data: CompiledInput,
-): SemanticValidationError[] => {
+export const validateBindingReferences = (data: CompiledInput): SemanticValidationError[] => {
   const errors: SemanticValidationError[] = [];
   const entitiesById = collectEntitiesById(data.root);
   const soundIds = new Set((data.sounds ?? []).map((sound) => sound.id));
-  const eventsById = new Map<
-    string,
-    NonNullable<CompiledInput["root"]["events"]>[number]
-  >();
+  const eventsById = new Map<string, NonNullable<CompiledInput["root"]["events"]>[number]>();
   const soundControllerIds = new Set<string>();
 
   visitEntityTree(data.root, (entity) => {
@@ -320,10 +261,7 @@ export const validateBindingReferences = (
     return getBindingValueType(getEventBindingTree(), value.path);
   };
 
-  const inferValueType = (
-    value: unknown,
-    localScope: LocalScope,
-  ): BindingValueType | undefined => {
+  const inferValueType = (value: unknown, localScope: LocalScope): BindingValueType | undefined => {
     if (typeof value === "string") {
       return "string";
     }
@@ -348,11 +286,7 @@ export const validateBindingReferences = (
       return "boolean";
     }
 
-    if (
-      isStringConcatExpr(value) ||
-      isStringIfExpr(value) ||
-      isStringFixedExpr(value)
-    ) {
+    if (isStringConcatExpr(value) || isStringIfExpr(value) || isStringFixedExpr(value)) {
       return "string";
     }
 
@@ -382,11 +316,7 @@ export const validateBindingReferences = (
     return undefined;
   };
 
-  const validateBindingRef = (
-    value: unknown,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateBindingRef = (value: unknown, instancePath: string, localScope: LocalScope) => {
     if (!isBindingRef(value)) {
       return;
     }
@@ -399,9 +329,7 @@ export const validateBindingReferences = (
     localScope: LocalScope,
     expectedType?: BindingValueType,
   ) => {
-    const expectedTypeMessage = expectedType
-      ? ` and resolve to a ${expectedType} value`
-      : "";
+    const expectedTypeMessage = expectedType ? ` and resolve to a ${expectedType} value` : "";
 
     if ("localId" in value) {
       const localType = localScope.get(value.localId);
@@ -491,9 +419,7 @@ export const validateBindingReferences = (
         return;
       }
 
-      if (
-        isValidBindingPath(getEntityBindingTree(entity.components), value.path)
-      ) {
+      if (isValidBindingPath(getEntityBindingTree(entity.components), value.path)) {
         if (expectedType) {
           const actualType = getBindingValueType(
             getEntityBindingTree(entity.components),
@@ -568,10 +494,7 @@ export const validateBindingReferences = (
 
       if (isValidBindingPath(getSoundControllerBindingTree(), value.path)) {
         if (expectedType) {
-          const actualType = getBindingValueType(
-            getSoundControllerBindingTree(),
-            value.path,
-          );
+          const actualType = getBindingValueType(getSoundControllerBindingTree(), value.path);
 
           if (actualType === expectedType) {
             return;
@@ -655,21 +578,13 @@ export const validateBindingReferences = (
     });
   };
 
-  const validateArgs = (
-    args: unknown[],
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateArgs = (args: unknown[], instancePath: string, localScope: LocalScope) => {
     for (const [argIndex, arg] of args.entries()) {
       validateValueExpr(arg, `${instancePath}/args/${argIndex}`, localScope);
     }
   };
 
-  const validateStringExpr = (
-    value: unknown,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateStringExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
     if (typeof value === "string") {
       return;
     }
@@ -707,11 +622,7 @@ export const validateBindingReferences = (
     }
   };
 
-  const validateBooleanExpr = (
-    value: unknown,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateBooleanExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
     if (typeof value === "boolean") {
       return;
     }
@@ -744,11 +655,7 @@ export const validateBindingReferences = (
     }
   };
 
-  const validateScalarExpr = (
-    value: unknown,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateScalarExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
     if (typeof value === "number") {
       return;
     }
@@ -762,9 +669,7 @@ export const validateBindingReferences = (
       typeof value === "object" &&
       value !== null &&
       "type" in value &&
-      (value.type === "dt" ||
-        value.type === "width" ||
-        value.type === "height")
+      (value.type === "dt" || value.type === "width" || value.type === "height")
     ) {
       return;
     }
@@ -784,11 +689,7 @@ export const validateBindingReferences = (
     }
   };
 
-  const validateVec2Expr = (
-    value: unknown,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateVec2Expr = (value: unknown, instancePath: string, localScope: LocalScope) => {
     if (isBindingRef(value)) {
       validateTypedBindingRef(value, instancePath, localScope, "vec2");
       return;
@@ -827,11 +728,7 @@ export const validateBindingReferences = (
     }
   };
 
-  const validateValueExpr = (
-    value: unknown,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateValueExpr = (value: unknown, instancePath: string, localScope: LocalScope) => {
     switch (typeof value) {
       case "string":
       case "boolean":
@@ -857,11 +754,7 @@ export const validateBindingReferences = (
           return;
         }
 
-        if (
-          isStringConcatExpr(value) ||
-          isStringIfExpr(value) ||
-          isStringFixedExpr(value)
-        ) {
+        if (isStringConcatExpr(value) || isStringIfExpr(value) || isStringFixedExpr(value)) {
           validateStringExpr(value, instancePath, localScope);
           return;
         }
@@ -1117,11 +1010,7 @@ export const validateBindingReferences = (
 
       const valueType = getBindingValueType(bindingTree, target.path);
 
-      if (
-        valueType !== "boolean" &&
-        valueType !== "number" &&
-        valueType !== "string"
-      ) {
+      if (valueType !== "boolean" && valueType !== "number" && valueType !== "string") {
         errors.push({
           instancePath: `${instancePath}/path`,
           keyword: "bindingReferencesExist",
@@ -1149,11 +1038,7 @@ export const validateBindingReferences = (
     return undefined;
   };
 
-  const validateSystem = (
-    system: SystemInput,
-    instancePath: string,
-    localScope: LocalScope,
-  ) => {
+  const validateSystem = (system: SystemInput, instancePath: string, localScope: LocalScope) => {
     switch (system.type) {
       case "debug-log":
       case "kaboom":
@@ -1185,11 +1070,7 @@ export const validateBindingReferences = (
         }
         return;
       case "set": {
-        const targetType = validateSetTarget(
-          system.target,
-          `${instancePath}/target`,
-          localScope,
-        );
+        const targetType = validateSetTarget(system.target, `${instancePath}/target`, localScope);
 
         if (targetType === "number") {
           validateScalarExpr(system.value, `${instancePath}/value`, localScope);
@@ -1284,18 +1165,12 @@ export const validateBindingReferences = (
           localScope,
         );
         for (const [systemIndex, nestedSystem] of (system.then as SystemInput[]).entries()) {
-          validateSystem(
-            nestedSystem,
-            `${instancePath}/then/${systemIndex}`,
-            new Map(localScope),
-          );
+          validateSystem(nestedSystem, `${instancePath}/then/${systemIndex}`, new Map(localScope));
         }
-        for (const [systemIndex, nestedSystem] of ((system.else ?? []) as SystemInput[]).entries()) {
-          validateSystem(
-            nestedSystem,
-            `${instancePath}/else/${systemIndex}`,
-            new Map(localScope),
-          );
+        for (const [systemIndex, nestedSystem] of (
+          (system.else ?? []) as SystemInput[]
+        ).entries()) {
+          validateSystem(nestedSystem, `${instancePath}/else/${systemIndex}`, new Map(localScope));
         }
         return;
       case "resume-sound":
@@ -1327,11 +1202,7 @@ export const validateBindingReferences = (
 
     const systemScope: LocalScope = new Map();
     for (const [systemIndex, system] of ((entity.systems ?? []) as SystemInput[]).entries()) {
-      validateSystem(
-        system,
-        `/${[...entityPath, "systems", systemIndex].join("/")}`,
-        systemScope,
-      );
+      validateSystem(system, `/${[...entityPath, "systems", systemIndex].join("/")}`, systemScope);
     }
 
     for (const [eventIndex, event] of (entity.events ?? []).entries()) {

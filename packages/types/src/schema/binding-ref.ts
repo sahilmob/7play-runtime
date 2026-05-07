@@ -3,12 +3,7 @@ import { BindingPathSegmentInput } from "./types";
 
 type SupportedComponent = ComponentInput;
 type ComponentType = SupportedComponent["type"];
-export type BindingValueType =
-  | "boolean"
-  | "number"
-  | "string"
-  | "vec2"
-  | "unknown";
+export type BindingValueType = "boolean" | "number" | "string" | "vec2" | "unknown";
 
 type BindingNode = {
   methods?: Record<string, BindingNode>;
@@ -163,10 +158,7 @@ const componentBindingTrees: Record<ComponentType, BindingNode> = {
   },
 };
 
-const mergeNodeMap = (
-  target: Record<string, BindingNode>,
-  source: Record<string, BindingNode>,
-) => {
+const mergeNodeMap = (target: Record<string, BindingNode>, source: Record<string, BindingNode>) => {
   for (const [key, nextNode] of Object.entries(source)) {
     const currentNode = target[key];
 
@@ -191,9 +183,7 @@ const mergeBindingNode = (target: BindingNode, source: BindingNode) => {
   }
 };
 
-const getComponentBindingTree = (
-  component: SupportedComponent,
-): BindingNode => {
+const getComponentBindingTree = (component: SupportedComponent): BindingNode => {
   return componentBindingTrees[component.type];
 };
 
@@ -205,9 +195,7 @@ const isCallSegment = (segment: BindingPathSegmentInput) => {
   return typeof segment === "object" && segment.type === "call";
 };
 
-export const getEntityBindingTree = (
-  components: readonly SupportedComponent[] | undefined,
-) => {
+export const getEntityBindingTree = (components: readonly SupportedComponent[] | undefined) => {
   const tree: BindingNode = {
     methods: {
       destroy: {},
@@ -262,17 +250,11 @@ export const getSoundControllerBindingTree = (): BindingNode => {
   };
 };
 
-export const isValidBindingPath = (
-  root: BindingNode,
-  path: BindingPathSegmentInput[],
-): boolean => {
+export const isValidBindingPath = (root: BindingNode, path: BindingPathSegmentInput[]): boolean => {
   return getBindingPathNode(root, path) !== undefined;
 };
 
-export const getBindingPathNode = (
-  root: BindingNode,
-  path: BindingPathSegmentInput[],
-) => {
+export const getBindingPathNode = (root: BindingNode, path: BindingPathSegmentInput[]) => {
   let current: BindingNode = root;
 
   for (const segment of path) {
@@ -290,10 +272,7 @@ export const getBindingPathNode = (
   return current;
 };
 
-export const getBindingValueType = (
-  root: BindingNode,
-  path: BindingPathSegmentInput[],
-) => {
+export const getBindingValueType = (root: BindingNode, path: BindingPathSegmentInput[]) => {
   return getBindingPathNode(root, path)?.valueType;
 };
 
@@ -316,5 +295,4 @@ export const buildBindingAccessExpression = (
 
 export const getEntityBindingKey = (id: string) => `entity:${id}`;
 export const getEventBindingKey = (id: string) => `event:${id}`;
-export const getSoundControllerBindingKey = (id: string) =>
-  `soundController:${id}`;
+export const getSoundControllerBindingKey = (id: string) => `soundController:${id}`;

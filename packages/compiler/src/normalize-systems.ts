@@ -7,58 +7,42 @@ import { System as SystemSchema } from "@7play/types/schema/systems";
 type Event = T.Static<typeof EventSchema>;
 type System = T.Static<typeof SystemSchema>;
 
-const getSoundControllerPausedTarget = (
-  soundControllerId: string,
-): BindingRefInput => ({
+const getSoundControllerPausedTarget = (soundControllerId: string): BindingRefInput => ({
   type: "binding-ref",
   soundControllerId,
   path: ["paused"],
 });
 
-const getLocalTarget = (
-  localId: string,
-  path?: BindingRefInput["path"],
-): BindingRefInput => ({
+const getLocalTarget = (localId: string, path?: BindingRefInput["path"]): BindingRefInput => ({
   type: "binding-ref",
   localId,
   path,
 });
 
-const createNormalizedEventId = (
-  entityId: string,
-  systemType: string,
-  index: number,
-) => `__normalized_${entityId}_${systemType}_${index}`;
+const createNormalizedEventId = (entityId: string, systemType: string, index: number) =>
+  `__normalized_${entityId}_${systemType}_${index}`;
 
 const normalizeSoundControllerAlias = (system: System): System | null => {
   switch (system.type) {
     case "resume-sound":
       return {
         type: "set",
-        target: getSoundControllerPausedTarget(
-          system.controller.soundControllerId,
-        ),
+        target: getSoundControllerPausedTarget(system.controller.soundControllerId),
         value: false,
       } as System;
     case "pause-sound":
       return {
         type: "set",
-        target: getSoundControllerPausedTarget(
-          system.controller.soundControllerId,
-        ),
+        target: getSoundControllerPausedTarget(system.controller.soundControllerId),
         value: true,
       } as System;
     case "toggle-sound":
       return {
         type: "set",
-        target: getSoundControllerPausedTarget(
-          system.controller.soundControllerId,
-        ),
+        target: getSoundControllerPausedTarget(system.controller.soundControllerId),
         value: {
           type: "not",
-          value: getSoundControllerPausedTarget(
-            system.controller.soundControllerId,
-          ),
+          value: getSoundControllerPausedTarget(system.controller.soundControllerId),
         },
       } as System;
     default:
@@ -71,9 +55,7 @@ const normalizeGeneratedSystem = (system: System): System => {
     return {
       ...system,
       then: (system.then as System[]).map(normalizeGeneratedSystem),
-      else: system.else
-        ? (system.else as System[]).map(normalizeGeneratedSystem)
-        : [],
+      else: system.else ? (system.else as System[]).map(normalizeGeneratedSystem) : [],
     } as System;
   }
 
@@ -180,9 +162,7 @@ const expandHighLevelSystemToEvent = (
               type: "not",
               value: {
                 type: "call",
-                target: getLocalTarget("direction", [
-                  { type: "call", name: "isZero" },
-                ]),
+                target: getLocalTarget("direction", [{ type: "call", name: "isZero" }]),
                 args: [],
               },
             },
@@ -194,9 +174,7 @@ const expandHighLevelSystemToEvent = (
                   type: "scale",
                   value: {
                     type: "call",
-                    target: getLocalTarget("direction", [
-                      { type: "call", name: "unit" },
-                    ]),
+                    target: getLocalTarget("direction", [{ type: "call", name: "unit" }]),
                     args: [],
                   },
                   by: system.speed,
@@ -216,12 +194,9 @@ const normalizeEvent = (event: Event): Event => ({
   callbacks: normalizeSystems(event.callbacks as System[]),
 });
 
-export const normalizeSystem = (system: System): System =>
-  normalizeGeneratedSystem(system);
+export const normalizeSystem = (system: System): System => normalizeGeneratedSystem(system);
 
-export const normalizeSystems = (
-  systems: readonly System[] | undefined,
-): System[] => {
+export const normalizeSystems = (systems: readonly System[] | undefined): System[] => {
   return (systems ?? []).map(normalizeSystem);
 };
 
@@ -231,11 +206,7 @@ const normalizeEntity = (entity: EntityInput): EntityInput => {
   const generatedEvents: Event[] = [];
 
   rawSystems.forEach((system, index) => {
-    const generatedEvent = expandHighLevelSystemToEvent(
-      system,
-      entity.id,
-      index,
-    );
+    const generatedEvent = expandHighLevelSystemToEvent(system, entity.id, index);
 
     if (generatedEvent) {
       generatedEvents.push(normalizeEvent(generatedEvent));

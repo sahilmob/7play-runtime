@@ -9,7 +9,7 @@ import * as esbuild from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
 
-import templates from "./templates";
+import templates from "@7play/templates/demo";
 import {
   BooleanExpr,
   createBrowserCompiler,
@@ -180,18 +180,15 @@ export function App() {
   const shouldRefocusEditorRef = useRef(false);
   const [sourceText, setSourceText] = useState(
     JSON.stringify(
-      (templates as any)[
-        sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
-      ]?.src ?? (templates as any)["firstGame"].src,
+      (templates as any)[sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"]?.src ??
+        (templates as any)["firstGame"].src,
       null,
       2,
     ),
   );
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
-  const [statusTone, setStatusTone] = useState<"green" | "orange" | "red">(
-    "orange",
-  );
+  const [statusTone, setStatusTone] = useState<"green" | "orange" | "red">("orange");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -218,9 +215,7 @@ export function App() {
         }
 
         setStatusTone("red");
-        setError(
-          initError instanceof Error ? initError.message : String(initError),
-        );
+        setError(initError instanceof Error ? initError.message : String(initError));
         setStatus("Initialization failed");
       }
     };
@@ -242,8 +237,7 @@ export function App() {
         try {
           if (editorRef.current) {
             shouldRefocusEditorRef.current = editorRef.current.hasTextFocus();
-            restoreEditorViewStateRef.current =
-              editorRef.current.saveViewState();
+            restoreEditorViewStateRef.current = editorRef.current.saveViewState();
           }
 
           const source = JSON.parse(sourceText);
@@ -263,11 +257,7 @@ export function App() {
           setBundledHtml("");
           setStatus("Failed");
           setStatusTone("red");
-          setError(
-            bundleError instanceof Error
-              ? bundleError.message
-              : String(bundleError),
-          );
+          setError(bundleError instanceof Error ? bundleError.message : String(bundleError));
         }
       })();
     });
@@ -328,10 +318,7 @@ export function App() {
     const resize = (clientY: number) => {
       const nextHeight = clientY - workspaceRect.top;
       const maxPaneHeight = workspaceRect.height - minPaneHeight;
-      const clampedHeight = Math.min(
-        Math.max(nextHeight, minPaneHeight),
-        maxPaneHeight,
-      );
+      const clampedHeight = Math.min(Math.max(nextHeight, minPaneHeight), maxPaneHeight);
 
       setEditorHeight(clampedHeight);
     };
@@ -361,10 +348,7 @@ export function App() {
       <header className="status-bar">
         <div className="status-bar-group">
           <div className="status-bar__title">
-            <span
-              aria-hidden="true"
-              className={`status-bar__dot status-bar__dot--${statusTone}`}
-            />
+            <span aria-hidden="true" className={`status-bar__dot status-bar__dot--${statusTone}`} />
             <span className="status-bar__state">{status}</span>
           </div>
           <button type="button" disabled={isPending} onClick={bundle}>
@@ -373,13 +357,9 @@ export function App() {
         </div>
         <div className="status-bar-group">
           <select
-            value={
-              sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"
-            }
+            value={sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"}
             onChange={(e) => {
-              setSourceText(
-                JSON.stringify((templates as any)[e.target.value].src, null, 2),
-              );
+              setSourceText(JSON.stringify((templates as any)[e.target.value].src, null, 2));
               sessionStorage.setItem(SELECTED_TEMPLATE_ID_KEY, e.target.value);
             }}
           >
@@ -398,11 +378,7 @@ export function App() {
       <section className="workspace" ref={workspaceRef}>
         <section
           className="editor-pane"
-          style={
-            editorHeight
-              ? { height: `${editorHeight}px`, flex: "0 0 auto" }
-              : undefined
-          }
+          style={editorHeight ? { height: `${editorHeight}px`, flex: "0 0 auto" } : undefined}
         >
           <div className="editor-host">
             <SchemaEditor

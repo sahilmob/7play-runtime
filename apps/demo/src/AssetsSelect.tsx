@@ -37,10 +37,7 @@ const spriteAssets = demoAssets.filter((asset) => asset.kind === "sprite");
 const soundAssets = demoAssets.filter((asset) => asset.kind === "sound");
 
 const createAssetId = () => {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
 
@@ -75,9 +72,7 @@ const AssetsSelect = () => {
       return;
     }
 
-    const asset = demoAssets.find(
-      (candidate) => `${candidate.kind}:${candidate.name}` === value,
-    );
+    const asset = demoAssets.find((candidate) => `${candidate.kind}:${candidate.name}` === value);
 
     if (!asset) {
       setAssetStatus("Asset not found");
@@ -100,9 +95,7 @@ const AssetsSelect = () => {
         setAssetStatus(`Copied ${asset.kind} "${asset.name}"`);
       })
       .catch((copyError) => {
-        setAssetStatus(
-          copyError instanceof Error ? copyError.message : "Copy failed",
-        );
+        setAssetStatus(copyError instanceof Error ? copyError.message : "Copy failed");
       })
       .finally(() => {
         setAssetPickerValue("");
@@ -119,25 +112,20 @@ const AssetsSelect = () => {
         <option value="">Copy asset JSON...</option>
         <optgroup label="Sprites">
           {spriteAssets.map((asset) => (
-            <option
-              key={`${asset.kind}:${asset.name}`}
-              value={`${asset.kind}:${asset.name}`}
-            >
+            <option key={`${asset.kind}:${asset.name}`} value={`${asset.kind}:${asset.name}`}>
               {asset.name}
             </option>
           ))}
         </optgroup>
         <optgroup label="Sounds">
           {soundAssets.map((asset) => (
-            <option
-              key={`${asset.kind}:${asset.name}`}
-              value={`${asset.kind}:${asset.name}`}
-            >
+            <option key={`${asset.kind}:${asset.name}`} value={`${asset.kind}:${asset.name}`}>
               {asset.name}
             </option>
           ))}
         </optgroup>
       </select>
+      <p role="status">{assetStatus}</p>
     </>
   );
 };

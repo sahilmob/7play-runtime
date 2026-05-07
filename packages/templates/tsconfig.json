@@ -1,7 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": "."
+    "baseUrl": ".",
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/templates.tsbuildinfo",
+    "outDir": ".tsbuild",
+    "paths": {
+      "@7play/templates": ["src/index.ts"],
+      "@7play/templates/demo": ["src/demo.ts"]
+    }
   },
   "include": ["src/**/*.ts"]
 }

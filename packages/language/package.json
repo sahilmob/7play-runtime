@@ -2,18 +2,18 @@
   "name": "@7play/language",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Langium language frontend scaffold",
+  "type": "module",
   "exports": {
     ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "@7play/core": "workspace:*"
   },
   "scripts": {
     "build": "echo \"@7play/language scaffold: wire build after migration\"",
     "dev": "echo \"@7play/language scaffold: wire dev after migration\"",
     "test": "echo \"@7play/language scaffold: no tests yet\"",
     "typecheck": "echo \"@7play/language scaffold: no typecheck yet\""
+  },
+  "dependencies": {
+    "@7play/core": "workspace:*"
   }
 }

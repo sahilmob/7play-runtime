@@ -200,14 +200,7 @@ export const StringFixedExpr = T.Object({
 });
 
 export const StringExpr = T.Union(
-  [
-    T.String(),
-    BindingRef,
-    StringConcatExpr,
-    StringIfExpr,
-    StringFixedExpr,
-    ValueCallExpr,
-  ],
+  [T.String(), BindingRef, StringConcatExpr, StringIfExpr, StringFixedExpr, ValueCallExpr],
   {
     $id: "StringExpr",
   },
@@ -240,12 +233,9 @@ export const ScaleVec2Expr = T.Object({
   by: ScalarExprRef,
 });
 
-export const Vec2Expr = T.Union(
-  [Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr],
-  {
-    $id: "Vec2Expr",
-  },
-);
+export const Vec2Expr = T.Union([Vec2ValueExpr, UnitVec2Expr, ScaleVec2Expr], {
+  $id: "Vec2Expr",
+});
 export type Vec2ExprInput = T.Static<typeof Vec2Expr>;
 export const Vec2ExprRef = T.Ref("Vec2Expr");
 export type Vec2Input = T.Static<typeof Vec2>;

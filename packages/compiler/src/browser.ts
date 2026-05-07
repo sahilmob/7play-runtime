@@ -6,9 +6,20 @@ import type {
   CompileResult,
   BundleJsToHtmlInput,
   PublicCompileOptions,
-} from "../compiler";
-import { createVirtualKaplayPlugin } from "../kaplay/virtual-kaplay-plugin";
-import { compile, getBundledJs, injectScriptIntoHtml } from "../compiler";
+} from "./index";
+import { compile, getBundledJs, injectScriptIntoHtml } from "./index";
+import { createVirtualKaplayPlugin } from "./kaplay/virtual-kaplay-plugin";
+export {
+  BooleanExpr,
+  Entity,
+  Event,
+  ScalarExpr,
+  Schema,
+  StringExpr,
+  System,
+  Vec2Expr,
+} from "@7play/types";
+export type { EntityInput } from "@7play/types";
 
 type BrowserEsbuild = {
   build(options: {

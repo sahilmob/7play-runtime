@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeRootEntity } from "@/compiler/normalize-systems";
+import { normalizeRootEntity } from "../src/normalize-systems";
 
 describe("normalizeRootEntity", () => {
   it("normalizes arrow-keys-movement into a generated onUpdate event", () => {

@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/types.tsbuildinfo",
+    "outDir": ".tsbuild",
+    "paths": {
+      "@7play/types": ["src/index.ts"],
+      "@7play/types/schema": ["src/schema/index.ts"],
+      "@7play/types/schema/types": ["src/schema/types.ts"],
+      "@7play/types/schema/systems": ["src/schema/systems.ts"],
+      "@7play/types/schema/binding-ref": ["src/schema/binding-ref.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

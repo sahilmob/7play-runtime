@@ -3,17 +3,24 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Compiler and KAPLAY codegen scaffold",
+  "description": "Compiler and KAPLAY codegen package",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs",
+    "./browser": "./dist/browser.mjs",
+    "./entity-tree": "./dist/entity-tree.mjs",
+    "./esbuild": "./dist/esbuild.mjs",
+    "./normalize-systems": "./dist/normalize-systems.mjs",
+    "./package.json": "./package.json"
   },
   "dependencies": {
-    "@7play/core": "workspace:*"
+    "@7play/core": "workspace:*",
+    "@7play/types": "workspace:*"
   },
   "scripts": {
-    "build": "echo \"@7play/compiler scaffold: wire build after migration\"",
-    "dev": "echo \"@7play/compiler scaffold: wire dev after migration\"",
-    "test": "echo \"@7play/compiler scaffold: no tests yet\"",
-    "typecheck": "echo \"@7play/compiler scaffold: no typecheck yet\""
+    "build": "tsdown --config tsdown.config.ts",
+    "dev": "tsdown --config tsdown.config.ts --watch",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts",
+    "typecheck": "tsc -b tsconfig.json"
   }
 }

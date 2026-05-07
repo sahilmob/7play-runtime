@@ -1,10 +1,20 @@
-export { compileWithEsbuild } from "./bundler/esbuild-bundler";
 export {
   BooleanExpr,
   Entity,
+  Event,
   ScalarExpr,
   Schema,
   StringExpr,
   System,
   Vec2Expr,
-} from "./schema";
+} from "@7play/types";
+export type { EntityInput } from "@7play/types";
+export {
+  collectEntitiesById,
+  visitEntityTree,
+} from "./entity-tree";
+export {
+  validateInput,
+  type CompileFailure,
+  type CompileIssue,
+} from "./validation/validate-input";

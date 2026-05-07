@@ -1,8 +1,8 @@
 import T from "typebox";
 
-import { Event as EventSchema, type EntityInput } from "../schema";
-import type { BindingRefInput } from "../schema/types";
-import { System as SystemSchema } from "../schema/systems";
+import { Event as EventSchema, type EntityInput } from "@7play/types/schema";
+import type { BindingRefInput } from "@7play/types/schema/types";
+import { System as SystemSchema } from "@7play/types/schema/systems";
 
 type Event = T.Static<typeof EventSchema>;
 type System = T.Static<typeof SystemSchema>;

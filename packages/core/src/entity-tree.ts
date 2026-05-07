@@ -1,4 +1,4 @@
-import type { EntityInput } from "../schema";
+import type { EntityInput } from "@7play/types";
 
 export const visitEntityTree = (
   root: EntityInput,

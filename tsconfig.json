@@ -1,7 +1,16 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/root.tsbuildinfo",
     "baseUrl": "."
   },
-  "include": ["scripts/**/*.mjs"]
+  "include": ["scripts/**/*.mjs"],
+  "references": [
+    { "path": "./packages/types" },
+    { "path": "./packages/core" },
+    { "path": "./packages/compiler" },
+    { "path": "./packages/api" },
+    { "path": "./apps/demo" }
+  ]
 }

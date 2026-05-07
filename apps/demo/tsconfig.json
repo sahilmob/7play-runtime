@@ -2,12 +2,20 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "baseUrl": ".",
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/demo.tsbuildinfo",
+    "outDir": ".tsbuild",
     "jsx": "react-jsx",
     "types": ["vite/client"],
     "paths": {
-      "@7play/core": ["../../packages/core/src/index.ts"],
-      "@7play/core/browser": ["../../packages/core/src/browser.ts"]
+      "@7play/api": ["../../packages/api/src/index.ts"],
+      "@7play/api/browser": ["../../packages/api/src/browser.ts"],
+      "@7play/api/esbuild": ["../../packages/api/src/esbuild.ts"],
+      "@7play/api/schema": ["../../packages/api/src/schema.ts"]
     }
   },
-  "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite.config.ts"]
+  "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite.config.ts"],
+  "references": [
+    { "path": "../../packages/api" }
+  ]
 }

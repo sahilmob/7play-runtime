@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/api.tsbuildinfo",
+    "outDir": ".tsbuild",
+    "paths": {
+      "@7play/api": ["src/index.ts"],
+      "@7play/api/browser": ["src/browser.ts"],
+      "@7play/api/esbuild": ["src/esbuild.ts"],
+      "@7play/api/schema": ["src/schema.ts"],
+      "@7play/compiler": ["../compiler/src/index.ts"],
+      "@7play/compiler/browser": ["../compiler/src/browser.ts"],
+      "@7play/compiler/esbuild": ["../compiler/src/esbuild.ts"],
+      "@7play/types": ["../types/src/index.ts"],
+      "@7play/types/schema": ["../types/src/schema/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "references": [{ "path": "../types" }, { "path": "../compiler" }]
+}

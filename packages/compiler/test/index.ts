@@ -2,7 +2,7 @@ import {
   getSpriteBindingKey,
   ROOT_BINDING,
   Sprites,
-} from "@/compiler";
+} from "../src";
 
 export const buildBindings = (sprites?: Sprites) => {
   const map = new Map();

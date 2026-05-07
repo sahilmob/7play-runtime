@@ -3,17 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Core runtime compiler, schema, validation, and browser bindings",
+  "description": "Core validation, normalization, and traversal package",
   "exports": {
     ".": "./dist/index.mjs",
-    "./browser": "./dist/browser.mjs",
     "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@7play/types": "workspace:*"
   },
   "scripts": {
     "build": "tsdown --config tsdown.config.ts",
     "dev": "tsdown --config tsdown.config.ts --watch",
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc -b tsconfig.json"
   }
 }

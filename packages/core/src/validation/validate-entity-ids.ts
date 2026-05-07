@@ -1,4 +1,4 @@
-import { visitEntityTree } from "../compiler/entity-tree";
+import { visitEntityTree } from "../entity-tree";
 import type {
   CompiledInput,
   SemanticValidationError,

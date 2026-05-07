@@ -1,0 +1,21 @@
+{
+  "name": "@7play/types",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared domain schema and type contracts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts",
+    "./schema/types": "./src/schema/types.ts",
+    "./schema/systems": "./src/schema/systems.ts",
+    "./schema/binding-ref": "./src/schema/binding-ref.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "echo \"@7play/types has no standalone build yet\"",
+    "dev": "echo \"@7play/types has no standalone dev workflow yet\"",
+    "test": "echo \"@7play/types has no tests yet\"",
+    "typecheck": "tsc -b tsconfig.json"
+  }
+}

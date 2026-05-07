@@ -1,13 +1,13 @@
 import Ajv, { type ErrorObject } from "ajv";
 import addKeywords from "ajv-keywords";
 
-import { System } from "../schema/systems";
+import { System } from "@7play/types/schema/systems";
 import {
   BooleanExpr,
   ScalarExpr,
   StringExpr,
   Vec2Expr,
-} from "../schema/types";
+} from "@7play/types/schema/types";
 import { validateBindingReferences } from "./validate-binding-references";
 import { validateEntityIds } from "./validate-entity-ids";
 import { validateSpriteReferences } from "./validate-sprite-references";
@@ -15,7 +15,7 @@ import type {
   CompiledInput,
   SemanticValidationError,
 } from "./validation-types";
-import { Schema } from "../schema";
+import { Schema } from "@7play/types/schema";
 
 export type CompileIssue = {
   instancePath: string;

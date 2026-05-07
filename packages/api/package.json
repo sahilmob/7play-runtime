@@ -1,0 +1,24 @@
+{
+  "name": "@7play/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Public facade for the 7play runtime packages",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./browser": "./dist/browser.mjs",
+    "./esbuild": "./dist/esbuild.mjs",
+    "./schema": "./dist/schema.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@7play/compiler": "workspace:*",
+    "@7play/types": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "dev": "tsdown --config tsdown.config.ts --watch",
+    "test": "echo \"@7play/api has no tests yet\"",
+    "typecheck": "tsc -b tsconfig.json"
+  }
+}

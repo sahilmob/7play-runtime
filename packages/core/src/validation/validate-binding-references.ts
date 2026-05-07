@@ -7,8 +7,8 @@ import {
   getEntityBindingTree,
   getSoundControllerBindingTree,
   type BindingValueType,
-} from "../schema/binding-ref";
-import { System as SystemSchema } from "../schema/systems";
+} from "@7play/types/schema/binding-ref";
+import { System as SystemSchema } from "@7play/types/schema/systems";
 import type {
   CompiledInput,
   SemanticValidationError,
@@ -20,8 +20,11 @@ import type {
   ScalarExprInput,
   StringExprInput,
   Vec2ExprInput,
-} from "../schema/types";
-import { collectEntitiesById, visitEntityTree } from "../compiler/entity-tree";
+} from "@7play/types/schema/types";
+import {
+  collectEntitiesById,
+  visitEntityTree,
+} from "../entity-tree";
 
 type SystemInput = T.Static<typeof SystemSchema>;
 type LocalScope = Map<string, BindingValueType>;

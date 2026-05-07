@@ -19,7 +19,7 @@ import {
   StringExpr,
   System,
   Vec2Expr,
-} from "@7play/core/browser";
+} from "@7play/api/browser";
 import AssetsSelect from "./AssetsSelect";
 
 let esbuildInitialization: Promise<void> | null = null;

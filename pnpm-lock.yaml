@@ -69,23 +69,51 @@ importers:
       vite-plugin-singlefile:
         specifier: ^2.3.3
         version: 2.3.3(rollup@4.60.2)(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.0))
+      vite-tsconfig-paths:
+        specifier: ^6.1.1
+        version: 6.1.1(typescript@6.0.3)(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.0))
       vitest:
         specifier: ^3.2.4
         version: 3.2.4(@types/node@25.6.0)(lightningcss@1.32.0)
 
   apps/demo:
     dependencies:
+      '@7play/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@7play/compiler':
+        specifier: workspace:*
+        version: link:../../packages/compiler
       '@7play/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@7play/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+
+  packages/api:
+    dependencies:
+      '@7play/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@7play/types':
+        specifier: workspace:*
+        version: link:../types
 
   packages/compiler:
     dependencies:
       '@7play/core':
         specifier: workspace:*
         version: link:../core
+      '@7play/types':
+        specifier: workspace:*
+        version: link:../types
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@7play/types':
+        specifier: workspace:*
+        version: link:../types
 
   packages/language:
     dependencies:
@@ -107,6 +135,8 @@ importers:
       '@7play/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/types: {}
 
 packages:
 
@@ -1063,6 +1093,9 @@ packages:
   get-tsconfig@4.14.0:
     resolution: {integrity: sha512-yTb+8DXzDREzgvYmh6s9vHsSVCHeC0G3PI5bEXNBHtmshPnO+S5O7qgLEOn0I5QvMy6kpZN8K1NKGyilLb93wA==}
 
+  globrex@0.1.2:
+    resolution: {integrity: sha512-uHJgbwAMwNFf5mLst7IWLNg14x1CkeqglJb/K3doi4dw6q2IvAAmM/Y81kevy83wP+Sst+nutFTYOGg3d1lsxg==}
+
   hookable@6.1.1:
     resolution: {integrity: sha512-U9LYDy1CwhMCnprUfeAZWZGByVbhd54hwepegYTK7Pi5NvqEj63ifz5z+xukznehT7i6NIZRu89Ay1AZmRsLEQ==}
 
@@ -1347,6 +1380,16 @@ packages:
   ts-toolbelt@9.6.0:
     resolution: {integrity: sha512-nsZd8ZeNUzukXPlJmTBwUAuABDe/9qtVDelJeT/qW0ow3ZS3BsQJtNkan1802aM9Uf68/Y8ljw86Hu0h5IUW3w==}
 
+  tsconfck@3.1.6:
+    resolution: {integrity: sha512-ks6Vjr/jEw0P1gmOVwutM3B7fWxoWBL2KRDb1JfqGVawBmO5UsvmWOQFGHBPl5yxYz4eERr19E6L7NMv+Fej4w==}
+    engines: {node: ^18 || >=20}
+    hasBin: true
+    peerDependencies:
+      typescript: ^5.0.0
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   tsdown@0.21.10:
     resolution: {integrity: sha512-3wk73yBhZe/wX7REqSdivNQ84TDs1mJ+IlnzrrEREP70xlJ/AEIzqaI04l/TzMKVIdkTdC3CPaADn2Lk/0SkdA==}
     engines: {node: '>=20.19.0'}
@@ -1429,6 +1472,11 @@ packages:
     peerDependenciesMeta:
       rollup:
         optional: true
+
+  vite-tsconfig-paths@6.1.1:
+    resolution: {integrity: sha512-2cihq7zliibCCZ8P9cKJrQBkfgdvcFkOOc3Y02o3GWUDLgqjWsZudaoiuOwO/gzTzy17cS5F7ZPo4bsnS4DGkg==}
+    peerDependencies:
+      vite: '*'
 
   vite@7.3.2:
     resolution: {integrity: sha512-Bby3NOsna2jsjfLVOHKes8sGwgl4TT0E6vvpYgnAYDIF/tie7MRaFthmKuHx1NSXjiTueXH3do80FMQgvEktRg==}
@@ -2325,6 +2373,8 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
+  globrex@0.1.2: {}
+
   hookable@6.1.1: {}
 
   import-without-cache@0.3.3: {}
@@ -2570,6 +2620,10 @@ snapshots:
 
   ts-toolbelt@9.6.0: {}
 
+  tsconfck@3.1.6(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
+
   tsdown@0.21.10(typescript@6.0.3):
     dependencies:
       ansis: 4.2.0
@@ -2661,6 +2715,16 @@ snapshots:
       vite: 8.0.10(@types/node@25.6.0)(esbuild@0.28.0)
     optionalDependencies:
       rollup: 4.60.2
+
+  vite-tsconfig-paths@6.1.1(typescript@6.0.3)(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.0)):
+    dependencies:
+      debug: 4.4.3
+      globrex: 0.1.2
+      tsconfck: 3.1.6(typescript@6.0.3)
+      vite: 8.0.10(@types/node@25.6.0)(esbuild@0.28.0)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
   vite@7.3.2(@types/node@25.6.0)(lightningcss@1.32.0):
     dependencies:

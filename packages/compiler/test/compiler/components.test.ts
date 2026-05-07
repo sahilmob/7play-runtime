@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { buildBindings } from "..";
-import { buildComponents } from "@/compiler";
-import { stringify } from "@/lib/helper";
+import { buildComponents } from "../../src";
+import { stringify } from "../../src/lib/helper";
 
 describe("components", () => {
   let bindings = buildBindings();

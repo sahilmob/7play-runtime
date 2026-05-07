@@ -7,4 +7,7 @@ const demoDir = fileURLToPath(new URL(".", import.meta.url));
 export default defineConfig({
   root: demoDir,
   plugins: [react()],
+  resolve: {
+    tsconfigPaths: true,
+  },
 });

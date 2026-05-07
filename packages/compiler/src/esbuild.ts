@@ -1,14 +1,13 @@
 import { build } from "esbuild";
-import {
+
+import type {
   BundleJsToHtml,
   BundleJsToHtmlInput,
-  compile,
   CompileResult,
-  getBundledJs,
-  injectScriptIntoHtml,
   PublicCompileOptions,
-} from "../compiler";
-import { createVirtualKaplayPlugin } from "../kaplay/virtual-kaplay-plugin";
+} from "./index";
+import { compile, getBundledJs, injectScriptIntoHtml } from "./index";
+import { createVirtualKaplayPlugin } from "./kaplay/virtual-kaplay-plugin";
 
 export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   htmlTemplate,

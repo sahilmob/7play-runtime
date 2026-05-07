@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compile } from "../src/compiler";
+import { compile } from "@/compiler";
 
 describe("compile", () => {
   it("compiles normalized arrow-keys-movement through locals and core systems", async () => {

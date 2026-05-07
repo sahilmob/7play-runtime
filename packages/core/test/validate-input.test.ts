@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validateInput } from "../src/validation/validate-input";
+import { validateInput } from "@/validation/validate-input";
 
 describe("validateInput local scope", () => {
   it("rejects using a local before declaration", () => {

@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "paths": {
+      "@7play/core": ["../../packages/core/src/index.ts"],
+      "@7play/core/browser": ["../../packages/core/src/browser.ts"]
+    }
+  },
+  "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite.config.ts"]
+}

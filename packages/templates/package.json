@@ -1,0 +1,19 @@
+{
+  "name": "@7play/templates",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared playable-ad templates scaffold",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@7play/core": "workspace:*"
+  },
+  "scripts": {
+    "build": "echo \"@7play/templates scaffold: wire build after migration\"",
+    "dev": "echo \"@7play/templates scaffold: wire dev after migration\"",
+    "test": "echo \"@7play/templates scaffold: no tests yet\"",
+    "typecheck": "echo \"@7play/templates scaffold: no typecheck yet\""
+  }
+}

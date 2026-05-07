@@ -1,25 +1,21 @@
 {
-  "name": "tsdown-starter",
+  "name": "7play-runtime-workspace",
   "type": "module",
   "version": "0.0.0",
   "private": true,
-  "description": "A simple example library built by tsdown",
-  "exports": {
-    ".": "./dist/index.mjs",
-    "./browser": "./dist/browser.mjs",
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist"
-  ],
+  "description": "Workspace root for the 7play runtime monorepo",
   "scripts": {
-    "demo:dev": "vite --config demo/vite.config.ts",
-    "demo:build": "vite build --config demo/vite.config.ts",
+    "build:workspace": "turbo run build",
+    "test:workspace": "turbo run test",
+    "typecheck:workspace": "turbo run typecheck",
+    "dev:workspace": "turbo run dev",
+    "demo:dev": "pnpm --filter @7play/demo dev",
+    "demo:build": "pnpm --filter @7play/demo build",
     "generate:kaplay-source": "node scripts/generate-kaplay-source.mjs",
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "build": "pnpm --filter @7play/core build",
+    "dev": "pnpm --filter @7play/core dev",
+    "test": "pnpm --filter @7play/core test",
+    "test:watch": "pnpm --filter @7play/core test:watch"
   },
   "devDependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -32,6 +28,7 @@
     "esbuild-wasm": "^0.25.9",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "turbo": "^2.5.3",
     "tsdown": "^0.21.7",
     "typescript": "^6.0.2",
     "vite": "^8.0.10",

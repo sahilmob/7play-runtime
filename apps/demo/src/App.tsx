@@ -19,7 +19,7 @@ import {
   StringExpr,
   System,
   Vec2Expr,
-} from "tsdown-starter/browser";
+} from "@7play/core/browser";
 import AssetsSelect from "./AssetsSelect";
 
 let esbuildInitialization: Promise<void> | null = null;

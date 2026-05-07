@@ -1,0 +1,19 @@
+{
+  "name": "@7play/compiler",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Compiler and KAPLAY codegen scaffold",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@7play/core": "workspace:*"
+  },
+  "scripts": {
+    "build": "echo \"@7play/compiler scaffold: wire build after migration\"",
+    "dev": "echo \"@7play/compiler scaffold: wire dev after migration\"",
+    "test": "echo \"@7play/compiler scaffold: no tests yet\"",
+    "typecheck": "echo \"@7play/compiler scaffold: no typecheck yet\""
+  }
+}

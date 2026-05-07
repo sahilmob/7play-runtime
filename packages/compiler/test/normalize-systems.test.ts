@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { normalizeRootEntity } from "../src/normalize-systems";
 
-describe("normalizeRootEntity", () => {
+describe("compiler/normalize-systems", () => {
   it("normalizes arrow-keys-movement into a generated onUpdate event", () => {
     const root = normalizeRootEntity({
       id: "root",

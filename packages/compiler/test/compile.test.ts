@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { compile } from "../src";
 
-describe("compile", () => {
+describe("compiler/compile", () => {
   it("compiles normalized arrow-keys-movement through locals and core systems", async () => {
     const result = await compile({
       root: {

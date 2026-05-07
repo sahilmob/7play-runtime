@@ -1,14 +1,8 @@
-import type { Plugin } from "esbuild";
+import type { BuildResult, Plugin } from "esbuild";
 
-import type {
-  BuildResult,
-  BundleJsToHtml,
-  CompileResult,
-  BundleJsToHtmlInput,
-  PublicCompileOptions,
-} from "./index";
-import { compile, getBundledJs, injectScriptIntoHtml } from "./index";
+import { compile, CompileResult, getBundledJs, injectScriptIntoHtml } from "@/index";
 import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
+import { BundleJsToHtml, BundleJsToHtmlInput, PublicCompileOptions } from "@/types";
 export {
   BooleanExpr,
   Entity,

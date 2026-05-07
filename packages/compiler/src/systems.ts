@@ -20,7 +20,7 @@ export const buildSystems = (systems: Systems, bindings: Bindings, parentBinding
   return buildSystemBlock(normalizeSystems(systems), bindings, parentBinding, new Map());
 };
 
-const buildSystem = (
+export const buildSystem = (
   system: System,
   bindings: Bindings,
   _parentBinding: string,

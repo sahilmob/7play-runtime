@@ -14,7 +14,7 @@ export const buildSprites = (sprites: Sprites, bindings: Bindings): string => {
   return (sprites ?? [])
     .map((sprite) => {
       bindings.set(getSpriteBindingKey(sprite.id), sprite.name);
-      return `${root}.loadSprite(${JSON.stringify(sprite.name)}, ${JSON.stringify(sprite.src)});`;
+      return `${root}.loadSprite(${stringify(sprite.name)}, ${stringify(sprite.src)});`;
     })
     .join("\n");
 };
@@ -24,7 +24,7 @@ export const buildSounds = (sounds: Sounds, bindings: Bindings): string => {
   return (sounds ?? [])
     .map((sound) => {
       bindings.set(getSoundBindingKey(sound.id), sound.name);
-      return `${root}.loadSound(${JSON.stringify(sound.name)}, ${JSON.stringify(sound.src)});`;
+      return `${root}.loadSound(${stringify(sound.name)}, ${stringify(sound.src)});`;
     })
     .join("\n");
 };

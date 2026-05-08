@@ -17,5 +17,8 @@
     "dev": "echo \"@7play/types has no standalone dev workflow yet\"",
     "test": "echo \"@7play/types has no tests yet\"",
     "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "arktype": "^2.2.0"
   }
 }

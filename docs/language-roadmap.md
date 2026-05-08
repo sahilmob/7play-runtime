@@ -1,15 +1,18 @@
-# Multi-Phase Roadmap: From JSON DSL to a Toolable Playable-Ad Language
+# Multi-Phase Roadmap: From Current DSL to a Toolable Playable-Ad Language
 
 ## Summary
 
-Keep the current JSON/domain model as the canonical source of truth until the final phase. Use the next phases to clean up the compiler/validator architecture, add strong metadata and diagnostics, and make the current system testable and extensible. Only after those foundations are in place should the project add a textual language frontend, backed by Tree-sitter and a real LSP.
+Use the next phases to stabilize the current compiler stack, introduce a minimal domain IR, and start a Langium frontend early enough that grammar evolution can guide the migration instead of trailing it by several phases.
 
 The key design decisions are:
 
-- Canonical IR stays a domain AST / domain model, not JS AST and not raw parser AST.
-- Textual language is a frontend, added last, that parses into the same domain AST.
-- Langium is the primary target tooling model once the language phase starts.
-- Existing JSON stays supported through the transition and remains the authoritative persisted model until the language phase is complete.
+- Canonical semantic IR stays a domain AST / domain model, not JS AST and not raw parser AST.
+- Langium replaces the current TypeBox/schema-shaped frontend AST over time.
+- Langium is the primary target tooling model for the new frontend and LSP stack.
+- Existing JSON stays supported temporarily as a compatibility path during migration.
+- Domain IR should be runtime-validatable because the drag-and-drop builder will work directly against it.
+- ArkType is the preferred runtime validation layer for domain IR shape.
+- Capability/reflection metadata remains a separate registry concern, not something inferred only from validators.
 
 ## Related Plans
 
@@ -18,6 +21,7 @@ The key design decisions are:
 - [future-cleanups-plan.md](./future-cleanups-plan.md)
 - [movement-rotation-plan.md](./movement-rotation-plan.md)
 - [audio-template-plan.md](./audio-template-plan.md)
+- [domain-ir-phase2-plan.md](./domain-ir-phase2-plan.md)
 
 ## Phase 1 — Stabilize the Current Compiler Stack
 
@@ -56,13 +60,13 @@ Acceptance criteria:
 - New DSL/compiler work is blocked unless covered by focused tests.
 - Current high-level systems and audio/template flows are protected by regression tests.
 
-## Phase 2 — Consolidate the Canonical Domain IR
+## Phase 2 — Minimal Domain IR and Langium Frontend Start
 
-Goal: stop treating the current model as “just JSON schema objects” and formalize it as a real domain IR.
+Goal: introduce only the minimum domain IR needed to start Langium now, then evolve grammar, lowering, and compiler integration together.
 
 Work:
 
-- Introduce an explicit domain AST / IR module that represents:
+- Introduce a minimal explicit domain AST / IR module that represents:
   - game
   - assets
   - entities
@@ -71,16 +75,15 @@ Work:
   - systems/statements
   - expressions
   - binding refs
-- Give all domain nodes stable identities:
-  - `id`
-  - `kind`
-  - parent/ownership relationship where useful
-- Separate the concepts of:
-  - syntax shape
-  - semantic domain node
-  - codegen target
-- Stop letting schema shapes act as the only canonical model for compiler logic.
-- Make normalization and validation operate on the domain AST, not ad hoc schema-shaped values.
+- Define TS-first IR node contracts and runtime-validate them with ArkType.
+- Start `@7play/language` immediately with a narrow Langium grammar subset.
+- Lower Langium AST into the minimal domain IR.
+- Treat the current TypeBox/schema frontend as temporary compatibility input, not the long-term authoring model.
+- Migrate tests feature-by-feature from schema-shaped input toward:
+  - Langium parsing
+  - Langium AST -> domain IR lowering
+  - domain IR runtime validation
+  - existing semantic/codegen assertions
 
 Required outputs:
 
@@ -92,16 +95,20 @@ Required outputs:
   - `StatementNode`
   - `ExpressionNode`
 - Stable type boundaries between:
-  - input/schema decoding
+  - Langium/frontend decoding
   - domain AST
   - normalized/core AST
   - JS codegen
-- A conversion step from current JSON input into the domain AST.
+- A lowering step from Langium AST into the domain AST.
+- Runtime IR validation through ArkType at mutation/lowering boundaries.
 
 Acceptance criteria:
 
-- Compiler internals no longer depend directly on raw schema object shapes as their working representation.
-- The current JSON input can be lowered into the domain AST without losing meaning.
+- Minimal domain IR exists.
+- Langium grammar exists for a narrow subset.
+- Langium AST lowers into domain IR.
+- Domain IR is runtime-validatable in browser and Node.
+- At least one tested feature slice has migrated to the new frontend path.
 
 ## Phase 3 — Registry-Driven Reflection and Capability Modeling
 
@@ -126,6 +133,7 @@ Work:
   - codegen behavior hook points
 - Remove manual one-off reflection logic where possible.
 - Move binding-exposure knowledge and “requires component/capability” rules into registry-driven metadata.
+- Keep reflection/capability rules separate from ArkType structural validators.
 
 Required outputs:
 
@@ -135,6 +143,10 @@ Required outputs:
   - validation requirements
   - UI/editor hints
   - normalization strategy
+- A clear split between:
+  - ArkType structural validation
+  - registry reflection/capability metadata
+  - semantic validation in core
 - Capability metadata for high-level APIs, for example:
   - `move()` capability
   - `angle` capability
@@ -187,7 +199,7 @@ Work:
 
 Required outputs:
 
-- A diagnostics API independent of JSON editor or future text parser.
+- A diagnostics API independent of the current editor or future frontend details.
 - Semantic query APIs for:
   - symbol lookup
   - type/capability lookup
@@ -232,20 +244,20 @@ Acceptance criteria:
 - Compiler/codegen operates on a small normalized core.
 - High-level APIs are added primarily via registry + normalization, not by growing compiler branches.
 
-## Phase 6 — Textual Language Frontend, Tree-sitter, and LSP
+## Phase 6 — Full Langium Frontend and LSP Expansion
 
-Goal: add the text language last, on top of the stabilized domain/compiler/tooling core.
+Goal: expand the early Langium frontend into the full language, LSP, and tooling surface.
 
 Work:
 
-- Design a dedicated playable-ad language syntax optimized for:
+- Continue designing and expanding the playable-ad language syntax optimized for:
   - agents
   - deterministic formatting
   - domain clarity
   - structured editing
   - composing full playable ads from first-class mechanics and layout APIs
 - Do not use raw JS AST as the canonical model.
-- Use Langium as the language frontend for:
+- Continue using Langium as the language frontend for:
   - grammar definition
   - typed frontend AST generation
   - scoping/linking
@@ -289,11 +301,12 @@ Acceptance criteria:
 
 ## Public Interfaces and Architectural Decisions
 
-- Canonical source of truth until the final phase: current JSON/domain model.
-- Long-term canonical model: domain AST, not JS AST.
-- Text frontend role: parser frontend only; it lowers into the same domain AST.
-- Tooling stack choice: Tree-sitter + LSP.
+- Transitional compatibility input: current JSON/schema-shaped frontend.
+- Long-term semantic model: domain AST, not JS AST.
+- Frontend role: Langium AST lowers into the same domain AST.
+- Tooling stack choice: Langium + LSP.
 - Reflection source: registry metadata, not parser AST structure.
+- IR runtime validation source: ArkType.
 - Validation source: project-owned semantic engine, even after text syntax exists.
 - High-level API evolution: add via registry + normalization over a small core AST.
 
@@ -302,7 +315,7 @@ Acceptance criteria:
 - Phase 1:
   - Add regression coverage for all currently supported DSL features and normalized systems.
 - Phase 2–5:
-  - Add AST-lowering, normalization, and diagnostics tests at each boundary.
+  - Add Langium parsing tests, AST-lowering tests, normalization tests, and diagnostics tests at each boundary.
   - Add scope-resolution and capability-resolution tests.
 - Phase 6:
   - Add parser tests, lowering tests, formatter round-trip tests, and LSP behavior tests.
@@ -314,9 +327,8 @@ Acceptance criteria:
 
 ## Assumptions and Defaults
 
-- JSON remains the canonical authoring/storage format until the final language phase.
+- JSON remains a temporary compatibility authoring/input path during migration.
 - The project will not migrate to raw JS AST as the primary model.
-- Tree-sitter is the parsing technology for the future text frontend.
 - Langium is the primary language frontend and LSP foundation for the future text frontend.
 - LSP is the primary tooling target; Monaco/in-app editor integration should reuse the same backend semantics where practical.
 - Tree-sitter is not the primary plan; it is only a possible future complementary tool if a separate syntax layer is later justified.

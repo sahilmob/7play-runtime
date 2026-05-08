@@ -1,4 +1,4 @@
-import type { NodeBase } from "@/ir/shared";
+import type { InputKey, NodeBase } from "@/ir/shared";
 import type { BindingRef } from "@/ir/references";
 
 export type ScalarLiteralExpression = NodeBase<"ScalarLiteralExpression"> & {
@@ -22,7 +22,7 @@ export type BooleanLiteralExpression = NodeBase<"BooleanLiteralExpression"> & {
 };
 
 export type IsKeyDownExpression = NodeBase<"IsKeyDownExpression"> & {
-  key: string;
+  key: InputKey;
 };
 
 export type NotExpression = NodeBase<"NotExpression"> & {

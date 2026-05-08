@@ -2,7 +2,7 @@ import { buildSystemBlock } from "@/systems";
 import { Bindings, Callbacks, Events, RootEntity } from "@/types";
 import { getEventBindingKey } from "@7play/types/schema/binding-ref";
 import { visitEntityTree } from "@7play/core/entity-tree";
-import { getEventVarName } from "@/lib/helper";
+import { getEventVarName, stringify } from "@/lib/helper";
 
 export function buildEvents(events: Events, bindings: Bindings, parentBinding: string) {
   return events
@@ -10,15 +10,15 @@ export function buildEvents(events: Events, bindings: Bindings, parentBinding: s
       const binding = bindings.get(getEventBindingKey(e.id));
       switch (e.type) {
         case "onKeyPress":
-          return `const ${binding} = ${parentBinding}.onKeyPress(${JSON.stringify(e.key)}, () => {
+          return `const ${binding} = ${parentBinding}.onKeyPress(${stringify(e.key)}, () => {
             ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onKeyDown":
-          return `const ${binding} = ${parentBinding}.onKeyDown(${JSON.stringify(e.key)}, () => {
+          return `const ${binding} = ${parentBinding}.onKeyDown(${stringify(e.key)}, () => {
             ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onKeyPressRepeat":
-          return `const ${binding} = ${parentBinding}.onKeyPressRepeat(${JSON.stringify(e.key)}, () => {
+          return `const ${binding} = ${parentBinding}.onKeyPressRepeat(${stringify(e.key)}, () => {
             ${buildCallbacks(e.callbacks as Callbacks, bindings, parentBinding)}
         })`;
         case "onTouchStart":

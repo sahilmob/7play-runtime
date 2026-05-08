@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ir": "./src/ir/index.ts",
     "./schema": "./src/schema/index.ts",
+    "./schema/components": "./src/schema/components.ts",
     "./schema/types": "./src/schema/types.ts",
     "./schema/systems": "./src/schema/systems.ts",
     "./schema/binding-ref": "./src/schema/binding-ref.ts",

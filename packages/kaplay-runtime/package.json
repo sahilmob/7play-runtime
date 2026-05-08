@@ -14,7 +14,8 @@
     "dev": "tsdown --config tsdown.config.ts --watch",
     "dev:sync": "node --watch scripts/generate-kaplay-source.mjs",
     "sync:source": "node scripts/generate-kaplay-source.mjs",
-    "test": "echo \"@7play/kaplay-runtime has no tests yet\"",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts",
     "typecheck": "tsc -b tsconfig.json"
   },
   "dependencies": {

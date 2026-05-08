@@ -6,9 +6,11 @@
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/kaplay-runtime.tsbuildinfo",
     "outDir": ".tsbuild",
     "paths": {
+      "@/*": ["src/*"],
+      "@test/*": ["test/*"],
       "@7play/kaplay-runtime": ["src/index.ts"],
       "@7play/kaplay-runtime/esbuild-plugin": ["src/esbuild-plugin.ts"]
     }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

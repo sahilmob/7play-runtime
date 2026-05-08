@@ -1096,8 +1096,10 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
   ) => {
     switch (system.type) {
       case "debug-log":
-      case "kaboom":
         validateArgs(system.args, instancePath, localScope);
+        return;
+      case "kaboom":
+        validateVec2Expr(system.position, `${instancePath}/position`, localScope);
         return;
       case "move":
         validateEntityCapability(

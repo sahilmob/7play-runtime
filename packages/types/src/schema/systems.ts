@@ -18,9 +18,7 @@ const DebugLogSystem = T.Object({
 
 const KaboomSystem = T.Object({
   type: T.Literal("kaboom"),
-  args: T.Array(CallArg, {
-    minItems: 1,
-  }),
+  position: Vec2ExprRef,
 });
 
 const MoveSystem = T.Object({

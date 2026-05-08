@@ -37,7 +37,7 @@ export const buildSystem = (
     case "debug-log":
       return `${rootBinding}.debug.log(${system.args.map((arg) => buildExpression("value", arg, expressionContext)).join(",")})`;
     case "kaboom":
-      return `${rootBinding}.addKaboom(${buildExpression("value", system.args[0], expressionContext)})`;
+      return `${rootBinding}.addKaboom(${buildExpression("vec2", system.position as Vec2ExprInput, expressionContext)})`;
     case "move": {
       const binding = system.entityId
         ? bindings.get(getEntityBindingKey(system.entityId))

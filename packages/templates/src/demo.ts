@@ -170,13 +170,11 @@ export default {
                   },
                   {
                     type: "kaboom",
-                    args: [
-                      {
-                        type: "binding-ref",
-                        entityId: "12344",
-                        path: ["pos"],
-                      },
-                    ],
+                    position: {
+                      type: "binding-ref",
+                      entityId: "12344",
+                      path: ["pos"],
+                    },
                   },
                   {
                     type: "call",

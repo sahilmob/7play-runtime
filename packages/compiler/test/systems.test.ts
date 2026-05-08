@@ -45,13 +45,11 @@ describe("compiler/systems", () => {
     const result = buildSystem(
       {
         type: "kaboom",
-        args: [
-          {
-            type: "binding-ref",
-            entityId: "12344",
-            path: ["pos"],
-          },
-        ],
+        position: {
+          type: "binding-ref",
+          entityId: "12344",
+          path: ["pos"],
+        },
       },
       bindings,
       "",

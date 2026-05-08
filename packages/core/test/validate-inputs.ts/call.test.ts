@@ -43,7 +43,7 @@ describe("core/call", () => {
 
     const result = validateInput(input);
 
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/path",
@@ -92,7 +92,7 @@ describe("core/call", () => {
 
     const result = validateInput(input);
 
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/path",
@@ -144,7 +144,7 @@ describe("core/call", () => {
 
     const result = validateInput(input);
 
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/path",

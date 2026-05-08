@@ -141,7 +141,7 @@ describe("validateInput local scope", () => {
       },
     });
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/1/target/localId",
@@ -238,7 +238,7 @@ describe("validateInput local scope", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
 
     expect(result.errors).toEqual([
       {
@@ -272,7 +272,7 @@ describe("validateInput local scope", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
 
     expect(result.errors).toEqual([
       {
@@ -336,7 +336,7 @@ describe("validateInput local scope", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
 
     expect(result.errors).toEqual([
       {
@@ -377,7 +377,7 @@ describe("validateInput local scope", () => {
       },
     });
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
 
     expect("errors" in result).toBe(true);
   });
@@ -409,7 +409,7 @@ describe("validateInput local scope", () => {
       },
     });
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/0/entityId",
@@ -444,7 +444,7 @@ describe("validateInput local scope", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result["errors"]!).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/eventId",
@@ -479,7 +479,7 @@ describe("validateInput local scope", () => {
     });
     const result = validateInput(input);
 
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/soundControllerId",
@@ -529,7 +529,7 @@ describe("validateInput local scope", () => {
     });
     const result = validateInput(input);
 
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
 
     expect(result.errors).toEqual([
       {
@@ -579,7 +579,7 @@ describe("validateInput local scope", () => {
       },
     });
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/path",
@@ -615,7 +615,7 @@ describe("validateInput local scope", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result["errors"]!).toEqual([
       {
         instancePath: "/root/events/1/callbacks/0/target/path",
@@ -664,7 +664,7 @@ describe("validateInput local scope", () => {
     });
     const result = validateInput(input);
 
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/events/0/callbacks/0/target/path",

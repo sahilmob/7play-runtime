@@ -7,7 +7,6 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./browser": "./dist/browser.mjs",
-    "./entity-tree": "./dist/entity-tree.mjs",
     "./esbuild": "./dist/esbuild.mjs",
     "./normalize-systems": "./dist/normalize-systems.mjs",
     "./package.json": "./package.json"

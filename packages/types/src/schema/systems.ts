@@ -25,13 +25,13 @@ const KaboomSystem = T.Object({
 
 const MoveSystem = T.Object({
   type: T.Literal("move"),
-  entityId: T.String(),
+  entityId: T.Optional(T.String()),
   by: Vec2ExprRef,
 });
 
 const RotateSystem = T.Object({
   type: T.Literal("rotate"),
-  entityId: T.String(),
+  entityId: T.Optional(T.String()),
   by: ScalarExprRef,
 });
 
@@ -49,19 +49,19 @@ const LetSystem = T.Object({
 
 const ConstantVelocitySystem = T.Object({
   type: T.Literal("constant-velocity"),
-  entityId: T.String(),
+  entityId: T.Optional(T.String()),
   velocity: Vec2ExprRef,
 });
 
 const SpinSystem = T.Object({
   type: T.Literal("spin"),
-  entityId: T.String(),
+  entityId: T.Optional(T.String()),
   speed: ScalarExprRef,
 });
 
 const ArrowKeysMovementSystem = T.Object({
   type: T.Literal("arrow-keys-movement"),
-  entityId: T.String(),
+  entityId: T.Optional(T.String()),
   speed: ScalarExprRef,
 });
 

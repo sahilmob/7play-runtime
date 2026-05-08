@@ -19,7 +19,7 @@ describe("core/sound", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/0/soundId",
@@ -44,7 +44,7 @@ describe("core/sound", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/0/soundId",
@@ -72,7 +72,7 @@ describe("core/sound", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/0/controller/soundControllerId",
@@ -100,7 +100,7 @@ describe("core/sound", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/0/controller/soundControllerId",

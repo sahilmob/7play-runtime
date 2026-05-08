@@ -14,6 +14,13 @@ import {
 import { registerNestedEventBindings } from "@/events";
 
 export type CompileResult = T.Static<typeof Right> | CompileFailure;
+export type {
+  BundleJsToHtml,
+  BundleJsToHtmlInput,
+  CompileOptions,
+  PublicCompileOptions,
+} from "@/types";
+export { DEFAULT_HTML_TEMPLATE, ROOT_BINDING } from "@/constants";
 
 const Right = T.Object({
   html: T.String(),

@@ -27,7 +27,7 @@ describe("core/set", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/1/value",
@@ -59,7 +59,7 @@ describe("core/set", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/1/value",
@@ -91,7 +91,7 @@ describe("core/set", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/1/value",
@@ -127,7 +127,7 @@ describe("core/set", () => {
     });
 
     const result = validateInput(input);
-    if (!("errors" in result)) throw Error("Expected errors in result ");
+    if (!("errors" in result)) throw Error("Expected errors in result");
     expect(result.errors).toEqual([
       {
         instancePath: "/root/systems/1/value",

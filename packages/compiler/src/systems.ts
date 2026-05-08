@@ -23,7 +23,7 @@ export const buildSystems = (systems: Systems, bindings: Bindings, parentBinding
 export const buildSystem = (
   system: System,
   bindings: Bindings,
-  _parentBinding: string,
+  parentBinding: string,
   localBindings: LocalBindings,
 ): string => {
   const rootBinding = bindings.get(ROOT_BINDING)!;
@@ -39,14 +39,18 @@ export const buildSystem = (
     case "kaboom":
       return `${rootBinding}.addKaboom(${buildExpression("value", system.args[0], expressionContext)})`;
     case "move": {
-      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      const binding = system.entityId
+        ? bindings.get(getEntityBindingKey(system.entityId))
+        : parentBinding;
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
       return `${binding}.move(${buildExpression("vec2", system.by as Vec2ExprInput, expressionContext)})`;
     }
     case "rotate": {
-      const binding = bindings.get(getEntityBindingKey(system.entityId));
+      const binding = system.entityId
+        ? bindings.get(getEntityBindingKey(system.entityId))
+        : parentBinding;
       if (!binding) {
         throw new Error(`Unknown entity binding: ${system.entityId}`);
       }
@@ -98,18 +102,18 @@ export const buildSystem = (
       return `${rootBinding}.drawRect({ ${drawRectOptions.join(", ")} })`;
     }
     case "call":
-      return buildBindingInvocationExpression(system.target, system.args, expressionContext);
+      return buildBindingInvocationExpression(system.target, system.args ?? [], expressionContext);
     case "if": {
       const thenSystems = system.then as System[];
       const elseSystems = (system.else ?? []) as System[];
       const thenSrc = buildSystemBlock(
         thenSystems,
         bindings,
-        _parentBinding,
+        parentBinding,
         new Map(localBindings),
       );
       const elseSrc: string = elseSystems.length
-        ? buildSystemBlock(elseSystems, bindings, _parentBinding, new Map(localBindings))
+        ? buildSystemBlock(elseSystems, bindings, parentBinding, new Map(localBindings))
         : "";
 
       return elseSrc

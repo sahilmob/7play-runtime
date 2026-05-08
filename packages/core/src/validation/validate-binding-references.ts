@@ -1088,7 +1088,12 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
     return undefined;
   };
 
-  const validateSystem = (system: SystemInput, instancePath: string, localScope: LocalScope) => {
+  const validateSystem = (
+    system: SystemInput,
+    instancePath: string,
+    localScope: LocalScope,
+    entityId: string,
+  ) => {
     switch (system.type) {
       case "debug-log":
       case "kaboom":
@@ -1096,7 +1101,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
         return;
       case "move":
         validateEntityCapability(
-          system.entityId,
+          system.entityId ?? entityId,
           [{ type: "call", name: "move" }],
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
@@ -1105,7 +1110,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
         return;
       case "rotate":
         validateEntityCapability(
-          system.entityId,
+          system.entityId ?? entityId,
           ["angle"],
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
@@ -1143,7 +1148,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
       }
       case "constant-velocity":
         validateEntityCapability(
-          system.entityId,
+          system.entityId ?? entityId,
           [{ type: "call", name: "move" }],
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
@@ -1152,7 +1157,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
         return;
       case "spin":
         validateEntityCapability(
-          system.entityId,
+          system.entityId ?? entityId,
           ["angle"],
           `${instancePath}/entityId`,
           `must reference an entity that exposes angle`,
@@ -1161,7 +1166,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
         return;
       case "arrow-keys-movement":
         validateEntityCapability(
-          system.entityId,
+          system.entityId ?? entityId,
           [{ type: "call", name: "move" }],
           `${instancePath}/entityId`,
           `must reference an entity that exposes move()`,
@@ -1215,12 +1220,22 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
           localScope,
         );
         for (const [systemIndex, nestedSystem] of (system.then as SystemInput[]).entries()) {
-          validateSystem(nestedSystem, `${instancePath}/then/${systemIndex}`, new Map(localScope));
+          validateSystem(
+            nestedSystem,
+            `${instancePath}/then/${systemIndex}`,
+            new Map(localScope),
+            entityId,
+          );
         }
         for (const [systemIndex, nestedSystem] of (
           (system.else ?? []) as SystemInput[]
         ).entries()) {
-          validateSystem(nestedSystem, `${instancePath}/else/${systemIndex}`, new Map(localScope));
+          validateSystem(
+            nestedSystem,
+            `${instancePath}/else/${systemIndex}`,
+            new Map(localScope),
+            entityId,
+          );
         }
         return;
       case "resume-sound":
@@ -1252,7 +1267,12 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
 
     const systemScope: LocalScope = new Map();
     for (const [systemIndex, system] of ((entity.systems ?? []) as SystemInput[]).entries()) {
-      validateSystem(system, `/${[...entityPath, "systems", systemIndex].join("/")}`, systemScope);
+      validateSystem(
+        system,
+        `/${[...entityPath, "systems", systemIndex].join("/")}`,
+        systemScope,
+        entity.id,
+      );
     }
 
     for (const [eventIndex, event] of (entity.events ?? []).entries()) {
@@ -1266,7 +1286,7 @@ export const validateBindingReferences = (data: CompiledInput): SemanticValidati
           callbackIndex,
         ].join("/")}`;
 
-        validateSystem(callback, callbackPath, callbackScope);
+        validateSystem(callback, callbackPath, callbackScope, entity.id);
       }
     }
   });

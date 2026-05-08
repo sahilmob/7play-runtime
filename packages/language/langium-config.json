@@ -1,0 +1,14 @@
+{
+  "projectName": "SevenPlay",
+  "languages": [
+    {
+      "id": "seven-play",
+      "grammar": "src/seven-play.langium",
+      "fileExtensions": ["sp"],
+      "textMate": {
+        "out": "syntaxes/seven-play.tmLanguage.json"
+      }
+    }
+  ],
+  "out": "src/generated"
+}

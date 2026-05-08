@@ -1,0 +1,63 @@
+{
+  "name": "@7play/language-extension",
+  "displayName": "7play Language",
+  "version": "0.0.0",
+  "private": true,
+  "description": "VS Code extension for the 7play language",
+  "categories": [
+    "Programming Languages"
+  ],
+  "type": "module",
+  "main": "./out/extension/main.cjs",
+  "scripts": {
+    "clean": "shx rm -fr *.tsbuildinfo out syntaxes",
+    "vscode:prepublish": "pnpm build",
+    "build:prepare": "shx mkdir -p ./syntaxes/ && shx cp -f ../language/syntaxes/seven-play.tmLanguage.json ./syntaxes/seven-play.tmLanguage.json",
+    "build": "pnpm build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
+    "build:clean": "pnpm clean && pnpm build",
+    "typecheck": "tsc -b tsconfig.json",
+    "watch": "pnpm build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
+  },
+  "dependencies": {
+    "@7play/language": "workspace:*",
+    "langium": "~4.2.0",
+    "vscode-languageclient": "~9.0.1",
+    "vscode-languageserver": "~9.0.1"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.67.0",
+    "concurrently": "~8.2.1",
+    "esbuild": "~0.25.5"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "seven-play",
+        "aliases": [
+          "SevenPlay",
+          "seven-play"
+        ],
+        "extensions": [
+          ".sp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "seven-play",
+        "scopeName": "source.seven-play",
+        "path": "syntaxes/seven-play.tmLanguage.json"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onLanguage:seven-play"
+  ],
+  "engines": {
+    "vscode": "^1.67.0"
+  },
+  "vsce": {
+    "dependencies": false
+  }
+}

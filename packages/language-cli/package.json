@@ -1,0 +1,27 @@
+{
+  "name": "@7play/language-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CLI for the 7play Langium package",
+  "bin": {
+    "7play-language": "./bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "out",
+    "src"
+  ],
+  "type": "module",
+  "scripts": {
+    "clean": "shx rm -fr *.tsbuildinfo out",
+    "build": "tsc -b tsconfig.json",
+    "build:clean": "pnpm clean && pnpm build",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@7play/language": "workspace:*",
+    "chalk": "~5.3.0",
+    "commander": "~11.1.0",
+    "langium": "~4.2.0"
+  }
+}

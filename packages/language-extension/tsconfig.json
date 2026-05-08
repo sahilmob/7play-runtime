@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "sourceMap": true,
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/language-extension.tsbuildinfo",
+    "noEmit": true,
+    "rootDir": ".",
+    "paths": {
+      "@7play/language": ["../language/src/index.ts"]
+    }
+  },
+  "references": [{ "path": "../language/tsconfig.src.json" }],
+  "include": ["src/**/*.ts"]
+}

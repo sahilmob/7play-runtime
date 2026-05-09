@@ -8,19 +8,14 @@ import {
   type PartialLangiumServices,
 } from "langium/lsp";
 import { SevenPlayGeneratedModule, SevenPlayGeneratedSharedModule } from "./generated/module.js";
-import {
-  ProgramValidator,
-  EntityValidator,
-  registerValidationChecks,
-} from "./seven-play-validator.js";
+import { registerValidationChecks, SevenPlayValidator } from "./seven-play-validator.js";
 
 /**
  * Declaration of custom services - add your own service classes here.
  */
 export type SevenPlayAddedServices = {
   validation: {
-    ProgramValidator: ProgramValidator;
-    EntityValidator: EntityValidator;
+    SevenPlayValidator: SevenPlayValidator;
   };
 };
 
@@ -40,8 +35,7 @@ export const SevenPlayModule: Module<
   PartialLangiumServices & SevenPlayAddedServices
 > = {
   validation: {
-    ProgramValidator: () => new ProgramValidator(),
-    EntityValidator: () => new EntityValidator(),
+    SevenPlayValidator: () => new SevenPlayValidator(),
   },
 };
 

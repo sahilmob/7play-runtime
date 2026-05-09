@@ -59,7 +59,7 @@ InputKey returns string:
     'b' |
     'c';
 
-KeyPressEvent: name=ID key=InputKey  ( '{' (callbacks+=System';')* '}');
+KeyPressEvent: name=ID 'keyPress' key=InputKey  ( '{' (callbacks+=System';')* '}');
 
 System: DebugLogSystem;
 

@@ -1,31 +1,30 @@
 import type { ValidationAcceptor, ValidationChecks } from "langium";
-import type { SevenPlayAstType, Program, Sprite, Entity, Event } from "./generated/ast.js";
+import type { Entity, Event, Program, SevenPlayAstType, Sprite } from "./generated/ast.js";
 import type { SevenPlayServices } from "./seven-play-module.js";
 
-/**
- * Register custom validation checks.
- */
 export function registerValidationChecks(services: SevenPlayServices) {
   const registry = services.validation.ValidationRegistry;
-  const programValidator = services.validation.ProgramValidator;
-  const entityValidator = services.validation.EntityValidator;
+  const validator = services.validation.SevenPlayValidator;
   const checks: ValidationChecks<SevenPlayAstType> = {
-    Program: programValidator.validate,
-    Entity: entityValidator.validate,
+    Program: validator.validateProgram,
+    Entity: validator.validateEntity,
   };
-  registry.register(checks, programValidator);
+  registry.register(checks, validator);
 }
 
-/**
- * Implementation of custom validations.
- */
-export class ProgramValidator {
-  validate(program: Program, accept: ValidationAcceptor): void {
+export class SevenPlayValidator {
+  validateProgram(program: Program, accept: ValidationAcceptor): void {
     this.validateSpritesAreUnique(program.sprites, accept);
   }
-  validateSpritesAreUnique(sprites: Sprite[], accept: ValidationAcceptor) {
-    const seen = new Set();
-    const seenSrc = new Set();
+
+  validateEntity(entity: Entity, accept: ValidationAcceptor): void {
+    this.validateEventsAreUnique(entity.events, accept);
+    this.validateChildrenAreUnique(entity.children, accept);
+  }
+
+  private validateSpritesAreUnique(sprites: Sprite[], accept: ValidationAcceptor): void {
+    const seen = new Set<string>();
+    const seenSrc = new Set<string>();
     sprites.forEach((s) => {
       if (seen.has(s.name)) {
         accept("error", `Duplicate sprite name: ${s.name}`, {
@@ -33,7 +32,7 @@ export class ProgramValidator {
           property: "name",
         });
       } else if (seenSrc.has(s.src)) {
-        accept("warning", `Duplicate sprite src: ${s.name}`, {
+        accept("warning", `Duplicate sprite src: ${s.src}`, {
           node: s,
           property: "src",
         });
@@ -43,14 +42,8 @@ export class ProgramValidator {
       }
     });
   }
-}
-
-export class EntityValidator {
-  validate(entity: Entity, accept: ValidationAcceptor): void {
-    this.validateEventsAreUnique(entity.events, accept);
-  }
-  validateEventsAreUnique(events: Event[], accept: ValidationAcceptor) {
-    const seen = new Set();
+  private validateEventsAreUnique(events: Event[], accept: ValidationAcceptor): void {
+    const seen = new Set<string>();
     events.forEach((e) => {
       if (seen.has(e.name)) {
         accept("error", `Duplicate event name: ${e.name}`, {
@@ -59,6 +52,20 @@ export class EntityValidator {
         });
       } else {
         seen.add(e.name);
+      }
+    });
+  }
+
+  private validateChildrenAreUnique(children: Entity[], accept: ValidationAcceptor): void {
+    const seen = new Set<string>();
+    children.forEach((c) => {
+      if (seen.has(c.name)) {
+        accept("error", `Duplicate child name: ${c.name}`, {
+          node: c,
+          property: "name",
+        });
+      } else {
+        seen.add(c.name);
       }
     });
   }

@@ -3,49 +3,113 @@ import { EmptyFileSystem, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { parseHelper } from "langium/test";
 import type { Diagnostic } from "vscode-languageserver-types";
-import type { Model } from "seven-play-language";
-import { createSevenPlayServices, isModel } from "seven-play-language";
+import type { Program } from "@7play/language";
+import { createSevenPlayServices, isProgram } from "@7play/language";
 
 let services: ReturnType<typeof createSevenPlayServices>;
-let parse: ReturnType<typeof parseHelper<Model>>;
-let document: LangiumDocument<Model> | undefined;
+let parse: ReturnType<typeof parseHelper<Program>>;
+let document: LangiumDocument<Program> | undefined;
 
 beforeAll(async () => {
   services = createSevenPlayServices(EmptyFileSystem);
-  const doParse = parseHelper<Model>(services.SevenPlay);
+  const doParse = parseHelper<Program>(services.SevenPlay);
   parse = (input: string) => doParse(input, { validation: true });
-
-  // activate the following if your linking test requires elements from a built-in library, for example
-  // await services.shared.workspace.WorkspaceManager.initializeWorkspace([]);
 });
 
 describe("Validating", () => {
   test("check no errors", async () => {
     document = await parse(`
-            person Langium
+      entity {
+        root;
+        childA keyPress space {
+          log "pressed";
+        };
+      };
+      sprite { hero; "hero.png"; };
         `);
 
     expect(
-      // here we first check for validity of the parsed document object by means of the reusable function
-      //  'checkDocumentValid()' to sort out (critical) typos first,
-      // and then evaluate the diagnostics by converting them into human readable strings;
-      // note that 'toHaveLength()' works for arrays and strings alike ;-)
       checkDocumentValid(document) || document?.diagnostics?.map(diagnosticToString)?.join("\n"),
     ).toHaveLength(0);
   });
 
-  test("check capital letter validation", async () => {
+  test("reject duplicate sprite names", async () => {
     document = await parse(`
-            person langium
+      entity {
+        root;
+      };
+      sprite { hero; "hero.png"; };
+      sprite { hero; "hero-2.png"; };
         `);
 
     expect(
       checkDocumentValid(document) || document?.diagnostics?.map(diagnosticToString)?.join("\n"),
     ).toEqual(
-      // 'expect.stringContaining()' makes our test robust against future additions of further validation rules
       expect.stringContaining(s`
-                [1:19..1:26]: Person name should start with a capital.
+        Duplicate sprite name: hero
             `),
+    );
+  });
+
+  test("warn on duplicate sprite src", async () => {
+    document = await parse(`
+      entity {
+        root;
+      };
+      sprite { hero; "hero.png"; };
+      sprite { enemy; "hero.png"; };
+    `);
+
+    expect(
+      checkDocumentValid(document) || document?.diagnostics?.map(diagnosticToString)?.join("\n"),
+    ).toEqual(
+      expect.stringContaining(s`
+        Duplicate sprite src: hero.png
+      `),
+    );
+  });
+
+  test("reject duplicate child names", async () => {
+    document = await parse(`
+      entity {
+        root;
+        entity {
+          player;
+        };
+        entity {
+          player;
+        };
+      };
+    `);
+
+    expect(
+      checkDocumentValid(document) || document?.diagnostics?.map(diagnosticToString)?.join("\n"),
+    ).toEqual(
+      expect.stringContaining(s`
+        Duplicate child name: player
+      `),
+    );
+  });
+
+  test("reject duplicate event names", async () => {
+    document = await parse(`
+      entity {
+        root;
+        jump keyPress space {
+          log "a";
+        };
+        jump keyPress enter {
+          log "b";
+        };
+      };
+    `);
+
+    expect(
+      checkDocumentValid(document) || document?.diagnostics?.map(diagnosticToString)?.join("\n"),
+    ).toEqual(
+      expect.stringContaining(s`
+        Duplicate event name: jump
+      `),
     );
   });
 });
@@ -58,8 +122,8 @@ function checkDocumentValid(document: LangiumDocument): string | undefined {
           ${document.parseResult.parserErrors.map((e) => e.message).join("\n  ")}
     `) ||
     (document.parseResult.value === undefined && `ParseResult is 'undefined'.`) ||
-    (!isModel(document.parseResult.value) &&
-      `Root AST object is a ${document.parseResult.value.$type}, expected a 'Model'.`) ||
+    (!isProgram(document.parseResult.value) &&
+      `Root AST object is a ${document.parseResult.value.$type}, expected a 'Program'.`) ||
     undefined
   );
 }

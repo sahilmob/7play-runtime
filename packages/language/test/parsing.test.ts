@@ -2,49 +2,57 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { EmptyFileSystem, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { parseHelper } from "langium/test";
-import type { Model } from "seven-play-language";
-import { createSevenPlayServices, isModel } from "seven-play-language";
+import type { Program } from "@7play/language";
+import { createSevenPlayServices, isProgram } from "@7play/language";
 
 let services: ReturnType<typeof createSevenPlayServices>;
-let parse: ReturnType<typeof parseHelper<Model>>;
-let document: LangiumDocument<Model> | undefined;
+let parse: ReturnType<typeof parseHelper<Program>>;
+let document: LangiumDocument<Program> | undefined;
 
 beforeAll(async () => {
   services = createSevenPlayServices(EmptyFileSystem);
-  parse = parseHelper<Model>(services.SevenPlay);
-
-  // activate the following if your linking test requires elements from a built-in library, for example
-  // await services.shared.workspace.WorkspaceManager.initializeWorkspace([]);
+  parse = parseHelper<Program>(services.SevenPlay);
 });
 
 describe("Parsing tests", () => {
-  test("parse simple Model", async () => {
+  test("parse simple program", async () => {
     document = await parse(`
-            person Langium
-            Hello Langium!
+      config {
+        "blue";
+      };
+      entity {
+        root;
+        eventA keyPress space {
+          log "pressed";
+        };
+        anchor center;
+        dir 10 20;
+        log "hello";
+      };
+      sprite { hero; "hero.png"; };
         `);
 
-    // check for absence of parser errors the classic way:
-    //  deactivated, find a much more human readable way below!
-    // expect(document.parseResult.parserErrors).toHaveLength(0);
-
     expect(
-      // here we use a (tagged) template expression to create a human readable representation
-      //  of the AST part we are interested in and that is to be compared to our expectation;
-      // prior to the tagged template expression we check for validity of the parsed document object
-      //  by means of the reusable function 'checkDocumentValid()' to sort out (critical) typos first;
       checkDocumentValid(document) ||
         s`
-                Persons:
-                  ${document.parseResult.value?.persons?.map((p) => p.name)?.join("\n  ")}
-                Greetings to:
-                  ${document.parseResult.value?.greetings?.map((g) => g.person.$refText)?.join("\n  ")}
+          Root:
+            ${document.parseResult.value.root.name}
+          Children:
+            ${document.parseResult.value.root.children.map((c) => c.name).join("\n  ")}
+          Events:
+            ${document.parseResult.value.root.events.map((e) => e.name).join("\n  ")}
+          Sprites:
+            ${document.parseResult.value.sprites.map((sprite) => sprite.name).join("\n  ")}
             `,
     ).toBe(s`
-            Persons:
-              Langium
-            Greetings to:
-              Langium
+      Root:
+        root
+      Children:
+        
+      Events:
+        eventA
+      Sprites:
+        hero
         `);
   });
 });
@@ -57,8 +65,8 @@ function checkDocumentValid(document: LangiumDocument): string | undefined {
           ${document.parseResult.parserErrors.map((e) => e.message).join("\n  ")}
     `) ||
     (document.parseResult.value === undefined && `ParseResult is 'undefined'.`) ||
-    (!isModel(document.parseResult.value) &&
-      `Root AST object is a ${document.parseResult.value.$type}, expected a 'Model'.`) ||
+    (!isProgram(document.parseResult.value) &&
+      `Root AST object is a ${document.parseResult.value.$type}, expected a 'Program'.`) ||
     undefined
   );
 }

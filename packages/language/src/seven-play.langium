@@ -1,26 +1,58 @@
 grammar SevenPlay
 
-entry Program:
-    (options=Config';')?
-    root=Entity';'
-    (sprites+=Sprite';')*;
+interface Program {
+    config?: Config
+    root: Entity
+    sprites?: Sprites
+}
+
+entry Program returns Program:
+    ProgramRootFirst | ProgramConfigFirst | ProgramSpritesFirst;
+
+ProgramRootFirst returns Program:
+    root=Entity (config=Config sprites=Sprites | sprites=Sprites config=Config | config=Config | sprites=Sprites)?;
+
+ProgramConfigFirst returns Program:
+    config=Config (sprites=Sprites root=Entity | root=Entity sprites=Sprites | root=Entity);
+
+ProgramSpritesFirst returns Program:
+    sprites=Sprites (config=Config root=Entity | root=Entity config=Config | root=Entity);
+
 
 
 Config:
-    'config' '{' 
-        (background=STRING';')?
-     '}';
+    'config' '{'
+        ConfigSections
+    '};';
 
-Sprite: 'sprite' '{' name=ID';' src=STRING';' '}';
+fragment ConfigSections:
+    ('background' background=STRING';')?;
+
+Sprite: name=ID src=STRING;
+Sprites: 'sprites' '[' (items+=Sprite';')* '];';
+
 
 Entity:
-    'entity' '{' 
-        name=ID';' 
-        (children+=Entity';')*
-        (events+=Event';')*
-        (components+=Component';')*
-        (systems+=System';')* 
-     '}';
+    'entity' '{'
+        EntitySectionList
+        'name' name=ID';'
+        EntitySectionList
+    '};';
+
+fragment EntitySectionList:
+    (EntityChildrenSection | EntityComponentsSection | EntitySystemsSection | EntityEventsSection)*;
+
+fragment EntityChildrenSection:
+    'children' '[' (children+=Entity)* '];';
+
+fragment EntityComponentsSection:
+    'components' '[' (components+=Component';')* '];';
+
+fragment EntitySystemsSection:
+    'systems' '[' (systems+=System';')* '];';
+
+fragment EntityEventsSection:
+    'events' '[' (events+=Event)* '];';
 
 Component: AnchorComponent | DirComponent | SpriteComponent;
 
@@ -59,7 +91,7 @@ InputKey returns string:
     'b' |
     'c';
 
-KeyPressEvent: name=ID 'keyPress' key=InputKey  ( '{' (callbacks+=System';')* '}');
+KeyPressEvent: name=ID 'keyPress' key=InputKey  ( '{' (callbacks+=System';')* '};');
 
 System: DebugLogSystem;
 
@@ -73,4 +105,3 @@ terminal STRING: /"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/;
 
 hidden terminal ML_COMMENT: /\/\*[\s\S]*?\*\//;
 hidden terminal SL_COMMENT: /\/\/[^\n\r]*/;
-

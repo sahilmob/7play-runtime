@@ -1,0 +1,23 @@
+import type { ValidationAcceptor } from "langium";
+import type { Program } from "../generated/ast.js";
+import { forEachDuplicateBy, reportDuplicateProperty } from "./validation-utils.js";
+
+export class ProgramValidator {
+  validate(program: Program, accept: ValidationAcceptor): void {
+    forEachDuplicateBy(
+      program?.sprites?.items ?? [],
+      (sprite) => sprite.name,
+      (sprite, value) => {
+        reportDuplicateProperty(accept, "error", sprite, "name", "sprite name", value);
+      },
+    );
+
+    forEachDuplicateBy(
+      program.sprites?.items ?? [],
+      (sprite) => sprite.src,
+      (sprite, value) => {
+        reportDuplicateProperty(accept, "warning", sprite, "src", "sprite src", value);
+      },
+    );
+  }
+}

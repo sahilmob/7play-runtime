@@ -1,1 +1,3 @@
 - Layout components: stack, flex, grid...etc
+- A simple state management solution so agents don't have to invent a new system every time
+- Maybe also expose high level api for state machine

@@ -1,10 +1,10 @@
 import { stringify } from "@/lib/helpers";
 
-export const buildExpression = (expr: any) => {
+export const buildExpression = (expr: unknown) => {
   return buildStringExpression(expr);
 };
 
-const buildStringExpression = (expr: any): string => {
+const buildStringExpression = (expr: unknown): string => {
   if (typeof expr === "string") {
     return stringify(expr);
   }

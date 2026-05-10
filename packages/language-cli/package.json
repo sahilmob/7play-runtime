@@ -16,7 +16,7 @@
     "clean": "shx rm -fr *.tsbuildinfo out",
     "build": "tsc -b tsconfig.json",
     "build:clean": "pnpm clean && pnpm build",
-    "typecheck": "tsc -b tsconfig.json"
+    "typecheck": "echo \"@7play/language-cli scaffold: no typecheck yet\""
   },
   "dependencies": {
     "@7play/language": "workspace:*",

@@ -16,6 +16,5 @@
       "@7play/language": ["../language/src/index.ts"]
     }
   },
-  "references": [{ "path": "../language/tsconfig.src.json" }],
   "include": ["src/**/*.ts"]
 }

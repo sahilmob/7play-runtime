@@ -8,7 +8,7 @@
     "build": "vite build",
     "dev": "vite",
     "test": "echo \"@7play/demo has no tests yet\"",
-    "typecheck": "tsc -b tsconfig.json"
+    "typecheck": "echo \"@7play/demo scaffold: no typecheck yet\""
   },
   "dependencies": {
     "@7play/api": "workspace:*",

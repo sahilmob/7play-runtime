@@ -11,18 +11,11 @@
       "@7play/compiler": ["src/index.ts"],
       "@7play/compiler/browser": ["src/browser.ts"],
       "@7play/compiler/esbuild": ["src/esbuild.ts"],
-      "@7play/core": ["../core/src/index.ts"],
-      "@7play/core/entity-tree": ["../core/src/entity-tree.ts"],
       "@7play/kaplay-runtime": ["../kaplay-runtime/src/index.ts"],
       "@7play/kaplay-runtime/esbuild-plugin": ["../kaplay-runtime/src/esbuild-plugin.ts"],
-      "@7play/language": ["../language/out/index.d.ts"],
-      "@7play/types": ["../types/src/index.ts"],
-      "@7play/types/schema": ["../types/src/schema/index.ts"],
-      "@7play/types/schema/types": ["../types/src/schema/types.ts"],
-      "@7play/types/schema/systems": ["../types/src/schema/systems.ts"],
-      "@7play/types/schema/binding-ref": ["../types/src/schema/binding-ref.ts"]
+      "@7play/language": ["../language/out/index.d.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "references": [{ "path": "../types" }, { "path": "../core" }, { "path": "../kaplay-runtime" }]
+  "references": [{ "path": "../kaplay-runtime" }]
 }

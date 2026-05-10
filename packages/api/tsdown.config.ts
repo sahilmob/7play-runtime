@@ -5,7 +5,6 @@ export default defineConfig({
     index: "./src/index.ts",
     browser: "./src/browser.ts",
     esbuild: "./src/esbuild.ts",
-    schema: "./src/schema.ts",
   },
   dts: true,
   exports: true,

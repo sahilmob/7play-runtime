@@ -8,7 +8,6 @@
     ".": "./dist/index.mjs",
     "./browser": "./dist/browser.mjs",
     "./esbuild": "./dist/esbuild.mjs",
-    "./schema": "./dist/schema.mjs",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -19,7 +18,6 @@
   },
   "dependencies": {
     "@7play/compiler": "workspace:*",
-    "@7play/language": "workspace:*",
-    "@7play/types": "workspace:*"
+    "@7play/language": "workspace:*"
   }
 }

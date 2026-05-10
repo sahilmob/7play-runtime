@@ -1,26 +1,20 @@
-import type { Model } from "@7play/language";
-import { expandToNode, joinToNode, toString } from "langium/generate";
+import { generate, type Program } from "@7play/language";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { extractDestinationAndName } from "./util.js";
 
 export function generateJavaScript(
-  model: Model,
+  program: Program,
   filePath: string,
   destination: string | undefined,
 ): string {
   const data = extractDestinationAndName(filePath, destination);
   const generatedFilePath = `${path.join(data.destination, data.name)}.js`;
-
-  const fileNode = expandToNode`
-        "use strict";
-
-        ${joinToNode(model.greetings, (greeting: Model["greetings"][number]) => `console.log('Hello, ${greeting.person.ref?.name}!');`, { appendNewLineIfNotEmpty: true })}
-    `.appendNewLineIfNotEmpty();
+  const output = generate(program, "", "");
 
   if (!fs.existsSync(data.destination)) {
     fs.mkdirSync(data.destination, { recursive: true });
   }
-  fs.writeFileSync(generatedFilePath, toString(fileNode));
+  fs.writeFileSync(generatedFilePath, output);
   return generatedFilePath;
 }

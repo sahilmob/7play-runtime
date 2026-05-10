@@ -13,7 +13,7 @@
     "demo:dev": "pnpm --filter @7play/demo dev",
     "demo:build": "pnpm --filter @7play/demo build",
     "generate:kaplay-source": "pnpm --filter @7play/kaplay-runtime sync:source",
-    "build": "turbo run build --filter=@7play/core --filter=@7play/kaplay-runtime --filter=@7play/compiler --filter=@7play/api",
+    "build": "turbo run build --filter=@7play/kaplay-runtime --filter=@7play/compiler --filter=@7play/api",
     "dev": "pnpm --filter @7play/compiler dev",
     "lint": "oxlint . --deny-warnings",
     "lint:fix": "oxlint . --fix",
@@ -21,8 +21,8 @@
     "format:check": "oxfmt . --check",
     "check:style": "pnpm lint && pnpm format:check",
     "fix": "pnpm lint:fix && pnpm format",
-    "test": "pnpm --filter @7play/core test && pnpm --filter @7play/compiler test",
-    "test:watch": "pnpm --filter @7play/core test:watch"
+    "test": "pnpm --filter @7play/compiler test",
+    "test:watch": "pnpm --filter @7play/compiler test:watch"
   },
   "dependencies": {
     "ajv": "^8.17.1",

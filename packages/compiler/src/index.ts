@@ -1,60 +1,41 @@
-import T from "typebox";
-
-import { normalizeRootEntity } from "@/normalize-systems";
-import { validateInput, type CompileFailure } from "@7play/core";
-import { Bindings, BuildResult, BundleJsToHtmlInput, CompileOptions, GameOptions } from "@/types";
-import { buildRootEntity, registerEntityBindings } from "@/entities";
-import { DEFAULT_HTML_TEMPLATE, ROOT_BINDING } from "@/constants";
 import {
-  buildBitmapFonts,
-  buildSounds,
-  buildSprites,
-  registerSoundControllerBindings,
-} from "@/assets";
-import { registerNestedEventBindings } from "@/events";
+  generate as generateProgramSource,
+  type GenerateOptions as LanguageGenerateOptions,
+  type Program,
+} from "@7play/language";
+import {
+  type BuildResult,
+  type BundleJsToHtmlInput,
+  type CompileOptions,
+  DEFAULT_HTML_TEMPLATE,
+} from "@/types";
 
-export type CompileResult = T.Static<typeof Right> | CompileFailure;
+export type CompileResult = {
+  html: string;
+};
 export type {
+  BuildResult,
   BundleJsToHtml,
   BundleJsToHtmlInput,
   CompileOptions,
   PublicCompileOptions,
 } from "@/types";
-export { DEFAULT_HTML_TEMPLATE, ROOT_BINDING } from "@/constants";
-
-const Right = T.Object({
-  html: T.String(),
-});
+export { DEFAULT_HTML_TEMPLATE } from "@/types";
 
 export const compile = async (
-  source: unknown,
-  options: CompileOptions = {},
+  program: Program,
+  options: CompileOptions & LanguageGenerateOptions = {},
 ): Promise<CompileResult> => {
-  const result = validateInput(source);
-
-  if ("errors" in result) {
-    return result;
-  }
-
-  const normalizedRoot = normalizeRootEntity(result.root);
-  const rootSource = buildRootSource(result.gameOptions);
   const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
   const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
-  const bindings: Bindings = new Map();
-  bindings.set(ROOT_BINDING, "k");
-  const rootBinding = bindings.get(ROOT_BINDING)!;
-  const spritesSrc = buildSprites(result.sprites, bindings);
-  const soundsSrc = buildSounds(result.sounds, bindings);
-  const bitmapFontsSrc = buildBitmapFonts(result.bitmapFonts, bindings);
-  registerEntityBindings(normalizedRoot, bindings);
-  registerNestedEventBindings(normalizedRoot, bindings);
-  registerSoundControllerBindings(normalizedRoot, bindings);
-  const rootEntitySrc = buildRootEntity(normalizedRoot, bindings, rootBinding);
+  const jsSource = generateProgramSource(program, "", undefined, {
+    backend: options.backend,
+  });
 
   return {
     html: await bundleJsToHtml({
       htmlTemplate,
-      jsSource: [rootSource, spritesSrc, soundsSrc, bitmapFontsSrc, rootEntitySrc].join("\n"),
+      jsSource,
     }),
   };
 };
@@ -81,18 +62,4 @@ export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => 
   }
 
   return `${htmlTemplate}${scriptTag}`;
-};
-
-const buildRootSource = (gameOptions: GameOptions) => {
-  const rootConfig = JSON.stringify(
-    gameOptions && Object.keys(gameOptions).length > 0
-      ? { ...gameOptions, global: false }
-      : { global: false },
-  );
-
-  return `
-import kaplay from "kaplay";
-
-const k = kaplay(${rootConfig});
-`;
 };

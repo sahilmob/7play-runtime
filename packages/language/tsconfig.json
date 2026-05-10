@@ -12,6 +12,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@test/*": ["./test/*"],
+      "@7play/language": ["./src/index.ts"],
       "@7play/types": ["../types/src/index.ts"],
       "@7play/types/ir": ["../types/src/ir/index.ts"],
       "@7play/core": ["../core/src/index.ts"]

@@ -14,6 +14,10 @@ export default defineConfig({
   test: {
     alias: [
       {
+        find: /^@7play\/language$/,
+        replacement: path.resolve(packageDir, "src/index.ts"),
+      },
+      {
         find: /^@\//,
         replacement: `${path.resolve(packageDir, "src")}/`,
       },

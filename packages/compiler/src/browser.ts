@@ -1,19 +1,9 @@
 import type { BuildResult, Plugin } from "esbuild";
 
-import { compile, CompileResult, getBundledJs, injectScriptIntoHtml } from "@/index";
+import { compile, getBundledJs, injectScriptIntoHtml, type CompileResult } from "@/index";
 import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
+import type { Program } from "@7play/language";
 import { BundleJsToHtml, BundleJsToHtmlInput, PublicCompileOptions } from "@/types";
-export {
-  BooleanExpr,
-  Entity,
-  Event,
-  ScalarExpr,
-  Schema,
-  StringExpr,
-  System,
-  Vec2Expr,
-} from "@7play/types";
-export type { EntityInput } from "@7play/types";
 
 type BrowserEsbuild = {
   build(options: {
@@ -58,8 +48,8 @@ export const createBrowserBundleJsToHtml = (esbuild: BrowserEsbuild): BundleJsTo
 export const createBrowserCompiler = (esbuild: BrowserEsbuild) => {
   const bundleJsToHtml = createBrowserBundleJsToHtml(esbuild);
 
-  return (source: unknown, options: PublicCompileOptions = {}): Promise<CompileResult> => {
-    return compile(source, {
+  return (program: Program, options: PublicCompileOptions = {}): Promise<CompileResult> => {
+    return compile(program, {
       ...options,
       bundleJsToHtml,
     });

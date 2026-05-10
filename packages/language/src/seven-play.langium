@@ -4,57 +4,91 @@ interface Program {
     config?: Config
     root: Entity
     sprites?: Sprites
+    sounds?: Sounds
+}
+
+interface Entity {
+    name: string
+    children: Entity[]
+    components: Component[]
+    systems: System[]
+    events: Event[]
 }
 
 entry Program returns Program:
     ProgramRootFirst | ProgramConfigFirst | ProgramSpritesFirst;
 
 ProgramRootFirst returns Program:
-    root=Entity (config=Config sprites=Sprites | sprites=Sprites config=Config | config=Config | sprites=Sprites)?;
+    root=Entity (config=Config sprites=Sprites | sprites=Sprites config=Config | config=Config | sprites=Sprites)? sounds=Sounds?;
 
 ProgramConfigFirst returns Program:
-    config=Config (sprites=Sprites root=Entity | root=Entity sprites=Sprites | root=Entity);
+    config=Config (sprites=Sprites root=Entity | root=Entity sprites=Sprites | root=Entity) sounds=Sounds?;
 
 ProgramSpritesFirst returns Program:
-    sprites=Sprites (config=Config root=Entity | root=Entity config=Config | root=Entity);
+    sprites=Sprites (config=Config root=Entity | root=Entity config=Config | root=Entity) sounds=Sounds?;
 
 
 
 Config:
     'config' '{'
         ConfigSections
-    '};';
+    '}' ';';
 
 fragment ConfigSections:
     ('background' background=STRING';')?;
 
 Sprite: name=ID src=STRING;
-Sprites: 'sprites' '[' (items+=Sprite';')* '];';
+Sprites: 'sprites' '[' (items+=Sprite (',' items+=Sprite)*)? ']' ';';
+Sound: name=ID src=STRING;
+Sounds: 'sounds' '[' (items+=Sound (',' items+=Sound)*)? ']' ';';
 
 
-Entity:
-    'entity' '{'
+Entity returns Entity:
+    'entity' EntityBody;
+
+ChildEntity returns Entity:
+    EntityBody;
+
+fragment EntityBody:
+    '{'
         EntitySectionList
         'name' name=ID';'
         EntitySectionList
-    '};';
+    '}' ';';
 
 fragment EntitySectionList:
     (EntityChildrenSection | EntityComponentsSection | EntitySystemsSection | EntityEventsSection)*;
 
 fragment EntityChildrenSection:
-    'children' '[' (children+=Entity)* '];';
+    'children' '[' (children+=ChildEntity)* ']' ';';
 
 fragment EntityComponentsSection:
-    'components' '[' (components+=Component';')* '];';
+    'components' '[' (components+=Component';')* ']' ';';
 
 fragment EntitySystemsSection:
-    'systems' '[' (systems+=System';')* '];';
+    'systems' '[' (systems+=System';')* ']' ';';
 
 fragment EntityEventsSection:
-    'events' '[' (events+=Event)* '];';
+    'events' '[' (events+=Event)* ']' ';';
 
-Component: AnchorComponent | DirComponent | SpriteComponent;
+Component:
+    AnchorComponent |
+    CircleComponent |
+    DirComponent |
+    HexColorComponent |
+    OpacityComponent |
+    OutlineComponent |
+    PolygonComponent |
+    PosComponent |
+    RectComponent |
+    RgbColorComponent |
+    RotateComponent |
+    ScaleScalarComponent |
+    ScaleVec2Component |
+    SpeedComponent |
+    SpriteComponent |
+    TextComponent |
+    VelocityComponent;
 
 AnchorValue returns string:
     'center' |
@@ -64,14 +98,91 @@ AnchorValue returns string:
     'bottomright';
 
 AnchorComponent: 'anchor' anchor=AnchorValue;
+CircleComponent: 'circle' radius=ScalarExpr;
+HexColorComponent: 'hexColor' hex=STRING;
+OpacityComponent: 'opacity' opacity=ScalarExpr;
+OutlineComponent: 'outline' width=ScalarExpr (options+=OutlineOption)*;
+PolygonComponent: 'polygon' '[' (vertices+=Vec2LiteralExpr (',' vertices+=Vec2LiteralExpr)*)? ']' ';';
+PosComponent: 'pos' pos=Vec2Expr;
+RectComponent: 'rect' width=ScalarExpr height=ScalarExpr;
+RgbColorComponent: 'rgbColor' r=ScalarExpr g=ScalarExpr b=ScalarExpr;
+RotateComponent: 'rotate' angle=ScalarExpr;
+ScaleScalarComponent: 'scale' scale=ScalarExpr;
+ScaleVec2Component: 'scale' scale=Vec2Expr;
+SpeedComponent: 'speed' speed=ScalarExpr;
 
 SpriteComponent: 'sprite' spriteRef=[Sprite:ID];
+TextComponent: 'text' content=StringExpr;
 
-DirComponent: 'dir' Vec2LiteralExpr;
+DirComponent: 'dir' dir=Vec2Expr;
+VelocityComponent: 'velocity' velocity=Vec2Expr;
 
-Vec2LiteralExpr: x=INT y=INT;
+OutlineOption:
+    OutlineColorOption |
+    OutlineOpacityOption;
 
-Event : KeyPressEvent;
+OutlineColorOption: 'color' color=STRING;
+OutlineOpacityOption: 'opacity' opacity=ScalarExpr;
+
+Vec2Expr: EntityVec2RefExpr | Vec2LiteralExpr;
+Vec2LiteralExpr: x=ScalarExpr y=ScalarExpr;
+EntityVec2RefExpr: entity=[Entity:ID] '.' property=EntityVec2Property;
+
+StringExpr: ConcatStringExpr | FixedStringExpr | StringLiteralExpr;
+StringLiteralExpr: value=STRING;
+ConcatStringExpr: 'concat' '[' parts+=StringExpr (',' parts+=StringExpr)* ']';
+FixedStringExpr: 'fixed' value=ScalarExpr digits=NUMBER;
+
+ScalarExpr infers ScalarExpr:
+    ScalarAddExpr;
+
+ScalarAddExpr infers ScalarExpr:
+    ScalarMulExpr
+    ({infer AddScalarExpr.left=current} '+' right=ScalarMulExpr
+    | {infer SubScalarExpr.left=current} '-' right=ScalarMulExpr)*;
+
+ScalarMulExpr infers ScalarExpr:
+    ScalarPrimaryExpr
+    ({infer MulScalarExpr.left=current} '*' right=ScalarPrimaryExpr
+    | {infer DivScalarExpr.left=current} '/' right=ScalarPrimaryExpr)*;
+
+ScalarPrimaryExpr infers ScalarExpr:
+    NumberLiteralExpr |
+    DtScalarExpr |
+    EntityScalarRefExpr |
+    WidthScalarExpr |
+    HeightScalarExpr |
+    LocalScalarRefExpr |
+    '(' ScalarExpr ')';
+
+NumberLiteralExpr: {infer NumberLiteralExpr} value=NUMBER;
+DtScalarExpr: {infer DtScalarExpr} 'dt';
+WidthScalarExpr: {infer WidthScalarExpr} 'width';
+HeightScalarExpr: {infer HeightScalarExpr} 'height';
+EntityScalarRefExpr: entity=[Entity:ID] '.' property=EntityScalarProperty;
+LocalScalarRefExpr: 'local' local=ID;
+
+EntityVec2Property returns string:
+    'pos' |
+    'dir' |
+    'velocity';
+
+EntityScalarProperty returns string:
+    'angle' |
+    'speed' |
+    'opacity' |
+    'width' |
+    'height' |
+    'radius' |
+    'pos' '.' Axis |
+    'dir' '.' Axis |
+    'velocity' '.' Axis;
+
+Axis returns string:
+    'x' |
+    'y';
+
+Event : KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DrawEvent | UpdateEvent;
 
 InputKey returns string:
     'space' |
@@ -91,16 +202,121 @@ InputKey returns string:
     'b' |
     'c';
 
-KeyPressEvent: name=ID 'keyPress' key=InputKey  ( '{' (callbacks+=System';')* '};');
+KeyPressEvent: name=ID 'keyPress' key=InputKey EventCallbacks;
+KeyDownEvent: name=ID 'keyDown' key=InputKey EventCallbacks;
+KeyPressRepeatEvent: name=ID 'keyPressRepeat' key=InputKey EventCallbacks;
+TouchStartEvent: name=ID 'touchStart' EventCallbacks;
+DrawEvent: name=ID 'draw' EventCallbacks;
+UpdateEvent: name=ID 'update' EventCallbacks;
 
-System: DebugLogSystem;
+fragment EventCallbacks:
+    '{' (callbacks+=System';')* '}' ';';
 
+System:
+    ArrowKeysMovementSystem |
+    ConstantVelocitySystem |
+    CallSystem |
+    DebugLogSystem |
+    DrawRectSystem |
+    IfSystem |
+    KaboomSystem |
+    LetSystem |
+    MoveBySystem |
+    MoveToSystem |
+    PauseSoundSystem |
+    PlaySoundOnceSystem |
+    RotateSystem |
+    SoundControllerSystem |
+    SetSystem |
+    SetVolumeSystem |
+    ResumeSoundSystem |
+    SpinSystem |
+    ToggleSoundSystem;
+
+ArrowKeysMovementSystem: 'arrowKeysMovement' speed=ScalarExpr;
+ConstantVelocitySystem: 'constantVelocity' velocity=Vec2Expr;
+CallArg:
+    BooleanExpr |
+    ScalarExpr |
+    StringExpr |
+    Vec2CallArg;
+
+Vec2CallArg: 'vec2' value=Vec2Expr;
+
+CallTarget:
+    EntityCallTarget |
+    SoundControllerCallTarget;
+
+EntityCallTarget: 'entity' entity=[Entity:ID] '.' method=ID;
+SoundControllerCallTarget: 'controller' controller=[SoundControllerSystem:ID] '.' method=ID;
+
+CallSystem: target=CallTarget '(' (args+=CallArg (',' args+=CallArg)*)? ')';
 DebugLogSystem: 'log' (args+=(STRING)*)?;
+KaboomSystem: 'kaboom' position=Vec2Expr;
+LetSystem: 'let' name=ID value=ScalarExpr;
+MoveBySystem: 'moveBy' by=Vec2Expr;
+MoveToSystem: 'moveTo' position=Vec2Expr;
+PauseSoundSystem: 'pauseSound' controller=[SoundControllerSystem:ID];
+PlaySoundOnceSystem: 'playSoundOnce' sound=[Sound:ID] (options+=SoundOption)*;
+RotateSystem: 'rotateBy' by=ScalarExpr;
+ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];
+SoundControllerSystem:
+    name=ID 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
+SpinSystem: 'spin' speed=ScalarExpr;
+SetSystem: 'set' target=LocalScalarRefExpr value=ScalarExpr;
+SetVolumeSystem: 'setVolume' value=ScalarExpr;
+ToggleSoundSystem: 'toggleSound' controller=[SoundControllerSystem:ID];
+DrawRectSystem:
+    'drawRect'
+    pos=Vec2Expr
+    width=ScalarExpr
+    height=ScalarExpr
+    ('color' color=STRING)?;
+
+SoundOption:
+    LoopSoundOption |
+    PausedSoundOption |
+    VolumeSoundOption |
+    SpeedSoundOption;
+
+LoopSoundOption: {infer LoopSoundOption} 'loop';
+PausedSoundOption: {infer PausedSoundOption} 'paused';
+VolumeSoundOption: 'volume' volume=ScalarExpr;
+SpeedSoundOption: 'speed' speed=ScalarExpr;
+
+IfSystem:
+    'if'
+    condition=BooleanExpr
+    '{' (thenBranch+=System ';')* '}'
+    ('else' '{' (elseBranch+=System ';')* '}')?;
+
+BooleanExpr infers BooleanExpr:
+    BooleanUnaryExpr;
+
+BooleanUnaryExpr infers BooleanExpr:
+    {infer NotBooleanExpr} '!' value=BooleanUnaryExpr |
+    BooleanPrimaryExpr;
+
+BooleanPrimaryExpr infers BooleanExpr:
+    BooleanLiteralExpr |
+    ScalarComparisonExpr |
+    '(' BooleanExpr ')';
+
+BooleanLiteralExpr:
+    {infer BooleanLiteralExpr} value=('true' | 'false');
+ScalarComparisonExpr infers BooleanExpr:
+    ScalarExpr
+    ({infer EqScalarExpr.left=current} '==' right=ScalarExpr
+    | {infer NeScalarExpr.left=current} '!=' right=ScalarExpr
+    | {infer GteScalarExpr.left=current} '>=' right=ScalarExpr
+    | {infer LteScalarExpr.left=current} '<=' right=ScalarExpr
+    | {infer GtScalarExpr.left=current} '>' right=ScalarExpr
+    | {infer LtScalarExpr.left=current} '<' right=ScalarExpr);
 
 
 hidden terminal WS: /\s+/;
 terminal ID: /[_a-zA-Z][\w_]*/;
-terminal INT returns number: /[0-9]+/;
+terminal NUMBER returns number: /-?(0|[1-9][0-9]*)(\.[0-9]+)?/;
 terminal STRING: /"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/;
 
 hidden terminal ML_COMMENT: /\/\*[\s\S]*?\*\//;

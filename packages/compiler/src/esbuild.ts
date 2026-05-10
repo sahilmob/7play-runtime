@@ -1,8 +1,8 @@
 import { build } from "esbuild";
 
-import type { CompileResult } from "@/index";
 import { compile, getBundledJs, injectScriptIntoHtml } from "@/index";
 import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
+import type { Program } from "@7play/language";
 import { BundleJsToHtml, BundleJsToHtmlInput, PublicCompileOptions } from "./types";
 
 export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
@@ -28,11 +28,8 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   return injectScriptIntoHtml(htmlTemplate, getBundledJs(result));
 };
 
-export const compileWithEsbuild = (
-  source: unknown,
-  options: PublicCompileOptions = {},
-): Promise<CompileResult> => {
-  return compile(source, {
+export const compileWithEsbuild = (program: Program, options: PublicCompileOptions = {}) => {
+  return compile(program, {
     ...options,
     bundleJsToHtml: bundleJsToHtmlWithEsbuild,
   });

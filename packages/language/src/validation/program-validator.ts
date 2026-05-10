@@ -19,5 +19,21 @@ export class ProgramValidator {
         reportDuplicateProperty(accept, "warning", sprite, "src", "sprite src", value);
       },
     );
+
+    forEachDuplicateBy(
+      program.sounds?.items ?? [],
+      (sound) => sound.name,
+      (sound, value) => {
+        reportDuplicateProperty(accept, "error", sound, "name", "sound name", value);
+      },
+    );
+
+    forEachDuplicateBy(
+      program.sounds?.items ?? [],
+      (sound) => sound.src,
+      (sound, value) => {
+        reportDuplicateProperty(accept, "warning", sound, "src", "sound src", value);
+      },
+    );
   }
 }

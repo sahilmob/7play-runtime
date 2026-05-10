@@ -1,5 +1,6 @@
 import type { Config, Program } from "@/generated/ast";
 import { generateRootEntity } from "@/generation/backends/kaplay/entities";
+import { generateSounds } from "@/generation/backends/kaplay/sounds";
 import { generateSprites } from "@/generation/backends/kaplay/sprites";
 import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { stringify } from "@/lib/helpers";
@@ -10,13 +11,14 @@ export const kaplayBackend: GenerationBackend = {
     const rootBinding = program.root.name;
     const rootSrc = generateRootSrc(rootBinding, program.config);
     const spritesSrc = generateSprites(program.sprites, rootBinding);
+    const soundsSrc = generateSounds(program.sounds, rootBinding);
     const rootEntitySrc = generateRootEntity({
       rootBinding,
       entity: program.root,
       parentBinding: rootBinding,
     });
 
-    return [rootSrc, spritesSrc, rootEntitySrc].join("\n");
+    return [rootSrc, spritesSrc, soundsSrc, rootEntitySrc].join("\n");
   },
 };
 

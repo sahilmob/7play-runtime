@@ -20,7 +20,7 @@ describe("Validating", () => {
           log "pressed";
         };];
       };
-      sprites [hero "hero.png";];
+      sprites [hero "hero.png"];
     `);
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toHaveLength(0);
@@ -31,7 +31,7 @@ describe("Validating", () => {
       entity {
         name root;
       };
-      sprites [hero "hero.png"; hero "hero-2.png";];
+      sprites [hero "hero.png", hero "hero-2.png"];
     `);
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
@@ -46,7 +46,7 @@ describe("Validating", () => {
       entity {
         name root;
       };
-      sprites [hero "hero.png"; enemy "hero.png";];
+      sprites [hero "hero.png", enemy "hero.png"];
     `);
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
@@ -56,15 +56,45 @@ describe("Validating", () => {
     );
   });
 
+  test("reject duplicate sound names", async () => {
+    document = await parse(`
+      entity {
+        name root;
+      };
+      sounds [theme "theme.mp3", theme "theme-alt.mp3"];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate sound name: theme
+      `),
+    );
+  });
+
+  test("warn on duplicate sound src", async () => {
+    document = await parse(`
+      entity {
+        name root;
+      };
+      sounds [theme "theme.mp3", ambient "theme.mp3"];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate sound src: theme.mp3
+      `),
+    );
+  });
+
   test("reject duplicate child names", async () => {
     document = await parse(`
       entity {
         name root;
         children [
-          entity {
+          {
             name player;
           };
-          entity {
+          {
             name player;
           };
         ];
@@ -96,6 +126,101 @@ describe("Validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
         Duplicate event name: jump
+      `),
+    );
+  });
+
+  test("reject duplicate sound controller names within an entity", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          bgm soundController theme;
+          bgm soundController ambient;
+        ];
+      };
+      sounds [
+        theme "theme.mp3",
+        ambient "ambient.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate sound controller name: bgm
+      `),
+    );
+  });
+
+  test("reject duplicate sound options", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          bgm soundController theme volume 0.5 speed 1 volume 0.75;
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate sound option: volume
+      `),
+    );
+  });
+
+  test("reject duplicate outline options", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        components [
+          outline 2 color "#fff" opacity 0.5 color "#000";
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate outline option: color
+      `),
+    );
+  });
+
+  test("reject locals referenced before declaration in systems", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          set local count (local count + 1);
+          let count 10;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Unknown local binding: count
+      `),
+    );
+  });
+
+  test("reject locals used inside components", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        components [
+        // TODO
+          rotate local count;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Locals are not available in components: count
       `),
     );
   });

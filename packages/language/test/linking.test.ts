@@ -29,7 +29,7 @@ describe("Linking tests", () => {
         name root;
         components [sprite hero;];
       };
-      sprites [hero "hero.png";];
+      sprites [hero "hero.png"];
     `);
 
     expect(
@@ -40,5 +40,61 @@ describe("Linking tests", () => {
           })
           .join("\n"),
     ).toBe("hero");
+  });
+
+  test("links sound and sound-controller references", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          bgm soundController theme loop;
+          pauseSound bgm;
+          playSoundOnce click volume 0.5;
+        ];
+      };
+      sounds [
+        theme "theme.mp3",
+        click "click.wav"
+      ];
+    `);
+
+    const systems = document.parseResult.value.root.systems;
+    expect(
+      checkProgramDocument(document) ||
+        [
+          "sound" in systems[0] ? systems[0].sound.$refText : undefined,
+          "controller" in systems[1] ? systems[1].controller.ref?.name : undefined,
+          "sound" in systems[2] ? systems[2].sound.$refText : undefined,
+        ].join("\n"),
+    ).toBe(["theme", "bgm", "click"].join("\n"));
+  });
+
+  test("links call targets for entities and sound controllers", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          bgm soundController theme loop;
+          entity root.destroy();
+          controller bgm.seek(1);
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    const systems = document.parseResult.value.root.systems;
+    expect(
+      checkProgramDocument(document) ||
+        [
+          "target" in systems[1] && "entity" in systems[1].target
+            ? systems[1].target.entity.ref?.name
+            : undefined,
+          "target" in systems[2] && "controller" in systems[2].target
+            ? systems[2].target.controller.ref?.name
+            : undefined,
+        ].join("\n"),
+    ).toBe(["root", "bgm"].join("\n"));
   });
 });

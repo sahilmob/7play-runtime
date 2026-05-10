@@ -1,18 +1,66 @@
 import { generateSystem } from "@/generation/backends/kaplay/systems";
 import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
-import { isKeyPressEvent, type System } from "@/generated/ast";
+import {
+  isDrawEvent,
+  isKeyDownEvent,
+  isKeyPressEvent,
+  isKeyPressRepeatEvent,
+  isTouchStartEvent,
+  isUpdateEvent,
+  type System,
+} from "@/generated/ast";
 import { stringify } from "@/lib/helpers";
 
 export function generateEvents(ctx: KaplayGenerationCtx) {
   return ctx.entity.events
     ?.map((event) => {
       if (isKeyPressEvent(event)) {
-        return `const ${event.name} = ${ctx.entity.name}.onKeyPress(${stringify(event.key)}, () => {
-             ${generateCallbacks(event.callbacks, ctx)}
-         });`;
+        return buildEventHandler(
+          ctx,
+          event.name,
+          "onKeyPress",
+          [stringify(event.key)],
+          event.callbacks,
+        );
+      } else if (isKeyDownEvent(event)) {
+        return buildEventHandler(
+          ctx,
+          event.name,
+          "onKeyDown",
+          [stringify(event.key)],
+          event.callbacks,
+        );
+      } else if (isKeyPressRepeatEvent(event)) {
+        return buildEventHandler(
+          ctx,
+          event.name,
+          "onKeyPressRepeat",
+          [stringify(event.key)],
+          event.callbacks,
+        );
+      } else if (isTouchStartEvent(event)) {
+        return buildEventHandler(ctx, event.name, "onTouchStart", [], event.callbacks);
+      } else if (isDrawEvent(event)) {
+        return buildEventHandler(ctx, event.name, "onDraw", [], event.callbacks);
+      } else if (isUpdateEvent(event)) {
+        return buildEventHandler(ctx, event.name, "onUpdate", [], event.callbacks);
       }
     })
-    .join(";\n");
+    .join("\n");
+}
+
+function buildEventHandler(
+  ctx: KaplayGenerationCtx,
+  name: string,
+  methodName: string,
+  args: string[],
+  callbacks: System[],
+) {
+  const callArgs = args.length > 0 ? `${args.join(", ")}, ` : "";
+
+  return `const ${name} = ${ctx.entity.name}.${methodName}(${callArgs}() => {
+             ${generateCallbacks(callbacks, ctx)}
+         });`;
 }
 
 function generateCallbacks(callbacks: System[], ctx: KaplayGenerationCtx) {

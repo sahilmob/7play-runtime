@@ -5,7 +5,6 @@ export default defineConfig({
     index: "./src/index.ts",
     browser: "./src/browser.ts",
     esbuild: "./src/esbuild.ts",
-    "normalize-systems": "./src/normalize-systems.ts",
   },
   dts: true,
   exports: true,

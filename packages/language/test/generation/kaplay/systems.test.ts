@@ -40,7 +40,7 @@ root.debug.log("hello");
             events [jump keyPress space {
                 log "jumped";
             };];
-            children [entity {
+            children [{
                 name childEntity;
                 components [dir 10 20; anchor center;];
                 events [jump keyPress space {
@@ -66,6 +66,323 @@ const childEntity = root.add([{ dir: root.vec2(10, 20) }, root.anchor("center")]
 const jump = childEntity.onKeyPress("space", () => {
              root.debug.log("jumped");
          });
+`,
+    );
+  });
+
+  it("should generate literal kapoom, moveBy, moveTo, rotate, drawRect, and setVolume systems", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                kaboom 5 6;
+                setVolume 0.5;
+                drawRect 0 1 20 16 color "#ffffff";
+            ];
+            children [{
+                name childEntity;
+                systems [
+                    moveBy 2 3;
+                    moveTo 4 5;
+                    rotateBy 10;
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+root.addKaboom(root.vec2(5, 6));
+root.setVolume(0.5);
+root.drawRect({ pos: root.vec2(0, 1), width: 20, height: 16, color: "#ffffff" });
+const childEntity = root.add([]);
+childEntity.move(root.vec2(2, 3));
+childEntity.pos = root.vec2(4, 5);
+childEntity.angle += 10;
+`,
+    );
+  });
+
+  it("should generate scalar expressions inside systems", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                setVolume (1 / 2);
+                drawRect 0 height (4 * 5) (20 - 4) color "#ffffff";
+            ];
+            children [{
+                name childEntity;
+                systems [
+                    moveBy (1 + 2) (2 * 3);
+                    rotateBy (dt * 90);
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+root.setVolume(1 / 2);
+root.drawRect({ pos: root.vec2(0, root.height()), width: 4 * 5, height: 20 - 4, color: "#ffffff" });
+const childEntity = root.add([]);
+childEntity.move(root.vec2(1 + 2, 2 * 3));
+childEntity.angle += root.dt() * 90;
+`,
+    );
+  });
+
+  it("should generate entity references inside systems", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                setVolume root.opacity;
+                drawRect root.pos root.width root.height color "#ffffff";
+            ];
+            children [{
+                name childEntity;
+                systems [
+                    moveBy root.velocity;
+                    rotateBy root.pos.x;
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+root.setVolume(root.opacity);
+root.drawRect({ pos: root.pos, width: root.width, height: root.height, color: "#ffffff" });
+const childEntity = root.add([]);
+childEntity.move(root.velocity);
+childEntity.angle += root.pos.x;
+`,
+    );
+  });
+
+  it("should generate if systems with boolean expressions", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                if width > 100 {
+                    setVolume 0.5;
+                } else {
+                    setVolume 1;
+                };
+            ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+if (root.width() > 100) {
+  root.setVolume(0.5);
+} else {
+  root.setVolume(1);
+}
+`,
+    );
+  });
+
+  it("should generate not/comparison boolean expressions", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                if !(root.angle == 0) {
+                    rotateBy root.pos.x;
+                };
+            ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+if (!(root.angle === 0)) {
+  root.angle += root.pos.x;
+}
+`,
+    );
+  });
+
+  it("should generate let and set for local scalar bindings", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                let counter 10;
+                set local counter (local counter + 1);
+                if local counter > 5 {
+                    setVolume (local counter / 20);
+                };
+            ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+let local_counter = 10;
+local_counter = local_counter + 1;
+if (local_counter > 5) {
+  root.setVolume(local_counter / 20);
+}
+`,
+    );
+  });
+
+  it("should generate entity and sound-controller calls", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                bgm soundController theme loop;
+                entity root.destroy();
+                entity root.nudge(vec2 1 2);
+                controller bgm.seek((9 / 3));
+                controller bgm.setLabel("boss", true);
+            ];
+        };
+        sounds [
+            theme "theme.mp3"
+        ];
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+root.loadSound("theme", "theme.mp3");
+const soundController_bgm = root.play("theme", { loop: true });
+root.destroy();
+root.nudge(root.vec2(1, 2));
+soundController_bgm.seek(9 / 3);
+soundController_bgm.setLabel("boss", true);
+`,
+    );
+  });
+
+  it("should generate spin as onUpdate rotate behavior", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            children [{
+                name spinner;
+                systems [
+                    spin 90;
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+const spinner = root.add([]);
+spinner.onUpdate(() => {
+  spinner.angle += 90 * root.dt()
+});
+`,
+    );
+  });
+
+  it("should generate constantVelocity as onUpdate move behavior", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            children [{
+                name mover;
+                systems [
+                    constantVelocity 3 4;
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+const mover = root.add([]);
+mover.onUpdate(() => {
+  mover.move(root.vec2(3, 4))
+});
+`,
+    );
+  });
+
+  it("should generate arrowKeysMovement as onUpdate direction logic", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            children [{
+                name player;
+                systems [
+                    arrowKeysMovement 200;
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+const player = root.add([]);
+player.onUpdate(() => {
+  const local_direction = root.vec2(0, 0)
+  if (root.isKeyDown("left")) { local_direction.x = -1 }
+  if (root.isKeyDown("right")) { local_direction.x = 1 }
+  if (root.isKeyDown("up")) { local_direction.y = -1 }
+  if (root.isKeyDown("down")) { local_direction.y = 1 }
+  if (!local_direction.isZero()) {
+    player.move(local_direction.unit().scale(200))
+  }
+});
 `,
     );
   });

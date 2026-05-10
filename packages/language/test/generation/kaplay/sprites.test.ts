@@ -17,7 +17,7 @@ describe("language/generation/sprites", () => {
         entity {
             name root;
         };
-        sprites [hero "./assets/hero.png";];
+        sprites [hero "./assets/hero.png"];
     `);
     const result = generate(document.parseResult.value, "", "");
     expectJsAstToEqual(

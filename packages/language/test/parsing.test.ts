@@ -25,7 +25,7 @@ describe("Parsing tests", () => {
           log "pressed";
         };];
       };
-      sprites [hero "hero.png";];
+      sprites [hero "hero.png"];
     `);
 
     expect(
@@ -54,7 +54,7 @@ describe("Parsing tests", () => {
 
   test("parse program with reordered top-level sections", async () => {
     document = await parse(`
-      sprites [hero "hero.png";];
+      sprites [hero "hero.png"];
       entity {
         name root;
         components [anchor center; dir 10 20;];
@@ -109,7 +109,7 @@ describe("Parsing tests", () => {
       config {
         background "blue";
       };
-      sprites [hero "hero.png";];
+      sprites [hero "hero.png"];
     `);
 
     expect(
@@ -131,7 +131,7 @@ describe("Parsing tests", () => {
         eventA
       Components:
         AnchorComponent
-          Vec2LiteralExpr
+          DirComponent
       Systems:
         DebugLogSystem
     `);
@@ -147,7 +147,7 @@ describe("Parsing tests", () => {
         name root;
         systems [log "hello";];
       };
-      sprites [hero "hero.png";];
+      sprites [hero "hero.png"];
     `);
 
     expect(
@@ -169,9 +169,46 @@ describe("Parsing tests", () => {
         eventA
       Components:
         AnchorComponent
-          Vec2LiteralExpr
+          DirComponent
       Systems:
         DebugLogSystem
+    `);
+  });
+
+  test("parse reordered sound and outline options", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        children [{
+          name childEntity;
+          components [outline 2 opacity 0.5 color "#ffffff";];
+        };];
+        systems [bgm soundController theme speed 2 volume 0.5 paused loop;];
+      };
+      sounds [theme "theme.mp3"];
+    `);
+
+    expect(
+      checkProgramDocument(document) ||
+        s`
+          Root:
+            ${document.parseResult.value.root.name}
+          Child Components:
+            ${document.parseResult.value.root.children[0]?.components.map((component) => component.$type).join("\n  ")}
+          Systems:
+            ${document.parseResult.value.root.systems.map((system) => system.$type).join("\n  ")}
+          Sounds:
+            ${namesOf(document.parseResult.value.sounds?.items ?? [])}
+        `,
+    ).toBe(s`
+      Root:
+        root
+      Child Components:
+        OutlineComponent
+      Systems:
+        SoundControllerSystem
+      Sounds:
+        theme
     `);
   });
 });

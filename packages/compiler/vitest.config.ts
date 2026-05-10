@@ -1,12 +1,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 const packageDir = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
-  plugins: [tsconfigPaths()],
   resolve: {
     alias: [
       {
@@ -24,6 +22,10 @@ export default defineConfig({
       {
         find: /^@7play\/kaplay-runtime\/esbuild-plugin$/,
         replacement: path.resolve(packageDir, "../kaplay-runtime/src/esbuild-plugin.ts"),
+      },
+      {
+        find: /^@7play\/language$/,
+        replacement: path.resolve(packageDir, "../language/out/index.js"),
       },
       {
         find: /^@\//,

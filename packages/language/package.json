@@ -26,13 +26,13 @@
     }
   },
   "scripts": {
-    "clean": "shx rm -fr *.tsbuildinfo node_modules/.cache/tsbuildinfo out src/generated syntaxes",
+    "clean": "rm -rf *.tsbuildinfo node_modules/.cache/tsbuildinfo out src/generated syntaxes",
     "build": "pnpm langium:generate && vite build && tsc -b tsconfig.build.json --force",
     "build:clean": "pnpm clean && pnpm build",
     "langium:generate": "langium generate",
     "langium:watch": "langium generate --watch",
-    "typecheck": "tsc -b tsconfig.json",
-    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "pnpm langium:generate && tsc -b tsconfig.json",
+    "test": "pnpm langium:generate && vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts"
   },
   "dependencies": {

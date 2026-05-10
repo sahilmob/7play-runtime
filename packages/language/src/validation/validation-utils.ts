@@ -34,3 +34,15 @@ export function reportDuplicateProperty<T extends AstNode>(
     property,
   });
 }
+
+export function reportDuplicateNode(
+  accept: ValidationAcceptor,
+  severity: "error" | "warning",
+  node: AstNode,
+  label: string,
+  value: string,
+): void {
+  accept(severity, `Duplicate ${label}: ${value}`, {
+    node,
+  });
+}

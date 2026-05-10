@@ -46,7 +46,7 @@ const jump = root.onKeyPress("space", () => {
             events [jump keyPress space {
                 log "jumped";
             };];
-            children [entity {
+            children [{
                 name childEntity;
                 components [dir 10 20; anchor center;];
                 events [jump keyPress space {

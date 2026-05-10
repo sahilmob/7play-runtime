@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@7play/compiler": "workspace:*",
+    "@7play/language": "workspace:*",
     "@7play/types": "workspace:*"
   }
 }

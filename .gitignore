@@ -4,3 +4,8 @@ node_modules
 .aider*
 .turbo
 **/.tsbuild/
+packages/*/out/
+packages/language/src/**/*.js
+packages/language/src/**/*.d.ts
+packages/language/src/generated/
+packages/language/tmp-*.mjs

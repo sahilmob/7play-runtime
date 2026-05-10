@@ -10,7 +10,7 @@ export const generateComponents = (components: Component[], ctx: GenerationCtx):
       } else if (isDirComponent(c)) {
         return `{ dir: ${ctx.rootBinding}.vec2(${c.x}, ${c.y}) }`;
       } else if (isSpriteComponent(c)) {
-        return `${ctx.rootBinding}.sprite(${stringify(stringify(c.spriteRef.ref?.name))}`;
+        return `${ctx.rootBinding}.sprite(${stringify(c.spriteRef.ref?.name)})`;
       }
       // switch (c.type) {
       //   case "anchor":

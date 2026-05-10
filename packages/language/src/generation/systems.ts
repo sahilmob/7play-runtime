@@ -8,7 +8,7 @@ export const generateSystems = (ctx: GenerationCtx) => {
 
 export const generateSystem = (system: System, ctx: GenerationCtx): string => {
   if (isDebugLogSystem(system)) {
-    return `${ctx.rootBinding}.debug.log(${system.args.map((arg) => buildExpression(arg)).join(",")})`;
+    return `${ctx.rootBinding}.debug.log(${system.args.map(buildExpression).join(",")});`;
   }
 
   // switch (system) {

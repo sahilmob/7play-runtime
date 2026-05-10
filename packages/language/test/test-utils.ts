@@ -1,3 +1,5 @@
+import { parseModule } from "meriyah";
+import { expect } from "vitest";
 import { EmptyFileSystem, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { clearDocuments, parseHelper } from "langium/test";
@@ -54,6 +56,47 @@ function diagnosticToString(diagnostic: Diagnostic): string {
   return `[${diagnostic.range.start.line}:${diagnostic.range.start.character}..${diagnostic.range.end.line}:${diagnostic.range.end.character}]: ${diagnostic.message}`;
 }
 
-export function normalizeBlankLines(value: string): string {
-  return value.replace(/\n{3,}/g, "\n\n").trim();
+export function expectJsAstToEqual(actual: string, expected: string): void {
+  expect(parseJsToComparableAst(actual)).toEqual(parseJsToComparableAst(expected));
+}
+
+function parseJsToComparableAst(source: string): unknown {
+  return stripAstMetadata(
+    parseModule(source, {
+      next: true,
+      module: true,
+      loc: false,
+      ranges: false,
+      raw: false,
+    }),
+  );
+}
+
+function stripAstMetadata(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(stripAstMetadata);
+  }
+
+  if (value && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    const next: Record<string, unknown> = {};
+
+    for (const [key, child] of Object.entries(object)) {
+      if (
+        key === "loc" ||
+        key === "range" ||
+        key === "start" ||
+        key === "end" ||
+        key === "raw" ||
+        key === "source"
+      ) {
+        continue;
+      }
+      next[key] = stripAstMetadata(child);
+    }
+
+    return next;
+  }
+
+  return value;
 }

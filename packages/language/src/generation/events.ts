@@ -9,7 +9,7 @@ export function generateEvents(ctx: GenerationCtx) {
       if (isKeyPressEvent(e)) {
         return `const ${e.name} = ${ctx.entity.name}.onKeyPress(${stringify(e.key)}, () => {
              ${generateCallbacks(e.callbacks, ctx)}
-         })`;
+         });`;
       }
       // switch (e.type) {
       //   case "onKeyPress":

@@ -1,7 +1,7 @@
 import { stringify } from "@/lib/helpers";
 
 export const buildExpression = (expr: any) => {
-  buildStringExpression(expr);
+  return buildStringExpression(expr);
 };
 
 const buildStringExpression = (expr: any): string => {

@@ -1,15 +1,15 @@
 import type { LangiumDocument } from "langium";
-import { it, describe, beforeAll, expect } from "vitest";
+import { it, describe, beforeAll } from "vitest";
 import type { Program } from "@7play/language";
 import { generate } from "@/generation/index";
-import { createLanguageTestServices, normalizeBlankLines } from "@test/test-utils";
+import { createLanguageTestServices, expectJsAstToEqual } from "@test/test-utils";
 
 let parse: (input: string) => Promise<LangiumDocument<Program>>;
 let document: LangiumDocument<Program> | undefined;
 
 describe("language/generation/index", () => {
   beforeAll(async () => {
-    ({ parse } = await createLanguageTestServices());
+    ({ parse } = await createLanguageTestServices({ validation: true }));
   });
 
   it("should generate root", async () => {
@@ -22,14 +22,13 @@ describe("language/generation/index", () => {
         };
     `);
     const result = generate(document.parseResult.value, "", "");
-    expect(normalizeBlankLines(result)).toBe(
-      normalizeBlankLines(
-        `
+    expectJsAstToEqual(
+      result,
+      `
 import kaplay from "kaplay";
 
 const root = kaplay({"background":"blue","global":false});
-`.trim(),
-      ),
+`,
     );
   });
 });

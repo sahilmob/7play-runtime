@@ -291,7 +291,15 @@ IfSystem:
     ('else' '{' (elseBranch+=System ';')* '}')?;
 
 BooleanExpr infers BooleanExpr:
-    BooleanUnaryExpr;
+    BooleanOrExpr;
+
+BooleanOrExpr infers BooleanExpr:
+    BooleanAndExpr
+    ({infer OrBooleanExpr.left=current} '||' right=BooleanAndExpr)*;
+
+BooleanAndExpr infers BooleanExpr:
+    BooleanUnaryExpr
+    ({infer AndBooleanExpr.left=current} '&&' right=BooleanUnaryExpr)*;
 
 BooleanUnaryExpr infers BooleanExpr:
     {infer NotBooleanExpr} '!' value=BooleanUnaryExpr |

@@ -232,6 +232,32 @@ if (!(root.angle === 0)) {
     );
   });
 
+  it("should generate boolean and/or expressions with precedence", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                if width > 100 && !(height < 20) || root.angle == 0 {
+                    setVolume 0.5;
+                };
+            ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+if (root.width() > 100 && !(root.height() < 20) || root.angle === 0) {
+  root.setVolume(0.5);
+}
+`,
+    );
+  });
+
   it("should generate let and set for local scalar bindings", async () => {
     document = await parse(`
         entity {

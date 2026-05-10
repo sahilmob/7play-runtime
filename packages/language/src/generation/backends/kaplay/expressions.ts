@@ -1,5 +1,6 @@
 import {
   isAddScalarExpr,
+  isAndBooleanExpr,
   isBooleanLiteralExpr,
   isConcatStringExpr,
   isDivScalarExpr,
@@ -18,6 +19,7 @@ import {
   isNeScalarExpr,
   isNotBooleanExpr,
   isNumberLiteralExpr,
+  isOrBooleanExpr,
   isStringLiteralExpr,
   isSubScalarExpr,
   isVec2LiteralExpr,
@@ -36,12 +38,35 @@ export const buildExpression = (expr: StringExpr | string): string => {
 };
 
 export const buildBooleanExpression = (expr: BooleanExpr | boolean): string => {
+  return buildBooleanExpressionWithPrecedence(expr, 0);
+};
+
+const buildBooleanExpressionWithPrecedence = (
+  expr: BooleanExpr | boolean,
+  parentPrecedence: number,
+): string => {
   if (typeof expr === "boolean") {
     return String(expr);
   }
 
   if (isBooleanLiteralExpr(expr)) {
     return String(expr.value);
+  }
+
+  if (isOrBooleanExpr(expr)) {
+    return wrapForPrecedence(
+      `${buildBooleanExpressionWithPrecedence(expr.left, 1)} || ${buildBooleanExpressionWithPrecedence(expr.right, 1)}`,
+      1,
+      parentPrecedence,
+    );
+  }
+
+  if (isAndBooleanExpr(expr)) {
+    return wrapForPrecedence(
+      `${buildBooleanExpressionWithPrecedence(expr.left, 2)} && ${buildBooleanExpressionWithPrecedence(expr.right, 2)}`,
+      2,
+      parentPrecedence,
+    );
   }
 
   if (isEqScalarExpr(expr)) {
@@ -69,7 +94,11 @@ export const buildBooleanExpression = (expr: BooleanExpr | boolean): string => {
   }
 
   if (isNotBooleanExpr(expr)) {
-    return `!(${buildBooleanExpression(expr.value)})`;
+    return wrapForPrecedence(
+      `!(${buildBooleanExpressionWithPrecedence(expr.value, 0)})`,
+      3,
+      parentPrecedence,
+    );
   }
 
   return "";

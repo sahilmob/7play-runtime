@@ -53,10 +53,14 @@ function createChildContext(
   return {
     rootBinding: ctx.rootBinding,
     entity: child,
-    parentBinding: ctx.entity.name,
+    parentBinding: ctx.entity.name ?? ctx.rootBinding,
   };
 }
 
 function generateEntityBinding(ctx: KaplayGenerationCtx): string {
+  if (!ctx.entity.name) {
+    throw new Error("Child entity must have a name.");
+  }
+
   return `const ${ctx.entity.name} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`;
 }

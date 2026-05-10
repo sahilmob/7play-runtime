@@ -48,8 +48,11 @@ export function formatDiagnostics(document: LangiumDocument<Program>): string {
   return document.diagnostics?.map(diagnosticToString).join("\n") ?? "";
 }
 
-export function namesOf<T extends { name: string }>(nodes: readonly T[]): string {
-  return nodes.map((node) => node.name).join("\n  ");
+export function namesOf<T extends { name?: string }>(nodes: readonly T[]): string {
+  return nodes
+    .map((node) => node.name)
+    .filter((name): name is string => typeof name === "string")
+    .join("\n  ");
 }
 
 function diagnosticToString(diagnostic: Diagnostic): string {

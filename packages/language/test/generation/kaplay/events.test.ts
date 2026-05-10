@@ -15,7 +15,6 @@ describe("language/generation/event", () => {
   it("should bind root event", async () => {
     document = await parse(`
         entity {
-            name root;
             events [jump keyPress space {
                 log "jumped";
             };];
@@ -39,7 +38,6 @@ const jump = root.onKeyPress("space", () => {
   it("should bind child entity event", async () => {
     document = await parse(`
         entity {
-            name root;
             events [jump keyPress space {
                 log "jumped";
             };];
@@ -74,7 +72,6 @@ const jump = childEntity.onKeyPress("space", () => {
   it("should generate keyPress event", async () => {
     document = await parse(`
         entity {
-            name root;
             events [jump keyPress space {
                 log "jumped";
             };];
@@ -99,7 +96,6 @@ const jump = root.onKeyPress("space", () => {
   it("should generate keyDown event", async () => {
     document = await parse(`
         entity {
-            name root;
             events [moveLeft keyDown left {
                 log "moving";
             };];
@@ -123,7 +119,6 @@ const moveLeft = root.onKeyDown("left", () => {
   it("should generate keyPressRepeat event", async () => {
     document = await parse(`
         entity {
-            name root;
             events [fire keyPressRepeat enter {
                 log "repeat";
             };];
@@ -147,7 +142,6 @@ const fire = root.onKeyPressRepeat("enter", () => {
   it("should generate touchStart, draw, and update events", async () => {
     document = await parse(`
         entity {
-            name root;
             events [
                 touch touchStart {
                     log "touched";

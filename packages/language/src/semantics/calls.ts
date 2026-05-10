@@ -1,13 +1,13 @@
 import {
   isAndBooleanExpr,
   isBooleanLiteralExpr,
+  isBuiltinScalarRefExpr,
   isControllerAccessExpr,
   isEntityAccessExpr,
   isEqScalarExpr,
   isFixedStringExpr,
   isGtScalarExpr,
   isGteScalarExpr,
-  isHeightScalarExpr,
   isLocalScalarRefExpr,
   isLtScalarExpr,
   isLteScalarExpr,
@@ -22,8 +22,6 @@ import {
   isDivScalarExpr,
   isConcatStringExpr,
   isConditionalStringExpr,
-  isDtScalarExpr,
-  isWidthScalarExpr,
   isVec2CallArg,
   isEntityCallTarget,
   isEventCallTarget,
@@ -127,10 +125,8 @@ function isScalarLikeArg(arg: CallArg): boolean {
     isSubScalarExpr(arg) ||
     isMulScalarExpr(arg) ||
     isDivScalarExpr(arg) ||
-    isDtScalarExpr(arg) ||
     isLocalScalarRefExpr(arg) ||
-    isWidthScalarExpr(arg) ||
-    isHeightScalarExpr(arg)
+    isBuiltinScalarRefExpr(arg)
   ) {
     return true;
   }

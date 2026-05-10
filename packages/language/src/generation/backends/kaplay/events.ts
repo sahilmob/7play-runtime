@@ -57,8 +57,9 @@ function buildEventHandler(
   callbacks: System[],
 ) {
   const callArgs = args.length > 0 ? `${args.join(", ")}, ` : "";
+  const entityBinding = ctx.entity.name ?? ctx.rootBinding;
 
-  return `const ${name} = ${ctx.entity.name}.${methodName}(${callArgs}() => {
+  return `const ${name} = ${entityBinding}.${methodName}(${callArgs}() => {
              ${generateCallbacks(callbacks, ctx)}
          });`;
 }

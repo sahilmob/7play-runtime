@@ -15,7 +15,6 @@ describe("Validating", () => {
   test("check no errors", async () => {
     document = await parse(`
       entity {
-        name root;
         events [childA keyPress space {
           log "pressed";
         };];
@@ -29,7 +28,6 @@ describe("Validating", () => {
   test("reject duplicate sprite names", async () => {
     document = await parse(`
       entity {
-        name root;
       };
       sprites [hero "hero.png", hero "hero-2.png"];
     `);
@@ -44,7 +42,6 @@ describe("Validating", () => {
   test("warn on duplicate sprite src", async () => {
     document = await parse(`
       entity {
-        name root;
       };
       sprites [hero "hero.png", enemy "hero.png"];
     `);
@@ -59,7 +56,6 @@ describe("Validating", () => {
   test("reject duplicate sound names", async () => {
     document = await parse(`
       entity {
-        name root;
       };
       sounds [theme "theme.mp3", theme "theme-alt.mp3"];
     `);
@@ -74,7 +70,6 @@ describe("Validating", () => {
   test("warn on duplicate sound src", async () => {
     document = await parse(`
       entity {
-        name root;
       };
       sounds [theme "theme.mp3", ambient "theme.mp3"];
     `);
@@ -89,7 +84,6 @@ describe("Validating", () => {
   test("reject duplicate child names", async () => {
     document = await parse(`
       entity {
-        name root;
         children [
           {
             name player;
@@ -108,10 +102,27 @@ describe("Validating", () => {
     );
   });
 
+  test("reject child entity named root", async () => {
+    document = await parse(`
+      entity {
+        children [
+          {
+            name root;
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        'root' is reserved for the implicit program root entity.
+      `),
+    );
+  });
+
   test("reject duplicate event names", async () => {
     document = await parse(`
       entity {
-        name root;
         events [
           jump keyPress space {
             log "a";
@@ -133,7 +144,6 @@ describe("Validating", () => {
   test("reject duplicate sound controller names within an entity", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           bgm soundController theme;
           bgm soundController ambient;
@@ -155,7 +165,6 @@ describe("Validating", () => {
   test("reject duplicate sound options", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           bgm soundController theme volume 0.5 speed 1 volume 0.75;
         ];
@@ -175,7 +184,6 @@ describe("Validating", () => {
   test("reject duplicate outline options", async () => {
     document = await parse(`
       entity {
-        name root;
         components [
           outline 2 color "#fff" opacity 0.5 color "#000";
         ];
@@ -192,7 +200,6 @@ describe("Validating", () => {
   test("reject locals referenced before declaration in systems", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           set local count (local count + 1);
           let count 10;
@@ -210,7 +217,6 @@ describe("Validating", () => {
   test("reject locals used inside components", async () => {
     document = await parse(`
       entity {
-        name root;
         components [
         // TODO
           rotate local count;
@@ -228,7 +234,6 @@ describe("Validating", () => {
   test("reject entity member access when the target entity lacks the required component", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           rotateBy root.angle;
         ];
@@ -245,7 +250,6 @@ describe("Validating", () => {
   test("reject invalid vector axis access on entities", async () => {
     document = await parse(`
       entity {
-        name root;
         components [
           pos 1 2;
         ];
@@ -265,7 +269,6 @@ describe("Validating", () => {
   test("reject accessing sound controller methods without ()", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           music soundController theme;
           set controller music.time 1;
@@ -286,7 +289,6 @@ describe("Validating", () => {
   test("reject calling sound controller properties with ()", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           music soundController theme;
           if controller music.volume() {
@@ -309,7 +311,6 @@ describe("Validating", () => {
   test("reject call arguments that do not match target method contracts", async () => {
     document = await parse(`
       entity {
-        name root;
         events [
           pulse update {
             entity root.destroy(vec2 1 2);

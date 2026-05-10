@@ -21,6 +21,10 @@ export type AccessResolution =
       message: string;
     };
 
+function getEntityDisplayName(entity: Entity): string {
+  return entity.name ?? "root";
+}
+
 export function resolveControllerAccess(access: readonly Access[]): AccessResolution {
   if (access.length !== 1) {
     return {
@@ -166,6 +170,6 @@ function requireComponent<T extends Entity["components"][number]>(
 
   return {
     kind: "invalid",
-    message: `Entity '${entity.name}' requires a ${componentName} component for this access.`,
+    message: `Entity '${getEntityDisplayName(entity)}' requires a ${componentName} component for this access.`,
   };
 }

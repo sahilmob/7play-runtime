@@ -8,11 +8,15 @@ interface Program {
 }
 
 interface Entity {
-    name: string
+    name?: string
     children: Entity[]
     components: Component[]
     systems: System[]
     events: Event[]
+}
+
+interface BuiltinScalar {
+    name: string
 }
 
 interface AccessExpr {
@@ -41,13 +45,13 @@ entry Program returns Program:
     ProgramRootFirst | ProgramConfigFirst | ProgramSpritesFirst;
 
 ProgramRootFirst returns Program:
-    root=Entity (config=Config sprites=Sprites | sprites=Sprites config=Config | config=Config | sprites=Sprites)? sounds=Sounds?;
+    root=RootEntity (config=Config sprites=Sprites | sprites=Sprites config=Config | config=Config | sprites=Sprites)? sounds=Sounds?;
 
 ProgramConfigFirst returns Program:
-    config=Config (sprites=Sprites root=Entity | root=Entity sprites=Sprites | root=Entity) sounds=Sounds?;
+    config=Config (sprites=Sprites root=RootEntity | root=RootEntity sprites=Sprites | root=RootEntity) sounds=Sounds?;
 
 ProgramSpritesFirst returns Program:
-    sprites=Sprites (config=Config root=Entity | root=Entity config=Config | root=Entity) sounds=Sounds?;
+    sprites=Sprites (config=Config root=RootEntity | root=RootEntity config=Config | root=RootEntity) sounds=Sounds?;
 
 
 
@@ -64,14 +68,18 @@ Sprites: 'sprites' '[' (items+=Sprite (',' items+=Sprite)*)? ']' ';';
 Sound: name=ID src=STRING;
 Sounds: 'sounds' '[' (items+=Sound (',' items+=Sound)*)? ']' ';';
 
-
-Entity returns Entity:
-    'entity' EntityBody;
+RootEntity returns Entity:
+    'entity' RootEntityBody;
 
 ChildEntity returns Entity:
-    EntityBody;
+    ChildEntityBody;
 
-fragment EntityBody:
+fragment RootEntityBody:
+    '{'
+        EntitySectionList
+    '}' ';';
+
+fragment ChildEntityBody:
     '{'
         EntitySectionList
         'name' name=ID';'
@@ -169,17 +177,18 @@ ScalarMulExpr infers ScalarExpr:
 ScalarPrimaryExpr infers ScalarExpr:
     NumberLiteralExpr |
     ControllerAccessExpr |
-    DtScalarExpr |
+    BuiltinScalarRefExpr |
     EntityScalarAccessExpr |
-    WidthScalarExpr |
-    HeightScalarExpr |
     LocalScalarRefExpr |
     '(' ScalarExpr ')';
 
 NumberLiteralExpr: {infer NumberLiteralExpr} value=NUMBER;
-DtScalarExpr: {infer DtScalarExpr} 'dt';
-WidthScalarExpr: {infer WidthScalarExpr} 'width';
-HeightScalarExpr: {infer HeightScalarExpr} 'height';
+BuiltinScalarRefExpr:
+    builtin=[BuiltinScalar:BuiltinScalarName];
+BuiltinScalarName returns string:
+    'dt' |
+    'width' |
+    'height';
 EntityScalarAccessExpr returns EntityAccessExpr:
     entity=[Entity:ID] access+=EntityScalarPropertyAccessSegment |
     entity=[Entity:ID] access+=EntityVec2PropertyAccessSegment access+=EntityVectorAxisAccessSegment;

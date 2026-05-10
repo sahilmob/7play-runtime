@@ -7,6 +7,10 @@ import { checkProgramDocument, createLanguageTestServices, namesOf } from "./tes
 let parse: (input: string) => Promise<LangiumDocument<Program>>;
 let document: LangiumDocument<Program> | undefined;
 
+function rootName(document: LangiumDocument<Program>): string {
+  return document.parseResult.value.root.name ?? "root";
+}
+
 beforeAll(async () => {
   ({ parse } = await createLanguageTestServices());
 });
@@ -18,7 +22,6 @@ describe("Parsing tests", () => {
         background "blue";
       };
       entity {
-        name root;
         components [sprite hero; anchor center; dir 10 20;];
         systems [log "hello";];
         events [eventA keyPress space {
@@ -32,7 +35,7 @@ describe("Parsing tests", () => {
       checkProgramDocument(document) ||
         s`
           Root:
-            ${document.parseResult.value.root.name}
+            ${rootName(document)}
           Children:
             ${namesOf(document.parseResult.value.root.children)}
           Events:
@@ -56,7 +59,6 @@ describe("Parsing tests", () => {
     document = await parse(`
       sprites [hero "hero.png"];
       entity {
-        name root;
         components [anchor center; dir 10 20;];
         systems [log "hello";];
         events [eventA keyPress space {
@@ -72,7 +74,7 @@ describe("Parsing tests", () => {
       checkProgramDocument(document) ||
         s`
           Root:
-            ${document.parseResult.value.root.name}
+            ${rootName(document)}
           Children:
             ${namesOf(document.parseResult.value.root.children)}
           Events:
@@ -99,7 +101,6 @@ describe("Parsing tests", () => {
   test("parse entity with reordered sections", async () => {
     document = await parse(`
       entity {
-        name root;
         events [eventA keyPress space {
           log "pressed";
         };];
@@ -116,7 +117,7 @@ describe("Parsing tests", () => {
       checkProgramDocument(document) ||
         s`
           Root:
-            ${document.parseResult.value.root.name}
+            ${rootName(document)}
           Events:
             ${namesOf(document.parseResult.value.root.events)}
           Components:
@@ -144,7 +145,6 @@ describe("Parsing tests", () => {
         events [eventA keyPress space {
           log "pressed";
         };];
-        name root;
         systems [log "hello";];
       };
       sprites [hero "hero.png"];
@@ -154,7 +154,7 @@ describe("Parsing tests", () => {
       checkProgramDocument(document) ||
         s`
           Root:
-            ${document.parseResult.value.root.name}
+            ${rootName(document)}
           Events:
             ${namesOf(document.parseResult.value.root.events)}
           Components:
@@ -178,7 +178,6 @@ describe("Parsing tests", () => {
   test("parse reordered sound and outline options", async () => {
     document = await parse(`
       entity {
-        name root;
         children [{
           name childEntity;
           components [outline 2 opacity 0.5 color "#ffffff";];
@@ -192,7 +191,7 @@ describe("Parsing tests", () => {
       checkProgramDocument(document) ||
         s`
           Root:
-            ${document.parseResult.value.root.name}
+            ${rootName(document)}
           Child Components:
             ${document.parseResult.value.root.children[0]?.components.map((component) => component.$type).join("\n  ")}
           Systems:

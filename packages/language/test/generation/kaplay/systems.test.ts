@@ -15,7 +15,6 @@ describe("language/generation/systems", () => {
   it("should generate debug log system", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [log "hello";];
         };
     `);
@@ -35,7 +34,6 @@ root.debug.log("hello");
   it("should generate root and child systems", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [log "hello";];
             events [jump keyPress space {
                 log "jumped";
@@ -73,7 +71,6 @@ root.debug.log("hello");
   it("should generate literal kapoom, moveBy, moveTo, rotate, drawRect, and setVolume systems", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 kaboom 5 6;
                 setVolume 0.5;
@@ -111,7 +108,6 @@ childEntity.angle += 10;
   it("should generate scalar expressions inside systems", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 setVolume (1 / 2);
                 drawRect 0 height (4 * 5) (20 - 4) color "#ffffff";
@@ -145,7 +141,6 @@ childEntity.angle += root.dt() * 90;
   it("should generate entity references inside systems", async () => {
     document = await parse(`
         entity {
-            name root;
             components [
                 opacity 0.5;
                 pos 1 2;
@@ -185,7 +180,6 @@ childEntity.angle += root.pos.x;
   it("should generate if systems with boolean expressions", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 if width > 100 {
                     setVolume 0.5;
@@ -215,7 +209,6 @@ if (root.width() > 100) {
   it("should generate not/comparison boolean expressions", async () => {
     document = await parse(`
         entity {
-            name root;
             components [
                 rotate 0;
                 pos 1 2;
@@ -245,7 +238,6 @@ if (!(root.angle === 0)) {
   it("should generate boolean and/or expressions with precedence", async () => {
     document = await parse(`
         entity {
-            name root;
             components [
                 rotate 0;
             ];
@@ -274,7 +266,6 @@ if (root.width() > 100 && !(root.height() < 20) || root.angle === 0) {
   it("should generate let and set for local scalar bindings", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 let counter 10;
                 set local counter (local counter + 1);
@@ -304,7 +295,6 @@ if (local_counter > 5) {
   it("should generate entity, event, and sound-controller calls", async () => {
     document = await parse(`
         entity {
-            name root;
             events [
                 pulse update {
                     log "tick";
@@ -348,7 +338,6 @@ soundController_bgm.setLabel("boss", true);
   it("should declare child bindings, child events, and child controllers before parent systems that use them", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 entity child.destroy();
                 event pulse.cancel();
@@ -394,7 +383,6 @@ soundController_bgm.seek(1);
   it("should generate controller expressions, controller setters, drawText, and detune", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 music soundController theme loop paused volume 1 speed 1;
                 set controller music.paused !controller music.paused;
@@ -435,7 +423,6 @@ root.drawText({ text: ((soundController_music.paused) ? "Paused" : "Playing") + 
   it("should generate spin as onUpdate rotate behavior", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name spinner;
                 systems [
@@ -463,7 +450,6 @@ spinner.onUpdate(() => {
   it("should generate constantVelocity as onUpdate move behavior", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name mover;
                 systems [
@@ -491,7 +477,6 @@ mover.onUpdate(() => {
   it("should generate arrowKeysMovement as onUpdate direction logic", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name player;
                 systems [

@@ -15,7 +15,6 @@ describe("language/generation/index", () => {
   it("should generate root", async () => {
     document = await parse(`
         entity {
-            name root;
         };
         config {
             background "blue";
@@ -28,6 +27,28 @@ describe("language/generation/index", () => {
 import kaplay from "kaplay";
 
 const root = kaplay({"background":"blue","global":false});
+`,
+    );
+  });
+
+  it("should use the implicit root binding for builtin scalars", async () => {
+    document = await parse(`
+        entity {
+            systems [
+              setVolume (width / 2);
+              rotateBy (dt * 10);
+            ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+root.setVolume(root.width() / 2);
+root.angle += root.dt() * 10;
 `,
     );
   });

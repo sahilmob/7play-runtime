@@ -1,10 +1,12 @@
-import type { AstNode, ReferenceInfo } from "langium";
-import { DefaultScopeProvider } from "langium";
+import type { AstNode, AstNodeDescription, ReferenceInfo } from "langium";
+import { DefaultScopeProvider, URI } from "langium";
 import {
+  isBuiltinScalarRefExpr,
   isEventCallTarget,
   isProgram,
   isSoundControllerSystem,
   isSpriteComponent,
+  type BuiltinScalar,
   type Event,
   type Entity,
   type Program,
@@ -12,7 +14,15 @@ import {
 } from "./generated/ast";
 import type { SevenPlayServices } from "./seven-play-module";
 
+const ROOT_ENTITY_NAME = "root";
+
 export class SevenPlayScopeProvider extends DefaultScopeProvider {
+  private readonly builtinScalarDescriptions: AstNodeDescription[] = [
+    createBuiltinScalarDescription("dt"),
+    createBuiltinScalarDescription("width"),
+    createBuiltinScalarDescription("height"),
+  ];
+
   constructor(services: SevenPlayServices) {
     super(services);
   }
@@ -28,12 +38,20 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(program.sprites?.items ?? [], baseScope);
     }
 
+    if (context.property === "builtin" && isBuiltinScalarRefExpr(context.container)) {
+      return this.createScope(this.builtinScalarDescriptions, baseScope);
+    }
+
     if (context.property === "sound") {
       return this.createNamedNodeScope(program.sounds?.items ?? [], baseScope);
     }
 
     if (context.property === "controller") {
       return this.createNamedNodeScope(collectSoundControllers(program.root), baseScope);
+    }
+
+    if (context.property === "entity") {
+      return this.createScope([createRootEntityDescription(program.root)], baseScope);
     }
 
     if (context.property === "event" && isEventCallTarget(context.container)) {
@@ -49,6 +67,32 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
   ) {
     return this.createScopeForNodes(nodes, baseScope);
   }
+}
+
+function createRootEntityDescription(root: Entity): AstNodeDescription {
+  const documentUri = root.$document?.uri ?? URI.parse("memory:///seven-play-root");
+  return {
+    node: root,
+    name: ROOT_ENTITY_NAME,
+    type: "Entity",
+    documentUri,
+    path: ROOT_ENTITY_NAME,
+  };
+}
+
+function createBuiltinScalarDescription(name: string): AstNodeDescription {
+  const node: BuiltinScalar = {
+    $type: "BuiltinScalar",
+    name,
+  };
+
+  return {
+    node,
+    name,
+    type: "BuiltinScalar",
+    documentUri: URI.parse("builtin:///seven-play/std.seven-play"),
+    path: name,
+  };
 }
 
 function findProgram(node: AstNode): Program | undefined {

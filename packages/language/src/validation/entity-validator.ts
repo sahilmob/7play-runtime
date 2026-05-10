@@ -27,6 +27,15 @@ import {
 
 export class EntityValidator {
   validate(entity: Entity, accept: ValidationAcceptor): void {
+    for (const child of entity.children) {
+      if (child.name === "root") {
+        accept("error", "'root' is reserved for the implicit program root entity.", {
+          node: child,
+          property: "name",
+        });
+      }
+    }
+
     forEachDuplicateBy(
       entity.children,
       (child) => child.name,

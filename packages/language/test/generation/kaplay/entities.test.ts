@@ -15,7 +15,6 @@ describe("language/generation/entities", () => {
   it("should generate root entity", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [log "hello";];
             events [jump keyPress space {
                 log "jumped";
@@ -41,7 +40,6 @@ root.debug.log("hello");
   it("should generate child entity", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [log "hello";];
             events [jump keyPress space {
                 log "jumped";

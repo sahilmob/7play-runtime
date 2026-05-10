@@ -7,7 +7,6 @@ config {
 };
 
 entity {
-  name root;
   systems [
     log "Hello world";
   ];
@@ -18,7 +17,6 @@ entity {
     title: "Add game objects",
     src: `
 entity {
-  name root;
   children [{
     name beanObject;
     components [
@@ -34,7 +32,6 @@ sprites [bean "/src/assets/sprites/bean.png"];
     title: "Events",
     src: `
 entity {
-  name root;
   children [{
     name drawnLabel;
     components [
@@ -58,7 +55,6 @@ entity {
     title: "Object Events",
     src: `
 entity {
-  name root;
   children [{
     name bran;
     components [
@@ -85,7 +81,6 @@ sprites [bean "/src/assets/sprites/bean.png"];
     title: "Components",
     src: `
 entity {
-  name root;
   children [{
     name player;
     components [
@@ -114,7 +109,6 @@ config {
 };
 
 entity {
-  name root;
   children [{
     name beanShape;
     components [
@@ -166,7 +160,6 @@ config {
 };
 
 entity {
-  name root;
   systems [
     setVolume 0.5;
     music soundController OtherworldlyFoe loop paused volume 1 speed 1;

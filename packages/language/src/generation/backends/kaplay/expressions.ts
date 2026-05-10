@@ -3,18 +3,17 @@ import {
   isAddScalarExpr,
   isAndBooleanExpr,
   isBooleanLiteralExpr,
+  isBuiltinScalarRefExpr,
   isControllerAccessExpr,
   isConcatStringExpr,
   isConditionalStringExpr,
   isCallAccess,
   isDivScalarExpr,
-  isDtScalarExpr,
   isEntityAccessExpr,
   isEqScalarExpr,
   isFixedStringExpr,
   isGtScalarExpr,
   isGteScalarExpr,
-  isHeightScalarExpr,
   isLocalScalarRefExpr,
   isLtScalarExpr,
   isLteScalarExpr,
@@ -28,7 +27,6 @@ import {
   isSubScalarExpr,
   isVec2LiteralExpr,
   isVec2CallArg,
-  isWidthScalarExpr,
   type CallArg,
   type BooleanExpr,
   type ScalarExpr,
@@ -169,10 +167,6 @@ const buildScalarExpressionWithPrecedence = (
     );
   }
 
-  if (isDtScalarExpr(expr)) {
-    return `root.dt()`;
-  }
-
   if (isScalarEntityAccessExpr(expr)) {
     return buildEntityAccess(expr);
   }
@@ -189,12 +183,8 @@ const buildScalarExpressionWithPrecedence = (
     return getLocalBinding(expr.local);
   }
 
-  if (isWidthScalarExpr(expr)) {
-    return `root.width()`;
-  }
-
-  if (isHeightScalarExpr(expr)) {
-    return `root.height()`;
+  if (isBuiltinScalarRefExpr(expr)) {
+    return buildBuiltinScalar(expr.builtin.$refText);
   }
 
   if (isEntityAccessExpr(expr)) {
@@ -231,6 +221,7 @@ const getLocalBinding = (local: string): string => {
 };
 
 let currentLocalBindings: Map<string, string> | undefined;
+let currentRootBinding: string | undefined;
 
 export const withLocalBindings = <T>(
   localBindings: Map<string, string> | undefined,
@@ -242,6 +233,16 @@ export const withLocalBindings = <T>(
     return callback();
   } finally {
     currentLocalBindings = previous;
+  }
+};
+
+export const withRootBinding = <T>(rootBinding: string, callback: () => T): T => {
+  const previous = currentRootBinding;
+  currentRootBinding = rootBinding;
+  try {
+    return callback();
+  } finally {
+    currentRootBinding = previous;
   }
 };
 
@@ -300,13 +301,11 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
     isSubScalarExpr(arg) ||
     isMulScalarExpr(arg) ||
     isDivScalarExpr(arg) ||
-    isDtScalarExpr(arg) ||
     isScalarEntityAccessExpr(arg) ||
     isScalarControllerPropertyExpr(arg) ||
     isScalarControllerCallExpr(arg) ||
     isLocalScalarRefExpr(arg) ||
-    isWidthScalarExpr(arg) ||
-    isHeightScalarExpr(arg)
+    isBuiltinScalarRefExpr(arg)
   ) {
     return buildScalarExpression(arg);
   }
@@ -466,6 +465,24 @@ function buildAccessSuffix(accesses: unknown[]): string {
       return `.${access.member}`;
     })
     .join("");
+}
+
+function buildBuiltinScalar(name: string): string {
+  const rootBinding = currentRootBinding;
+  if (!rootBinding) {
+    throw new Error(`Missing root binding for builtin scalar: ${name}`);
+  }
+
+  switch (name) {
+    case "dt":
+      return `${rootBinding}.dt()`;
+    case "width":
+      return `${rootBinding}.width()`;
+    case "height":
+      return `${rootBinding}.height()`;
+    default:
+      throw new Error(`Unknown builtin scalar: ${name}`);
+  }
 }
 
 function getInvalidControllerAccessMessage(expr: {

@@ -289,7 +289,10 @@ describe("compiler/program", () => {
                     {
                       $type: "FixedStringExpr",
                       value: {
-                        $type: "WidthScalarExpr",
+                        $type: "BuiltinScalarRefExpr",
+                        builtin: {
+                          $refText: "width",
+                        },
                       },
                       digits: 0,
                     },

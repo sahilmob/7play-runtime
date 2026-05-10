@@ -1,6 +1,6 @@
 import type { LangiumDocument } from "langium";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
-import type { Program } from "@7play/language";
+import { isBuiltinScalarRefExpr, type Program } from "@7play/language";
 import {
   checkProgramDocument,
   clearLanguageDocuments,
@@ -26,7 +26,6 @@ describe("Linking tests", () => {
   test("links sprite component references", async () => {
     document = await parse(`
       entity {
-        name root;
         components [sprite hero;];
       };
       sprites [hero "hero.png"];
@@ -45,7 +44,6 @@ describe("Linking tests", () => {
   test("links sound and sound-controller references", async () => {
     document = await parse(`
       entity {
-        name root;
         systems [
           bgm soundController theme loop;
           pauseSound bgm;
@@ -69,10 +67,48 @@ describe("Linking tests", () => {
     ).toBe(["theme", "bgm", "click"].join("\n"));
   });
 
+  test("links builtin scalar references", async () => {
+    document = await parse(`
+      entity {
+        systems [
+          setVolume (width / 2);
+          drawRect 0 0 width height;
+          rotateBy (dt * 10);
+        ];
+      };
+    `);
+
+    const systems = document.parseResult.value.root.systems;
+    expect(
+      checkProgramDocument(document) ||
+        [
+          "value" in systems[0] && "left" in systems[0].value
+            ? isBuiltinScalarRefExpr(systems[0].value.left)
+              ? systems[0].value.left.builtin.ref?.name
+              : undefined
+            : undefined,
+          "width" in systems[1]
+            ? isBuiltinScalarRefExpr(systems[1].width)
+              ? systems[1].width.builtin.ref?.name
+              : undefined
+            : undefined,
+          "height" in systems[1]
+            ? isBuiltinScalarRefExpr(systems[1].height)
+              ? systems[1].height.builtin.ref?.name
+              : undefined
+            : undefined,
+          "by" in systems[2] && "left" in systems[2].by
+            ? isBuiltinScalarRefExpr(systems[2].by.left)
+              ? systems[2].by.left.builtin.ref?.name
+              : undefined
+            : undefined,
+        ].join("\n"),
+    ).toBe(["width", "width", "height", "dt"].join("\n"));
+  });
+
   test("links call targets for entities, events, and sound controllers", async () => {
     document = await parse(`
       entity {
-        name root;
         events [
           pulse update {
             log "tick";
@@ -95,7 +131,7 @@ describe("Linking tests", () => {
       checkProgramDocument(document) ||
         [
           "target" in systems[1] && "entity" in systems[1].target
-            ? systems[1].target.entity.ref?.name
+            ? systems[1].target.entity.$refText
             : undefined,
           "target" in systems[2] && "event" in systems[2].target
             ? systems[2].target.event.ref?.name

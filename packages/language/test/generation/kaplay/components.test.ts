@@ -15,7 +15,6 @@ describe("language/generation/components", () => {
   it("should generate dir and anchor components", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [dir 10 20; anchor center;];
@@ -39,7 +38,6 @@ const childEntity = root.add([{ dir: root.vec2(10, 20) }, root.anchor("center")]
   it("should generate bind sprite component", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [sprite hero;];
@@ -63,7 +61,6 @@ const childEntity = root.add([root.sprite("hero")]);
   it("should generate transform and motion components", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [
@@ -100,7 +97,6 @@ const childEntity = root.add([
   it("should generate shape and color components", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [
@@ -139,7 +135,6 @@ root.color("#ffffff"),
   it("should generate outline options in any order", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [
@@ -166,7 +161,6 @@ const childEntity = root.add([
   it("should generate text components with concat and fixed expressions", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [
@@ -193,7 +187,6 @@ const childEntity = root.add([
   it("should escape kaplay styled-text brackets in rendered text", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [
@@ -220,7 +213,6 @@ const childEntity = root.add([
   it("should generate scalar expressions in components", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [
@@ -253,7 +245,6 @@ const childEntity = root.add([
   it("should generate entity references in components", async () => {
     document = await parse(`
         entity {
-            name root;
             components [
                 rotate 0;
                 pos 1 2;
@@ -291,7 +282,6 @@ const childEntity = root.add([
   it("should generate fixed with parenthesized composite scalar expressions", async () => {
     document = await parse(`
         entity {
-            name root;
             children [{
                 name childEntity;
                 components [

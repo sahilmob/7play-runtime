@@ -15,7 +15,6 @@ describe("language/generation/sprites", () => {
   it("should generate sprites", async () => {
     document = await parse(`
         entity {
-            name root;
         };
         sprites [hero "./assets/hero.png"];
     `);

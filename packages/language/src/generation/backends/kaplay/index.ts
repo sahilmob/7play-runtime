@@ -5,10 +5,12 @@ import { generateSprites } from "@/generation/backends/kaplay/sprites";
 import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { stringify } from "@/lib/helpers";
 
+const ROOT_ENTITY_NAME = "root";
+
 export const kaplayBackend: GenerationBackend = {
   kind: "kaplay",
   generateProgram(program: Program, _args: GenerateArgs): string {
-    const rootBinding = program.root.name;
+    const rootBinding = ROOT_ENTITY_NAME;
     const rootSrc = generateRootSrc(rootBinding, program.config);
     const spritesSrc = generateSprites(program.sprites, rootBinding);
     const soundsSrc = generateSounds(program.sounds, rootBinding);

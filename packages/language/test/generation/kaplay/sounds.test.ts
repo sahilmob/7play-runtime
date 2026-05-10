@@ -15,7 +15,6 @@ describe("language/generation/sounds", () => {
   it("should generate sound loading and controller systems", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 bgm soundController theme loop volume 0.5 speed (3 / 2);
                 pauseSound bgm;
@@ -51,7 +50,6 @@ root.play("click", { volume: 0.25 });
   it("should generate sound options in any order", async () => {
     document = await parse(`
         entity {
-            name root;
             systems [
                 bgm soundController theme speed (3 / 2) volume 0.5 paused loop;
                 playSoundOnce click speed 2 volume 0.25;

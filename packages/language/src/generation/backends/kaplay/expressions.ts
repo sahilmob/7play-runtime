@@ -221,7 +221,6 @@ const getLocalBinding = (local: string): string => {
 };
 
 let currentLocalBindings: Map<string, string> | undefined;
-let currentRootBinding: string | undefined;
 
 export const withLocalBindings = <T>(
   localBindings: Map<string, string> | undefined,
@@ -233,16 +232,6 @@ export const withLocalBindings = <T>(
     return callback();
   } finally {
     currentLocalBindings = previous;
-  }
-};
-
-export const withRootBinding = <T>(rootBinding: string, callback: () => T): T => {
-  const previous = currentRootBinding;
-  currentRootBinding = rootBinding;
-  try {
-    return callback();
-  } finally {
-    currentRootBinding = previous;
   }
 };
 
@@ -468,18 +457,13 @@ function buildAccessSuffix(accesses: unknown[]): string {
 }
 
 function buildBuiltinScalar(name: string): string {
-  const rootBinding = currentRootBinding;
-  if (!rootBinding) {
-    throw new Error(`Missing root binding for builtin scalar: ${name}`);
-  }
-
   switch (name) {
     case "dt":
-      return `${rootBinding}.dt()`;
+      return "root.dt()";
     case "width":
-      return `${rootBinding}.width()`;
+      return "root.width()";
     case "height":
-      return `${rootBinding}.height()`;
+      return "root.height()";
     default:
       throw new Error(`Unknown builtin scalar: ${name}`);
   }

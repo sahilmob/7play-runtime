@@ -1,36 +1,62 @@
 import { generateComponents } from "@/generation/backends/kaplay/components";
 import { generateEvents } from "@/generation/backends/kaplay/events";
 import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
-import { generateSystems } from "@/generation/backends/kaplay/systems";
+import {
+  generateDeclarationSystems,
+  generateExecutableSystems,
+} from "@/generation/backends/kaplay/systems";
 
 export const generateRootEntity = (ctx: KaplayGenerationCtx) => {
-  return generateEntity(ctx, true);
+  const declarationPhase = generateEntityDeclarationPhase(ctx, true);
+  const executionPhase = generateEntityExecutionPhase(ctx);
+
+  return [declarationPhase, executionPhase].filter(Boolean).join("\n");
 };
 
 export const generateEntity = (ctx: KaplayGenerationCtx, root: boolean): string => {
-  const binding = ctx.entity.name;
-  const childrenSrc = (ctx.entity.children ?? [])
-    .map((child) =>
-      generateEntity(
-        {
-          rootBinding: ctx.rootBinding,
-          entity: child,
-          parentBinding: binding,
-        },
-        false,
-      ),
-    )
+  const declarationPhase = generateEntityDeclarationPhase(ctx, root);
+  const executionPhase = generateEntityExecutionPhase(ctx);
+
+  return [declarationPhase, executionPhase].filter(Boolean).join("\n");
+};
+
+function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean): string {
+  const childrenDeclarations = (ctx.entity.children ?? [])
+    .map((child) => generateEntityDeclarationPhase(createChildContext(ctx, child), false))
     .join("\n");
-  const systemsSrc = generateSystems(ctx);
   const eventsSrc = generateEvents(ctx);
+  const declarationSystemsSrc = generateDeclarationSystems(ctx);
 
   return [
-    !root &&
-      `const ${binding} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`,
+    !root && generateEntityBinding(ctx),
     eventsSrc,
-    systemsSrc,
-    childrenSrc,
+    declarationSystemsSrc,
+    childrenDeclarations,
   ]
     .filter(Boolean)
     .join("\n");
-};
+}
+
+function generateEntityExecutionPhase(ctx: KaplayGenerationCtx): string {
+  const systemsSrc = generateExecutableSystems(ctx);
+  const childExecutions = (ctx.entity.children ?? [])
+    .map((child) => generateEntityExecutionPhase(createChildContext(ctx, child)))
+    .join("\n");
+
+  return [systemsSrc, childExecutions].filter(Boolean).join("\n");
+}
+
+function createChildContext(
+  ctx: KaplayGenerationCtx,
+  child: KaplayGenerationCtx["entity"],
+): KaplayGenerationCtx {
+  return {
+    rootBinding: ctx.rootBinding,
+    entity: child,
+    parentBinding: ctx.entity.name,
+  };
+}
+
+function generateEntityBinding(ctx: KaplayGenerationCtx): string {
+  return `const ${ctx.entity.name} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`;
+}

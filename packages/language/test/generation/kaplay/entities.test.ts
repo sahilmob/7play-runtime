@@ -67,11 +67,11 @@ const root = kaplay({"global":false});
 const jump = root.onKeyPress("space", () => {
              root.debug.log("jumped");
          });
-root.debug.log("hello");
 const childEntity = root.add([{ dir: root.vec2(10, 20) }, root.anchor("center")]);
 const jump = childEntity.onKeyPress("space", () => {
              root.debug.log("jumped");
          });
+root.debug.log("hello");
 `,
     );
   });

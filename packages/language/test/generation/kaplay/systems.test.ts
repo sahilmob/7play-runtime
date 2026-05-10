@@ -61,11 +61,11 @@ const root = kaplay({"global":false});
 const jump = root.onKeyPress("space", () => {
              root.debug.log("jumped");
          });
-root.debug.log("hello");
 const childEntity = root.add([{ dir: root.vec2(10, 20) }, root.anchor("center")]);
 const jump = childEntity.onKeyPress("space", () => {
              root.debug.log("jumped");
          });
+root.debug.log("hello");
 `,
     );
   });
@@ -97,10 +97,10 @@ import kaplay from "kaplay";
 
 const root = kaplay({"global":false});
 
+const childEntity = root.add([]);
 root.addKaboom(root.vec2(5, 6));
 root.setVolume(0.5);
 root.drawRect({ pos: root.vec2(0, 1), width: 20, height: 16, color: "#ffffff" });
-const childEntity = root.add([]);
 childEntity.move(root.vec2(2, 3));
 childEntity.pos = root.vec2(4, 5);
 childEntity.angle += 10;
@@ -133,9 +133,9 @@ import kaplay from "kaplay";
 
 const root = kaplay({"global":false});
 
+const childEntity = root.add([]);
 root.setVolume(1 / 2);
 root.drawRect({ pos: root.vec2(0, root.height()), width: 4 * 5, height: 20 - 4, color: "#ffffff" });
-const childEntity = root.add([]);
 childEntity.move(root.vec2(1 + 2, 2 * 3));
 childEntity.angle += root.dt() * 90;
 `,
@@ -173,9 +173,9 @@ import kaplay from "kaplay";
 
 const root = kaplay({"global":false});
 
+const childEntity = root.add([]);
 root.setVolume(root.opacity);
 root.drawRect({ pos: root.pos, width: root.width, height: root.height, color: "#ffffff" });
-const childEntity = root.add([]);
 childEntity.move(root.velocity);
 childEntity.angle += root.pos.x;
 `,
@@ -341,6 +341,52 @@ pulse.cancel();
 root.nudge(root.vec2(1, 2));
 soundController_bgm.seek(9 / 3);
 soundController_bgm.setLabel("boss", true);
+`,
+    );
+  });
+
+  it("should declare child bindings, child events, and child controllers before parent systems that use them", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                entity child.destroy();
+                event pulse.cancel();
+                controller bgm.seek(1);
+            ];
+            children [{
+                name child;
+                events [
+                    pulse update {
+                        log "tick";
+                    };
+                ];
+                systems [
+                    bgm soundController theme loop;
+                ];
+            };];
+        };
+        sounds [
+            theme "theme.mp3"
+        ];
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+root.loadSound("theme", "theme.mp3");
+const child = root.add([]);
+const pulse = child.onUpdate(() => {
+  root.debug.log("tick");
+});
+const soundController_bgm = root.play("theme", { loop: true });
+child.destroy();
+pulse.cancel();
+soundController_bgm.seek(1);
 `,
     );
   });

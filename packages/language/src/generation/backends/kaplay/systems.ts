@@ -8,6 +8,7 @@ import {
   withLocalBindings,
 } from "@/generation/backends/kaplay/expressions";
 import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
+import { isDeclarationPhaseSystem, isExecutionPhaseSystem } from "@/generation/phases";
 import { buildSoundOptions } from "@/generation/backends/kaplay/sounds";
 import {
   isAndBooleanExpr,
@@ -58,6 +59,20 @@ import { getInvalidCallSystemMessage } from "@/semantics/calls";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   return generateSystemBlock(ctx.entity.systems, {
+    ...ctx,
+    localBindings: new Map(ctx.localBindings),
+  });
+};
+
+export const generateDeclarationSystems = (ctx: KaplayGenerationCtx) => {
+  return generateSystemBlock((ctx.entity.systems ?? []).filter(isDeclarationPhaseSystem), {
+    ...ctx,
+    localBindings: new Map(ctx.localBindings),
+  });
+};
+
+export const generateExecutableSystems = (ctx: KaplayGenerationCtx) => {
+  return generateSystemBlock((ctx.entity.systems ?? []).filter(isExecutionPhaseSystem), {
     ...ctx,
     localBindings: new Map(ctx.localBindings),
   });

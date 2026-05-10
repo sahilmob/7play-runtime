@@ -7,7 +7,7 @@ import {
   buildVec2Expression,
   withLocalBindings,
 } from "@/generation/backends/kaplay/expressions";
-import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
+import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import { isDeclarationPhaseSystem, isExecutionPhaseSystem } from "@/generation/phases";
 import { buildSoundOptions } from "@/generation/backends/kaplay/sounds";
 import {
@@ -80,7 +80,7 @@ export const generateExecutableSystems = (ctx: KaplayGenerationCtx) => {
 
 export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string => {
   return withLocalBindings(ctx.localBindings, () => {
-    const entityBinding = ctx.entity.name ?? ctx.rootBinding;
+    const entityBinding = ctx.entity.name ?? ROOT_BINDING;
     if (isArrowKeysMovementSystem(system)) {
       const speed = buildScalarExpression(system.speed);
       return `${entityBinding}.onUpdate(() => {\n${indentBlock(buildArrowKeysMovementBody(speed, ctx))}\n})`;
@@ -90,15 +90,15 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
         throw new Error(invalidCall);
       }
       const args = (system.args ?? [])
-        .map((arg) => buildCallArgument(arg, ctx.rootBinding))
+        .map((arg) => buildCallArgument(arg, ROOT_BINDING))
         .join(", ");
       return `${buildCallTarget(system.target)}(${args})`;
     } else if (isConstantVelocitySystem(system)) {
       return `${entityBinding}.onUpdate(() => {\n${indentBlock(`${entityBinding}.move(${buildVec2(system.velocity, ctx)})`)}\n})`;
     } else if (isDebugLogSystem(system)) {
-      return `${ctx.rootBinding}.debug.log(${system.args.map(buildExpression).join(",")});`;
+      return `${ROOT_BINDING}.debug.log(${system.args.map(buildExpression).join(",")});`;
     } else if (isKaboomSystem(system)) {
-      return `${ctx.rootBinding}.addKaboom(${buildVec2(system.position, ctx)})`;
+      return `${ROOT_BINDING}.addKaboom(${buildVec2(system.position, ctx)})`;
     } else if (isLetSystem(system)) {
       const binding = getLocalVarName(system.name);
       ctx.localBindings?.set(system.name, binding);
@@ -111,7 +111,7 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
       return `${buildSoundControllerBinding(system.controller.$refText)}.paused = true`;
     } else if (isPlaySoundOnceSystem(system)) {
       const options = buildSoundOptions(system, ctx);
-      return `${ctx.rootBinding}.play(${stringify(system.sound.$refText)}${options ? `, ${options}` : ""})`;
+      return `${ROOT_BINDING}.play(${stringify(system.sound.$refText)}${options ? `, ${options}` : ""})`;
     } else if (isRotateSystem(system)) {
       return `${entityBinding}.angle += ${buildScalarExpression(system.by)}`;
     } else if (isResumeSoundSystem(system)) {
@@ -119,7 +119,7 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
     } else if (isSoundControllerSystem(system)) {
       const binding = buildSoundControllerBinding(system.name);
       const options = buildSoundOptions(system, ctx);
-      return `const ${binding} = ${ctx.rootBinding}.play(${stringify(system.sound.$refText)}${options ? `, ${options}` : ""})`;
+      return `const ${binding} = ${ROOT_BINDING}.play(${stringify(system.sound.$refText)}${options ? `, ${options}` : ""})`;
     } else if (isSetSystem(system)) {
       if (isLocalAssignmentTarget(system.target)) {
         const binding = ctx.localBindings?.get(system.target.local.local);
@@ -138,10 +138,10 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
         `Unknown assignment target type: ${(system.target as { $type?: string }).$type}`,
       );
     } else if (isSetVolumeSystem(system)) {
-      return `${ctx.rootBinding}.setVolume(${buildScalarExpression(system.value)})`;
+      return `${ROOT_BINDING}.setVolume(${buildScalarExpression(system.value)})`;
     } else if (isSpinSystem(system)) {
       const speed = buildScalarExpression(system.speed);
-      return `${entityBinding}.onUpdate(() => {\n${indentBlock(`${entityBinding}.angle += (${speed} * ${ctx.rootBinding}.dt())`)}\n})`;
+      return `${entityBinding}.onUpdate(() => {\n${indentBlock(`${entityBinding}.angle += (${speed} * ${ROOT_BINDING}.dt())`)}\n})`;
     } else if (isToggleSoundSystem(system)) {
       const binding = buildSoundControllerBinding(system.controller.$refText);
       return `${binding}.paused = !${binding}.paused`;
@@ -154,7 +154,7 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
       if (system.color !== undefined) {
         options.push(`color: ${stringify(system.color)}`);
       }
-      return `${ctx.rootBinding}.drawRect({ ${options.join(", ")} })`;
+      return `${ROOT_BINDING}.drawRect({ ${options.join(", ")} })`;
     } else if (isDrawTextSystem(system)) {
       const options = [
         `text: ${buildTextExpression(system.content)}`,
@@ -163,7 +163,7 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
       if (system.size !== undefined) {
         options.push(`size: ${buildScalarExpression(system.size)}`);
       }
-      return `${ctx.rootBinding}.drawText({ ${options.join(", ")} })`;
+      return `${ROOT_BINDING}.drawText({ ${options.join(", ")} })`;
     } else if (isIfSystem(system)) {
       const thenBlock = generateSystemBlock(system.thenBranch, {
         ...ctx,
@@ -186,8 +186,8 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
   });
 };
 
-function buildVec2(value: Vec2Expr, ctx: KaplayGenerationCtx): string {
-  return buildVec2Expression(value, ctx.rootBinding);
+function buildVec2(value: Vec2Expr, _ctx: KaplayGenerationCtx): string {
+  return buildVec2Expression(value, ROOT_BINDING);
 }
 
 function buildSoundControllerBinding(name: string): string {
@@ -244,13 +244,13 @@ function indentBlock(source: string): string {
 
 function buildArrowKeysMovementBody(speed: string, ctx: KaplayGenerationCtx): string {
   const direction = getLocalVarName("direction");
-  const entityBinding = ctx.entity.name ?? ctx.rootBinding;
+  const entityBinding = ctx.entity.name ?? ROOT_BINDING;
   return [
-    `const ${direction} = ${ctx.rootBinding}.vec2(0, 0)`,
-    `if (${ctx.rootBinding}.isKeyDown("left")) { ${direction}.x = -1 }`,
-    `if (${ctx.rootBinding}.isKeyDown("right")) { ${direction}.x = 1 }`,
-    `if (${ctx.rootBinding}.isKeyDown("up")) { ${direction}.y = -1 }`,
-    `if (${ctx.rootBinding}.isKeyDown("down")) { ${direction}.y = 1 }`,
+    `const ${direction} = ${ROOT_BINDING}.vec2(0, 0)`,
+    `if (${ROOT_BINDING}.isKeyDown("left")) { ${direction}.x = -1 }`,
+    `if (${ROOT_BINDING}.isKeyDown("right")) { ${direction}.x = 1 }`,
+    `if (${ROOT_BINDING}.isKeyDown("up")) { ${direction}.y = -1 }`,
+    `if (${ROOT_BINDING}.isKeyDown("down")) { ${direction}.y = 1 }`,
     `if (!${direction}.isZero()) {`,
     `  ${entityBinding}.move(${direction}.unit().scale(${speed}))`,
     `}`,

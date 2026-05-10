@@ -9,13 +9,13 @@ import {
   type Sounds,
 } from "@/generated/ast";
 import { buildScalarExpression, withLocalBindings } from "@/generation/backends/kaplay/expressions";
-import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
+import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import { stringify } from "@/lib/helpers";
 
-export const generateSounds = (sounds: Sounds | undefined, rootBinding: string): string => {
+export const generateSounds = (sounds: Sounds | undefined): string => {
   return (sounds?.items ?? [])
     .map((sound) => {
-      return `${rootBinding}.loadSound(${stringify(sound.name)}, ${stringify(sound.src)});`;
+      return `${ROOT_BINDING}.loadSound(${stringify(sound.name)}, ${stringify(sound.src)});`;
     })
     .join("\n");
 };

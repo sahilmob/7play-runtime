@@ -1,30 +1,27 @@
 import type { Config, Program } from "@/generated/ast";
 import { generateRootEntity } from "@/generation/backends/kaplay/entities";
+import { ROOT_BINDING } from "@/generation/backends/kaplay/shared";
 import { generateSounds } from "@/generation/backends/kaplay/sounds";
 import { generateSprites } from "@/generation/backends/kaplay/sprites";
 import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { stringify } from "@/lib/helpers";
 
-const ROOT_ENTITY_NAME = "root";
-
 export const kaplayBackend: GenerationBackend = {
   kind: "kaplay",
   generateProgram(program: Program, _args: GenerateArgs): string {
-    const rootBinding = ROOT_ENTITY_NAME;
-    const rootSrc = generateRootSrc(rootBinding, program.config);
-    const spritesSrc = generateSprites(program.sprites, rootBinding);
-    const soundsSrc = generateSounds(program.sounds, rootBinding);
+    const rootSrc = generateRootSrc(program.config);
+    const spritesSrc = generateSprites(program.sprites);
+    const soundsSrc = generateSounds(program.sounds);
     const rootEntitySrc = generateRootEntity({
-      rootBinding,
       entity: program.root,
-      parentBinding: rootBinding,
+      parentBinding: ROOT_BINDING,
     });
 
     return [rootSrc, spritesSrc, soundsSrc, rootEntitySrc].join("\n");
   },
 };
 
-const generateRootSrc = (rootBinding: string, config?: Config) => {
+const generateRootSrc = (config?: Config) => {
   const rootConfig = stringify({
     background: config?.background,
     global: false,
@@ -33,6 +30,6 @@ const generateRootSrc = (rootBinding: string, config?: Config) => {
   return `
 import kaplay from "kaplay";
 
-const ${rootBinding} = kaplay(${rootConfig});
+const ${ROOT_BINDING} = kaplay(${rootConfig});
 `;
 };

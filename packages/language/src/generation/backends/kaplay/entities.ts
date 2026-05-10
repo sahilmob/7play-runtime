@@ -51,9 +51,8 @@ function createChildContext(
   child: KaplayGenerationCtx["entity"],
 ): KaplayGenerationCtx {
   return {
-    rootBinding: ctx.rootBinding,
     entity: child,
-    parentBinding: ctx.entity.name ?? ctx.rootBinding,
+    parentBinding: ctx.entity.name ?? ctx.parentBinding,
   };
 }
 

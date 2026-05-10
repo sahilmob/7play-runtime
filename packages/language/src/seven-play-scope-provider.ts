@@ -1,7 +1,7 @@
 import type { AstNode, ReferenceInfo } from "langium";
 import { DefaultScopeProvider } from "langium";
-import { isProgram, isSpriteComponent, type Program } from "./generated/ast.js";
-import type { SevenPlayServices } from "./seven-play-module.js";
+import { isProgram, isSpriteComponent, type Program } from "./generated/ast";
+import type { SevenPlayServices } from "./seven-play-module";
 
 export class SevenPlayScopeProvider extends DefaultScopeProvider {
   constructor(services: SevenPlayServices) {

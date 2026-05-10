@@ -1,7 +1,7 @@
-import { stringify } from "@/lib/helpers.js";
-import { Program, Config } from "@/generated/ast.js";
-import { generateSprites } from "@/generation/sprites.js";
-import { generateRootEntity } from "@/generation/entities.js";
+import { stringify } from "@/lib/helpers";
+import { Program, Config } from "@/generated/ast";
+import { generateSprites } from "@/generation/sprites";
+import { generateRootEntity } from "@/generation/entities";
 
 export function generate(
   program: Program,
@@ -20,8 +20,11 @@ export function generate(
   return [rootSrc, spritesSrc, rootEntitySrc].join("\n");
 }
 
-const generateRootSrc = (rootBinding: string, gameOptions?: Config) => {
-  const rootConfig = stringify({ ...gameOptions, global: false });
+const generateRootSrc = (rootBinding: string, config?: Config) => {
+  const rootConfig = stringify({
+    background: config?.background,
+    global: false,
+  });
 
   return `
 import kaplay from "kaplay";

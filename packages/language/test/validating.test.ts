@@ -2,11 +2,7 @@ import type { LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Program } from "@7play/language";
-import {
-  checkProgramDocument,
-  createLanguageTestServices,
-  formatDiagnostics,
-} from "./test-utils.js";
+import { checkProgramDocument, createLanguageTestServices, formatDiagnostics } from "./test-utils";
 
 let parse: (input: string) => Promise<LangiumDocument<Program>>;
 let document: LangiumDocument<Program> | undefined;

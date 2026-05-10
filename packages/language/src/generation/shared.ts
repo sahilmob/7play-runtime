@@ -1,4 +1,4 @@
-import { Entity } from "@/generated/ast.js";
+import { Entity } from "@/generated/ast";
 
 export type GenerationCtx = {
   entity: Entity;

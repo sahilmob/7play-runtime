@@ -1,11 +1,6 @@
-import {
-  Component,
-  isDirComponent,
-  isAnchorComponent,
-  isSpriteComponent,
-} from "@/generated/ast.js";
-import { stringify } from "@/lib/helpers.js";
-import { GenerationCtx } from "@/generation/shared.js";
+import { Component, isDirComponent, isAnchorComponent, isSpriteComponent } from "@/generated/ast";
+import { stringify } from "@/lib/helpers";
+import { GenerationCtx } from "@/generation/shared";
 
 export const generateComponents = (components: Component[], ctx: GenerationCtx): string => {
   return (components || [])

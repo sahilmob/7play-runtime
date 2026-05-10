@@ -1,7 +1,7 @@
-import { stringify } from "@/lib/helpers.js";
-import { generateSystem } from "@/generation/systems.js";
-import { isKeyPressEvent, System } from "@/generated/ast.js";
-import { GenerationCtx } from "./shared.js";
+import { stringify } from "@/lib/helpers";
+import { generateSystem } from "@/generation/systems";
+import { isKeyPressEvent, System } from "@/generated/ast";
+import { GenerationCtx } from "./shared";
 
 export function generateEvents(ctx: GenerationCtx) {
   return ctx.entity.events

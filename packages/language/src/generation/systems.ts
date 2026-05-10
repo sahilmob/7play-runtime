@@ -1,6 +1,6 @@
-import { GenerationCtx } from "@/generation/shared.js";
-import { buildExpression } from "@/generation/expressions.js";
-import { isDebugLogSystem, System } from "@/generated/ast.js";
+import { GenerationCtx } from "@/generation/shared";
+import { buildExpression } from "@/generation/expressions";
+import { isDebugLogSystem, System } from "@/generated/ast";
 
 export const generateSystems = (ctx: GenerationCtx) => {
   return ctx.entity.systems.map((s) => generateSystem(s, ctx)).join(";\n");

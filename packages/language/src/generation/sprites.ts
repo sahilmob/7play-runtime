@@ -1,5 +1,5 @@
-import { Sprites } from "@/generated/ast.js";
-import { stringify } from "@/lib/helpers.js";
+import { Sprites } from "@/generated/ast";
+import { stringify } from "@/lib/helpers";
 
 export const generateSprites = (sprites: Sprites | undefined, root: string): string => {
   return (sprites?.items ?? [])

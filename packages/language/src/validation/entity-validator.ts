@@ -1,6 +1,6 @@
 import type { ValidationAcceptor } from "langium";
-import type { Entity } from "../generated/ast.js";
-import { forEachDuplicateBy, reportDuplicateProperty } from "./validation-utils.js";
+import type { Entity } from "../generated/ast";
+import { forEachDuplicateBy, reportDuplicateProperty } from "./validation-utils";
 
 export class EntityValidator {
   validate(entity: Entity, accept: ValidationAcceptor): void {

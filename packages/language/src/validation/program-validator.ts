@@ -1,6 +1,6 @@
 import type { ValidationAcceptor } from "langium";
-import type { Program } from "../generated/ast.js";
-import { forEachDuplicateBy, reportDuplicateProperty } from "./validation-utils.js";
+import type { Program } from "../generated/ast";
+import { forEachDuplicateBy, reportDuplicateProperty } from "./validation-utils";
 
 export class ProgramValidator {
   validate(program: Program, accept: ValidationAcceptor): void {

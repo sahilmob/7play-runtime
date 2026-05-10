@@ -1,4 +1,4 @@
-import { stringify } from "@/lib/helpers.js";
+import { stringify } from "@/lib/helpers";
 
 export const buildExpression = (expr: any) => {
   buildStringExpression(expr);

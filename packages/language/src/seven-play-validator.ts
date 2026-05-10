@@ -1,6 +1,6 @@
 import type { ValidationChecks } from "langium";
-import type { SevenPlayAstType } from "./generated/ast.js";
-import type { SevenPlayServices } from "./seven-play-module.js";
+import type { SevenPlayAstType } from "./generated/ast";
+import type { SevenPlayServices } from "./seven-play-module";
 
 export function registerValidationChecks(services: SevenPlayServices) {
   const registry = services.validation.ValidationRegistry;

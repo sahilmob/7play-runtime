@@ -53,3 +53,7 @@ export function namesOf<T extends { name: string }>(nodes: readonly T[]): string
 function diagnosticToString(diagnostic: Diagnostic): string {
   return `[${diagnostic.range.start.line}:${diagnostic.range.start.character}..${diagnostic.range.end.line}:${diagnostic.range.end.character}]: ${diagnostic.message}`;
 }
+
+export function normalizeBlankLines(value: string): string {
+  return value.replace(/\n{3,}/g, "\n\n").trim();
+}

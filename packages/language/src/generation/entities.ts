@@ -1,28 +1,32 @@
-import { generateSystems } from "./systems.js";
-import { GenerationCtx } from "./shared.js";
-import { generateEvents } from "./events.js";
-import { generateComponents } from "./components.js";
+import { generateSystems } from "./systems";
+import { GenerationCtx } from "./shared";
+import { generateEvents } from "./events";
+import { generateComponents } from "./components";
 
 export const generateRootEntity = (ctx: GenerationCtx) => {
-  return generateEntity(ctx);
+  return generateEntity(ctx, true);
 };
 
-export const generateEntity = (ctx: GenerationCtx): string => {
+export const generateEntity = (ctx: GenerationCtx, root: boolean): string => {
   const binding = ctx.entity.name;
   const childrenSrc = (ctx.entity.children ?? [])
     .map((child) =>
-      generateEntity({
-        rootBinding: ctx.rootBinding,
-        entity: child,
-        parentBinding: binding,
-      }),
+      generateEntity(
+        {
+          rootBinding: ctx.rootBinding,
+          entity: child,
+          parentBinding: binding,
+        },
+        false,
+      ),
     )
     .join("\n");
   const systemsSrc = generateSystems(ctx);
   const eventsSrc = generateEvents(ctx);
 
   return [
-    `const ${binding} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`,
+    !root &&
+      `const ${binding} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`,
     childrenSrc,
     systemsSrc,
     eventsSrc,

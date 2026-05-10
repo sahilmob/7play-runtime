@@ -15,6 +15,28 @@ interface Entity {
     events: Event[]
 }
 
+interface AccessExpr {
+    access: Access[]
+}
+
+interface ControllerAccessExpr extends AccessExpr {
+    controller: @SoundControllerSystem
+}
+
+interface EntityAccessExpr extends AccessExpr {
+    entity: @Entity
+}
+
+interface Access {
+    member: string
+}
+
+interface PropertyAccess extends Access {
+}
+
+interface CallAccess extends Access {
+}
+
 entry Program returns Program:
     ProgramRootFirst | ProgramConfigFirst | ProgramSpritesFirst;
 
@@ -83,8 +105,8 @@ Component:
     RectComponent |
     RgbColorComponent |
     RotateComponent |
-    ScaleScalarComponent |
     ScaleVec2Component |
+    ScaleScalarComponent |
     SpeedComponent |
     SpriteComponent |
     TextComponent |
@@ -110,10 +132,8 @@ RotateComponent: 'rotate' angle=ScalarExpr;
 ScaleScalarComponent: 'scale' scale=ScalarExpr;
 ScaleVec2Component: 'scale' scale=Vec2Expr;
 SpeedComponent: 'speed' speed=ScalarExpr;
-
 SpriteComponent: 'sprite' spriteRef=[Sprite:ID];
 TextComponent: 'text' content=StringExpr;
-
 DirComponent: 'dir' dir=Vec2Expr;
 VelocityComponent: 'velocity' velocity=Vec2Expr;
 
@@ -124,14 +144,14 @@ OutlineOption:
 OutlineColorOption: 'color' color=STRING;
 OutlineOpacityOption: 'opacity' opacity=ScalarExpr;
 
-Vec2Expr: EntityVec2RefExpr | Vec2LiteralExpr;
+Vec2Expr: EntityVec2AccessExpr | Vec2LiteralExpr;
 Vec2LiteralExpr: x=ScalarExpr y=ScalarExpr;
-EntityVec2RefExpr: entity=[Entity:ID] '.' property=EntityVec2Property;
 
-StringExpr: ConcatStringExpr | FixedStringExpr | StringLiteralExpr;
+StringExpr: ConditionalStringExpr | ConcatStringExpr | FixedStringExpr | StringLiteralExpr;
 StringLiteralExpr: value=STRING;
 ConcatStringExpr: 'concat' '[' parts+=StringExpr (',' parts+=StringExpr)* ']';
-FixedStringExpr: 'fixed' value=ScalarExpr digits=NUMBER;
+FixedStringExpr: 'fixed' '(' value=ScalarExpr ')' digits=NUMBER;
+ConditionalStringExpr: 'if' condition=BooleanExpr thenValue=StringExpr elseValue=StringExpr;
 
 ScalarExpr infers ScalarExpr:
     ScalarAddExpr;
@@ -148,8 +168,9 @@ ScalarMulExpr infers ScalarExpr:
 
 ScalarPrimaryExpr infers ScalarExpr:
     NumberLiteralExpr |
+    ControllerAccessExpr |
     DtScalarExpr |
-    EntityScalarRefExpr |
+    EntityScalarAccessExpr |
     WidthScalarExpr |
     HeightScalarExpr |
     LocalScalarRefExpr |
@@ -159,26 +180,57 @@ NumberLiteralExpr: {infer NumberLiteralExpr} value=NUMBER;
 DtScalarExpr: {infer DtScalarExpr} 'dt';
 WidthScalarExpr: {infer WidthScalarExpr} 'width';
 HeightScalarExpr: {infer HeightScalarExpr} 'height';
-EntityScalarRefExpr: entity=[Entity:ID] '.' property=EntityScalarProperty;
+EntityScalarAccessExpr returns EntityAccessExpr:
+    entity=[Entity:ID] access+=EntityScalarPropertyAccessSegment |
+    entity=[Entity:ID] access+=EntityVec2PropertyAccessSegment access+=EntityVectorAxisAccessSegment;
+EntityVec2AccessExpr returns EntityAccessExpr:
+    entity=[Entity:ID] access+=EntityVec2PropertyAccessSegment;
 LocalScalarRefExpr: 'local' local=ID;
+ControllerAccessExpr returns ControllerAccessExpr:
+    'controller' controller=[SoundControllerSystem:ID] access+=ControllerAccessSegment;
 
-EntityVec2Property returns string:
-    'pos' |
+ControllerAccessSegment returns Access:
+    ControllerPropertyAccessSegment |
+    ControllerCallAccessSegment;
+
+ControllerPropertyAccessSegment returns PropertyAccess:
+    '.' member=ControllerPropertyMember;
+
+ControllerCallAccessSegment returns CallAccess:
+    '.' member=ControllerCallMember '(' ')';
+
+ControllerPropertyMember returns string:
+    'paused' |
+    'speed' |
+    'volume';
+
+ControllerCallMember returns string:
+    'duration' |
+    'time';
+
+EntityScalarPropertyAccessSegment returns PropertyAccess:
+    '.' member=EntityScalarPropertyMember;
+
+EntityVec2PropertyAccessSegment returns PropertyAccess:
+    '.' member=EntityVec2PropertyMember;
+
+EntityVectorAxisAccessSegment returns PropertyAccess:
+    '.' member=EntityVectorAxisMember;
+
+EntityScalarPropertyMember returns string:
+    'angle' |
+    'height' |
+    'opacity' |
+    'radius' |
+    'speed' |
+    'width';
+
+EntityVec2PropertyMember returns string:
     'dir' |
+    'pos' |
     'velocity';
 
-EntityScalarProperty returns string:
-    'angle' |
-    'speed' |
-    'opacity' |
-    'width' |
-    'height' |
-    'radius' |
-    'pos' '.' Axis |
-    'dir' '.' Axis |
-    'velocity' '.' Axis;
-
-Axis returns string:
+EntityVectorAxisMember returns string:
     'x' |
     'y';
 
@@ -200,7 +252,30 @@ InputKey returns string:
     'backspace' |
     'a' |
     'b' |
-    'c';
+    'c' |
+    'd' |
+    'e' |
+    'f' |
+    'g' |
+    'h' |
+    'i' |
+    'j' |
+    'k' |
+    'l' |
+    'm' |
+    'n' |
+    'o' |
+    'p' |
+    'q' |
+    'r' |
+    's' |
+    't' |
+    'u' |
+    'v' |
+    'w' |
+    'x' |
+    'y' |
+    'z';
 
 KeyPressEvent: name=ID 'keyPress' key=InputKey EventCallbacks;
 KeyDownEvent: name=ID 'keyDown' key=InputKey EventCallbacks;
@@ -218,6 +293,7 @@ System:
     CallSystem |
     DebugLogSystem |
     DrawRectSystem |
+    DrawTextSystem |
     IfSystem |
     KaboomSystem |
     LetSystem |
@@ -245,10 +321,23 @@ Vec2CallArg: 'vec2' value=Vec2Expr;
 
 CallTarget:
     EntityCallTarget |
+    EventCallTarget |
     SoundControllerCallTarget;
 
-EntityCallTarget: 'entity' entity=[Entity:ID] '.' method=ID;
-SoundControllerCallTarget: 'controller' controller=[SoundControllerSystem:ID] '.' method=ID;
+EntityCallTarget: 'entity' entity=[Entity:ID] '.' method=EntityCallMethod;
+EventCallTarget: 'event' event=[Event:ID] '.' method=EventCallMethod;
+SoundControllerCallTarget: 'controller' controller=[SoundControllerSystem:ID] '.' method=SoundControllerCallMethod;
+
+EntityCallMethod returns string:
+    'destroy' |
+    'nudge';
+
+EventCallMethod returns string:
+    'cancel';
+
+SoundControllerCallMethod returns string:
+    'seek' |
+    'setLabel';
 
 CallSystem: target=CallTarget '(' (args+=CallArg (',' args+=CallArg)*)? ')';
 DebugLogSystem: 'log' (args+=(STRING)*)?;
@@ -263,7 +352,7 @@ ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];
 SoundControllerSystem:
     name=ID 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
 SpinSystem: 'spin' speed=ScalarExpr;
-SetSystem: 'set' target=LocalScalarRefExpr value=ScalarExpr;
+SetSystem: 'set' target=AssignmentTarget value=AssignmentValue;
 SetVolumeSystem: 'setVolume' value=ScalarExpr;
 ToggleSoundSystem: 'toggleSound' controller=[SoundControllerSystem:ID];
 DrawRectSystem:
@@ -272,14 +361,35 @@ DrawRectSystem:
     width=ScalarExpr
     height=ScalarExpr
     ('color' color=STRING)?;
+DrawTextSystem:
+    'drawText'
+    content=StringExpr
+    pos=Vec2Expr
+    ('size' size=ScalarExpr)?;
+
+AssignmentTarget:
+    LocalAssignmentTarget |
+    ControllerAssignmentTarget;
+
+LocalAssignmentTarget:
+    local=LocalScalarRefExpr;
+
+ControllerAssignmentTarget:
+    'controller' controller=[SoundControllerSystem:ID] access=ControllerPropertyAccessSegment;
+
+AssignmentValue:
+    ScalarExpr |
+    BooleanExpr;
 
 SoundOption:
     LoopSoundOption |
+    DetuneSoundOption |
     PausedSoundOption |
     VolumeSoundOption |
     SpeedSoundOption;
 
 LoopSoundOption: {infer LoopSoundOption} 'loop';
+DetuneSoundOption: 'detune' detune=ScalarExpr;
 PausedSoundOption: {infer PausedSoundOption} 'paused';
 VolumeSoundOption: 'volume' volume=ScalarExpr;
 SpeedSoundOption: 'speed' speed=ScalarExpr;
@@ -307,6 +417,7 @@ BooleanUnaryExpr infers BooleanExpr:
 
 BooleanPrimaryExpr infers BooleanExpr:
     BooleanLiteralExpr |
+    ControllerAccessExpr |
     ScalarComparisonExpr |
     '(' BooleanExpr ')';
 
@@ -320,7 +431,6 @@ ScalarComparisonExpr infers BooleanExpr:
     | {infer LteScalarExpr.left=current} '<=' right=ScalarExpr
     | {infer GtScalarExpr.left=current} '>' right=ScalarExpr
     | {infer LtScalarExpr.left=current} '<' right=ScalarExpr);
-
 
 hidden terminal WS: /\s+/;
 terminal ID: /[_a-zA-Z][\w_]*/;

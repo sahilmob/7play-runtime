@@ -242,8 +242,11 @@ describe("compiler/program", () => {
               {
                 $type: "SetSystem",
                 target: {
-                  $type: "LocalScalarRefExpr",
-                  local: "count",
+                  $type: "LocalAssignmentTarget",
+                  local: {
+                    $type: "LocalScalarRefExpr",
+                    local: "count",
+                  },
                 },
                 value: {
                   $type: "AddScalarExpr",
@@ -309,7 +312,7 @@ describe("compiler/program", () => {
     expect(result.html).toContain("local_count = local_count + 1");
     expect(result.html).toContain("root.setVolume(0.5)");
     expect(result.html).toContain(
-      'const label = root.add([root.text("Count: " + root.width().toFixed(0))])',
+      'const label = root.add([root.text("Count: " + (root.width()).toFixed(0))])',
     );
   });
 

@@ -58,10 +58,10 @@ import kaplay from "kaplay";
 
 const root = kaplay({"global":false});
 
-root.debug.log("hello");
 const jump = root.onKeyPress("space", () => {
              root.debug.log("jumped");
          });
+root.debug.log("hello");
 const childEntity = root.add([{ dir: root.vec2(10, 20) }, root.anchor("center")]);
 const jump = childEntity.onKeyPress("space", () => {
              root.debug.log("jumped");
@@ -146,6 +146,12 @@ childEntity.angle += root.dt() * 90;
     document = await parse(`
         entity {
             name root;
+            components [
+                opacity 0.5;
+                pos 1 2;
+                rect 30 40;
+                velocity 5 6;
+            ];
             systems [
                 setVolume root.opacity;
                 drawRect root.pos root.width root.height color "#ffffff";
@@ -210,6 +216,10 @@ if (root.width() > 100) {
     document = await parse(`
         entity {
             name root;
+            components [
+                rotate 0;
+                pos 1 2;
+            ];
             systems [
                 if !(root.angle == 0) {
                     rotateBy root.pos.x;
@@ -236,6 +246,9 @@ if (!(root.angle === 0)) {
     document = await parse(`
         entity {
             name root;
+            components [
+                rotate 0;
+            ];
             systems [
                 if width > 100 && !(height < 20) || root.angle == 0 {
                     setVolume 0.5;
@@ -288,13 +301,19 @@ if (local_counter > 5) {
     );
   });
 
-  it("should generate entity and sound-controller calls", async () => {
+  it("should generate entity, event, and sound-controller calls", async () => {
     document = await parse(`
         entity {
             name root;
+            events [
+                pulse update {
+                    log "tick";
+                };
+            ];
             systems [
                 bgm soundController theme loop;
                 entity root.destroy();
+                event pulse.cancel();
                 entity root.nudge(vec2 1 2);
                 controller bgm.seek((9 / 3));
                 controller bgm.setLabel("boss", true);
@@ -313,11 +332,56 @@ import kaplay from "kaplay";
 const root = kaplay({"global":false});
 
 root.loadSound("theme", "theme.mp3");
+const pulse = root.onUpdate(() => {
+  root.debug.log("tick");
+});
 const soundController_bgm = root.play("theme", { loop: true });
 root.destroy();
+pulse.cancel();
 root.nudge(root.vec2(1, 2));
 soundController_bgm.seek(9 / 3);
 soundController_bgm.setLabel("boss", true);
+`,
+    );
+  });
+
+  it("should generate controller expressions, controller setters, drawText, and detune", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            systems [
+                music soundController theme loop paused volume 1 speed 1;
+                set controller music.paused !controller music.paused;
+                set controller music.volume (controller music.volume + 0.1);
+                playSoundOnce click detune -100;
+                drawText concat [
+                    if controller music.paused "Paused" "Playing",
+                    " ",
+                    fixed (controller music.time()) 2,
+                    "\n[space] play/pause"
+                ] 10 20 size 18;
+            ];
+        };
+        sounds [
+            theme "theme.mp3",
+            click "click.wav"
+        ];
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+root.loadSound("theme", "theme.mp3");
+root.loadSound("click", "click.wav");
+const soundController_music = root.play("theme", { loop: true, paused: true, volume: 1, speed: 1 });
+soundController_music.paused = !(soundController_music.paused);
+soundController_music.volume = soundController_music.volume + 0.1;
+root.play("click", { detune: -100 });
+root.drawText({ text: ((soundController_music.paused) ? "Paused" : "Playing") + " " + soundController_music.time().toFixed(2) + "\\n\\\\[space\\\\] play/pause", pos: root.vec2(10, 20), size: 18 });
 `,
     );
   });

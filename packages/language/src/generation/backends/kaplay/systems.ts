@@ -3,25 +3,42 @@ import {
   buildCallArgument,
   buildExpression,
   buildScalarExpression,
+  buildTextExpression,
   buildVec2Expression,
   withLocalBindings,
 } from "@/generation/backends/kaplay/expressions";
 import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import { buildSoundOptions } from "@/generation/backends/kaplay/sounds";
 import {
+  isAndBooleanExpr,
   isArrowKeysMovementSystem,
+  isBooleanLiteralExpr,
   isCallSystem,
+  isControllerAccessExpr,
+  isControllerAssignmentTarget,
   isConstantVelocitySystem,
   isDebugLogSystem,
   isDrawRectSystem,
+  isDrawTextSystem,
+  isEqScalarExpr,
   isEntityCallTarget,
+  isEventCallTarget,
+  isGtScalarExpr,
+  isGteScalarExpr,
   isIfSystem,
   isKaboomSystem,
   isLetSystem,
+  isLocalAssignmentTarget,
+  isLtScalarExpr,
+  isLteScalarExpr,
   isMoveBySystem,
   isMoveToSystem,
+  isNeScalarExpr,
+  isNotBooleanExpr,
+  isOrBooleanExpr,
   isPauseSoundSystem,
   isPlaySoundOnceSystem,
+  isPropertyAccess,
   isRotateSystem,
   isResumeSoundSystem,
   isSetSystem,
@@ -30,11 +47,14 @@ import {
   isSoundControllerSystem,
   isSpinSystem,
   isToggleSoundSystem,
+  type AssignmentValue,
   type CallTarget,
   type System,
   type Vec2Expr,
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
+import { resolveControllerAccess } from "@/semantics/access";
+import { getInvalidCallSystemMessage } from "@/semantics/calls";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   return generateSystemBlock(ctx.entity.systems, {
@@ -49,6 +69,10 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
       const speed = buildScalarExpression(system.speed);
       return `${ctx.entity.name}.onUpdate(() => {\n${indentBlock(buildArrowKeysMovementBody(speed, ctx))}\n})`;
     } else if (isCallSystem(system)) {
+      const invalidCall = getInvalidCallSystemMessage(system);
+      if (invalidCall) {
+        throw new Error(invalidCall);
+      }
       const args = (system.args ?? [])
         .map((arg) => buildCallArgument(arg, ctx.rootBinding))
         .join(", ");
@@ -81,11 +105,22 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
       const options = buildSoundOptions(system, ctx);
       return `const ${binding} = ${ctx.rootBinding}.play(${stringify(system.sound.$refText)}${options ? `, ${options}` : ""})`;
     } else if (isSetSystem(system)) {
-      const binding = ctx.localBindings?.get(system.target.local);
-      if (!binding) {
-        throw new Error(`Unknown local binding: ${system.target.local}`);
+      if (isLocalAssignmentTarget(system.target)) {
+        const binding = ctx.localBindings?.get(system.target.local.local);
+        if (!binding) {
+          throw new Error(`Unknown local binding: ${system.target.local.local}`);
+        }
+        return `${binding} = ${buildAssignmentValue(system.value)}`;
       }
-      return `${binding} = ${buildScalarExpression(system.value)}`;
+
+      if (isControllerAssignmentTarget(system.target) && isPropertyAccess(system.target.access)) {
+        const suffix = `.${system.target.access.member}`;
+        return `${buildSoundControllerBinding(system.target.controller.$refText)}${suffix} = ${buildAssignmentValue(system.value)}`;
+      }
+
+      throw new Error(
+        `Unknown assignment target type: ${(system.target as { $type?: string }).$type}`,
+      );
     } else if (isSetVolumeSystem(system)) {
       return `${ctx.rootBinding}.setVolume(${buildScalarExpression(system.value)})`;
     } else if (isSpinSystem(system)) {
@@ -104,6 +139,15 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
         options.push(`color: ${stringify(system.color)}`);
       }
       return `${ctx.rootBinding}.drawRect({ ${options.join(", ")} })`;
+    } else if (isDrawTextSystem(system)) {
+      const options = [
+        `text: ${buildTextExpression(system.content)}`,
+        `pos: ${buildVec2(system.pos, ctx)}`,
+      ];
+      if (system.size !== undefined) {
+        options.push(`size: ${buildScalarExpression(system.size)}`);
+      }
+      return `${ctx.rootBinding}.drawText({ ${options.join(", ")} })`;
     } else if (isIfSystem(system)) {
       const thenBlock = generateSystemBlock(system.thenBranch, {
         ...ctx,
@@ -134,9 +178,34 @@ function buildSoundControllerBinding(name: string): string {
   return getSoundControllerVarName(name);
 }
 
+function buildAssignmentValue(value: AssignmentValue): string {
+  if (
+    typeof value === "boolean" ||
+    isBooleanLiteralExpr(value) ||
+    isNotBooleanExpr(value) ||
+    isOrBooleanExpr(value) ||
+    isAndBooleanExpr(value) ||
+    isEqScalarExpr(value) ||
+    isNeScalarExpr(value) ||
+    isGtScalarExpr(value) ||
+    isGteScalarExpr(value) ||
+    isLtScalarExpr(value) ||
+    isLteScalarExpr(value) ||
+    (isControllerAccessExpr(value) && resolveControllerAccess(value.access).kind === "boolean")
+  ) {
+    return buildBooleanExpression(value);
+  }
+
+  return buildScalarExpression(value);
+}
+
 function buildCallTarget(target: CallTarget): string {
   if (isEntityCallTarget(target)) {
     return `${target.entity.$refText}.${target.method}`;
+  }
+
+  if (isEventCallTarget(target)) {
+    return `${target.event.$refText}.${target.method}`;
   }
 
   if (isSoundControllerCallTarget(target)) {

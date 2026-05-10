@@ -170,7 +170,7 @@ const childEntity = root.add([
             children [{
                 name childEntity;
                 components [
-                    text concat ["Time: ", fixed 3.14159 2];
+                    text concat ["Time: ", fixed (3.14159) 2];
                 ];
             };];
         };
@@ -190,6 +190,33 @@ const childEntity = root.add([
     );
   });
 
+  it("should escape kaplay styled-text brackets in rendered text", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            children [{
+                name childEntity;
+                components [
+                    text "[space] play";
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+const childEntity = root.add([
+  root.text("\\\\[space\\\\] play")
+]);
+`,
+    );
+  });
+
   it("should generate scalar expressions in components", async () => {
     document = await parse(`
         entity {
@@ -200,7 +227,7 @@ const childEntity = root.add([
                     pos (1 + 2) (10 - 3);
                     rotate (2 * 5);
                     circle (9 / 3);
-                    text concat ["W: ", fixed width 0];
+                    text concat ["W: ", fixed (width) 0];
                 ];
             };];
         };
@@ -227,13 +254,18 @@ const childEntity = root.add([
     document = await parse(`
         entity {
             name root;
+            components [
+                rotate 0;
+                pos 1 2;
+                velocity 3 4;
+            ];
             children [{
                 name childEntity;
                 components [
                     rotate root.angle;
                     scale root.pos;
                     velocity root.velocity;
-                    text concat ["X: ", fixed root.pos.x 0];
+                    text concat ["X: ", fixed (root.pos.x) 0];
                 ];
             };];
         };
@@ -251,6 +283,33 @@ const childEntity = root.add([
   root.scale(root.pos),
   { velocity: root.velocity },
   root.text("X: " + root.pos.x.toFixed(0))
+]);
+`,
+    );
+  });
+
+  it("should generate fixed with parenthesized composite scalar expressions", async () => {
+    document = await parse(`
+        entity {
+            name root;
+            children [{
+                name childEntity;
+                components [
+                    text concat ["Value: ", fixed ((1 + 2) * 3) 0];
+                ];
+            };];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+
+const childEntity = root.add([
+  root.text("Value: " + ((1 + 2) * 3).toFixed(0))
 ]);
 `,
     );

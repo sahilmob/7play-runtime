@@ -23,8 +23,8 @@ import {
 } from "@/generated/ast";
 import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import {
-  buildExpression,
   buildScalarExpression,
+  buildTextExpression,
   buildVec2Expression,
 } from "@/generation/backends/kaplay/expressions";
 import { stringify } from "@/lib/helpers";
@@ -75,7 +75,7 @@ export const generateComponents = (components: Component[], ctx: KaplayGeneratio
       } else if (isSpriteComponent(component)) {
         return `${ctx.rootBinding}.sprite(${stringify(component.spriteRef.ref?.name)})`;
       } else if (isTextComponent(component)) {
-        return `${ctx.rootBinding}.text(${buildExpression(component.content)})`;
+        return `${ctx.rootBinding}.text(${buildTextExpression(component.content)})`;
       } else if (isVelocityComponent(component)) {
         return `{ velocity: ${buildVec2(component.velocity, ctx)} }`;
       }

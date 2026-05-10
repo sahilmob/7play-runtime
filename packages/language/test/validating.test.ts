@@ -224,4 +224,116 @@ describe("Validating", () => {
       `),
     );
   });
+
+  test("reject entity member access when the target entity lacks the required component", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          rotateBy root.angle;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'root' requires a rotate component for this access.
+      `),
+    );
+  });
+
+  test("reject invalid vector axis access on entities", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        components [
+          pos 1 2;
+        ];
+        systems [
+          rotateBy root.pos.branch;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        but found: 'branch'
+      `),
+    );
+  });
+
+  test("reject accessing sound controller methods without ()", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          music soundController theme;
+          set controller music.time 1;
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        but found: 'time'
+      `),
+    );
+  });
+
+  test("reject calling sound controller properties with ()", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        systems [
+          music soundController theme;
+          if controller music.volume() {
+            setVolume 1;
+          };
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expecting token of type '{' but found \`(\`.
+      `),
+    );
+  });
+
+  test("reject call arguments that do not match target method contracts", async () => {
+    document = await parse(`
+      entity {
+        name root;
+        events [
+          pulse update {
+            entity root.destroy(vec2 1 2);
+            controller music.seek("later");
+          };
+        ];
+        systems [
+          music soundController theme;
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expected 0 call argument(s), got 1.
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expected argument 1 to be scalar.
+      `),
+    );
+  });
 });

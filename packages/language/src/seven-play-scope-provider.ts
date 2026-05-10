@@ -1,13 +1,11 @@
 import type { AstNode, ReferenceInfo } from "langium";
 import { DefaultScopeProvider } from "langium";
 import {
-  isCallSystem,
-  isPauseSoundSystem,
+  isEventCallTarget,
   isProgram,
-  isResumeSoundSystem,
   isSoundControllerSystem,
   isSpriteComponent,
-  isToggleSoundSystem,
+  type Event,
   type Entity,
   type Program,
   type SoundControllerSystem,
@@ -34,14 +32,12 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(program.sounds?.items ?? [], baseScope);
     }
 
-    if (
-      context.property === "controller" &&
-      (isPauseSoundSystem(context.container) ||
-        isResumeSoundSystem(context.container) ||
-        isToggleSoundSystem(context.container) ||
-        isCallSystem(context.container))
-    ) {
+    if (context.property === "controller") {
       return this.createNamedNodeScope(collectSoundControllers(program.root), baseScope);
+    }
+
+    if (context.property === "event" && isEventCallTarget(context.container)) {
+      return this.createNamedNodeScope(collectEvents(program.root), baseScope);
     }
 
     return baseScope;
@@ -70,4 +66,10 @@ function collectSoundControllers(root: Entity): SoundControllerSystem[] {
   const systems = root.systems?.filter(isSoundControllerSystem) ?? [];
   const children = root.children?.flatMap(collectSoundControllers) ?? [];
   return [...systems, ...children];
+}
+
+function collectEvents(root: Entity): Event[] {
+  const events = root.events ?? [];
+  const children = root.children?.flatMap(collectEvents) ?? [];
+  return [...events, ...children];
 }

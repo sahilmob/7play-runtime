@@ -27,8 +27,8 @@ export const generateEntity = (ctx: KaplayGenerationCtx, root: boolean): string 
   return [
     !root &&
       `const ${binding} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`,
-    systemsSrc,
     eventsSrc,
+    systemsSrc,
     childrenSrc,
   ]
     .filter(Boolean)

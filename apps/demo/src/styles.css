@@ -53,6 +53,11 @@ body {
 .status-bar-group {
   display: flex;
   gap: 16px;
+  align-items: center;
+}
+
+.status-bar-group__right {
+  height: 32px;
 }
 
 .status-bar__title {

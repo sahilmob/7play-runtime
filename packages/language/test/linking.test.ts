@@ -69,13 +69,19 @@ describe("Linking tests", () => {
     ).toBe(["theme", "bgm", "click"].join("\n"));
   });
 
-  test("links call targets for entities and sound controllers", async () => {
+  test("links call targets for entities, events, and sound controllers", async () => {
     document = await parse(`
       entity {
         name root;
+        events [
+          pulse update {
+            log "tick";
+          };
+        ];
         systems [
           bgm soundController theme loop;
           entity root.destroy();
+          event pulse.cancel();
           controller bgm.seek(1);
         ];
       };
@@ -91,10 +97,13 @@ describe("Linking tests", () => {
           "target" in systems[1] && "entity" in systems[1].target
             ? systems[1].target.entity.ref?.name
             : undefined,
-          "target" in systems[2] && "controller" in systems[2].target
-            ? systems[2].target.controller.ref?.name
+          "target" in systems[2] && "event" in systems[2].target
+            ? systems[2].target.event.ref?.name
+            : undefined,
+          "target" in systems[3] && "controller" in systems[3].target
+            ? systems[3].target.controller.ref?.name
             : undefined,
         ].join("\n"),
-    ).toBe(["root", "bgm"].join("\n"));
+    ).toBe(["root", "pulse", "bgm"].join("\n"));
   });
 });

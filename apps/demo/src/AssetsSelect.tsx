@@ -36,14 +36,6 @@ const demoAssets: DemoAsset[] = [
 const spriteAssets = demoAssets.filter((asset) => asset.kind === "sprite");
 const soundAssets = demoAssets.filter((asset) => asset.kind === "sound");
 
-const createAssetId = () => {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-
-  return `asset-${Math.random().toString(36).slice(2, 10)}`;
-};
-
 const copyText = async (text: string) => {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text);
@@ -63,7 +55,7 @@ const copyText = async (text: string) => {
 
 const AssetsSelect = () => {
   const [assetPickerValue, setAssetPickerValue] = useState("");
-  const [assetStatus, setAssetStatus] = useState("Pick an asset to copy JSON");
+  const [assetStatus, setAssetStatus] = useState("Pick an asset to copy source");
 
   const handleAssetSelect = (value: string) => {
     setAssetPickerValue(value);
@@ -80,15 +72,10 @@ const AssetsSelect = () => {
       return;
     }
 
-    const clipboardValue = JSON.stringify(
-      {
-        id: createAssetId(),
-        name: asset.name,
-        src: asset.src,
-      },
-      null,
-      2,
-    );
+    const clipboardValue =
+      asset.kind === "sprite"
+        ? `sprites [${asset.name} "${asset.src}"];`
+        : `sounds [${asset.name} "${asset.src}"];`;
 
     void copyText(clipboardValue)
       .then(() => {
@@ -105,11 +92,11 @@ const AssetsSelect = () => {
   return (
     <>
       <select
-        aria-label="Copy asset JSON"
+        aria-label="Copy asset source"
         onChange={(e) => handleAssetSelect(e.target.value)}
         value={assetPickerValue}
       >
-        <option value="">Copy asset JSON...</option>
+        <option value="">Copy asset source...</option>
         <optgroup label="Sprites">
           {spriteAssets.map((asset) => (
             <option key={`${asset.kind}:${asset.name}`} value={`${asset.kind}:${asset.name}`}>

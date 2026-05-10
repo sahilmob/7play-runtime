@@ -1,959 +1,279 @@
-export default {
+const templates = {
   firstGame: {
     title: "Create your first game",
-    src: {
-      gameOptions: {
-        background: "#5ba675",
-      },
-      root: {
-        id: "root",
-        name: "root",
-        systems: [
-          {
-            type: "debug-log",
-            args: ["Hello world"],
-          },
-        ],
-      },
-    },
+    src: `
+config {
+  background "#5ba675";
+};
+
+entity {
+  name root;
+  systems [
+    log "Hello world";
+  ];
+};
+`.trim(),
   },
   addGameObjects: {
     title: "Add game objects",
-    src: {
-      root: {
-        id: "root",
-        name: "root",
-        children: [
-          {
-            id: "12344",
-            name: "bran",
-            components: [
-              {
-                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-                type: "sprite",
-              },
-            ],
-          },
-        ],
-        systems: [
-          {
-            type: "debug-log",
-            args: [
-              {
-                type: "binding-ref",
-                entityId: "12344",
-                path: ["sprite"],
-              },
-            ],
-          },
-        ],
-      },
-      sprites: [
-        {
-          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-          name: "bean",
-          src: "/src/assets/sprites/bean.png",
-        },
-      ],
-    },
+    src: `
+entity {
+  name root;
+  children [{
+    name beanObject;
+    components [
+      sprite bean;
+    ];
+  };];
+};
+
+sprites [bean "/src/assets/sprites/bean.png"];
+`.trim(),
   },
   events: {
     title: "Events",
-    src: {
-      root: {
-        id: "root",
-        name: "root",
-        events: [
-          {
-            id: "12345",
-            type: "onKeyPress",
-            key: "space",
-            callbacks: [
-              {
-                type: "call",
-                target: {
-                  type: "binding-ref",
-                  eventId: "3456546",
-                  path: [
-                    {
-                      type: "call",
-                      name: "cancel",
-                    },
-                  ],
-                },
-                args: [],
-              },
-              {
-                type: "debug-log",
-                args: ["Space key pressed!"],
-              },
-            ],
-          },
-          {
-            id: "3456546",
-            type: "onUpdate",
-            callbacks: [
-              {
-                type: "debug-log",
-                args: ["This will show all the time!"],
-              },
-            ],
-          },
-        ],
-      },
-      sprites: [
-        {
-          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-          name: "bean",
-          src: "/src/assets/sprites/bean.png",
-        },
-      ],
-    },
+    src: `
+entity {
+  name root;
+  children [{
+    name drawnLabel;
+    components [
+      text "I'm being drawn!";
+      pos 20 20;
+    ];
+  };];
+  events [
+    pulse update {
+      log "This will show all the time!";
+    };
+    jump keyPress space {
+      event pulse.cancel();
+      log "Space key pressed!";
+    };
+  ];
+};
+`.trim(),
   },
-
   objectEvents: {
     title: "Object Events",
-    src: {
-      root: {
-        id: "root",
-        name: "root",
-        children: [
-          {
-            id: "12344",
-            name: "bran",
-            components: [
-              {
-                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-                type: "sprite",
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 100,
-                  y: 100,
-                },
-              },
-              {
-                type: "anchor",
-                anchor: "center",
-              },
-            ],
-            events: [
-              {
-                id: "3456546",
-                type: "onUpdate",
-                callbacks: [
-                  {
-                    type: "debug-log",
-                    args: ["Hi"],
-                  },
-                ],
-              },
-              {
-                id: "12345",
-                type: "onKeyPress",
-                key: "space",
-                callbacks: [
-                  {
-                    type: "call",
-                    target: {
-                      type: "binding-ref",
-                      eventId: "3456546",
-                      path: [
-                        {
-                          type: "call",
-                          name: "cancel",
-                        },
-                      ],
-                    },
-                    args: [],
-                  },
-                  {
-                    type: "kaboom",
-                    position: {
-                      type: "binding-ref",
-                      entityId: "12344",
-                      path: ["pos"],
-                    },
-                  },
-                  {
-                    type: "call",
-                    target: {
-                      type: "binding-ref",
-                      entityId: "12344",
-                      path: [
-                        {
-                          type: "call",
-                          name: "destroy",
-                        },
-                      ],
-                    },
-                    args: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      sprites: [
-        {
-          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-          name: "bean",
-          src: "/src/assets/sprites/bean.png",
-        },
-      ],
-    },
+    src: `
+entity {
+  name root;
+  children [{
+    name bran;
+    components [
+      sprite bean;
+      pos 100 100;
+      anchor center;
+    ];
+    events [
+      tick update {
+        log "Hi";
+      };
+      explode keyPress space {
+        kaboom bran.pos;
+        entity bran.destroy();
+      };
+    ];
+  };];
+};
+
+sprites [bean "/src/assets/sprites/bean.png"];
+`.trim(),
   },
   components: {
     title: "Components",
-    src: {
-      root: {
-        id: "root",
-        name: "root",
-        children: [
-          {
-            id: "player",
-            name: "player",
-            components: [
-              {
-                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-                type: "sprite",
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 100,
-                  y: 100,
-                },
-              },
-              {
-                type: "rotate",
-                angle: 0,
-              },
-              {
-                type: "dir",
-                dir: {
-                  x: 0,
-                  y: 0,
-                },
-              },
-              {
-                type: "speed",
-                speed: 200,
-              },
-              {
-                type: "anchor",
-                anchor: "center",
-              },
-            ],
-          },
-        ],
-        systems: [
-          {
-            type: "arrow-keys-movement",
-            entityId: "player",
-            speed: {
-              type: "binding-ref",
-              entityId: "player",
-              path: ["speed"],
-            },
-          },
-          {
-            type: "spin",
-            entityId: "player",
-            speed: 90,
-          },
-          {
-            type: "set",
-            target: {
-              type: "binding-ref",
-              entityId: "player",
-              path: ["angle"],
-            },
-            value: 45,
-          },
-        ],
-      },
-      sprites: [
-        {
-          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-          name: "bean",
-          src: "/src/assets/sprites/bean.png",
-        },
-      ],
-    },
+    src: `
+entity {
+  name root;
+  children [{
+    name player;
+    components [
+      sprite bean;
+      pos 100 100;
+      rotate 0;
+      dir 0 0;
+      speed 200;
+      anchor center;
+    ];
+    systems [
+      arrowKeysMovement player.speed;
+      spin 90;
+    ];
+  };];
+};
+
+sprites [bean "/src/assets/sprites/bean.png"];
+`.trim(),
   },
   renderComponents: {
     title: "Render Components",
-    src: {
-      gameOptions: {
-        background: "#873e84",
-      },
-      root: {
-        id: "root",
-        name: "root",
+    src: `
+config {
+  background "#873e84";
+};
 
-        children: [
-          {
-            id: "bean",
-            name: "bean",
-            components: [
-              {
-                type: "sprite",
-                spriteId: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 10,
-                  y: 10,
-                },
-              },
-            ],
-          },
-          {
-            id: "rect-shape",
-            name: "rect shape",
-            components: [
-              {
-                type: "rect",
-                width: 60,
-                height: 60,
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 110,
-                  y: 10,
-                },
-              },
-              {
-                type: "outline",
-                width: 4,
-              },
-              {
-                type: "rgb-color",
-                r: 109,
-                g: 128,
-                b: 250,
-              },
-            ],
-          },
-          {
-            id: "text-hi",
-            name: "text hi",
-            components: [
-              {
-                type: "text",
-                content: "hi!",
-                font: "happy",
-                size: 36,
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 310,
-                  y: 10,
-                },
-              },
-            ],
-          },
-          {
-            id: "circle-shape",
-            name: "circle shape",
-            components: [
-              {
-                type: "circle",
-                radius: 30,
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 210,
-                  y: 10,
-                },
-              },
-              {
-                type: "outline",
-                width: 4,
-              },
-              {
-                type: "anchor",
-                anchor: "topleft",
-              },
-              {
-                type: "opacity",
-                opacity: 0.5,
-              },
-            ],
-          },
-          {
-            id: "poly-shape",
-            name: "poly shape",
-            components: [
-              {
-                type: "polygon",
-                vertices: [
-                  {
-                    x: 5,
-                    y: 0,
-                  },
-                  {
-                    x: 50,
-                    y: 5,
-                  },
-                  {
-                    x: 50,
-                    y: 50,
-                  },
-                  {
-                    x: 0,
-                    y: 20,
-                  },
-                ],
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 410,
-                  y: 10,
-                },
-              },
-              {
-                type: "outline",
-                width: 4,
-              },
-              {
-                type: "hex-color",
-                hex: "#d46eb3",
-              },
-            ],
-          },
-        ],
-      },
-      sprites: [
-        {
-          id: "50da0bbc-700a-4255-a1a9-ca2349ff9232",
-          name: "bean",
-          src: "/src/assets/sprites/bean.png",
-        },
-      ],
-      bitmapFonts: [
-        {
-          id: "font-happy",
-          name: "happy",
-          src: "/src/assets/fonts/happy.png",
-          gridW: 28,
-          gridH: 36,
-        },
-      ],
-    },
+entity {
+  name root;
+  children [{
+    name beanShape;
+    components [
+      sprite bean;
+      pos 10 10;
+    ];
+  };{
+    name rectShape;
+    components [
+      rect 60 60;
+      pos 110 10;
+      outline 4;
+      rgbColor 109 128 250;
+    ];
+  };{
+    name textHi;
+    components [
+      text "hi!";
+      pos 310 10;
+    ];
+  };{
+    name circleShape;
+    components [
+      circle 30;
+      pos 210 10;
+      outline 4;
+      anchor topleft;
+      opacity 0.5;
+    ];
+  };{
+    name polyShape;
+    components [
+      pos 410 10;
+      outline 4;
+      hexColor "#d46eb3";
+      polygon [5 0, 50 5, 50 50, 0 20];;
+    ];
+  };];
+};
+
+sprites [bean "/src/assets/sprites/bean.png"];
+`.trim(),
   },
   audioPlaying: {
     title: "Audio Playing",
-    src: {
-      gameOptions: {
-        backgroundAudio: true,
-        background: "#5ba675",
-      },
-      root: {
-        id: "root",
-        name: "root",
-        systems: [
-          {
-            type: "set-volume",
-            value: 0.5,
-          },
-          {
-            type: "sound-controller",
-            id: "music",
-            soundId: "otherworldly-foe",
-            loop: true,
-            paused: true,
-            volume: 1,
-            speed: 1,
-          },
-        ],
-        events: [
-          {
-            id: "play-bell-enter",
-            type: "onKeyPress",
-            key: "enter",
-            callbacks: [
-              {
-                type: "play-sound-once",
-                soundId: "bell",
-                volume: 1,
-                speed: 1,
-              },
-            ],
-          },
-          {
-            id: "play-bell-touch",
-            type: "onTouchStart",
-            callbacks: [
-              {
-                type: "play-sound-once",
-                soundId: "bell",
-                volume: 1,
-                speed: 1,
-              },
-            ],
-          },
-          {
-            id: "toggle-music",
-            type: "onKeyPress",
-            key: "space",
-            callbacks: [
-              {
-                type: "set",
-                target: {
-                  type: "binding-ref",
-                  soundControllerId: "music",
-                  path: ["paused"],
-                },
-                value: {
-                  type: "not",
-                  value: {
-                    type: "binding-ref",
-                    soundControllerId: "music",
-                    path: ["paused"],
-                  },
-                },
-              },
-            ],
-          },
-          {
-            id: "music-volume-up",
-            type: "onKeyPressRepeat",
-            key: "up",
-            callbacks: [
-              {
-                type: "set",
-                target: {
-                  type: "binding-ref",
-                  soundControllerId: "music",
-                  path: ["volume"],
-                },
-                value: {
-                  type: "add",
-                  left: {
-                    type: "binding-ref",
-                    soundControllerId: "music",
-                    path: ["volume"],
-                  },
-                  right: 0.1,
-                },
-              },
-            ],
-          },
-          {
-            id: "music-volume-down",
-            type: "onKeyPressRepeat",
-            key: "down",
-            callbacks: [
-              {
-                type: "set",
-                target: {
-                  type: "binding-ref",
-                  soundControllerId: "music",
-                  path: ["volume"],
-                },
-                value: {
-                  type: "sub",
-                  left: {
-                    type: "binding-ref",
-                    soundControllerId: "music",
-                    path: ["volume"],
-                  },
-                  right: 0.1,
-                },
-              },
-            ],
-          },
-          {
-            id: "music-speed-down",
-            type: "onKeyPressRepeat",
-            key: "left",
-            callbacks: [
-              {
-                type: "set",
-                target: {
-                  type: "binding-ref",
-                  soundControllerId: "music",
-                  path: ["speed"],
-                },
-                value: {
-                  type: "sub",
-                  left: {
-                    type: "binding-ref",
-                    soundControllerId: "music",
-                    path: ["speed"],
-                  },
-                  right: 0.1,
-                },
-              },
-            ],
-          },
-          {
-            id: "music-speed-up",
-            type: "onKeyPressRepeat",
-            key: "right",
-            callbacks: [
-              {
-                type: "set",
-                target: {
-                  type: "binding-ref",
-                  soundControllerId: "music",
-                  path: ["speed"],
-                },
-                value: {
-                  type: "add",
-                  left: {
-                    type: "binding-ref",
-                    soundControllerId: "music",
-                    path: ["speed"],
-                  },
-                  right: 0.1,
-                },
-              },
-            ],
-          },
-          {
-            id: "music-seek",
-            type: "onKeyPress",
-            key: "m",
-            callbacks: [
-              {
-                type: "call",
-                target: {
-                  type: "binding-ref",
-                  soundControllerId: "music",
-                  path: [
-                    {
-                      type: "call",
-                      name: "seek",
-                    },
-                  ],
-                },
-                args: [4.24],
-              },
-            ],
-          },
-          {
-            id: "piano-a",
-            type: "onKeyPress",
-            key: "a",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: -500 }],
-          },
-          {
-            id: "piano-w",
-            type: "onKeyPress",
-            key: "w",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: -400 }],
-          },
-          {
-            id: "piano-s",
-            type: "onKeyPress",
-            key: "s",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: -300 }],
-          },
-          {
-            id: "piano-e",
-            type: "onKeyPress",
-            key: "e",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: -200 }],
-          },
-          {
-            id: "piano-d",
-            type: "onKeyPress",
-            key: "d",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: -100 }],
-          },
-          {
-            id: "piano-f",
-            type: "onKeyPress",
-            key: "f",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 0 }],
-          },
-          {
-            id: "piano-t",
-            type: "onKeyPress",
-            key: "t",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 100 }],
-          },
-          {
-            id: "piano-g",
-            type: "onKeyPress",
-            key: "g",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 200 }],
-          },
-          {
-            id: "piano-y",
-            type: "onKeyPress",
-            key: "y",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 300 }],
-          },
-          {
-            id: "piano-h",
-            type: "onKeyPress",
-            key: "h",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 400 }],
-          },
-          {
-            id: "piano-u",
-            type: "onKeyPress",
-            key: "u",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 500 }],
-          },
-          {
-            id: "piano-j",
-            type: "onKeyPress",
-            key: "j",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 600 }],
-          },
-          {
-            id: "piano-k",
-            type: "onKeyPress",
-            key: "k",
-            callbacks: [{ type: "play-sound-once", soundId: "bell", detune: 700 }],
-          },
-          {
-            id: "music-progress",
-            type: "onDraw",
-            callbacks: [
-              {
-                type: "if",
-                condition: {
-                  type: "gt",
-                  left: {
-                    type: "call",
-                    target: {
-                      type: "binding-ref",
-                      soundControllerId: "music",
-                      path: [{ type: "call", name: "duration" }],
-                    },
-                    args: [],
-                  },
-                  right: 0,
-                },
-                then: [
-                  {
-                    type: "draw-rect",
-                    pos: {
-                      type: "vec2",
-                      x: 0,
-                      y: {
-                        type: "sub",
-                        left: { type: "height" },
-                        right: 16,
-                      },
-                    },
-                    width: {
-                      type: "mul",
-                      left: {
-                        type: "div",
-                        left: {
-                          type: "call",
-                          target: {
-                            type: "binding-ref",
-                            soundControllerId: "music",
-                            path: [{ type: "call", name: "time" }],
-                          },
-                          args: [],
-                        },
-                        right: {
-                          type: "call",
-                          target: {
-                            type: "binding-ref",
-                            soundControllerId: "music",
-                            path: [{ type: "call", name: "duration" }],
-                          },
-                          args: [],
-                        },
-                      },
-                      right: { type: "width" },
-                    },
-                    height: 16,
-                  },
-                ],
-              },
-            ],
-          },
-          {
-            id: "label-update",
-            type: "onUpdate",
-            callbacks: [
-              {
-                type: "set",
-                target: {
-                  type: "binding-ref",
-                  entityId: "audio-label",
-                  path: ["text"],
-                },
-                value: {
-                  type: "concat",
-                  parts: [
-                    {
-                      type: "if",
-                      condition: {
-                        type: "binding-ref",
-                        soundControllerId: "music",
-                        path: ["paused"],
-                      },
-                      then: "Paused",
-                      else: "Playing",
-                    },
-                    "\nTime: ",
-                    {
-                      type: "fixed",
-                      value: {
-                        type: "call",
-                        target: {
-                          type: "binding-ref",
-                          soundControllerId: "music",
-                          path: [{ type: "call", name: "time" }],
-                        },
-                        args: [],
-                      },
-                      digits: 2,
-                    },
-                    "\nVolume: ",
-                    {
-                      type: "fixed",
-                      value: {
-                        type: "binding-ref",
-                        soundControllerId: "music",
-                        path: ["volume"],
-                      },
-                      digits: 2,
-                    },
-                    "\nSpeed: ",
-                    {
-                      type: "fixed",
-                      value: {
-                        type: "binding-ref",
-                        soundControllerId: "music",
-                        path: ["speed"],
-                      },
-                      digits: 2,
-                    },
-                    "\n\n\\[space] play/pause\n\\[up/down] volume\n\\[left/right] speed\n\\[a...k] piano",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        children: [
-          {
-            id: "audio-label",
-            name: "audio label",
-            components: [
-              {
-                type: "text",
-              },
-              {
-                type: "pos",
-                pos: {
-                  x: 10,
-                  y: 10,
-                },
-              },
-            ],
-          },
-          {
-            id: "bag",
-            name: "bag",
-            components: [
-              {
-                type: "sprite",
-                spriteId: "bag-sprite",
-              },
-              {
-                type: "pos",
-                pos: {
-                  type: "center",
-                },
-              },
-              {
-                type: "anchor",
-                anchor: "center",
-              },
-              {
-                type: "rotate",
-                angle: 0,
-              },
-              {
-                type: "scale",
-                scale: 2,
-              },
-            ],
-            events: [
-              {
-                id: "bag-rotate",
-                type: "onUpdate",
-                callbacks: [
-                  {
-                    type: "if",
-                    condition: {
-                      type: "not",
-                      value: {
-                        type: "binding-ref",
-                        soundControllerId: "music",
-                        path: ["paused"],
-                      },
-                    },
-                    then: [
-                      {
-                        type: "set",
-                        target: {
-                          type: "binding-ref",
-                          entityId: "bag",
-                          path: ["angle"],
-                        },
-                        value: {
-                          type: "add",
-                          left: {
-                            type: "binding-ref",
-                            entityId: "bag",
-                            path: ["angle"],
-                          },
-                          right: {
-                            type: "mul",
-                            left: { type: "dt" },
-                            right: 100,
-                          },
-                        },
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      sounds: [
-        {
-          id: "bell",
-          name: "bell",
-          src: "/src/assets/sound/mark_voice.wav",
-        },
-        {
-          id: "otherworldly-foe",
-          name: "OtherworldlyFoe",
-          src: "/src/assets/sound/OtherworldlyFoe.mp3",
-        },
-      ],
-      sprites: [
-        {
-          id: "bag-sprite",
-          name: "bag",
-          src: "/src/assets/sprites/bag.png",
-        },
-      ],
-    },
-  },
+    src: `
+config {
+  background "#5ba675";
 };
+
+entity {
+  name root;
+  systems [
+    setVolume 0.5;
+    music soundController OtherworldlyFoe loop paused volume 1 speed 1;
+  ];
+  events [
+    playBellEnter keyPress enter {
+      playSoundOnce bell volume 1 speed 1;
+    };
+    playBellTouch touchStart {
+      playSoundOnce bell volume 1 speed 1;
+    };
+    toggleMusic keyPress space {
+      set controller music.paused !controller music.paused;
+    };
+    volumeUp keyPressRepeat up {
+      set controller music.volume (controller music.volume + 0.1);
+    };
+    volumeDown keyPressRepeat down {
+      set controller music.volume (controller music.volume - 0.1);
+    };
+    speedDown keyPressRepeat left {
+      set controller music.speed (controller music.speed - 0.1);
+    };
+    speedUp keyPressRepeat right {
+      set controller music.speed (controller music.speed + 0.1);
+    };
+    seekMusic keyPress m {
+      controller music.seek(4.24);
+    };
+    playBellA keyPress a {
+      playSoundOnce bell detune -500;
+    };
+    playBellW keyPress w {
+      playSoundOnce bell detune -400;
+    };
+    playBellS keyPress s {
+      playSoundOnce bell detune -300;
+    };
+    playBellE keyPress e {
+      playSoundOnce bell detune -200;
+    };
+    playBellD keyPress d {
+      playSoundOnce bell detune -100;
+    };
+    playBellF keyPress f {
+      playSoundOnce bell detune 0;
+    };
+    playBellT keyPress t {
+      playSoundOnce bell detune 100;
+    };
+    playBellG keyPress g {
+      playSoundOnce bell detune 200;
+    };
+    playBellY keyPress y {
+      playSoundOnce bell detune 300;
+    };
+    playBellH keyPress h {
+      playSoundOnce bell detune 400;
+    };
+    playBellU keyPress u {
+      playSoundOnce bell detune 500;
+    };
+    playBellJ keyPress j {
+      playSoundOnce bell detune 600;
+    };
+    playBellK keyPress k {
+      playSoundOnce bell detune 700;
+    };
+    musicProgress draw {
+      if controller music.duration() > 0 {
+        drawRect 0 (height - 16) ((controller music.time() / controller music.duration()) * width) 16;
+      };
+      drawText concat [
+        if controller music.paused "Paused" "Playing",
+        "\\nTime: ", fixed (controller music.time()) 2,
+        "\\nVolume: ", fixed (controller music.volume) 2,
+        "\\nSpeed: ", fixed (controller music.speed) 2,
+        "\\n\\n[space] play/pause",
+        "\\n[up/down] volume",
+        "\\n[left/right] speed",
+        "\\n[a...k] piano"
+      ] 10 10 size 18;
+    };
+  ];
+  children [{
+    name bag;
+    components [
+      sprite bag;
+      pos (width / 2) (height / 2);
+      anchor center;
+      rotate 0;
+      scale 2;
+    ];
+    events [
+      bagRotate update {
+        if !controller music.paused {
+          rotateBy (dt * 100);
+        };
+      };
+    ];
+  };];
+};
+
+sprites [bag "/src/assets/sprites/bag.png"];
+sounds [bell "/src/assets/sound/mark_voice.wav", OtherworldlyFoe "/src/assets/sound/OtherworldlyFoe.mp3"];
+`.trim(),
+  },
+} as const;
+
+export default templates;

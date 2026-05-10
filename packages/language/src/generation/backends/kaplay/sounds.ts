@@ -1,4 +1,5 @@
 import {
+  isDetuneSoundOption,
   isLoopSoundOption,
   isPausedSoundOption,
   isSpeedSoundOption,
@@ -27,12 +28,16 @@ export const buildSoundOptions = (
     const options: string[] = [];
     const sourceOptions = source.options ?? [];
     const loop = sourceOptions.find(isLoopSoundOption);
+    const detune = sourceOptions.find(isDetuneSoundOption);
     const paused = sourceOptions.find(isPausedSoundOption);
     const volume = sourceOptions.find(isVolumeSoundOption);
     const speed = sourceOptions.find(isSpeedSoundOption);
 
     if (loop) {
       options.push("loop: true");
+    }
+    if (detune !== undefined) {
+      options.push(`detune: ${buildScalarExpression(detune.detune)}`);
     }
     if (paused) {
       options.push("paused: true");

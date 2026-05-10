@@ -28,6 +28,10 @@ export default defineConfig({
         replacement: path.resolve(packageDir, "../language/out/index.js"),
       },
       {
+        find: /^@7play\/templates\/demo$/,
+        replacement: path.resolve(packageDir, "../templates/src/demo.ts"),
+      },
+      {
         find: /^@\//,
         replacement: `${path.resolve(packageDir, "src")}/`,
       },

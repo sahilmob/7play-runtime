@@ -7,6 +7,7 @@ import {
   isIfSystem,
   isKaboomSystem,
   isLetSystem,
+  isLocalAssignmentTarget,
   isLocalScalarRefExpr,
   isMoveBySystem,
   isMoveToSystem,
@@ -73,6 +74,10 @@ function validateLocalRefsInNode(
   scope: ReadonlySet<string>,
   accept: ValidationAcceptor,
 ): void {
+  if (!isAstNode(node)) {
+    return;
+  }
+
   forEachLocalRef(node, (name, refNode) => {
     if (!scope.has(name)) {
       accept("error", `Unknown local binding: ${name}`, {
@@ -187,11 +192,13 @@ function validateSystemLocals(
   }
 
   if (isSetSystem(system)) {
-    if (!scope.has(system.target.local)) {
-      accept("error", `Unknown local binding: ${system.target.local}`, {
-        node: system.target,
-        property: "local",
-      });
+    if (isLocalAssignmentTarget(system.target)) {
+      if (!scope.has(system.target.local.local)) {
+        accept("error", `Unknown local binding: ${system.target.local.local}`, {
+          node: system.target.local,
+          property: "local",
+        });
+      }
     }
     validateLocalRefsInNode(system.value, scope, accept);
     return;

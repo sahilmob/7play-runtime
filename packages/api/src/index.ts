@@ -6,4 +6,9 @@ export type {
   CompileResult,
   PublicCompileOptions,
 } from "@7play/compiler";
-export type { Program } from "@7play/language";
+export {
+  createSevenPlayParser,
+  formatDocumentDiagnostics,
+  getDocumentErrorDiagnostics,
+} from "@7play/language";
+export type { ParseProgramOptions, Program, SevenPlayParser } from "@7play/language";

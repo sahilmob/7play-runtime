@@ -1,10 +1,12 @@
 import type { ValidationAcceptor } from "langium";
 import {
+  isDetuneSoundOption,
   isLoopSoundOption,
   isOutlineComponent,
   isOutlineColorOption,
   isOutlineOpacityOption,
   isPausedSoundOption,
+  isCallSystem,
   isPlaySoundOnceSystem,
   isSoundControllerSystem,
   isSpeedSoundOption,
@@ -14,6 +16,8 @@ import {
   type Entity,
   type System,
 } from "../generated/ast";
+import { getInvalidCallSystemMessage } from "@/semantics/calls";
+import { validateAccessesInNode } from "./access-validator";
 import { validateComponentLocals, validateSystemBlockLocals } from "./local-scope-validator";
 import {
   forEachDuplicateBy,
@@ -51,6 +55,20 @@ export class EntityValidator {
     validateSystemBlockLocals(entity.systems, accept);
 
     for (const component of entity.components) {
+      validateAccessesInNode(component, accept);
+    }
+
+    for (const system of entity.systems) {
+      validateAccessesInNode(system, accept);
+      if (isCallSystem(system)) {
+        const message = getInvalidCallSystemMessage(system);
+        if (message) {
+          accept("error", message, { node: system, property: "args" });
+        }
+      }
+    }
+
+    for (const component of entity.components) {
       if (isOutlineComponent(component)) {
         forEachDuplicateBy(
           component.options ?? [],
@@ -65,8 +83,17 @@ export class EntityValidator {
     validateSoundOptionDuplicates(entity.systems, accept);
 
     for (const event of entity.events) {
+      validateAccessesInNode(event, accept);
       validateSoundOptionDuplicates(event.callbacks, accept);
       validateSystemBlockLocals(event.callbacks, accept);
+      for (const callback of event.callbacks) {
+        if (isCallSystem(callback)) {
+          const message = getInvalidCallSystemMessage(callback);
+          if (message) {
+            accept("error", message, { node: callback, property: "args" });
+          }
+        }
+      }
     }
   }
 }
@@ -83,6 +110,9 @@ function getOutlineOptionKind(option: OutlineOption): string | undefined {
 function getSoundOptionKind(option: SoundOption): string | undefined {
   if (isLoopSoundOption(option)) {
     return "loop";
+  }
+  if (isDetuneSoundOption(option)) {
+    return "detune";
   }
   if (isPausedSoundOption(option)) {
     return "paused";

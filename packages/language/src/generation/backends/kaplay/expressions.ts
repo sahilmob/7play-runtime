@@ -1,12 +1,15 @@
 import {
+  isAccess,
   isAddScalarExpr,
   isAndBooleanExpr,
   isBooleanLiteralExpr,
+  isControllerAccessExpr,
   isConcatStringExpr,
+  isConditionalStringExpr,
+  isCallAccess,
   isDivScalarExpr,
   isDtScalarExpr,
-  isEntityScalarRefExpr,
-  isEntityVec2RefExpr,
+  isEntityAccessExpr,
   isEqScalarExpr,
   isFixedStringExpr,
   isGtScalarExpr,
@@ -20,6 +23,7 @@ import {
   isNotBooleanExpr,
   isNumberLiteralExpr,
   isOrBooleanExpr,
+  isPropertyAccess,
   isStringLiteralExpr,
   isSubScalarExpr,
   isVec2LiteralExpr,
@@ -32,9 +36,14 @@ import {
   type Vec2Expr,
 } from "@/generated/ast";
 import { stringify } from "@/lib/helpers";
+import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
 
 export const buildExpression = (expr: StringExpr | string): string => {
   return buildStringExpression(expr);
+};
+
+export const buildTextExpression = (expr: StringExpr | string): string => {
+  return buildTextStringExpressionWithPrecedence(expr, 0);
 };
 
 export const buildBooleanExpression = (expr: BooleanExpr | boolean): string => {
@@ -51,6 +60,10 @@ const buildBooleanExpressionWithPrecedence = (
 
   if (isBooleanLiteralExpr(expr)) {
     return String(expr.value);
+  }
+
+  if (isBooleanControllerAccessExpr(expr)) {
+    return `${getSoundControllerBinding(expr.controller.$refText)}.${expr.access[0]!.member}`;
   }
 
   if (isOrBooleanExpr(expr)) {
@@ -99,6 +112,10 @@ const buildBooleanExpressionWithPrecedence = (
       3,
       parentPrecedence,
     );
+  }
+
+  if (isControllerAccessExpr(expr)) {
+    throw new Error(getInvalidControllerAccessMessage(expr));
   }
 
   return "";
@@ -156,8 +173,16 @@ const buildScalarExpressionWithPrecedence = (
     return `root.dt()`;
   }
 
-  if (isEntityScalarRefExpr(expr)) {
-    return `${expr.entity.$refText}.${expr.property}`;
+  if (isScalarEntityAccessExpr(expr)) {
+    return buildEntityAccess(expr);
+  }
+
+  if (isScalarControllerPropertyExpr(expr)) {
+    return buildControllerAccess(expr);
+  }
+
+  if (isScalarControllerCallExpr(expr)) {
+    return buildControllerAccess(expr);
   }
 
   if (isLocalScalarRefExpr(expr)) {
@@ -170,6 +195,14 @@ const buildScalarExpressionWithPrecedence = (
 
   if (isHeightScalarExpr(expr)) {
     return `root.height()`;
+  }
+
+  if (isEntityAccessExpr(expr)) {
+    throw new Error(getInvalidEntityAccessMessage(expr));
+  }
+
+  if (isControllerAccessExpr(expr)) {
+    throw new Error(getInvalidControllerAccessMessage(expr));
   }
 
   return "";
@@ -217,8 +250,12 @@ export const buildVec2Expression = (expr: Vec2Expr, rootBinding: string): string
     return `${rootBinding}.vec2(${buildScalarExpression(expr.x)}, ${buildScalarExpression(expr.y)})`;
   }
 
-  if (isEntityVec2RefExpr(expr)) {
-    return `${expr.entity.$refText}.${expr.property}`;
+  if (isVec2EntityAccessExpr(expr)) {
+    return buildEntityAccess(expr);
+  }
+
+  if (isEntityAccessExpr(expr)) {
+    throw new Error(getInvalidEntityAccessMessage(expr));
   }
 
   return "";
@@ -230,18 +267,26 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
   }
 
   if (
+    isOrBooleanExpr(arg) ||
+    isAndBooleanExpr(arg) ||
     isEqScalarExpr(arg) ||
     isNeScalarExpr(arg) ||
     isGtScalarExpr(arg) ||
     isGteScalarExpr(arg) ||
     isLtScalarExpr(arg) ||
     isLteScalarExpr(arg) ||
-    isNotBooleanExpr(arg)
+    isNotBooleanExpr(arg) ||
+    isBooleanControllerAccessExpr(arg)
   ) {
     return buildBooleanExpression(arg);
   }
 
-  if (isStringLiteralExpr(arg) || isConcatStringExpr(arg) || isFixedStringExpr(arg)) {
+  if (
+    isStringLiteralExpr(arg) ||
+    isConditionalStringExpr(arg) ||
+    isConcatStringExpr(arg) ||
+    isFixedStringExpr(arg)
+  ) {
     return buildStringExpression(arg);
   }
 
@@ -256,7 +301,9 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
     isMulScalarExpr(arg) ||
     isDivScalarExpr(arg) ||
     isDtScalarExpr(arg) ||
-    isEntityScalarRefExpr(arg) ||
+    isScalarEntityAccessExpr(arg) ||
+    isScalarControllerPropertyExpr(arg) ||
+    isScalarControllerCallExpr(arg) ||
     isLocalScalarRefExpr(arg) ||
     isWidthScalarExpr(arg) ||
     isHeightScalarExpr(arg)
@@ -268,6 +315,48 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
 };
 
 const buildStringExpression = (expr: StringExpr | string): string => {
+  return buildStringExpressionWithPrecedence(expr, 0);
+};
+
+const buildTextStringExpressionWithPrecedence = (
+  expr: StringExpr | string,
+  parentPrecedence: number,
+): string => {
+  if (typeof expr === "string") {
+    return stringify(escapeKaplayTextLiteral(expr));
+  }
+
+  if (isStringLiteralExpr(expr)) {
+    return stringify(escapeKaplayTextLiteral(expr.value));
+  }
+
+  if (isConditionalStringExpr(expr)) {
+    return wrapForPrecedence(
+      `(${buildBooleanExpression(expr.condition)}) ? ${buildTextStringExpressionWithPrecedence(expr.thenValue, 0)} : ${buildTextStringExpressionWithPrecedence(expr.elseValue, 0)}`,
+      0,
+      parentPrecedence,
+    );
+  }
+
+  if (isConcatStringExpr(expr)) {
+    return wrapForPrecedence(
+      expr.parts.map((part) => buildTextStringExpressionWithPrecedence(part, 1)).join(" + "),
+      1,
+      parentPrecedence,
+    );
+  }
+
+  if (isFixedStringExpr(expr)) {
+    return `(${buildScalarExpression(expr.value)}).toFixed(${expr.digits})`;
+  }
+
+  return "";
+};
+
+const buildStringExpressionWithPrecedence = (
+  expr: StringExpr | string,
+  parentPrecedence: number,
+): string => {
   if (typeof expr === "string") {
     return stringify(expr);
   }
@@ -276,13 +365,143 @@ const buildStringExpression = (expr: StringExpr | string): string => {
     return stringify(expr.value);
   }
 
+  if (isConditionalStringExpr(expr)) {
+    return wrapForPrecedence(
+      `(${buildBooleanExpression(expr.condition)}) ? ${buildStringExpressionWithPrecedence(expr.thenValue, 0)} : ${buildStringExpressionWithPrecedence(expr.elseValue, 0)}`,
+      0,
+      parentPrecedence,
+    );
+  }
+
   if (isConcatStringExpr(expr)) {
-    return expr.parts.map(buildStringExpression).join(" + ");
+    return wrapForPrecedence(
+      expr.parts.map((part) => buildStringExpressionWithPrecedence(part, 1)).join(" + "),
+      1,
+      parentPrecedence,
+    );
   }
 
   if (isFixedStringExpr(expr)) {
-    return `${buildScalarExpression(expr.value)}.toFixed(${expr.digits})`;
+    return `(${buildScalarExpression(expr.value)}).toFixed(${expr.digits})`;
   }
 
   return "";
 };
+
+function getSoundControllerBinding(name: string): string {
+  return `soundController_${name}`;
+}
+
+function isBooleanControllerAccessExpr(expr: unknown): expr is {
+  controller: { $refText: string };
+  access: Array<{ member: string }>;
+} {
+  return isControllerAccessExpr(expr) && resolveControllerAccess(expr.access).kind === "boolean";
+}
+
+function isScalarControllerPropertyExpr(expr: unknown): expr is {
+  controller: { $refText: string };
+  access: Array<{ member: string }>;
+} {
+  return (
+    isControllerAccessExpr(expr) &&
+    expr.access.length === 1 &&
+    isPropertyAccess(expr.access[0]) &&
+    resolveControllerAccess(expr.access).kind === "scalar"
+  );
+}
+
+function isScalarControllerCallExpr(expr: unknown): expr is {
+  controller: { $refText: string };
+  access: Array<{ member: string }>;
+} {
+  return (
+    isControllerAccessExpr(expr) &&
+    expr.access.length === 1 &&
+    isCallAccess(expr.access[0]) &&
+    resolveControllerAccess(expr.access).kind === "scalar"
+  );
+}
+
+function isVec2EntityAccessExpr(expr: unknown): expr is {
+  entity: { $refText: string };
+  access: Array<{ member: string }>;
+} {
+  return (
+    isEntityAccessExpr(expr) &&
+    expr.entity.ref !== undefined &&
+    resolveEntityAccess(expr.entity.ref, expr.access).kind === "vec2"
+  );
+}
+
+function isScalarEntityAccessExpr(expr: unknown): expr is {
+  entity: { $refText: string };
+  access: Array<{ member: string }>;
+} {
+  return (
+    isEntityAccessExpr(expr) &&
+    expr.entity.ref !== undefined &&
+    resolveEntityAccess(expr.entity.ref, expr.access).kind === "scalar"
+  );
+}
+
+function buildControllerAccess(expr: {
+  controller: { $refText: string };
+  access: unknown[];
+}): string {
+  return `${getSoundControllerBinding(expr.controller.$refText)}${buildAccessSuffix(expr.access)}`;
+}
+
+function buildEntityAccess(expr: { entity: { $refText: string }; access: unknown[] }): string {
+  return `${expr.entity.$refText}${buildAccessSuffix(expr.access)}`;
+}
+
+function buildAccessSuffix(accesses: unknown[]): string {
+  return accesses
+    .filter(isAccess)
+    .map((access) => {
+      if (isCallAccess(access)) {
+        return `.${access.member}()`;
+      }
+      return `.${access.member}`;
+    })
+    .join("");
+}
+
+function getInvalidControllerAccessMessage(expr: {
+  controller: { $refText: string };
+  access: unknown[];
+}): string {
+  const resolution = resolveControllerAccess(
+    expr.access as Parameters<typeof resolveControllerAccess>[0],
+  );
+  if (resolution.kind === "invalid") {
+    return resolution.message;
+  }
+
+  return `Unsupported sound controller access kind: ${resolution.kind}`;
+}
+
+function getInvalidEntityAccessMessage(expr: {
+  entity: { $refText: string; ref?: unknown };
+  access: unknown[];
+}): string {
+  const entity = expr.entity.ref;
+  if (!entity || typeof entity !== "object" || !("name" in entity)) {
+    return `Could not resolve entity reference: ${expr.entity.$refText}`;
+  }
+
+  const resolution = resolveEntityAccess(
+    entity as Parameters<typeof resolveEntityAccess>[0],
+    expr.access as Parameters<typeof resolveEntityAccess>[1],
+  );
+  if (resolution.kind === "invalid") {
+    return resolution.message;
+  }
+
+  return `Unsupported entity access kind: ${resolution.kind}`;
+}
+
+function escapeKaplayTextLiteral(value: string): string {
+  return value.replace(/(?<!\\)\[/g, "\\[").replace(/(?<!\\)\]/g, "\\]");
+}

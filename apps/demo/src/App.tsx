@@ -7,19 +7,15 @@ import {
 } from "react";
 import * as esbuild from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
-import Editor, { useMonaco, type OnMount } from "@monaco-editor/react";
+import Editor, { type OnMount } from "@monaco-editor/react";
 
 import templates from "@7play/templates/demo";
 import {
-  BooleanExpr,
-  createBrowserCompiler,
-  Entity,
-  ScalarExpr,
-  Schema,
-  StringExpr,
-  System,
-  Vec2Expr,
-} from "@7play/api/browser";
+  createSevenPlayParser,
+  formatDocumentDiagnostics,
+  getDocumentErrorDiagnostics,
+} from "@7play/api";
+import { createBrowserCompiler } from "@7play/api/browser";
 import AssetsSelect from "./AssetsSelect";
 
 let esbuildInitialization: Promise<void> | null = null;
@@ -35,15 +31,9 @@ const initializeEsbuild = () => {
   return esbuildInitialization;
 };
 
-const MODEL_URI = "inmemory://model/runtime-schema.json";
-const JSON_SCHEMA_URI = "inmemory://schema/runtime-schema-definition.json";
-const ENTITY_SCHEMA_URI = "inmemory://schema/Entity";
-const SYSTEM_SCHEMA_URI = "inmemory://schema/System";
-const BOOLEAN_EXPR_SCHEMA_URI = "inmemory://schema/BooleanExpr";
-const SCALAR_EXPR_SCHEMA_URI = "inmemory://schema/ScalarExpr";
-const STRING_EXPR_SCHEMA_URI = "inmemory://schema/StringExpr";
-const VEC2_EXPR_SCHEMA_URI = "inmemory://schema/Vec2Expr";
+const MODEL_URI = "inmemory://model/demo.sp";
 const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
+const parser = createSevenPlayParser();
 
 const initialHtmlTemplate = `<!doctype html>
 <html lang="en">
@@ -63,6 +53,7 @@ const initialHtmlTemplate = `<!doctype html>
       }
 
       canvas {
+        display: block;
         width: min(92vw, 960px);
         height: min(70vh, 540px);
         border-radius: 20px;
@@ -73,22 +64,7 @@ const initialHtmlTemplate = `<!doctype html>
   <body></body>
 </html>`;
 
-type MonacoJsonApi = {
-  jsonDefaults: {
-    setDiagnosticsOptions(options: {
-      allowComments: boolean;
-      enableSchemaRequest: boolean;
-      schemas: Array<{
-        fileMatch: string[];
-        schema: object;
-        uri: string;
-      }>;
-      validate: boolean;
-    }): void;
-  };
-};
-
-function SchemaEditor({
+function SourceEditor({
   value,
   onChange,
   onMount,
@@ -97,62 +73,9 @@ function SchemaEditor({
   onChange: (value: string) => void;
   onMount: OnMount;
 }) {
-  const monaco = useMonaco();
-
-  useEffect(() => {
-    if (!monaco) {
-      return;
-    }
-
-    const jsonApi = monaco.languages.json as unknown as MonacoJsonApi;
-
-    jsonApi.jsonDefaults.setDiagnosticsOptions({
-      validate: true,
-      allowComments: false,
-      enableSchemaRequest: false,
-      schemas: [
-        {
-          uri: JSON_SCHEMA_URI,
-          fileMatch: [MODEL_URI],
-          schema: Schema,
-        },
-        {
-          uri: ENTITY_SCHEMA_URI,
-          fileMatch: [],
-          schema: Entity,
-        },
-        {
-          uri: SYSTEM_SCHEMA_URI,
-          fileMatch: [],
-          schema: System,
-        },
-        {
-          uri: BOOLEAN_EXPR_SCHEMA_URI,
-          fileMatch: [],
-          schema: BooleanExpr,
-        },
-        {
-          uri: SCALAR_EXPR_SCHEMA_URI,
-          fileMatch: [],
-          schema: ScalarExpr,
-        },
-        {
-          uri: STRING_EXPR_SCHEMA_URI,
-          fileMatch: [],
-          schema: StringExpr,
-        },
-        {
-          uri: VEC2_EXPR_SCHEMA_URI,
-          fileMatch: [],
-          schema: Vec2Expr,
-        },
-      ],
-    });
-  }, [monaco]);
-
   return (
     <Editor
-      defaultLanguage="json"
+      defaultLanguage="plaintext"
       onChange={(next) => onChange(next ?? "")}
       onMount={onMount}
       options={{
@@ -179,12 +102,9 @@ export function App() {
   > | null>(null);
   const shouldRefocusEditorRef = useRef(false);
   const [sourceText, setSourceText] = useState(
-    JSON.stringify(
-      (templates as any)[sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"]?.src ??
-        (templates as any)["firstGame"].src,
-      null,
-      2,
-    ),
+    templates[
+      (sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) as keyof typeof templates) ?? "firstGame"
+    ]?.src ?? templates.firstGame.src,
   );
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
@@ -240,15 +160,25 @@ export function App() {
             restoreEditorViewStateRef.current = editorRef.current.saveViewState();
           }
 
-          const source = JSON.parse(sourceText);
+          const document = await parser.parseProgram(sourceText, {
+            documentUri: MODEL_URI,
+            validation: true,
+          });
+          const parseErrors = document.parseResult.parserErrors;
+          const errorDiagnostics = getDocumentErrorDiagnostics(document);
+
+          if (parseErrors.length > 0) {
+            throw new Error(parseErrors.map((error) => error.message).join("\n"));
+          }
+
+          if (errorDiagnostics.length > 0) {
+            throw new Error(formatDocumentDiagnostics(document));
+          }
+
           const compile = createBrowserCompiler(esbuild);
-          const result = await compile(source, {
+          const result = await compile(document.parseResult.value, {
             htmlTemplate: initialHtmlTemplate,
           });
-
-          if (!("html" in result)) {
-            throw new Error(result.errors[0]?.message ?? "Invalid schema");
-          }
 
           setBundledHtml(result.html);
           setStatus("Built");
@@ -355,11 +285,12 @@ export function App() {
             Build
           </button>
         </div>
-        <div className="status-bar-group">
+        <div className="status-bar-group status-bar-group__right">
           <select
             value={sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"}
             onChange={(e) => {
-              setSourceText(JSON.stringify((templates as any)[e.target.value].src, null, 2));
+              const templateId = e.target.value as keyof typeof templates;
+              setSourceText(templates[templateId].src);
               sessionStorage.setItem(SELECTED_TEMPLATE_ID_KEY, e.target.value);
             }}
           >
@@ -381,7 +312,7 @@ export function App() {
           style={editorHeight ? { height: `${editorHeight}px`, flex: "0 0 auto" } : undefined}
         >
           <div className="editor-host">
-            <SchemaEditor
+            <SourceEditor
               onChange={setSourceText}
               onMount={(editor) => {
                 editorRef.current = editor;

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 const demoDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -8,6 +9,28 @@ export default defineConfig({
   root: demoDir,
   plugins: [react()],
   resolve: {
+    alias: [
+      {
+        find: /^@7play\/api$/,
+        replacement: path.resolve(demoDir, "../../packages/api/src/index.ts"),
+      },
+      {
+        find: /^@7play\/api\/browser$/,
+        replacement: path.resolve(demoDir, "../../packages/api/src/browser.ts"),
+      },
+      {
+        find: /^@7play\/api\/esbuild$/,
+        replacement: path.resolve(demoDir, "../../packages/api/src/esbuild.ts"),
+      },
+      {
+        find: /^@7play\/language$/,
+        replacement: path.resolve(demoDir, "../../packages/language/src/index.ts"),
+      },
+      {
+        find: /^@7play\/templates\/demo$/,
+        replacement: path.resolve(demoDir, "../../packages/templates/src/demo.ts"),
+      },
+    ],
     tsconfigPaths: true,
   },
 });

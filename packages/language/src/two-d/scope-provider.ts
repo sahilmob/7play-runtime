@@ -6,7 +6,6 @@ import {
   isGenericRefExpr,
   isEventCallTarget,
   isPropertyAccess,
-  isProgram,
   isSoundControllerCallTarget,
   isSoundControllerSystem,
   isSpriteComponent,
@@ -16,9 +15,9 @@ import {
   type AccessTarget,
   type Event,
   type Entity,
-  type Program,
   type SoundControllerSystem,
 } from "@/generated/ast";
+import { findProgram } from "@/services/find-program";
 import { getAccessMemberName } from "@/two-d/semantics/access";
 import type { SevenPlay2DServices } from "@/two-d/services";
 
@@ -168,17 +167,6 @@ function createAccessTargetDescription(name: string): AstNodeDescription {
     documentUri: URI.parse("builtin:///seven-play/access.seven-play"),
     path: name,
   };
-}
-
-function findProgram(node: AstNode): Program | undefined {
-  let current: AstNode | undefined = node;
-  while (current) {
-    if (isProgram(current)) {
-      return current;
-    }
-    current = current.$container;
-  }
-  return undefined;
 }
 
 function collectSoundControllers(root: Entity): SoundControllerSystem[] {

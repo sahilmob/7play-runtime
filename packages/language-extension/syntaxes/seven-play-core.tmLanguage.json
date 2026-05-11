@@ -8,7 +8,7 @@
     },
     {
       "name": "keyword.control.seven-play-core",
-      "match": ""
+      "match": "\\b(a|alt|angle|b|backspace|c|concat|control|d|dir|down|dt|duration|e|enter|escape|f|false|fixed|g|h|height|i|if|j|k|l|left|let|local|m|meta|n|o|opacity|p|paused|pos|q|r|radius|right|s|set|shift|space|speed|t|tab|time|true|u|up|v|velocity|volume|w|width|x|y|z)\\b"
     },
     {
       "name": "string.quoted.double.seven-play-core",

@@ -12,7 +12,7 @@
   "scripts": {
     "clean": "rm -rf *.tsbuildinfo out syntaxes",
     "vscode:prepublish": "pnpm build",
-    "build:prepare": "mkdir -p ./syntaxes && cp -f ../language/syntaxes/seven-play-core.tmLanguage.json ./syntaxes/seven-play-core.tmLanguage.json && cp -f ../language/syntaxes/seven-play-2d.tmLanguage.json ./syntaxes/seven-play-2d.tmLanguage.json",
+    "build:prepare": "mkdir -p ./syntaxes && cp -f ../language/syntaxes/seven-play-core.tmLanguage.json ./syntaxes/seven-play-core.tmLanguage.json && cp -f ../language/syntaxes/seven-play-2d.tmLanguage.json ./syntaxes/seven-play-2d.tmLanguage.json && cp -f ../language/syntaxes/seven-play-3d.tmLanguage.json ./syntaxes/seven-play-3d.tmLanguage.json",
     "build": "pnpm --filter @7play/language build && pnpm build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
     "build:clean": "pnpm clean && pnpm build",
     "typecheck": "echo \"@7play/language-extension scaffold: no typecheck yet\"",
@@ -52,6 +52,17 @@
           ".sp2"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "seven-play-3d",
+        "aliases": [
+          "SevenPlay3D",
+          "seven-play-3d"
+        ],
+        "extensions": [
+          ".sp3"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
@@ -64,11 +75,17 @@
         "language": "seven-play-2d",
         "scopeName": "source.seven-play-2d",
         "path": "syntaxes/seven-play-2d.tmLanguage.json"
+      },
+      {
+        "language": "seven-play-3d",
+        "scopeName": "source.seven-play-3d",
+        "path": "syntaxes/seven-play-3d.tmLanguage.json"
       }
     ]
   },
   "activationEvents": [
     "onLanguage:seven-play-2d",
+    "onLanguage:seven-play-3d",
     "onLanguage:seven-play-core"
   ],
   "engines": {

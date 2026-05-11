@@ -16,6 +16,14 @@
       "textMate": {
         "out": "syntaxes/seven-play-2d.tmLanguage.json"
       }
+    },
+    {
+      "id": "seven-play-3d",
+      "grammar": "src/seven-play-3d.langium",
+      "fileExtensions": ["sp3"],
+      "textMate": {
+        "out": "syntaxes/seven-play-3d.tmLanguage.json"
+      }
     }
   ],
   "out": "src/generated"

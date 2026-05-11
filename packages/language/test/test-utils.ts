@@ -1,15 +1,16 @@
 import { parseModule } from "meriyah";
 import { expect } from "vitest";
-import { EmptyFileSystem, type LangiumDocument } from "langium";
+import { EmptyFileSystem, type AstNode, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { clearDocuments, parseHelper } from "langium/test";
 import type { Diagnostic } from "vscode-languageserver-types";
-import type { CoreDocument, Program } from "@7play/language";
+import type { CoreDocument, Program2D, Program3D } from "@7play/language";
 import { createSevenPlayServices } from "@7play/language";
 
 export type LanguageServices = ReturnType<typeof createSevenPlayServices>;
-export type ParseProgram = (input: string) => Promise<LangiumDocument<Program>>;
 export type ParseCoreDocument = (input: string) => Promise<LangiumDocument<CoreDocument>>;
+export type ParseProgram2D = (input: string) => Promise<LangiumDocument<Program2D>>;
+export type ParseProgram3D = (input: string) => Promise<LangiumDocument<Program3D>>;
 
 export async function createCoreLanguageTestServices(options?: { validation?: boolean }): Promise<{
   services: LanguageServices;
@@ -26,11 +27,26 @@ export async function createCoreLanguageTestServices(options?: { validation?: bo
 
 export async function createLanguageTestServices(options?: { validation?: boolean }): Promise<{
   services: LanguageServices;
-  parse: ParseProgram;
+  parse: ParseProgram2D;
 }> {
   const services = createSevenPlayServices(EmptyFileSystem);
-  const baseParse = parseHelper<Program>(services.SevenPlay2D);
-  const parse: ParseProgram = options?.validation
+  const baseParse = parseHelper<Program2D>(services.SevenPlay2D);
+  const parse: ParseProgram2D = options?.validation
+    ? (input) => baseParse(input, { validation: true })
+    : (input) => baseParse(input);
+
+  return { services, parse };
+}
+
+export async function createThreeDLanguageTestServices(options?: {
+  validation?: boolean;
+}): Promise<{
+  services: LanguageServices;
+  parse: ParseProgram3D;
+}> {
+  const services = createSevenPlayServices(EmptyFileSystem);
+  const baseParse = parseHelper<Program3D>(services.SevenPlay3D);
+  const parse: ParseProgram3D = options?.validation
     ? (input) => baseParse(input, { validation: true })
     : (input) => baseParse(input);
 
@@ -39,14 +55,16 @@ export async function createLanguageTestServices(options?: { validation?: boolea
 
 export async function clearLanguageDocuments(
   services: LanguageServices,
-  document?: LangiumDocument<Program>,
+  document?: LangiumDocument<AstNode>,
 ): Promise<void> {
   if (document) {
     await clearDocuments(services.shared, [document]);
   }
 }
 
-export function checkProgramDocument(document: LangiumDocument<Program>): string | undefined {
+export function checkProgramDocument<T extends AstNode>(
+  document: LangiumDocument<T>,
+): string | undefined {
   return (
     (document.parseResult.parserErrors.length &&
       s`
@@ -58,7 +76,7 @@ export function checkProgramDocument(document: LangiumDocument<Program>): string
   );
 }
 
-export function formatDiagnostics(document: LangiumDocument<Program>): string {
+export function formatDiagnostics<T extends AstNode>(document: LangiumDocument<T>): string {
   return document.diagnostics?.map(diagnosticToString).join("\n") ?? "";
 }
 

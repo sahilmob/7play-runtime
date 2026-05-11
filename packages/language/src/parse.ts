@@ -6,6 +6,7 @@ import {
   createSevenPlayServices,
   type SevenPlayCoreServices,
   type SevenPlay2DServices,
+  type SevenPlay3DServices,
 } from "./seven-play-module";
 
 let nextDocumentId = 1;
@@ -19,6 +20,7 @@ export type SevenPlayParser = {
   services: {
     SevenPlayCore: SevenPlayCoreServices;
     SevenPlay2D: SevenPlay2DServices;
+    SevenPlay3D: SevenPlay3DServices;
   };
   parseProgram: (input: string, options?: ParseProgramOptions) => Promise<LangiumDocument<Program>>;
 };

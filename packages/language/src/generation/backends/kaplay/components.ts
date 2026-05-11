@@ -12,8 +12,7 @@ import {
   isRectComponent,
   isRgbColorComponent,
   isRotateComponent,
-  isScaleScalarComponent,
-  isScaleVec2Component,
+  isScaleComponent,
   isSpeedComponent,
   isSpriteComponent,
   isTextComponent,
@@ -28,7 +27,6 @@ import {
   buildVec2Expression,
 } from "@/generation/backends/kaplay/expressions";
 import { stringify } from "@/lib/helpers";
-
 export const generateComponents = (components: Component[], ctx: KaplayGenerationCtx): string => {
   return (components || [])
     .map((component: Component) => {
@@ -66,10 +64,8 @@ export const generateComponents = (components: Component[], ctx: KaplayGeneratio
         return `${ROOT_BINDING}.color(${buildScalarExpression(component.r)}, ${buildScalarExpression(component.g)}, ${buildScalarExpression(component.b)})`;
       } else if (isRotateComponent(component)) {
         return `${ROOT_BINDING}.rotate(${buildScalarExpression(component.angle)})`;
-      } else if (isScaleScalarComponent(component)) {
-        return `${ROOT_BINDING}.scale(${buildScalarExpression(component.scale)})`;
-      } else if (isScaleVec2Component(component)) {
-        return `${ROOT_BINDING}.scale(${buildVec2(component.scale, ctx)})`;
+      } else if (isScaleComponent(component)) {
+        return `${ROOT_BINDING}.scale(${component.scalar ? buildScalarExpression(component.scalar) : buildVec2(component.vec2!, ctx)})`;
       } else if (isSpeedComponent(component)) {
         return `{ speed: ${buildScalarExpression(component.speed)} }`;
       } else if (isSpriteComponent(component)) {

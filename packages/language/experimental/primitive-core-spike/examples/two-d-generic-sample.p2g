@@ -1,0 +1,1 @@
+player.pos.x + width * music.speed

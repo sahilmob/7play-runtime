@@ -7,7 +7,7 @@ import {
   isKeyPressRepeatEvent,
   isTouchStartEvent,
   isUpdateEvent,
-  type System,
+  type Statement,
 } from "@/generated/ast";
 import { stringify } from "@/lib/helpers";
 
@@ -54,7 +54,7 @@ function buildEventHandler(
   name: string,
   methodName: string,
   args: string[],
-  callbacks: System[],
+  callbacks: Statement[],
 ) {
   const callArgs = args.length > 0 ? `${args.join(", ")}, ` : "";
   const entityBinding = ctx.entity.name ?? ctx.parentBinding;
@@ -64,6 +64,6 @@ function buildEventHandler(
          });`;
 }
 
-function generateCallbacks(callbacks: System[], ctx: KaplayGenerationCtx) {
+function generateCallbacks(callbacks: Statement[], ctx: KaplayGenerationCtx) {
   return callbacks.map((callback) => generateSystem(callback, ctx)).join("\n");
 }

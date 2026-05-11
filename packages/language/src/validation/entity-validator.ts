@@ -14,10 +14,14 @@ import {
   type OutlineOption,
   type SoundOption,
   type Entity,
-  type System,
+  type Statement,
 } from "../generated/ast";
 import { getInvalidCallSystemMessage } from "@/semantics/calls";
 import { validateAccessesInNode } from "./access-validator";
+import {
+  validateExpressionKindsInComponent,
+  validateExpressionKindsInSystem,
+} from "./expression-kind-validator";
 import { validateComponentLocals, validateSystemBlockLocals } from "./local-scope-validator";
 import {
   forEachDuplicateBy,
@@ -65,10 +69,12 @@ export class EntityValidator {
 
     for (const component of entity.components) {
       validateAccessesInNode(component, accept);
+      validateExpressionKindsInComponent(component, accept);
     }
 
     for (const system of entity.systems) {
       validateAccessesInNode(system, accept);
+      validateExpressionKindsInSystem(system, accept);
       if (isCallSystem(system)) {
         const message = getInvalidCallSystemMessage(system);
         if (message) {
@@ -96,6 +102,7 @@ export class EntityValidator {
       validateSoundOptionDuplicates(event.callbacks, accept);
       validateSystemBlockLocals(event.callbacks, accept);
       for (const callback of event.callbacks) {
+        validateExpressionKindsInSystem(callback, accept);
         if (isCallSystem(callback)) {
           const message = getInvalidCallSystemMessage(callback);
           if (message) {
@@ -135,7 +142,7 @@ function getSoundOptionKind(option: SoundOption): string | undefined {
 }
 
 function validateSoundOptionDuplicates(
-  systems: readonly System[],
+  systems: readonly Statement[],
   accept: ValidationAcceptor,
 ): void {
   for (const system of systems) {

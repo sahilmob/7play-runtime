@@ -40,7 +40,7 @@ root.debug.log("hello");
             };];
             children [{
                 name childEntity;
-                components [dir 10 20; anchor center;];
+                components [dir vec2(10, 20); anchor center;];
                 events [jump keyPress space {
                 log "jumped";
             };];
@@ -72,15 +72,15 @@ root.debug.log("hello");
     document = await parse(`
         entity {
             systems [
-                kaboom 5 6;
+                kaboom vec2(5, 6);
                 setVolume 0.5;
-                drawRect 0 1 20 16 color "#ffffff";
+                drawRect vec2(0, 1) 20 16 color "#ffffff";
             ];
             children [{
                 name childEntity;
                 systems [
-                    moveBy 2 3;
-                    moveTo 4 5;
+                    moveBy vec2(2, 3);
+                    moveTo vec2(4, 5);
                     rotateBy 10;
                 ];
             };];
@@ -110,12 +110,12 @@ childEntity.angle += 10;
         entity {
             systems [
                 setVolume (1 / 2);
-                drawRect 0 height (4 * 5) (20 - 4) color "#ffffff";
+                drawRect vec2(0, height) (4 * 5) (20 - 4) color "#ffffff";
             ];
             children [{
                 name childEntity;
                 systems [
-                    moveBy (1 + 2) (2 * 3);
+                    moveBy vec2((1 + 2), (2 * 3));
                     rotateBy (dt * 90);
                 ];
             };];
@@ -143,9 +143,9 @@ childEntity.angle += root.dt() * 90;
         entity {
             components [
                 opacity 0.5;
-                pos 1 2;
+                pos vec2(1, 2);
                 rect 30 40;
-                velocity 5 6;
+                velocity vec2(5, 6);
             ];
             systems [
                 setVolume root.opacity;
@@ -211,7 +211,7 @@ if (root.width() > 100) {
         entity {
             components [
                 rotate 0;
-                pos 1 2;
+                pos vec2(1, 2);
             ];
             systems [
                 if !(root.angle == 0) {
@@ -304,7 +304,7 @@ if (local_counter > 5) {
                 bgm soundController theme loop;
                 entity root.destroy();
                 event pulse.cancel();
-                entity root.nudge(vec2 1 2);
+                entity root.nudge(vec2(1, 2));
                 controller bgm.seek((9 / 3));
                 controller bgm.setLabel("boss", true);
             ];
@@ -385,15 +385,15 @@ soundController_bgm.seek(1);
         entity {
             systems [
                 music soundController theme loop paused volume 1 speed 1;
-                set controller music.paused !controller music.paused;
-                set controller music.volume (controller music.volume + 0.1);
+                set music.paused !music.paused;
+                set music.volume (music.volume + 0.1);
                 playSoundOnce click detune -100;
                 drawText concat [
-                    if controller music.paused "Paused" "Playing",
+                    if music.paused "Paused" "Playing",
                     " ",
-                    fixed (controller music.time()) 2,
+                    fixed (music.time()) 2,
                     "\n[space] play/pause"
-                ] 10 20 size 18;
+                ] vec2(10, 20) size 18;
             ];
         };
         sounds [
@@ -453,7 +453,7 @@ spinner.onUpdate(() => {
             children [{
                 name mover;
                 systems [
-                    constantVelocity 3 4;
+                    constantVelocity vec2(3, 4);
                 ];
             };];
         };

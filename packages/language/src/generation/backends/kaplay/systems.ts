@@ -11,41 +11,19 @@ import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/ka
 import { isDeclarationPhaseSystem, isExecutionPhaseSystem } from "@/generation/phases";
 import { buildSoundOptions } from "@/generation/backends/kaplay/sounds";
 import {
-  isAndBooleanExpr,
   isArrowKeysMovementSystem,
-  isAddScalarExpr,
-  isBareScalarRefExpr,
-  isBooleanLiteralExpr,
-  isBuiltinScalar,
   isCallSystem,
-  isControllerBooleanRefExpr,
-  isControllerScalarRefExpr,
-  isControllerAssignmentTarget,
   isConstantVelocitySystem,
+  isGenericRefExpr,
   isDebugLogSystem,
-  isDivScalarExpr,
   isDrawRectSystem,
   isDrawTextSystem,
-  isEqScalarExpr,
-  isEntityCallTarget,
-  isEventCallTarget,
-  isGtScalarExpr,
-  isGteScalarExpr,
   isIfSystem,
-  isEntity,
   isKaboomSystem,
   isLetSystem,
-  isLocalScalarRefExpr,
   isLocalAssignmentTarget,
-  isLtScalarExpr,
-  isLteScalarExpr,
   isMoveBySystem,
   isMoveToSystem,
-  isMulScalarExpr,
-  isNeScalarExpr,
-  isNotBooleanExpr,
-  isNumberLiteralExpr,
-  isOrBooleanExpr,
   isPauseSoundSystem,
   isPlaySoundOnceSystem,
   isPropertyAccess,
@@ -53,25 +31,19 @@ import {
   isResumeSoundSystem,
   isSetSystem,
   isSetVolumeSystem,
-  isSoundControllerCallTarget,
   isSoundControllerSystem,
   isSpinSystem,
-  isSubScalarExpr,
   isToggleSoundSystem,
   type BooleanExpr,
   type AssignmentValue,
-  type CallTarget,
   type ScalarExpr,
-  type System,
+  type Statement,
   type Vec2Expr,
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
-import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
-import { getInvalidCallSystemMessage } from "@/semantics/calls";
-
-type ControllerAccessLike = {
-  access: Parameters<typeof resolveControllerAccess>[0];
-};
+import { getInvalidCallSystemMessage, resolveCallTarget } from "@/semantics/calls";
+import { getAccessMemberName } from "@/semantics/access";
+import { resolveExprType } from "@/semantics/expression-resolution";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   return generateSystemBlock(ctx.entity.systems, {
@@ -94,7 +66,7 @@ export const generateExecutableSystems = (ctx: KaplayGenerationCtx) => {
   });
 };
 
-export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string => {
+export const generateSystem = (system: Statement, ctx: KaplayGenerationCtx): string => {
   return withLocalBindings(ctx.localBindings, () => {
     const entityBinding = ctx.entity.name ?? ROOT_BINDING;
     if (isArrowKeysMovementSystem(system)) {
@@ -145,9 +117,17 @@ export const generateSystem = (system: System, ctx: KaplayGenerationCtx): string
         return `${binding} = ${buildAssignmentValue(system.value)}`;
       }
 
-      if (isControllerAssignmentTarget(system.target) && isPropertyAccess(system.target.access)) {
-        const suffix = `.${system.target.access.member}`;
-        return `${buildSoundControllerBinding(system.target.controller.$refText)}${suffix} = ${buildAssignmentValue(system.value)}`;
+      if (
+        isGenericRefExpr(system.target) &&
+        isSoundControllerRefAssignmentTarget(system.target) &&
+        isPropertyAccess(system.target.access[0])
+      ) {
+        const member = getAccessMemberName(system.target.access[0]);
+        if (!member) {
+          throw new Error("Unknown sound controller assignment member.");
+        }
+        const suffix = `.${member}`;
+        return `${buildSoundControllerBinding(system.target.target.$refText)}${suffix} = ${buildAssignmentValue(system.value)}`;
       }
 
       throw new Error(
@@ -206,6 +186,17 @@ function buildVec2(value: Vec2Expr, _ctx: KaplayGenerationCtx): string {
   return buildVec2Expression(value, ROOT_BINDING);
 }
 
+function isSoundControllerRefAssignmentTarget(target: {
+  target: { ref?: unknown };
+  access: unknown[];
+}): boolean {
+  return (
+    target.access.length === 1 &&
+    isSoundControllerSystem(target.target.ref) &&
+    resolveExprType(target) !== "vec2"
+  );
+}
+
 function buildSoundControllerBinding(name: string): string {
   return getSoundControllerVarName(name);
 }
@@ -222,81 +213,28 @@ function buildAssignmentValue(value: AssignmentValue): string {
   throw new Error("Unsupported assignment value.");
 }
 
-function isBooleanControllerAssignmentValue(value: AssignmentValue): boolean {
-  const access = getControllerAccess(value);
-  return access !== undefined && resolveControllerAccess(access.access).kind === "boolean";
-}
-
 function isBooleanAssignmentValue(value: AssignmentValue): value is BooleanExpr {
-  return (
-    isBooleanLiteralExpr(value) ||
-    isNotBooleanExpr(value) ||
-    isOrBooleanExpr(value) ||
-    isAndBooleanExpr(value) ||
-    isEqScalarExpr(value) ||
-    isNeScalarExpr(value) ||
-    isGtScalarExpr(value) ||
-    isGteScalarExpr(value) ||
-    isLtScalarExpr(value) ||
-    isLteScalarExpr(value) ||
-    isBooleanControllerAssignmentValue(value)
-  );
+  return resolveExprType(value) === "boolean";
 }
 
 function isScalarAssignmentValue(value: AssignmentValue): value is ScalarExpr {
-  return (
-    isNumberLiteralExpr(value) ||
-    isAddScalarExpr(value) ||
-    isSubScalarExpr(value) ||
-    isMulScalarExpr(value) ||
-    isDivScalarExpr(value) ||
-    isLocalScalarRefExpr(value) ||
-    isScalarBareAssignmentValue(value) ||
-    (isControllerScalarRefExpr(value) &&
-      resolveControllerAccess(getControllerScalarRef(value)!.access).kind === "scalar")
-  );
+  return resolveExprType(value) === "scalar";
 }
 
-function isScalarBareAssignmentValue(value: AssignmentValue): boolean {
-  if (!isBareScalarRefExpr(value) || value.target.ref === undefined) {
-    return false;
+function buildCallTarget(target: Parameters<typeof resolveCallTarget>[0]): string {
+  const resolved = resolveCallTarget(target);
+  if (resolved.kind === "invalid") {
+    throw new Error(resolved.message);
   }
 
-  if (isBuiltinScalar(value.target.ref)) {
-    return value.access.length === 0;
+  if (resolved.kind === "controller") {
+    return `${buildSoundControllerBinding(resolved.receiverRefText)}.${resolved.method}`;
   }
 
-  return (
-    isEntity(value.target.ref) &&
-    resolveEntityAccess(value.target.ref, value.access).kind === "scalar"
-  );
+  return `${resolved.receiverRefText}.${resolved.method}`;
 }
 
-function getControllerAccess(value: AssignmentValue): ControllerAccessLike | undefined {
-  return isControllerBooleanRefExpr(value) ? (value as ControllerAccessLike) : undefined;
-}
-
-function getControllerScalarRef(value: AssignmentValue): ControllerAccessLike | undefined {
-  return isControllerScalarRefExpr(value) ? (value as ControllerAccessLike) : undefined;
-}
-
-function buildCallTarget(target: CallTarget): string {
-  if (isEntityCallTarget(target)) {
-    return `${target.entity.$refText}.${target.method}`;
-  }
-
-  if (isEventCallTarget(target)) {
-    return `${target.event.$refText}.${target.method}`;
-  }
-
-  if (isSoundControllerCallTarget(target)) {
-    return `${buildSoundControllerBinding(target.controller.$refText)}.${target.method}`;
-  }
-
-  return "";
-}
-
-function generateSystemBlock(systems: System[] | undefined, ctx: KaplayGenerationCtx) {
+function generateSystemBlock(systems: Statement[] | undefined, ctx: KaplayGenerationCtx) {
   return (systems ?? []).map((callback) => generateSystem(callback, ctx)).join(";\n");
 }
 

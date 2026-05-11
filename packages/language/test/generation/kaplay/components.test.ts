@@ -17,7 +17,7 @@ describe("language/generation/components", () => {
         entity {
             children [{
                 name childEntity;
-                components [dir 10 20; anchor center;];
+                components [dir vec2(10, 20); anchor center;];
             };];
         };
     `);
@@ -64,12 +64,12 @@ const childEntity = root.add([root.sprite("hero")]);
             children [{
                 name childEntity;
                 components [
-                    pos 2 3;
+                    pos vec2(2, 3);
                     rotate 10;
                     scale 4;
-                    scale 10 20;
+                    scale vec2(10, 20);
                     speed 10;
-                    velocity 6 7;
+                    velocity vec2(6, 7);
                 ];
             };];
         };
@@ -104,7 +104,7 @@ const childEntity = root.add([
                     rgbColor 100 255 125;
                     opacity 0.5;
                     outline 2 color "#ffffff" opacity 0.5;
-                    polygon [10 20, 15 25, 20 30];
+                    polygon [vec2(10, 20), vec2(15, 25), vec2(20, 30)];
                     circle 2;
                     rect 20 10;
                 ];
@@ -216,7 +216,7 @@ const childEntity = root.add([
             children [{
                 name childEntity;
                 components [
-                    pos (1 + 2) (10 - 3);
+                    pos vec2((1 + 2), (10 - 3));
                     rotate (2 * 5);
                     circle (9 / 3);
                     text concat ["W: ", fixed (width) 0];
@@ -247,14 +247,14 @@ const childEntity = root.add([
         entity {
             components [
                 rotate 0;
-                pos 1 2;
-                velocity 3 4;
+                pos vec2(1, 2);
+                velocity vec2(3, 4);
             ];
             children [{
                 name childEntity;
                 components [
                     rotate root.angle;
-                    scale root.pos;
+                    scale vec2(root.pos.x, root.pos.y);
                     velocity root.velocity;
                     text concat ["X: ", fixed (root.pos.x) 0];
                 ];
@@ -271,7 +271,7 @@ const root = kaplay({"global":false});
 
 const childEntity = root.add([
   root.rotate(root.angle),
-  root.scale(root.pos),
+  root.scale(root.vec2(root.pos.x, root.pos.y)),
   { velocity: root.velocity },
   root.text("X: " + root.pos.x.toFixed(0))
 ]);

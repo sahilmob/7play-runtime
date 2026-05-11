@@ -59,10 +59,109 @@ The split should follow this rule:
 - core owns expression mechanics
 - family languages own expression atoms
 
+There is also a second rule for the long-term architecture:
+
+- the authored DSL surface does not need to match the internal semantic model one-to-one
+
+That means we can preserve explicit authored forms like:
+
+- `entity { ... }`
+- `components [ ... ]`
+- `systems [ ... ]`
+- `events [ ... ]`
+- `sprite hero`
+- `moveBy ...`
+- `keyPress space { ... }`
+
+while still moving toward a more principled internal model of:
+
+- expressions
+- statements
+- declarations
+- generic refs / access / calls
+
+The surface syntax stays DSL-first.
+The semantic model underneath becomes more uniform.
+
 More concretely:
 
 - core should know how to combine values
 - core should not know what runtime-backed values exist
+
+## Surface vs Semantic Model
+
+This refactor should preserve a strong distinction between:
+
+1. authored DSL surface
+2. normalized internal semantic model
+
+### Authored DSL Surface
+
+These remain explicit language constructs in `7play-2d` / `7play-3d`:
+
+- top-level sections
+  - `entity`
+  - `config`
+  - `sprites`
+  - `sounds`
+- entity substructure
+  - `children`
+  - `components`
+  - `systems`
+  - `events`
+- family-language declarations
+  - components
+  - systems
+  - events
+
+Examples:
+
+- `sprite hero`
+- `rect 20 10`
+- `moveBy vec2(1, 2)`
+- `keyPress space { ... }`
+- `soundController ...`
+
+These should remain explicit DSL surface for ergonomics and builder/UI alignment.
+
+### Normalized Internal Semantic Model
+
+Under that explicit surface, the language should gradually move toward a more uniform model of:
+
+- expression-capable values
+- statement-only effects
+- declarations/bindings
+- generic refs / property access / call access
+
+Examples:
+
+- `rotateBy root.pos.x`
+  - explicit DSL system form
+  - consumes a scalar expression
+- `drawRect vec2(0, 0) width height`
+  - explicit DSL system form
+  - consumes one vec2 expression and two scalar expressions
+- `controller music.time()`
+  - generic value-producing reference/call underneath
+- `entity root.destroy()`
+  - still explicit DSL statement surface
+  - semantically statement-only
+
+So the plan is **not**:
+
+- flatten everything into one generic expression language
+
+The plan **is**:
+
+- keep the surface DSL explicit
+- make the value/reference semantics underneath more generic and principled
+
+This distinction is important because it lets us:
+
+- preserve ergonomics
+- preserve builder-friendly categories
+- simplify semantic resolution
+- avoid keeping too much runtime vocabulary in the grammar
 
 ## Working Rules
 
@@ -511,6 +610,336 @@ Status:
 - semantic/codegen paths were updated for the moved scalar/boolean/string AST
 - keep this phase open only for follow-up cleanup if future refactors expose leftover bridge patterns
 
+## Phase 4.5: Simplify Access Syntax Ownership
+
+Goal:
+
+- stop encoding result-kind semantics in grammar access segment names
+- keep access syntax generic
+- move access meaning into the 2D semantic layer
+
+Problem:
+
+The current grammar still has specialized access segment rules such as:
+
+- `ScalarEntityPropertyAccessSegment`
+- `ScalarEntityVectorPropertyAccessSegment`
+- `ControllerScalarPropertyAccessSegment`
+- `ControllerBooleanPropertyAccessSegment`
+
+These are not really different syntactic constructs.
+Syntactically, they are all normal:
+
+- property access: `.member`
+- call access: `.method()`
+
+So this is still grammar-level type encoding, not a clean separation of syntax from semantics.
+
+Target:
+
+- core keeps only shared access segment shapes
+  - `PropertyAccess`
+  - `CallAccess`
+- `7play-2d` decides:
+  - whether a member is valid for a receiver
+  - whether it is a property or a call
+  - what kind it resolves to
+    - scalar
+    - boolean
+    - vec2
+  - whether it is assignable
+
+### Migration order
+
+1. collapse specialized segment syntax first
+   - keep receivers as they are
+   - replace result-kind-specific segment rules with generic property/call segment use where possible
+2. collapse member vocab splits where possible
+   - stop splitting grammar rules solely by result kind
+   - keep member vocab family-owned, but less type-shaped
+3. centralize access resolution
+   - one semantic resolver should answer:
+     - valid or invalid
+     - result kind
+     - assignable or not
+4. simplify expression/access node families
+   - reduce scalar/boolean/vec2-specific access expr variants where the AST can safely converge
+5. update generator and validation consumers
+   - consume resolved access meaning rather than grammar-specialized segment names
+
+### Constraints
+
+- do not move vec2 or capability vocabulary into core
+- do not weaken validation
+- keep `.sp2` behavior unchanged during the migration
+
+### Exit criteria
+
+- grammar distinguishes only normal property vs call syntax
+- 2D semantics own access meaning
+- validator/codegen no longer depend on type-shaped segment rule names
+- tests remain green
+
+### Current checkpoint
+
+Completed so far:
+
+- controller access grammar now uses normal property/call syntax
+- entity access rule names no longer encode scalar-vs-vec2 in the segment names
+- dead controller access scaffolding was removed from the AST and consumers
+
+This phase is now at a reasonable stopping point.
+
+What still remains specialized is not just syntax noise anymore. The remaining split is tied to the current atom model itself:
+
+- `BareScalarRefExpr`
+- `ControllerScalarRefExpr`
+- `ControllerBooleanRefExpr`
+- `EntityVec2AccessExpr`
+- member vocab rules like:
+  - `ControllerCallMember`
+  - `ControllerPropertyMember`
+  - `EntityAxisMember`
+  - `EntityPropertyMember`
+  - `EntityVectorPropertyMember`
+
+At this point, further cleanup wants a bigger redesign, not another small rename pass.
+
+## Phase 4.75: Generic Refs / Access / Calls Redesign
+
+Goal:
+
+- replace grammar-owned runtime vocabulary with generic reference/access/call atoms
+- move symbol/member/call meaning into semantic resolution
+- align the language around a clearer expression-vs-statement model
+
+This is the next major architectural step after Phase 4.5.
+
+### Problem
+
+Even after access syntax cleanup, the grammar still knows too much about runtime structure through rules like:
+
+- `ControllerCallMember`
+- `ControllerPropertyMember`
+- `EntityAxisMember`
+- `EntityPropertyMember`
+- `EntityVectorPropertyMember`
+
+That means:
+
+- the grammar still encodes object-model vocabulary
+- the grammar still encodes part of the type system
+- `7play-core` is not yet the only owner of expression mechanics
+- `7play-3d` would still have to mirror this pattern unless we fix it now
+
+### Design direction
+
+The target is:
+
+- generic refs/access/calls are expression atoms
+- effectful operations are statements
+- semantics decide:
+  - what exists
+  - what is callable
+  - what type a chain resolves to
+  - whether an access is assignable
+  - whether a call is expression-capable or statement-only
+
+Important boundary:
+
+This redesign does **not** mean collapsing the authored DSL surface into a generic expression language.
+
+The following should remain explicit family-language surface in `7play-2d` / `7play-3d`:
+
+- component unions
+- system unions
+- event unions
+- entity/top-level authored structure
+
+Examples of things that should stay explicit DSL forms:
+
+- `sprite ...`
+- `rect ...`
+- `text ...`
+- `moveBy ...`
+- `drawText ...`
+- `keyPress ...`
+- `soundController ...`
+
+What should become generic is only the value/reference layer used _inside_ those DSL forms.
+
+Examples:
+
+- refs
+- property access
+- value-returning calls
+- expression composition
+
+### Target grammar shape
+
+Core should eventually support a generic expression atom surface like:
+
+- identifier reference
+- member access
+- call expression
+
+Conceptually:
+
+```txt
+PrimaryExpr
+  -> literal
+  -> reference
+  -> '(' Expr ')'
+
+ReferenceExpr
+  -> identifier
+  -> ReferenceExpr '.' identifier
+  -> ReferenceExpr '.' identifier '(' args? ')'
+```
+
+In practice, the exact Langium shape may be less recursive and more list-based, but the point is:
+
+- property access should just be `.name`
+- call access should just be `.name(...)`
+- member names should stop being grammar unions when possible
+
+### Semantic ownership
+
+The semantic layer should become responsible for:
+
+1. symbol resolution
+   - local
+   - builtin
+   - entity
+   - controller
+   - future 3D/runtime symbols
+
+2. member resolution
+   - valid members for a given receiver
+   - property vs call validity
+   - chaining validity
+
+3. type resolution
+   - scalar
+   - boolean
+   - string
+   - vec2
+   - later vec3
+   - void / effect-only
+
+4. assignability
+   - can appear on the left side of `set`
+
+5. statement-vs-expression legality
+   - can appear inside expressions
+   - can only appear as a statement
+
+### Statement vs expression model
+
+This redesign should explicitly separate:
+
+#### Expressions
+
+Expressions produce values and can nest inside larger expressions.
+
+Examples:
+
+- literals
+- refs
+- property access
+- value-returning calls
+- string composition
+- comparisons
+- boolean logic
+- future constructors like vectors
+
+These expressions are the values that explicit DSL constructs consume.
+
+Example:
+
+- `pos <expr>`
+- `text <expr>`
+- `set local count <expr>`
+
+#### Statements
+
+Statements perform effects and do not produce values.
+
+Examples:
+
+- `set ...`
+- `moveBy ...`
+- `moveTo ...`
+- `rotateBy ...`
+- `playSoundOnce ...`
+- `pauseSound ...`
+- `resumeSound ...`
+- `toggleSound ...`
+
+These statements should still live inside explicit `System` / `Event` DSL unions rather than becoming generic top-level statements everywhere.
+
+#### Open classification work
+
+During this redesign we need an explicit table that classifies current DSL operations into:
+
+- expression-only
+- statement-only
+- possibly both
+
+Examples to decide:
+
+- should `controller music.time()` be a generic call expression
+- should `entity player.destroy()` stay statement-only
+- should future constructors like `vec2(...)` be expressions
+
+### Recommended migration order
+
+1. document the current operation classification
+   - expression vs statement
+   - value kind when expression-capable
+
+2. introduce a generic reference/call spike
+   - disconnected from production grammar
+   - includes:
+     - identifier refs
+     - property access
+     - call access
+     - semantic type sketches
+
+3. define a semantic resolution contract
+   - `resolveReference(...)`
+   - `resolveAccessChain(...)`
+   - `resolveExprType(...)`
+   - `isAssignable(...)`
+   - `isStatementOnlyCall(...)`
+
+4. migrate one narrow production path first
+   - likely controller value access/calls
+   - because it has a small surface and clear property-vs-call rules
+
+5. migrate entity value access next
+   - property chains
+   - axis access
+   - capability checks
+
+6. only then consider collapsing the remaining specialized access expr node families
+
+### Constraints
+
+- do not regress `.sp2`
+- do not weaken capability validation
+- do not move vec2 out of `7play-2d`
+- do not mix this redesign with 3D feature work in the same pass
+- do not collapse component/system/event/entity DSL unions into generic expression syntax
+
+### Exit criteria
+
+- runtime vocabulary is no longer encoded as many grammar unions
+- refs/access/calls are primarily generic syntax
+- semantic resolution is the single source of truth for type/member/call legality
+- statement-vs-expression classification is explicit and enforced
+- `7play-3d` can reuse the same reference/access/call model without inheriting 2D vocabulary
+
 ## Phase 5: Introduce a Stable 3D-Ready Contract
 
 Goal:
@@ -587,13 +1016,17 @@ Recommended order:
 3. Phase 2
 4. Phase 3
 5. Phase 4
-6. Phase 6
-7. Phase 5
-8. Phase 7
+6. Phase 4.5
+7. Phase 4.75
+8. Phase 6
+9. Phase 5
+10. Phase 7
 
 Reason:
 
 - expression refactoring is the blocker
+- access syntax cleanup should happen before the 3D contract so the family boundary is cleaner
+- generic refs/access/calls should be designed before the 3D contract so 3D can adopt the cleaner model directly
 - tooling alignment should happen immediately after expression stabilization
 - 3D-readiness validation comes after the core/2D contract is stable
 
@@ -662,20 +1095,131 @@ This refactor is successful when:
 
 ## Immediate Next Step
 
-The next meaningful work is no longer expression refactoring.
+The next meaningful work is the generic refs/access/calls redesign.
+
+Recent follow-up under this phase:
+
+- statement-side call method names should also become generic at the grammar level
+- receiver-specific call legality should move into semantic resolution and semantic scoping
+- autocomplete for explicit statement call forms should come from dynamic semantic scopes, not hardcoded grammar unions
 
 The next practical step should be:
 
-1. Phase 5: define the stable 3D-ready contract
-2. verify the current core layer does not encode 2D assumptions
-3. sketch the first `7play-3d` family-owned atom surface
-4. then move to Phase 7 and define the higher-level playable-ad layer that sits above `7play-2d` / `7play-3d`
+1. write an explicit classification table for current DSL operations:
+   - expression-only
+   - statement-only
+   - maybe both
+2. create a disconnected spike for generic refs/access/calls
+3. define the semantic resolver contract for that spike
+4. only then start a narrow production migration
 
 Recommended immediate output:
 
-- a small 3D contract doc or section in this plan that lists:
-  - likely 3D atoms
-  - likely 3D capability vocabulary
-  - what must remain out of core
+- a small classification doc or section that lists:
+  - current value-producing operations
+- current effectful operations
+- ambiguous cases that need a language decision
 
 That is now the highest-value next architectural step.
+
+### Minimum shared boundary
+
+The smallest useful internal boundary is now:
+
+- core marker `Expression`
+- core marker `Statement`
+- core `System extends Statement`
+- core shared containers now store statements rather than systems directly:
+  - `Entity.systems: Statement[]`
+  - `Event.callbacks: Statement[]`
+  - `IfSystem.thenBranch: Statement[]`
+  - `IfSystem.elseBranch: Statement[]`
+- core value families extend `Expression`
+  - `ScalarExpr`
+  - `BooleanExpr`
+  - `StringExpr`
+  - `Vec2Expr`
+- core `CallArg extends Expression`
+
+This is intentionally not a full normalization IR yet.
+
+It exists to:
+
+- make the internal layering explicit
+- give `if` and `call` a shared semantic target
+- keep the authored DSL surface unchanged while the internal model becomes more uniform
+
+## Shared Systems Follow-Up
+
+After the refs/access/calls work, shared systems can start moving into core through a composed subset rule:
+
+- core owns a concrete `SystemCore` subset
+- `7play-2d` includes `SystemCore` inside its full `System` union
+
+Validated immediate candidates:
+
+- `LetSystem`
+- `SetSystem`
+- `IfSystem` type ownership
+- `CallSystem` type ownership
+
+Still blocked as fully core-owned concrete parser rules for now:
+
+- `IfSystem`
+  - its branches recurse into the full `System` union, so the concrete parser rule still lives in `7play-2d`
+- `CallSystem`
+  - its concrete parser rule still depends on 2D-owned `CallArg`, including vec2 arguments
+
+Why these two are still blocked:
+
+- this is no longer just a grammar-ownership problem
+- it is the point where the internal statement/expression model becomes necessary
+- `IfSystem` really wants to recurse over shared `Statement[]`, not over the authored `System` union directly
+- `CallSystem` really wants to accept shared expression arguments, with family languages contributing additional expression kinds such as `Vec2Expr`
+- the authored DSL surface can stay explicit (`moveBy`, `drawRect`, `soundController`, etc.), but the internal semantic model needs shared statement/expression abstractions if `if` and `call` are to become fully core-owned concrete rules
+
+Current split:
+
+- core owns a concrete `SystemCore` subset for:
+  - `LetSystem`
+  - `SetSystem`
+- core owns shared type/interface contracts for:
+  - `IfSystem`
+  - `CallSystem`
+  - `CallTarget`
+  - `EntityCallTarget`
+  - `EventCallTarget`
+  - `SoundControllerCallTarget`
+  - `CallArg`
+- `7play-2d` still owns the concrete parser rules for:
+  - `IfSystem`
+  - `CallSystem`
+  - `CallTarget`
+  - `EntityCallTarget`
+  - `EventCallTarget`
+  - `SoundControllerCallTarget`
+  - `CallArg`
+
+So the next implementation move on systems should be:
+
+1. keep `LetSystem` and `SetSystem` in the core-owned `SystemCore`
+2. keep `IfSystem` and `CallSystem` parser rules in `7play-2d` for now
+3. resume the statement/expression normalization work enough to introduce shared internal `Statement` / `Expression` boundaries under the explicit DSL surface
+4. revisit `IfSystem` once it can recurse over shared statement forms rather than the authored `System` union directly
+5. revisit `CallSystem` once call arguments can be modeled as shared expressions with family-owned extensions such as `Vec2Expr`
+
+Practical constraint discovered in the live grammar:
+
+- `.sp2` already allows nested 2D-only systems inside `if` branches
+  - e.g. `rotateBy`, `moveBy`, `drawRect`, `setVolume`
+- a naive core-owned concrete `IfSystem` rule that recurses only through a core subset would silently narrow valid programs
+- so the next production move is **not** “move the concrete `IfSystem` rule into core as-is”
+- the real requirement is a statement-block hook pattern where core owns the control-flow syntax shape, while the family language still supplies the concrete statement union available inside branches
+
+Validated spike result:
+
+- the safe Langium-friendly pattern is for the family grammar to provide the concrete recursive `if` parser rule while returning the shared core `IfSystem` type
+- that preserves nested family-specific statements inside branches without making core depend downward on the family statement union
+- the same pattern also works for `call`
+  - core can own the shared `CallSystem` / `CallTarget` / `CallArg` contracts
+  - the family grammar can still provide the concrete call-target syntax and call-arg union while returning the shared core `CallSystem` type

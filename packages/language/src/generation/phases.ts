@@ -1,8 +1,8 @@
-import { isSoundControllerSystem, type System } from "@/generated/ast";
+import { isSoundControllerSystem, type Statement } from "@/generated/ast";
 
 export type EntityGenerationPhase = "declaration" | "execution";
 
-export function getEntitySystemGenerationPhase(system: System): EntityGenerationPhase {
+export function getEntitySystemGenerationPhase(system: Statement): EntityGenerationPhase {
   if (isSoundControllerSystem(system)) {
     return "declaration";
   }
@@ -10,10 +10,10 @@ export function getEntitySystemGenerationPhase(system: System): EntityGeneration
   return "execution";
 }
 
-export function isDeclarationPhaseSystem(system: System): boolean {
+export function isDeclarationPhaseSystem(system: Statement): boolean {
   return getEntitySystemGenerationPhase(system) === "declaration";
 }
 
-export function isExecutionPhaseSystem(system: System): boolean {
+export function isExecutionPhaseSystem(system: Statement): boolean {
   return getEntitySystemGenerationPhase(system) === "execution";
 }

@@ -1,81 +1,91 @@
 import {
-  isAndBooleanExpr,
-  isBareScalarRefExpr,
-  isBooleanLiteralExpr,
-  isControllerBooleanRefExpr,
-  isControllerScalarRefExpr,
-  isEqScalarExpr,
-  isFixedStringExpr,
-  isGtScalarExpr,
-  isGteScalarExpr,
-  isBuiltinScalar,
-  isEntity,
-  isLocalScalarRefExpr,
-  isLtScalarExpr,
-  isLteScalarExpr,
-  isNeScalarExpr,
-  isNotBooleanExpr,
-  isNumberLiteralExpr,
-  isOrBooleanExpr,
-  isStringLiteralExpr,
-  isSubScalarExpr,
-  isAddScalarExpr,
-  isMulScalarExpr,
-  isDivScalarExpr,
-  isConcatStringExpr,
-  isConditionalStringExpr,
-  isVec2CallArg,
   isEntityCallTarget,
   isEventCallTarget,
   isSoundControllerCallTarget,
+  type CallTarget,
   type CallArg,
   type CallSystem,
 } from "@/generated/ast";
-import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
+import { resolveExprType } from "@/semantics/expression-resolution";
 
-type ControllerAccessLike = {
-  access: Parameters<typeof resolveControllerAccess>[0];
-};
+export type CallTargetKind = "entity" | "event" | "controller";
+type ArgKind = "boolean" | "scalar" | "string" | "vec2";
 
-type BareScalarRefLike = {
-  access: Parameters<typeof resolveEntityAccess>[1];
-  target: {
-    ref?: unknown;
-  };
-};
+export type ResolvedCallTarget =
+  | {
+      kind: CallTargetKind;
+      receiverRefText: string;
+      method: string;
+      expectedArgs: readonly ArgKind[];
+    }
+  | {
+      kind: "invalid";
+      message: string;
+    };
 
 export function getInvalidCallSystemMessage(system: CallSystem): string | undefined {
-  if (isEntityCallTarget(system.target)) {
-    if (system.target.method === "destroy") {
-      return expectArgs(system.args, []);
-    }
-    if (system.target.method === "nudge") {
-      return expectArgs(system.args, ["vec2"]);
-    }
-    return undefined;
+  const target = resolveCallTarget(system.target);
+  if (target.kind === "invalid") {
+    return target.message;
   }
 
-  if (isEventCallTarget(system.target)) {
-    if (system.target.method === "cancel") {
-      return expectArgs(system.args, []);
-    }
-    return undefined;
-  }
-
-  if (isSoundControllerCallTarget(system.target)) {
-    if (system.target.method === "seek") {
-      return expectArgs(system.args, ["scalar"]);
-    }
-    if (system.target.method === "setLabel") {
-      return expectArgs(system.args, ["string", "boolean"]);
-    }
-    return undefined;
-  }
-
-  return "Unknown call target.";
+  return expectArgs(system.args, target.expectedArgs);
 }
 
-type ArgKind = "boolean" | "scalar" | "string" | "vec2";
+export function resolveCallTarget(target: CallTarget): ResolvedCallTarget {
+  if (isEntityCallTarget(target)) {
+    const method = target.method.ref?.name ?? target.method.$refText;
+    if (method !== "destroy" && method !== "nudge") {
+      return {
+        kind: "invalid",
+        message: `Unknown entity call: ${method}()`,
+      };
+    }
+    return {
+      kind: "entity",
+      receiverRefText: target.entity.$refText,
+      method,
+      expectedArgs: method === "destroy" ? [] : ["vec2"],
+    };
+  }
+
+  if (isEventCallTarget(target)) {
+    const method = target.method.ref?.name ?? target.method.$refText;
+    if (method !== "cancel") {
+      return {
+        kind: "invalid",
+        message: `Unknown event call: ${method}()`,
+      };
+    }
+    return {
+      kind: "event",
+      receiverRefText: target.event.$refText,
+      method,
+      expectedArgs: [],
+    };
+  }
+
+  if (isSoundControllerCallTarget(target)) {
+    const method = target.method.ref?.name ?? target.method.$refText;
+    if (method !== "seek" && method !== "setLabel") {
+      return {
+        kind: "invalid",
+        message: `Unknown sound controller call: ${method}()`,
+      };
+    }
+    return {
+      kind: "controller",
+      receiverRefText: target.controller.$refText,
+      method,
+      expectedArgs: method === "seek" ? ["scalar"] : ["string", "boolean"],
+    };
+  }
+
+  return {
+    kind: "invalid",
+    message: "Unknown call target.",
+  };
+}
 
 function expectArgs(
   args: readonly CallArg[] | undefined,
@@ -108,92 +118,18 @@ function matchesArgKind(arg: CallArg, kind: ArgKind): boolean {
     case "string":
       return isStringLikeArg(arg);
     case "vec2":
-      return isVec2CallArg(arg);
+      return resolveExprType(arg) === "vec2";
   }
 }
 
 function isBooleanLikeArg(arg: CallArg): boolean {
-  if (
-    isBooleanLiteralExpr(arg) ||
-    isNotBooleanExpr(arg) ||
-    isOrBooleanExpr(arg) ||
-    isAndBooleanExpr(arg) ||
-    isEqScalarExpr(arg) ||
-    isNeScalarExpr(arg) ||
-    isGtScalarExpr(arg) ||
-    isGteScalarExpr(arg) ||
-    isLtScalarExpr(arg) ||
-    isLteScalarExpr(arg)
-  ) {
-    return true;
-  }
-
-  return isBooleanControllerAccessArg(arg);
+  return resolveExprType(arg) === "boolean";
 }
 
 function isScalarLikeArg(arg: CallArg): boolean {
-  if (
-    isNumberLiteralExpr(arg) ||
-    isAddScalarExpr(arg) ||
-    isSubScalarExpr(arg) ||
-    isMulScalarExpr(arg) ||
-    isDivScalarExpr(arg) ||
-    isLocalScalarRefExpr(arg) ||
-    isScalarBareRefArg(arg)
-  ) {
-    return true;
-  }
-
-  if (isScalarControllerRefArg(arg)) {
-    return true;
-  }
-
-  return false;
+  return resolveExprType(arg) === "scalar";
 }
 
 function isStringLikeArg(arg: CallArg): boolean {
-  return (
-    isStringLiteralExpr(arg) ||
-    isConditionalStringExpr(arg) ||
-    isConcatStringExpr(arg) ||
-    isFixedStringExpr(arg)
-  );
-}
-
-function isBooleanControllerAccessArg(arg: CallArg): boolean {
-  const access = getBooleanControllerAccess(arg);
-  return access !== undefined && resolveControllerAccess(access.access).kind === "boolean";
-}
-
-function isScalarControllerRefArg(arg: CallArg): boolean {
-  const access = getControllerScalarRef(arg);
-  return access !== undefined && resolveControllerAccess(access.access).kind === "scalar";
-}
-
-function isScalarBareRefArg(arg: CallArg): boolean {
-  const access = getBareScalarRef(arg);
-  if (access === undefined || access.target.ref === undefined) {
-    return false;
-  }
-
-  if (isBuiltinScalar(access.target.ref)) {
-    return access.access.length === 0;
-  }
-
-  return (
-    isEntity(access.target.ref) &&
-    resolveEntityAccess(access.target.ref, access.access).kind === "scalar"
-  );
-}
-
-function getBooleanControllerAccess(arg: CallArg): ControllerAccessLike | undefined {
-  return isControllerBooleanRefExpr(arg) ? (arg as ControllerAccessLike) : undefined;
-}
-
-function getControllerScalarRef(arg: CallArg): ControllerAccessLike | undefined {
-  return isControllerScalarRefExpr(arg) ? (arg as ControllerAccessLike) : undefined;
-}
-
-function getBareScalarRef(arg: CallArg): BareScalarRefLike | undefined {
-  return isBareScalarRefExpr(arg) ? (arg as BareScalarRefLike) : undefined;
+  return resolveExprType(arg) === "string";
 }

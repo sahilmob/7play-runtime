@@ -1,6 +1,6 @@
 import type { LangiumDocument } from "langium";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
-import { isBareScalarRefExpr, type Program } from "@7play/language";
+import { isGenericRefExpr, type Program } from "@7play/language";
 import {
   checkProgramDocument,
   clearLanguageDocuments,
@@ -72,7 +72,7 @@ describe("Linking tests", () => {
       entity {
         systems [
           setVolume (width / 2);
-          drawRect 0 0 width height;
+          drawRect vec2(0, 0) width height;
           rotateBy (dt * 10);
         ];
       };
@@ -83,22 +83,22 @@ describe("Linking tests", () => {
       checkProgramDocument(document) ||
         [
           "value" in systems[0] && "left" in systems[0].value
-            ? isBareScalarRefExpr(systems[0].value.left)
+            ? isGenericRefExpr(systems[0].value.left)
               ? systems[0].value.left.target.ref?.name
               : undefined
             : undefined,
           "width" in systems[1]
-            ? isBareScalarRefExpr(systems[1].width)
+            ? isGenericRefExpr(systems[1].width)
               ? systems[1].width.target.ref?.name
               : undefined
             : undefined,
           "height" in systems[1]
-            ? isBareScalarRefExpr(systems[1].height)
+            ? isGenericRefExpr(systems[1].height)
               ? systems[1].height.target.ref?.name
               : undefined
             : undefined,
           "by" in systems[2] && "left" in systems[2].by
-            ? isBareScalarRefExpr(systems[2].by.left)
+            ? isGenericRefExpr(systems[2].by.left)
               ? systems[2].by.left.target.ref?.name
               : undefined
             : undefined,

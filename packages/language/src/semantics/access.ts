@@ -25,6 +25,25 @@ function getEntityDisplayName(entity: Entity): string {
   return entity.name ?? "root";
 }
 
+export function getAccessMemberName(access: Pick<Access, "member">): string | undefined {
+  const member = access.member as unknown;
+  if (typeof member === "string") {
+    return member;
+  }
+  if (
+    typeof member === "object" &&
+    member !== null &&
+    "$refText" in member &&
+    typeof (member as { $refText?: unknown }).$refText === "string"
+  ) {
+    return (
+      (member as { ref?: { name?: string }; $refText: string }).ref?.name ??
+      (member as { $refText: string }).$refText
+    );
+  }
+  return undefined;
+}
+
 export function resolveControllerAccess(access: readonly Access[]): AccessResolution {
   if (access.length !== 1) {
     return {
@@ -42,37 +61,39 @@ export function resolveControllerAccess(access: readonly Access[]): AccessResolu
   }
 
   if (isPropertyAccess(segment)) {
-    if (segment.member === "paused") {
+    const member = getAccessMemberName(segment);
+    if (member === "paused") {
       return { kind: "boolean" };
     }
-    if (segment.member === "volume" || segment.member === "speed") {
+    if (member === "volume" || member === "speed") {
       return { kind: "scalar" };
     }
-    if (segment.member === "time" || segment.member === "duration") {
+    if (member === "time" || member === "duration") {
       return {
         kind: "invalid",
-        message: `Sound controller member '${segment.member}' must be called as ${segment.member}().`,
+        message: `Sound controller member '${member}' must be called as ${member}().`,
       };
     }
     return {
       kind: "invalid",
-      message: `Unknown sound controller property: ${segment.member}`,
+      message: `Unknown sound controller property: ${member ?? "<unknown>"}`,
     };
   }
 
   if (isCallAccess(segment)) {
-    if (segment.member === "time" || segment.member === "duration") {
+    const member = getAccessMemberName(segment);
+    if (member === "time" || member === "duration") {
       return { kind: "scalar" };
     }
-    if (segment.member === "paused" || segment.member === "volume" || segment.member === "speed") {
+    if (member === "paused" || member === "volume" || member === "speed") {
       return {
         kind: "invalid",
-        message: `Sound controller member '${segment.member}' is a property and cannot be called.`,
+        message: `Sound controller member '${member}' is a property and cannot be called.`,
       };
     }
     return {
       kind: "invalid",
-      message: `Unknown sound controller call: ${segment.member}()`,
+      message: `Unknown sound controller call: ${member ?? "<unknown>"}()`,
     };
   }
 
@@ -99,7 +120,8 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
   }
 
   if (access.length === 1) {
-    switch (first.member) {
+    const member = getAccessMemberName(first);
+    switch (member) {
       case "angle":
         return requireComponent(entity, isRotateComponent, "rotate", "scalar");
       case "speed":
@@ -118,29 +140,31 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
       default:
         return {
           kind: "invalid",
-          message: `Unknown entity property: ${first.member}`,
+          message: `Unknown entity property: ${member ?? "<unknown>"}`,
         };
     }
   }
 
   if (access.length === 2 && second && isPropertyAccess(second)) {
+    const firstMember = getAccessMemberName(first);
+    const secondMember = getAccessMemberName(second);
     if (
-      (first.member === "pos" && hasComponent(entity, isPosComponent)) ||
-      (first.member === "dir" && hasComponent(entity, isDirComponent)) ||
-      (first.member === "velocity" && hasComponent(entity, isVelocityComponent))
+      (firstMember === "pos" && hasComponent(entity, isPosComponent)) ||
+      (firstMember === "dir" && hasComponent(entity, isDirComponent)) ||
+      (firstMember === "velocity" && hasComponent(entity, isVelocityComponent))
     ) {
-      if (second.member === "x" || second.member === "y") {
+      if (secondMember === "x" || secondMember === "y") {
         return { kind: "scalar" };
       }
       return {
         kind: "invalid",
-        message: `Unknown vector axis: ${second.member}. Expected x or y.`,
+        message: `Unknown vector axis: ${secondMember ?? "<unknown>"}. Expected x or y.`,
       };
     }
 
     return {
       kind: "invalid",
-      message: `Entity property '${first.member}' does not support nested access.`,
+      message: `Entity property '${firstMember ?? "<unknown>"}' does not support nested access.`,
     };
   }
 

@@ -20,7 +20,7 @@ import {
   isSpinSystem,
   isVolumeSoundOption,
   type Component,
-  type System,
+  type Statement,
 } from "../generated/ast";
 
 function forEachLocalRef(node: AstNode, visit: (name: string, refNode: AstNode) => void): void {
@@ -103,7 +103,7 @@ export function validateComponentLocals(
 }
 
 export function validateSystemBlockLocals(
-  systems: readonly System[] | undefined,
+  systems: readonly Statement[] | undefined,
   accept: ValidationAcceptor,
   parentScope: ReadonlySet<string> = new Set<string>(),
 ): void {
@@ -119,7 +119,7 @@ export function validateSystemBlockLocals(
 }
 
 function validateSystemLocals(
-  system: System,
+  system: Statement,
   accept: ValidationAcceptor,
   scope: ReadonlySet<string>,
 ): void {

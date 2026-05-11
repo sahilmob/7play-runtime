@@ -84,8 +84,7 @@ Component returns Component:
     RectComponent |
     RgbColorComponent |
     RotateComponent |
-    ScaleVec2Component |
-    ScaleScalarComponent |
+    ScaleComponent |
     SpeedComponent |
     SpriteComponent |
     TextComponent |
@@ -108,8 +107,8 @@ PosComponent: 'pos' pos=Vec2Expr;
 RectComponent: 'rect' width=ScalarExpr height=ScalarExpr;
 RgbColorComponent: 'rgbColor' r=ScalarExpr g=ScalarExpr b=ScalarExpr;
 RotateComponent: 'rotate' angle=ScalarExpr;
-ScaleScalarComponent: 'scale' scale=ScalarExpr;
-ScaleVec2Component: 'scale' scale=Vec2Expr;
+ScaleComponent:
+    'scale' (scalar=ScalarExpr | vec2=Vec2LiteralExpr);
 SpeedComponent: 'speed' speed=ScalarExpr;
 SpriteComponent: 'sprite' spriteRef=[Sprite:ID];
 TextComponent: 'text' content=StringExpr;
@@ -124,28 +123,10 @@ OutlineColorOption: 'color' color=STRING;
 OutlineOpacityOption: 'opacity' opacity=ScalarExpr;
 
 Vec2Expr returns Vec2Expr:
-    EntityVec2AccessExpr | Vec2LiteralExpr;
+    GenericRefExpr | Vec2LiteralExpr;
 
-Vec2LiteralExpr: x=ScalarExpr y=ScalarExpr;
-
-EntityVec2AccessExpr returns EntityAccessExpr:
-    entity=[Entity:ID] access+=EntityVec2PropertyAccessSegment;
-
-ControllerPropertyAccessSegment returns PropertyAccess:
-    '.' member=ControllerPropertyMember;
-
-ControllerPropertyMember returns string:
-    'paused' |
-    'speed' |
-    'volume';
-
-EntityVec2PropertyAccessSegment returns PropertyAccess:
-    '.' member=EntityVec2PropertyMember;
-
-EntityVec2PropertyMember returns string:
-    'dir' |
-    'pos' |
-    'velocity';
+Vec2LiteralExpr:
+    'vec2' '(' x=ScalarExpr ',' y=ScalarExpr ')';
 
 Event returns Event:
     KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DrawEvent | UpdateEvent;
@@ -161,6 +142,7 @@ fragment EventCallbacks:
     '{' (callbacks+=System';')* '}' ';';
 
 System returns System:
+    SystemCore |
     ArrowKeysMovementSystem |
     ConstantVelocitySystem |
     CallSystem |
@@ -169,14 +151,12 @@ System returns System:
     DrawTextSystem |
     IfSystem |
     KaboomSystem |
-    LetSystem |
     MoveBySystem |
     MoveToSystem |
     PauseSoundSystem |
     PlaySoundOnceSystem |
     SoundControllerSystem |
     RotateSystem |
-    SetSystem |
     SetVolumeSystem |
     ResumeSoundSystem |
     SpinSystem |
@@ -221,64 +201,41 @@ ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];
 ToggleSoundSystem: 'toggleSound' controller=[SoundControllerSystem:ID];
 PlaySoundOnceSystem: 'playSoundOnce' sound=[Sound:ID] (options+=SoundOption)*;
 
-IfSystem:
+// Concrete recursive parser rule stays in 2D, but returns the shared core IfSystem type.
+IfSystem returns IfSystem:
     'if' condition=BooleanExpr '{' (thenBranch+=System';')* '}' ('else' '{' (elseBranch+=System';')* '}')?;
 
-LetSystem:
-    'let' name=ID value=ScalarExpr;
-
-SetSystem:
-    'set' target=AssignmentTarget value=AssignmentValue;
-
-AssignmentTarget:
-    LocalAssignmentTarget |
-    ControllerAssignmentTarget;
-
-LocalAssignmentTarget:
-    local=LocalScalarRefExpr;
-
-ControllerAssignmentTarget:
-    'controller' controller=[SoundControllerSystem:ID] access=ControllerPropertyAccessSegment;
-
-AssignmentValue:
-    ScalarExpr |
-    BooleanExpr;
-
-CallSystem:
+// Concrete target syntax and arg union stay in 2D, but return shared core call types.
+CallSystem returns CallSystem:
     target=CallTarget '(' (args+=CallArg (',' args+=CallArg)*)? ')';
 
-CallTarget:
+CallTarget returns CallTarget:
     EntityCallTarget |
     EventCallTarget |
     SoundControllerCallTarget;
 
-EntityCallTarget:
-    'entity' entity=[Entity:ID] '.' method=EntityCallMethod;
+EntityCallTarget returns EntityCallTarget:
+    'entity' entity=[Entity:ID] '.' method=[CallMethodTarget:CallMethodName];
 
-EventCallTarget:
-    'event' event=[Event:ID] '.' method=EventCallMethod;
+EventCallTarget returns EventCallTarget:
+    'event' event=[Event:ID] '.' method=[CallMethodTarget:CallMethodName];
 
-SoundControllerCallTarget:
-    'controller' controller=[SoundControllerSystem:ID] '.' method=SoundControllerCallMethod;
+SoundControllerCallTarget returns SoundControllerCallTarget:
+    'controller' controller=[SoundControllerSystem:ID] '.' method=[CallMethodTarget:CallMethodName];
 
-EntityCallMethod returns string:
+CallMethodName returns string:
+    ID |
     'destroy' |
-    'nudge';
-
-EventCallMethod returns string:
-    'cancel';
-
-SoundControllerCallMethod returns string:
+    'nudge' |
+    'cancel' |
     'seek' |
     'setLabel';
 
-CallArg:
+CallArg returns CallArg:
     BooleanExpr |
     ScalarExpr |
     StringExpr |
-    Vec2CallArg;
-
-Vec2CallArg: 'vec2' value=Vec2Expr;
+    Vec2Expr;
 
 SpinSystem:
     'spin' speed=ScalarExpr;

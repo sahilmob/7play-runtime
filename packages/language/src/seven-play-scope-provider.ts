@@ -1,17 +1,25 @@
 import type { AstNode, AstNodeDescription, ReferenceInfo } from "langium";
 import { DefaultScopeProvider, URI } from "langium";
 import {
-  isBareScalarRefExpr,
+  isCallAccess,
+  isEntityCallTarget,
+  isGenericRefExpr,
   isEventCallTarget,
+  isPropertyAccess,
   isProgram,
+  isSoundControllerCallTarget,
   isSoundControllerSystem,
   isSpriteComponent,
+  type Access,
   type BuiltinScalar,
+  type CallMethodTarget,
+  type AccessTarget,
   type Event,
   type Entity,
   type Program,
   type SoundControllerSystem,
 } from "./generated/ast";
+import { getAccessMemberName } from "./semantics/access";
 import type { SevenPlayServices } from "./seven-play-module";
 
 const ROOT_ENTITY_NAME = "root";
@@ -38,10 +46,14 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(program.sprites?.items ?? [], baseScope);
     }
 
-    if (context.property === "target" && isBareScalarRefExpr(context.container)) {
+    if (context.property === "target" && isGenericRefExpr(context.container)) {
+      const controllerScope = this.createScopeForNodes(
+        collectSoundControllers(program.root),
+        baseScope,
+      );
       return this.createScope(
         [...this.builtinScalarDescriptions, createRootEntityDescription(program.root)],
-        baseScope,
+        controllerScope,
       );
     }
 
@@ -59,6 +71,36 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
 
     if (context.property === "event" && isEventCallTarget(context.container)) {
       return this.createNamedNodeScope(collectEvents(program.root), baseScope);
+    }
+
+    if (context.property === "method") {
+      if (isEntityCallTarget(context.container)) {
+        return this.createScope(
+          [createCallMethodDescription("destroy"), createCallMethodDescription("nudge")],
+          baseScope,
+        );
+      }
+
+      if (isEventCallTarget(context.container)) {
+        return this.createScope([createCallMethodDescription("cancel")], baseScope);
+      }
+
+      if (isSoundControllerCallTarget(context.container)) {
+        return this.createScope(
+          [createCallMethodDescription("seek"), createCallMethodDescription("setLabel")],
+          baseScope,
+        );
+      }
+    }
+
+    if (
+      context.property === "member" &&
+      (isPropertyAccess(context.container) || isCallAccess(context.container))
+    ) {
+      const owner = context.container.$container;
+      if (isGenericRefExpr(owner)) {
+        return this.createScope(getAccessMemberDescriptions(owner, context.container), baseScope);
+      }
     }
 
     return baseScope;
@@ -98,6 +140,36 @@ function createBuiltinScalarDescription(name: string): AstNodeDescription {
   };
 }
 
+function createCallMethodDescription(name: string): AstNodeDescription {
+  const node: CallMethodTarget = {
+    $type: "CallMethodTarget",
+    name,
+  };
+
+  return {
+    node,
+    name,
+    type: "CallMethodTarget",
+    documentUri: URI.parse("builtin:///seven-play/calls.seven-play"),
+    path: name,
+  };
+}
+
+function createAccessTargetDescription(name: string): AstNodeDescription {
+  const node: AccessTarget = {
+    $type: "AccessTarget",
+    name,
+  };
+
+  return {
+    node,
+    name,
+    type: "AccessTarget",
+    documentUri: URI.parse("builtin:///seven-play/access.seven-play"),
+    path: name,
+  };
+}
+
 function findProgram(node: AstNode): Program | undefined {
   let current: AstNode | undefined = node;
   while (current) {
@@ -119,4 +191,72 @@ function collectEvents(root: Entity): Event[] {
   const events = root.events ?? [];
   const children = root.children?.flatMap(collectEvents) ?? [];
   return [...events, ...children];
+}
+
+function getAccessMemberDescriptions(
+  owner: { target: { ref?: unknown }; access: Access[] },
+  currentAccess: Access,
+): AstNodeDescription[] {
+  const target = owner.target.ref;
+  if (!target) {
+    return [];
+  }
+
+  const accessIndex = owner.access.indexOf(currentAccess);
+  const prefix = accessIndex >= 0 ? owner.access.slice(0, accessIndex) : [];
+  const currentIsCall = isCallAccess(currentAccess);
+
+  if (isSoundControllerSystem(target)) {
+    if (prefix.length > 0) {
+      return [];
+    }
+    return (currentIsCall ? ["time", "duration"] : ["paused", "volume", "speed"]).map(
+      createAccessTargetDescription,
+    );
+  }
+
+  if ("components" in (target as object)) {
+    const entity = target as Entity;
+    if (prefix.length === 0) {
+      if (currentIsCall) {
+        return [];
+      }
+      return getEntityAccessPropertyNames(entity).map(createAccessTargetDescription);
+    }
+
+    if (prefix.length === 1) {
+      const first = getAccessMemberName(prefix[0]);
+      if (!currentIsCall && (first === "pos" || first === "dir" || first === "velocity")) {
+        return ["x", "y"].map(createAccessTargetDescription);
+      }
+    }
+  }
+
+  return [];
+}
+
+function getEntityAccessPropertyNames(entity: Entity): string[] {
+  const members: string[] = [];
+  if (entity.components.some((component) => component.$type === "RotateComponent")) {
+    members.push("angle");
+  }
+  if (entity.components.some((component) => component.$type === "SpeedComponent")) {
+    members.push("speed");
+  }
+  if (entity.components.some((component) => component.$type === "OpacityComponent")) {
+    members.push("opacity");
+  }
+  if (entity.components.some((component) => component.$type === "RectComponent")) {
+    members.push("width", "height");
+  }
+  if (entity.components.some((component) => component.$type === "PosComponent")) {
+    members.push("pos");
+  }
+  if (entity.components.some((component) => component.$type === "DirComponent")) {
+    members.push("dir");
+  }
+  if (entity.components.some((component) => component.$type === "VelocityComponent")) {
+    members.push("velocity");
+  }
+  return members;
 }

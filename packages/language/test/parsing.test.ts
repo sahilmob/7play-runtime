@@ -22,7 +22,7 @@ describe("Parsing tests", () => {
         background "blue";
       };
       entity {
-        components [sprite hero; anchor center; dir 10 20;];
+        components [sprite hero; anchor center; dir vec2(10, 20);];
         systems [log "hello";];
         events [eventA keyPress space {
           log "pressed";
@@ -59,7 +59,7 @@ describe("Parsing tests", () => {
     document = await parse(`
       sprites [hero "hero.png"];
       entity {
-        components [anchor center; dir 10 20;];
+        components [anchor center; dir vec2(10, 20);];
         systems [log "hello";];
         events [eventA keyPress space {
           log "pressed";
@@ -105,7 +105,7 @@ describe("Parsing tests", () => {
           log "pressed";
         };];
         systems [log "hello";];
-        components [anchor center; dir 10 20;];
+        components [anchor center; dir vec2(10, 20);];
       };
       config {
         background "blue";
@@ -141,7 +141,7 @@ describe("Parsing tests", () => {
   test("parse entity with name after sections", async () => {
     document = await parse(`
       entity {
-        components [anchor center; dir 10 20;];
+        components [anchor center; dir vec2(10, 20);];
         events [eventA keyPress space {
           log "pressed";
         };];

@@ -251,7 +251,7 @@ describe("Validating", () => {
     document = await parse(`
       entity {
         components [
-          pos 1 2;
+          pos vec2(1, 2);
         ];
         systems [
           rotateBy root.pos.branch;
@@ -261,7 +261,7 @@ describe("Validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        but found: 'branch'
+        Unknown vector axis: branch. Expected x or y.
       `),
     );
   });
@@ -271,7 +271,7 @@ describe("Validating", () => {
       entity {
         systems [
           music soundController theme;
-          set controller music.time 1;
+          set music.time 1;
         ];
       };
       sounds [
@@ -281,7 +281,7 @@ describe("Validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        but found: 'time'
+        Sound controller member 'time' must be called as time().
       `),
     );
   });
@@ -291,7 +291,7 @@ describe("Validating", () => {
       entity {
         systems [
           music soundController theme;
-          if controller music.volume() {
+          if music.volume() {
             setVolume 1;
           };
         ];
@@ -303,7 +303,70 @@ describe("Validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        but found: '('
+        Sound controller member 'volume' is a property and cannot be called.
+      `),
+    );
+  });
+
+  test("reject boolean controller refs in scalar contexts", async () => {
+    document = await parse(`
+      entity {
+        systems [
+          music soundController theme;
+          rotateBy music.paused;
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expected scalar expression, got boolean.
+      `),
+    );
+  });
+
+  test("reject scalar controller refs in boolean contexts", async () => {
+    document = await parse(`
+      entity {
+        systems [
+          music soundController theme;
+          if music.time() {
+            setVolume 1;
+          };
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expected boolean expression, got scalar.
+      `),
+    );
+  });
+
+  test("reject boolean-like controller refs in local scalar assignments", async () => {
+    document = await parse(`
+      entity {
+        systems [
+          music soundController theme;
+          let speed 1;
+          set local speed music.paused;
+        ];
+      };
+      sounds [
+        theme "theme.mp3"
+      ];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expecting token of type
       `),
     );
   });
@@ -313,7 +376,7 @@ describe("Validating", () => {
       entity {
         events [
           pulse update {
-            entity root.destroy(vec2 1 2);
+            entity root.destroy(vec2(1, 2));
             controller music.seek("later");
           };
         ];

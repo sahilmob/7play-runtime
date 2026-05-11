@@ -1,0 +1,30 @@
+entity {
+  components [
+    pos vec2(1, 2);
+    velocity root.pos;
+    scale vec2(root.pos.x, root.pos.y);
+    text if music.paused "Paused" "Playing";
+  ];
+  systems [
+    bgm soundController "theme.mp3";
+    let speed (music.time() + width);
+    drawRect root.pos root.width root.height;
+    moveBy player.velocity;
+    rotateBy root.pos.x;
+    set music.volume (music.volume + 0.1);
+    call pulse.cancel();
+    call root.destroy();
+  ];
+  events [
+    pulse update {
+      call root.nudge(vec2(1, 2));
+    };
+  ];
+  children [{
+    name player;
+    components [
+      pos vec2(10, 20);
+      velocity vec2(3, 4);
+    ];
+  };];
+};

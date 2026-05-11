@@ -98,7 +98,9 @@ describe("compiler/program", () => {
               controller: {
                 $refText: "bgm",
               },
-              method: "seek",
+              method: {
+                $refText: "seek",
+              },
             },
             args: [
               {
@@ -289,7 +291,7 @@ describe("compiler/program", () => {
                     {
                       $type: "FixedStringExpr",
                       value: {
-                        $type: "BareScalarRefExpr",
+                        $type: "GenericRefExpr",
                         target: {
                           $refText: "width",
                         },

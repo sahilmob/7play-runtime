@@ -1,0 +1,12 @@
+entity {
+  systems [
+    let speed 10;
+    if width > 100 {
+      rotateBy speed;
+      moveBy vec2(1, 2);
+      drawRect vec2(0, 0) 20 16;
+    } else {
+      set speed 1;
+    };
+  ];
+};

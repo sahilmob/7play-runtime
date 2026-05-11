@@ -36,7 +36,7 @@ entity {
     name drawnLabel;
     components [
       text "I'm being drawn!";
-      pos 20 20;
+      pos vec2(20, 20);
     ];
   };];
   events [
@@ -59,7 +59,7 @@ entity {
     name bran;
     components [
       sprite bean;
-      pos 100 100;
+      pos vec2(100, 100);
       anchor center;
     ];
     events [
@@ -85,9 +85,9 @@ entity {
     name player;
     components [
       sprite bean;
-      pos 100 100;
+      pos vec2(100, 100);
       rotate 0;
-      dir 0 0;
+      dir vec2(0, 0);
       speed 200;
       anchor center;
     ];
@@ -113,13 +113,13 @@ entity {
     name beanShape;
     components [
       sprite bean;
-      pos 10 10;
+      pos vec2(10, 10);
     ];
   };{
     name rectShape;
     components [
       rect 60 60;
-      pos 110 10;
+      pos vec2(110, 10);
       outline 4;
       rgbColor 109 128 250;
     ];
@@ -127,13 +127,13 @@ entity {
     name textHi;
     components [
       text "hi!";
-      pos 310 10;
+      pos vec2(310, 10);
     ];
   };{
     name circleShape;
     components [
       circle 30;
-      pos 210 10;
+      pos vec2(210, 10);
       outline 4;
       anchor topleft;
       opacity 0.5;
@@ -141,10 +141,10 @@ entity {
   };{
     name polyShape;
     components [
-      pos 410 10;
+      pos vec2(410, 10);
       outline 4;
       hexColor "#d46eb3";
-      polygon [5 0, 50 5, 50 50, 0 20];;
+      polygon [vec2(5, 0), vec2(50, 5), vec2(50, 50), vec2(0, 20)];;
     ];
   };];
 };
@@ -172,19 +172,19 @@ entity {
       playSoundOnce bell volume 1 speed 1;
     };
     toggleMusic keyPress space {
-      set controller music.paused !controller music.paused;
+      set music.paused !music.paused;
     };
     volumeUp keyPressRepeat up {
-      set controller music.volume (controller music.volume + 0.1);
+      set music.volume (music.volume + 0.1);
     };
     volumeDown keyPressRepeat down {
-      set controller music.volume (controller music.volume - 0.1);
+      set music.volume (music.volume - 0.1);
     };
     speedDown keyPressRepeat left {
-      set controller music.speed (controller music.speed - 0.1);
+      set music.speed (music.speed - 0.1);
     };
     speedUp keyPressRepeat right {
-      set controller music.speed (controller music.speed + 0.1);
+      set music.speed (music.speed + 0.1);
     };
     seekMusic keyPress m {
       controller music.seek(4.24);
@@ -229,33 +229,33 @@ entity {
       playSoundOnce bell detune 700;
     };
     musicProgress draw {
-      if controller music.duration() > 0 {
-        drawRect 0 (height - 16) ((controller music.time() / controller music.duration()) * width) 16;
+      if music.duration() > 0 {
+        drawRect vec2(0, (height - 16)) ((music.time() / music.duration()) * width) 16;
       };
       drawText concat [
-        if controller music.paused "Paused" "Playing",
-        "\\nTime: ", fixed (controller music.time()) 2,
-        "\\nVolume: ", fixed (controller music.volume) 2,
-        "\\nSpeed: ", fixed (controller music.speed) 2,
+        if music.paused "Paused" "Playing",
+        "\\nTime: ", fixed (music.time()) 2,
+        "\\nVolume: ", fixed (music.volume) 2,
+        "\\nSpeed: ", fixed (music.speed) 2,
         "\\n\\n[space] play/pause",
         "\\n[up/down] volume",
         "\\n[left/right] speed",
         "\\n[a...k] piano"
-      ] 10 10 size 18;
+      ] vec2(10, 10) size 18;
     };
   ];
   children [{
     name bag;
     components [
       sprite bag;
-      pos (width / 2) (height / 2);
+      pos vec2((width / 2), (height / 2));
       anchor center;
       rotate 0;
       scale 2;
     ];
     events [
       bagRotate update {
-        if !controller music.paused {
+        if !music.paused {
           rotateBy (dt * 100);
         };
       };

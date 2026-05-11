@@ -7,22 +7,78 @@ interface Program {
     sounds?: Sounds
 }
 
-interface ScalarTarget {}
+interface Expression {}
+
+interface Statement {}
+
+interface ReferenceTarget {}
+
+interface ScalarTarget extends ReferenceTarget {}
 
 interface Entity extends ScalarTarget {
     children: Entity[]
     components: Component[]
     events: Event[]
     name?: string
-    systems: System[]
+    systems: Statement[]
 }
 
 interface Component {}
 
-interface System {}
+interface System extends Statement {}
+
+interface LetSystem extends System {
+    name: string
+    value: ScalarExpr
+}
+
+interface LocalAssignmentTarget {
+    local: LocalScalarRefExpr
+}
+
+interface SetSystem extends System {
+    target: LocalAssignmentTarget | GenericRefExpr
+    value: AssignmentValue
+}
+
+// Shared call contract. Family grammars provide the concrete target syntax and arg unions.
+interface CallArg extends Expression {}
+
+interface CallMethodTarget {
+    name: string
+}
+
+interface CallTarget {}
+
+interface CallSystem extends System {
+    args: CallArg[]
+    target: CallTarget
+}
+
+interface EntityCallTarget extends CallTarget {
+    entity: @Entity
+    method: @CallMethodTarget
+}
+
+interface EventCallTarget extends CallTarget {
+    event: @Event
+    method: @CallMethodTarget
+}
+
+interface SoundControllerCallTarget extends CallTarget {
+    controller: @ControllerTarget
+    method: @CallMethodTarget
+}
+
+// Shared control-flow contract. Family grammars provide the concrete recursive statement surface.
+interface IfSystem extends System {
+    condition: BooleanExpr
+    elseBranch: Statement[]
+    thenBranch: Statement[]
+}
 
 interface Event {
-    callbacks: System[]
+    callbacks: Statement[]
     name: string
 }
 
@@ -48,9 +104,9 @@ interface Sounds {
     items: Sound[]
 }
 
-interface Vec2Expr {}
+interface Vec2Expr extends Expression, CallArg {}
 
-interface StringExpr {}
+interface StringExpr extends Expression, CallArg {}
 interface StringLiteralExpr extends StringExpr {
     value: string
 }
@@ -67,7 +123,7 @@ interface ConditionalStringExpr extends StringExpr {
     elseValue: StringExpr
 }
 
-interface ScalarExpr {}
+interface ScalarExpr extends Expression, CallArg {}
 interface NumberLiteralExpr extends ScalarExpr {
     value?: number
 }
@@ -87,17 +143,14 @@ interface DivScalarExpr extends ScalarExpr {
     left: ScalarExpr
     right: ScalarExpr
 }
-interface BareScalarRefExpr extends ScalarExpr, AccessExpr {
-    target: @ScalarTarget
+interface GenericRefExpr extends ScalarExpr, BooleanExpr, Vec2Expr, AccessExpr {
+    target: @ReferenceTarget
 }
 interface LocalScalarRefExpr extends ScalarExpr {
     local: string
 }
-interface ControllerScalarRefExpr extends ScalarExpr, AccessExpr {
-    controller: @ControllerTarget
-}
 
-interface BooleanExpr {}
+interface BooleanExpr extends Expression, CallArg {}
 interface BooleanLiteralExpr extends BooleanExpr {
     value?: string
 }
@@ -136,30 +189,22 @@ interface OrBooleanExpr extends BooleanExpr {
     left: BooleanExpr
     right: BooleanExpr
 }
-interface ControllerBooleanRefExpr extends BooleanExpr, AccessExpr {
-    controller: @ControllerTarget
-}
-
 interface BuiltinScalar extends ScalarTarget {
     name: string
 }
 
-interface ControllerTarget {}
+interface ControllerTarget extends ReferenceTarget {}
 
 interface AccessExpr {
     access: Access[]
 }
 
-interface ControllerAccessExpr extends AccessExpr {
-    controller: @ControllerTarget
-}
-
-interface EntityAccessExpr extends AccessExpr {
-    entity: @Entity
+interface AccessTarget {
+    name: string
 }
 
 interface Access {
-    member: string
+    member: @AccessTarget
 }
 
 interface PropertyAccess extends Access {}
@@ -202,7 +247,7 @@ BooleanUnaryExpr returns BooleanExpr:
 
 BooleanPrimaryExpr returns BooleanExpr:
     BooleanLiteralExpr |
-    ControllerBooleanRefExpr |
+    GenericRefExpr |
     ScalarComparisonExpr |
     '(' BooleanExpr ')';
 
@@ -231,82 +276,69 @@ ScalarMulExpr returns ScalarExpr:
 
 ScalarPrimaryExpr returns ScalarExpr:
     NumberLiteralExpr |
-    BareScalarRefExpr |
+    GenericRefExpr |
     LocalScalarRefExpr |
-    ControllerScalarRefExpr |
     '(' ScalarExpr ')';
 
-BareScalarRefExpr returns BareScalarRefExpr:
-    target=[ScalarTarget:ScalarTargetName]
+GenericRefExpr returns GenericRefExpr:
+    target=[ReferenceTarget:ReferenceTargetName]
     (
-        access+=ScalarEntityPropertyAccessSegment |
-        access+=ScalarEntityVectorPropertyAccessSegment access+=ScalarEntityAxisAccessSegment
+        access+=PropertyAccessSegment (access+=PropertyAccessSegment)? |
+        access+=CallAccessSegment
     )?;
+
+SystemCore returns System:
+    LetSystem |
+    SetSystem;
 
 LocalScalarRefExpr returns LocalScalarRefExpr:
     'local' local=ID;
 
-ControllerScalarRefExpr returns ControllerScalarRefExpr:
-    'controller' controller=[ControllerTarget:ID]
-    (
-        access+=ControllerScalarPropertyAccessSegment |
-        access+=ControllerScalarCallAccessSegment
+LetSystem returns LetSystem:
+    'let' name=ID value=ScalarExpr;
+
+SetSystem returns SetSystem:
+    'set' (
+        target=LocalAssignmentTarget value=ScalarExpr |
+        target=GenericRefExpr value=AssignmentValue
     );
 
-ControllerBooleanRefExpr returns ControllerBooleanRefExpr:
-    'controller' controller=[ControllerTarget:ID] access+=ControllerBooleanPropertyAccessSegment;
+LocalAssignmentTarget returns LocalAssignmentTarget:
+    local=LocalScalarRefExpr;
 
-ScalarTargetName returns string:
+AssignmentValue:
+    ScalarExpr |
+    BooleanExpr;
+
+ReferenceTargetName returns string:
     ID |
     'dt' |
     'height' |
     'width';
 
-ScalarEntityPropertyAccessSegment returns PropertyAccess:
-    '.' member=ScalarEntityPropertyMember;
+PropertyAccessSegment returns PropertyAccess:
+    '.' member=[AccessTarget:AccessName];
 
-ScalarEntityVectorPropertyAccessSegment returns PropertyAccess:
-    '.' member=ScalarEntityVectorPropertyMember;
+CallAccessSegment returns CallAccess:
+    '.' member=[AccessTarget:AccessName] '(' ')';
 
-ScalarEntityAxisAccessSegment returns PropertyAccess:
-    '.' member=ScalarEntityAxisMember;
-
-ControllerScalarPropertyAccessSegment returns PropertyAccess:
-    '.' member=ControllerScalarPropertyMember;
-
-ControllerScalarCallAccessSegment returns CallAccess:
-    '.' member=ControllerScalarCallMember '(' ')';
-
-ScalarEntityPropertyMember returns string:
+AccessName returns string:
+    ID |
     'angle' |
+    'dir' |
+    'duration' |
     'height' |
     'opacity' |
+    'paused' |
+    'pos' |
     'radius' |
     'speed' |
-    'width';
-
-ScalarEntityVectorPropertyMember returns string:
-    'dir' |
-    'pos' |
-    'velocity';
-
-ScalarEntityAxisMember returns string:
+    'time' |
+    'velocity' |
+    'volume' |
+    'width' |
     'x' |
     'y';
-
-ControllerScalarPropertyMember returns string:
-    'speed' |
-    'volume';
-
-ControllerScalarCallMember returns string:
-    'duration' |
-    'time';
-
-ControllerBooleanPropertyAccessSegment returns PropertyAccess:
-    '.' member=ControllerBooleanPropertyMember;
-
-ControllerBooleanPropertyMember returns string:
-    'paused';
 
 InputKey returns string:
     'space' |
@@ -351,7 +383,11 @@ InputKey returns string:
 
 // Technical entry rule required by Langium. Real authored entry rules live in 2D/3D grammars.
 entry CoreDocument:
-    scalar=ScalarExpr text=StringExpr truthy=BooleanExpr key=InputKey?;
+    scalar=ScalarExpr
+    text=StringExpr
+    truthy=BooleanExpr
+    key=InputKey?
+    (systems+=SystemCore ';')*;
 
 hidden terminal WS: /\s+/;
 terminal ID: /[_a-zA-Z][\w_]*/;

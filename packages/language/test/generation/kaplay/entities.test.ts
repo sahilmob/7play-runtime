@@ -46,7 +46,7 @@ root.debug.log("hello");
             };];
             children [{
                 name childEntity;
-                components [dir 10 20; anchor center;];
+                components [dir vec2(10, 20); anchor center;];
                 events [jump keyPress space {
                 log "jumped";
             };];

@@ -226,47 +226,6 @@ EntityVectorAxisMember returns string:
 Event returns Event:
     KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DrawEvent | UpdateEvent;
 
-InputKey returns string:
-    'space' |
-    'enter' |
-    'left' |
-    'right' |
-    'up' |
-    'down' |
-    'a' |
-    'b' |
-    'c' |
-    'd' |
-    'e' |
-    'f' |
-    'g' |
-    'h' |
-    'i' |
-    'j' |
-    'k' |
-    'l' |
-    'm' |
-    'n' |
-    'o' |
-    'p' |
-    'q' |
-    'r' |
-    's' |
-    't' |
-    'u' |
-    'v' |
-    'w' |
-    'x' |
-    'y' |
-    'z' |
-    'tab' |
-    'escape' |
-    'shift' |
-    'control' |
-    'alt' |
-    'meta' |
-    'backspace';
-
 KeyPressEvent: name=ID 'keyPress' key=InputKey EventCallbacks;
 KeyDownEvent: name=ID 'keyDown' key=InputKey EventCallbacks;
 KeyPressRepeatEvent: name=ID 'keyPressRepeat' key=InputKey EventCallbacks;

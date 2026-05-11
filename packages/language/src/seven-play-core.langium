@@ -80,6 +80,47 @@ interface PropertyAccess extends Access {}
 
 interface CallAccess extends Access {}
 
+InputKey returns string:
+    'space' |
+    'enter' |
+    'left' |
+    'right' |
+    'up' |
+    'down' |
+    'a' |
+    'b' |
+    'c' |
+    'd' |
+    'e' |
+    'f' |
+    'g' |
+    'h' |
+    'i' |
+    'j' |
+    'k' |
+    'l' |
+    'm' |
+    'n' |
+    'o' |
+    'p' |
+    'q' |
+    'r' |
+    's' |
+    't' |
+    'u' |
+    'v' |
+    'w' |
+    'x' |
+    'y' |
+    'z' |
+    'tab' |
+    'escape' |
+    'shift' |
+    'control' |
+    'alt' |
+    'meta' |
+    'backspace';
+
 // Technical entry rule required by Langium. Real authored entry rules live in 2D/3D grammars.
 entry CoreDocument:
     marker=ID number=NUMBER text=STRING;

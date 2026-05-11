@@ -6,14 +6,6 @@ interface Program2D extends Program {}
 
 interface Entity2D extends Entity {}
 
-interface SoundOption {}
-
-interface SoundControllerSystem extends System, ControllerTarget {
-    name: string
-    sound: @Sound
-    options: SoundOption[]
-}
-
 entry Program2D returns Program2D:
     Program2DRootFirst | Program2DConfigFirst | Program2DSpritesFirst;
 
@@ -58,7 +50,7 @@ fragment ChildEntity2DBody:
     '}' ';';
 
 fragment Entity2DSectionList:
-    (Entity2DChildrenSection | Entity2DComponentsSection | Entity2DSystemsSection | Entity2DEventsSection)*;
+    (Entity2DChildrenSection | Entity2DComponentsSection | Entity2DStateSection | Entity2DSystemsSection | Entity2DEventsSection)*;
 
 fragment Entity2DChildrenSection:
     'children' '[' (children+=ChildEntity2D)* ']' ';';
@@ -66,11 +58,17 @@ fragment Entity2DChildrenSection:
 fragment Entity2DComponentsSection:
     'components' '[' (components+=Component';')* ']' ';';
 
+fragment Entity2DStateSection:
+    'state' '[' (states+=StateBinding';')* ']' ';';
+
 fragment Entity2DSystemsSection:
     'systems' '[' (systems+=System';')* ']' ';';
 
 fragment Entity2DEventsSection:
     'events' '[' (events+=Event)* ']' ';';
+
+StateBinding returns StateBinding:
+    CoreStateBinding;
 
 Component returns Component:
     AnchorComponent |
@@ -162,12 +160,12 @@ System returns System:
     SpinSystem |
     ToggleSoundSystem;
 
-DebugLogSystem: 'log' (args+=(STRING)*)?;
+DebugLogSystem: 'log' (args+=StringExpr)*;
 KaboomSystem: 'kaboom' position=Vec2Expr;
 MoveBySystem: 'moveBy' by=Vec2Expr;
 MoveToSystem: 'moveTo' position=Vec2Expr;
 RotateSystem: 'rotateBy' by=ScalarExpr;
-SetVolumeSystem: 'setVolume' value=ScalarExpr;
+SetVolumeSystem returns SetVolumeSystem: 'setVolume' value=ScalarExpr;
 DrawRectSystem:
     'drawRect'
     pos=Vec2Expr
@@ -187,19 +185,20 @@ SoundOption returns SoundOption:
     VolumeSoundOption |
     SpeedSoundOption;
 
-LoopSoundOption: {infer LoopSoundOption} 'loop';
-DetuneSoundOption: 'detune' detune=ScalarExpr;
-PausedSoundOption: {infer PausedSoundOption} 'paused';
-VolumeSoundOption: 'volume' volume=ScalarExpr;
-SpeedSoundOption: 'speed' speed=ScalarExpr;
+LoopSoundOption returns LoopSoundOption: {LoopSoundOption} 'loop';
+DetuneSoundOption returns DetuneSoundOption: 'detune' detune=ScalarExpr;
+PausedSoundOption returns PausedSoundOption: {PausedSoundOption} 'paused';
+VolumeSoundOption returns VolumeSoundOption: 'volume' volume=ScalarExpr;
+SpeedSoundOption returns SpeedSoundOption: 'speed' speed=ScalarExpr;
 
 SoundControllerSystem returns SoundControllerSystem:
     name=ID 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
 
-PauseSoundSystem: 'pauseSound' controller=[SoundControllerSystem:ID];
-ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];
-ToggleSoundSystem: 'toggleSound' controller=[SoundControllerSystem:ID];
-PlaySoundOnceSystem: 'playSoundOnce' sound=[Sound:ID] (options+=SoundOption)*;
+PauseSoundSystem returns PauseSoundSystem: 'pauseSound' controller=[SoundControllerSystem:ID];
+ResumeSoundSystem returns ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];
+ToggleSoundSystem returns ToggleSoundSystem: 'toggleSound' controller=[SoundControllerSystem:ID];
+PlaySoundOnceSystem returns PlaySoundOnceSystem:
+    'playSoundOnce' sound=[Sound:ID] (options+=SoundOption)*;
 
 // Concrete recursive parser rule stays in 2D, but returns the shared core IfSystem type.
 IfSystem returns IfSystem:

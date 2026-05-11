@@ -5,7 +5,7 @@ import {
   buildScalarExpression,
   buildTextExpression,
   buildVec2Expression,
-  withLocalBindings,
+  withGenerationBindings,
 } from "@/generation/backends/kaplay/expressions";
 import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import { isDeclarationPhaseSystem, isExecutionPhaseSystem } from "@/generation/phases";
@@ -38,11 +38,13 @@ import {
   type AssignmentValue,
   type ScalarExpr,
   type Statement,
+  type StringExpr,
   type Vec2Expr,
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
 import { getInvalidCallSystemMessage, resolveCallTarget } from "@/two-d/semantics/calls";
-import { getAccessMemberName } from "@/two-d/semantics/access";
+import { getAccessMemberName } from "@/services/access-members";
+import { resolveStateAccess } from "@/services/state";
 import { resolveExprType } from "@/two-d/semantics/expression-resolution";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
@@ -67,7 +69,7 @@ export const generateExecutableSystems = (ctx: KaplayGenerationCtx) => {
 };
 
 export const generateSystem = (system: Statement, ctx: KaplayGenerationCtx): string => {
-  return withLocalBindings(ctx.localBindings, () => {
+  return withGenerationBindings(ctx.localBindings, ctx.stateBinding, () => {
     const entityBinding = ctx.entity.name ?? ROOT_BINDING;
     if (isArrowKeysMovementSystem(system)) {
       const speed = buildScalarExpression(system.speed);
@@ -128,6 +130,20 @@ export const generateSystem = (system: Statement, ctx: KaplayGenerationCtx): str
         }
         const suffix = `.${member}`;
         return `${buildSoundControllerBinding(system.target.target.$refText)}${suffix} = ${buildAssignmentValue(system.value)}`;
+      }
+
+      if (isGenericRefExpr(system.target)) {
+        const stateResolution = resolveStateAccess(system.target.target.ref, system.target.access);
+        if (stateResolution && stateResolution.kind !== "invalid") {
+          if (!ctx.stateBinding) {
+            throw new Error("State binding is not available in the current generation context.");
+          }
+          const member = getAccessMemberName(system.target.access[0]);
+          if (!member) {
+            throw new Error("Unknown state binding member.");
+          }
+          return `${ctx.stateBinding}.${member} = ${buildAssignmentValue(system.value)}`;
+        }
       }
 
       throw new Error(
@@ -202,6 +218,10 @@ function buildSoundControllerBinding(name: string): string {
 }
 
 function buildAssignmentValue(value: AssignmentValue): string {
+  if (isStringAssignmentValue(value)) {
+    return buildExpression(value);
+  }
+
   if (isBooleanAssignmentValue(value)) {
     return buildBooleanExpression(value);
   }
@@ -215,6 +235,10 @@ function buildAssignmentValue(value: AssignmentValue): string {
 
 function isBooleanAssignmentValue(value: AssignmentValue): value is BooleanExpr {
   return resolveExprType(value) === "boolean";
+}
+
+function isStringAssignmentValue(value: AssignmentValue): value is StringExpr {
+  return resolveExprType(value) === "string";
 }
 
 function isScalarAssignmentValue(value: AssignmentValue): value is ScalarExpr {

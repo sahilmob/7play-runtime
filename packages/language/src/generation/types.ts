@@ -1,6 +1,6 @@
 import type { Program } from "@/generated/ast";
 
-export type GenerationBackendKind = "kaplay";
+export type GenerationBackendKind = "kaplay" | "playcanvas";
 
 export type GenerateOptions = {
   backend?: GenerationBackendKind;

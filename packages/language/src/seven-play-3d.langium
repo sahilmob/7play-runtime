@@ -7,6 +7,9 @@ interface Program3D extends Program {
 }
 
 interface Entity3D extends Entity {}
+interface Vec3RefExpr extends Vec3Expr, AccessExpr {
+    target: @ReferenceTarget
+}
 
 interface Models3D {
     items: ModelAsset[]
@@ -67,7 +70,7 @@ fragment ChildEntity3DBody:
     '}' ';';
 
 fragment Entity3DSectionList:
-    (Entity3DChildrenSection | Entity3DComponentsSection | Entity3DSystemsSection | Entity3DEventsSection)*;
+    (Entity3DChildrenSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DEventsSection)*;
 
 fragment Entity3DChildrenSection:
     'children' '[' (children+=ChildEntity3D)* ']' ';';
@@ -75,11 +78,17 @@ fragment Entity3DChildrenSection:
 fragment Entity3DComponentsSection:
     'components' '[' (components+=Component ';')* ']' ';';
 
+fragment Entity3DStateSection:
+    'state' '[' (states+=StateBinding ';')* ']' ';';
+
 fragment Entity3DSystemsSection:
     'systems' '[' (systems+=System ';')* ']' ';';
 
 fragment Entity3DEventsSection:
     'events' '[' (events+=Event)* ']' ';';
+
+StateBinding returns StateBinding:
+    CoreStateBinding;
 
 Component returns Component:
     ModelComponent |
@@ -100,10 +109,18 @@ Scale3DComponent:
     'scale' (scalar=ScalarExpr | vec3=Vec3LiteralExpr);
 
 Vec3Expr returns Vec3Expr:
-    Vec3LiteralExpr;
+    Vec3LiteralExpr |
+    Vec3RefExpr;
 
 Vec3LiteralExpr returns Vec3LiteralExpr:
     'vec3' '(' x=ScalarExpr ',' y=ScalarExpr ',' z=ScalarExpr ')';
+
+Vec3RefExpr returns Vec3RefExpr:
+    target=[ReferenceTarget:ReferenceTargetName]
+    (
+        access+=PropertyAccessSegment (access+=PropertyAccessSegment)? |
+        access+=CallAccessSegment
+    )?;
 
 Event returns Event:
     TouchStart3DEvent |
@@ -124,10 +141,16 @@ System returns System:
     IfSystem |
     MoveBy3DSystem |
     MoveTo3DSystem |
-    RotateBy3DSystem;
+    PauseSoundSystem |
+    PlaySoundOnceSystem |
+    RotateBy3DSystem |
+    ResumeSoundSystem |
+    SetVolumeSystem |
+    SoundControllerSystem |
+    ToggleSoundSystem;
 
 DebugLog3DSystem:
-    'log' (args+=STRING)*;
+    'log' (args+=StringExpr)*;
 
 MoveBy3DSystem:
     'moveBy' by=Vec3Expr;
@@ -137,6 +160,31 @@ MoveTo3DSystem:
 
 RotateBy3DSystem:
     'rotateBy' by=Vec3Expr;
+
+SoundOption returns SoundOption:
+    LoopSoundOption |
+    DetuneSoundOption |
+    PausedSoundOption |
+    VolumeSoundOption |
+    SpeedSoundOption;
+
+LoopSoundOption returns LoopSoundOption: {LoopSoundOption} 'loop';
+DetuneSoundOption returns DetuneSoundOption: 'detune' detune=ScalarExpr;
+PausedSoundOption returns PausedSoundOption: {PausedSoundOption} 'paused';
+VolumeSoundOption returns VolumeSoundOption: 'volume' volume=ScalarExpr;
+SpeedSoundOption returns SpeedSoundOption: 'speed' speed=ScalarExpr;
+
+SoundControllerSystem returns SoundControllerSystem:
+    name=ID 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
+
+PauseSoundSystem returns PauseSoundSystem: 'pauseSound' controller=[SoundControllerSystem:ID];
+ResumeSoundSystem returns ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];
+ToggleSoundSystem returns ToggleSoundSystem: 'toggleSound' controller=[SoundControllerSystem:ID];
+PlaySoundOnceSystem returns PlaySoundOnceSystem:
+    'playSoundOnce' sound=[Sound:ID] (options+=SoundOption)*;
+
+SetVolumeSystem returns SetVolumeSystem:
+    'setVolume' value=ScalarExpr;
 
 IfSystem returns IfSystem:
     'if' condition=BooleanExpr '{' (thenBranch+=System ';')* '}' ('else' '{' (elseBranch+=System ';')* '}')?;

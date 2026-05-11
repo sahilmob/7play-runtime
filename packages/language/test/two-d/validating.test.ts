@@ -145,6 +145,29 @@ describe("Validating", () => {
     );
   });
 
+  test("reject duplicate state names and locals inside state declarations", async () => {
+    document = await parse(`
+      entity {
+        state [
+          scalar score 0;
+          boolean score false;
+          scalar bonus local count;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate state name: score
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Locals are not available in state declarations: count
+      `),
+    );
+  });
+
   test("reject duplicate sound controller names within an entity", async () => {
     document = await parse(`
       entity {

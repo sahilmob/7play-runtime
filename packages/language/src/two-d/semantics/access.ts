@@ -1,5 +1,4 @@
 import {
-  isCallAccess,
   isDirComponent,
   isOpacityComponent,
   isPosComponent,
@@ -11,6 +10,7 @@ import {
   type Access,
   type Entity,
 } from "@/generated/ast";
+import { getAccessMemberName } from "@/services/access-members";
 
 export type AccessValueKind = "scalar" | "boolean" | "vec2";
 
@@ -23,84 +23,6 @@ export type AccessResolution =
 
 function getEntityDisplayName(entity: Entity): string {
   return entity.name ?? "root";
-}
-
-export function getAccessMemberName(access: Pick<Access, "member">): string | undefined {
-  const member = access.member as unknown;
-  if (typeof member === "string") {
-    return member;
-  }
-  if (
-    typeof member === "object" &&
-    member !== null &&
-    "$refText" in member &&
-    typeof (member as { $refText?: unknown }).$refText === "string"
-  ) {
-    return (
-      (member as { ref?: { name?: string }; $refText: string }).ref?.name ??
-      (member as { $refText: string }).$refText
-    );
-  }
-  return undefined;
-}
-
-export function resolveControllerAccess(access: readonly Access[]): AccessResolution {
-  if (access.length !== 1) {
-    return {
-      kind: "invalid",
-      message: "Sound controller access only supports a single property or call segment.",
-    };
-  }
-
-  const [segment] = access;
-  if (!segment) {
-    return {
-      kind: "invalid",
-      message: "Sound controller access requires a property or call segment.",
-    };
-  }
-
-  if (isPropertyAccess(segment)) {
-    const member = getAccessMemberName(segment);
-    if (member === "paused") {
-      return { kind: "boolean" };
-    }
-    if (member === "volume" || member === "speed") {
-      return { kind: "scalar" };
-    }
-    if (member === "time" || member === "duration") {
-      return {
-        kind: "invalid",
-        message: `Sound controller member '${member}' must be called as ${member}().`,
-      };
-    }
-    return {
-      kind: "invalid",
-      message: `Unknown sound controller property: ${member ?? "<unknown>"}`,
-    };
-  }
-
-  if (isCallAccess(segment)) {
-    const member = getAccessMemberName(segment);
-    if (member === "time" || member === "duration") {
-      return { kind: "scalar" };
-    }
-    if (member === "paused" || member === "volume" || member === "speed") {
-      return {
-        kind: "invalid",
-        message: `Sound controller member '${member}' is a property and cannot be called.`,
-      };
-    }
-    return {
-      kind: "invalid",
-      message: `Unknown sound controller call: ${member ?? "<unknown>"}()`,
-    };
-  }
-
-  return {
-    kind: "invalid",
-    message: "Invalid sound controller access segment.",
-  };
 }
 
 export function resolveEntityAccess(entity: Entity, access: readonly Access[]): AccessResolution {

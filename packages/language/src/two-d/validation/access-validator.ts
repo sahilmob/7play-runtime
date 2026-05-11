@@ -7,7 +7,10 @@ import {
   isSetSystem,
   isSoundControllerSystem,
 } from "@/generated/ast";
-import { resolveControllerAccess, resolveEntityAccess } from "@/two-d/semantics/access";
+import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
+import { resolveStateAccess } from "@/services/state";
+import { resolveEntityAccess } from "@/two-d/semantics/access";
+import { walkAst } from "@/validation/validation-utils";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
   walkAst(node, (current) => {
@@ -46,7 +49,7 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isSoundControllerSystem(target)) {
-      const resolution = resolveControllerAccess(current.access);
+      const resolution = resolveSoundControllerAccess(current.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
           node: current,
@@ -68,50 +71,34 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
       return;
     }
 
+    const stateResolution = resolveStateAccess(target, current.access);
+    if (stateResolution) {
+      if (stateResolution.kind === "invalid") {
+        accept("error", stateResolution.message, {
+          node: current,
+          property: "access",
+        });
+        return;
+      }
+
+      if (
+        isSetSystem(current.$container) &&
+        current.$container.target === current &&
+        !(current.access.length === 1 && isPropertyAccess(current.access[0]))
+      ) {
+        accept("error", "Only state properties can be assignment targets.", {
+          node: current,
+          property: "access",
+        });
+      }
+      return;
+    }
+
     if (isSetSystem(current.$container) && current.$container.target === current) {
-      accept("error", "Only sound controller properties can be assignment targets.", {
+      accept("error", "Only sound controller or state properties can be assignment targets.", {
         node: current,
         property: "target",
       });
     }
   });
-}
-
-function walkAst(node: AstNode, visit: (node: AstNode) => void): void {
-  const visited = new Set<AstNode>();
-
-  const visitNode = (current: AstNode) => {
-    if (visited.has(current)) {
-      return;
-    }
-
-    visited.add(current);
-    visit(current);
-
-    for (const value of Object.values(current as unknown as Record<string, unknown>)) {
-      if (isAstNode(value)) {
-        visitNode(value);
-        continue;
-      }
-
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (isAstNode(item)) {
-            visitNode(item);
-          }
-        }
-      }
-    }
-  };
-
-  visitNode(node);
-}
-
-function isAstNode(value: unknown): value is AstNode {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "$type" in value &&
-    typeof (value as { $type: unknown }).$type === "string"
-  );
 }

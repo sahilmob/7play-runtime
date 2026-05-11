@@ -1,10 +1,17 @@
 import { generateComponents } from "@/generation/backends/kaplay/components";
+import {
+  buildBooleanExpression,
+  buildExpression,
+  buildScalarExpression,
+  withGenerationBindings,
+} from "@/generation/backends/kaplay/expressions";
 import { generateEvents } from "@/generation/backends/kaplay/events";
-import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
+import { getStateBinding, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import {
   generateDeclarationSystems,
   generateExecutableSystems,
 } from "@/generation/backends/kaplay/systems";
+import { isBooleanStateBinding, isScalarStateBinding, isStringStateBinding } from "@/generated/ast";
 
 export const generateRootEntity = (ctx: KaplayGenerationCtx) => {
   const declarationPhase = generateEntityDeclarationPhase(ctx, true);
@@ -26,8 +33,10 @@ function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean)
     .join("\n");
   const eventsSrc = generateEvents(ctx);
   const declarationSystemsSrc = generateDeclarationSystems(ctx);
+  const stateSrc = generateStateBinding(ctx);
 
   return [
+    stateSrc,
     !root && generateEntityBinding(ctx),
     eventsSrc,
     declarationSystemsSrc,
@@ -53,6 +62,7 @@ function createChildContext(
   return {
     entity: child,
     parentBinding: ctx.entity.name ?? ctx.parentBinding,
+    stateBinding: getStateBinding(child),
   };
 }
 
@@ -62,4 +72,33 @@ function generateEntityBinding(ctx: KaplayGenerationCtx): string {
   }
 
   return `const ${ctx.entity.name} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`;
+}
+
+function generateStateBinding(ctx: KaplayGenerationCtx): string {
+  if ((ctx.entity.states?.length ?? 0) === 0) {
+    return "";
+  }
+
+  const stateBinding = ctx.stateBinding ?? getStateBinding(ctx.entity);
+  const lines = [`const ${stateBinding} = {};`];
+
+  const initializers = withGenerationBindings(ctx.localBindings, stateBinding, () =>
+    (ctx.entity.states ?? []).flatMap((state) => {
+      if (isScalarStateBinding(state)) {
+        return [`${stateBinding}.${state.name} = ${buildScalarExpression(state.value)}`];
+      }
+
+      if (isBooleanStateBinding(state)) {
+        return [`${stateBinding}.${state.name} = ${buildBooleanExpression(state.value)}`];
+      }
+
+      if (isStringStateBinding(state)) {
+        return [`${stateBinding}.${state.name} = ${buildExpression(state.value)}`];
+      }
+
+      return [];
+    }),
+  );
+
+  return [...lines, ...initializers].join("\n");
 }

@@ -34,11 +34,10 @@ import {
   type Vec2Expr,
 } from "@/generated/ast";
 import { stringify } from "@/lib/helpers";
-import {
-  getAccessMemberName,
-  resolveControllerAccess,
-  resolveEntityAccess,
-} from "@/two-d/semantics/access";
+import { getAccessMemberName } from "@/services/access-members";
+import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
+import { resolveStateAccess } from "@/services/state";
+import { resolveEntityAccess } from "@/two-d/semantics/access";
 
 export const buildExpression = (expr: StringExpr | string): string => {
   return buildStringExpression(expr);
@@ -201,17 +200,22 @@ const getLocalBinding = (local: string): string => {
 };
 
 let currentLocalBindings: Map<string, string> | undefined;
+let currentStateBinding: string | undefined;
 
-export const withLocalBindings = <T>(
+export const withGenerationBindings = <T>(
   localBindings: Map<string, string> | undefined,
+  stateBinding: string | undefined,
   callback: () => T,
 ): T => {
-  const previous = currentLocalBindings;
+  const previousLocalBindings = currentLocalBindings;
+  const previousStateBinding = currentStateBinding;
   currentLocalBindings = localBindings;
+  currentStateBinding = stateBinding;
   try {
     return callback();
   } finally {
-    currentLocalBindings = previous;
+    currentLocalBindings = previousLocalBindings;
+    currentStateBinding = previousStateBinding;
   }
 };
 
@@ -251,7 +255,8 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
     isStringLiteralExpr(arg) ||
     isConditionalStringExpr(arg) ||
     isConcatStringExpr(arg) ||
-    isFixedStringExpr(arg)
+    isFixedStringExpr(arg) ||
+    isStringGenericRefExpr(arg)
   ) {
     return buildStringExpression(arg);
   }
@@ -311,6 +316,10 @@ const buildTextStringExpressionWithPrecedence = (
     return `(${buildScalarExpression(expr.value)}).toFixed(${expr.digits})`;
   }
 
+  if (isStringGenericRefExpr(expr)) {
+    return buildGenericRefAccess(expr, "string");
+  }
+
   return "";
 };
 
@@ -346,6 +355,10 @@ const buildStringExpressionWithPrecedence = (
     return `(${buildScalarExpression(expr.value)}).toFixed(${expr.digits})`;
   }
 
+  if (isStringGenericRefExpr(expr)) {
+    return buildGenericRefAccess(expr, "string");
+  }
+
   return "";
 };
 
@@ -365,9 +378,13 @@ function isVec2GenericRefExpr(expr: unknown): expr is GenericRefExpr & Vec2Expr 
   return isGenericRefExpr(expr) && resolveRefKind(expr) === "vec2";
 }
 
+function isStringGenericRefExpr(expr: unknown): expr is GenericRefExpr & StringExpr {
+  return isGenericRefExpr(expr) && resolveRefKind(expr) === "string";
+}
+
 function buildGenericRefAccess(
   expr: { target: { $refText: string; ref?: unknown }; access: unknown[] },
-  expected: "scalar" | "boolean" | "vec2",
+  expected: "scalar" | "boolean" | "string" | "vec2",
 ): string {
   const target = expr.target.ref;
   if (target === undefined) {
@@ -406,8 +423,8 @@ function buildGenericRefAccess(
   }
 
   if (isSoundControllerSystem(target)) {
-    const resolution = resolveControllerAccess(
-      expr.access as Parameters<typeof resolveControllerAccess>[0],
+    const resolution = resolveSoundControllerAccess(
+      expr.access as Parameters<typeof resolveSoundControllerAccess>[0],
     );
     if (resolution.kind === expected) {
       return `${getSoundControllerBinding(expr.target.$refText)}${buildAccessSuffix(expr.access)}`;
@@ -415,6 +432,29 @@ function buildGenericRefAccess(
     throw new Error(
       getInvalidReferenceResolutionMessage(expr.target.$refText, resolution, expected),
     );
+  }
+
+  const stateResolution = resolveStateAccess(
+    target,
+    expr.access as Parameters<typeof resolveStateAccess>[1],
+  );
+  if (stateResolution) {
+    if (stateResolution.kind === expected) {
+      if (!currentStateBinding) {
+        throw new Error("State binding is not available in the current generation context.");
+      }
+      const member = getAccessMemberName(
+        expr.access[0] as Parameters<typeof getAccessMemberName>[0],
+      );
+      if (!member) {
+        throw new Error("Unknown state binding member.");
+      }
+      return `${currentStateBinding}.${member}`;
+    }
+
+    if (stateResolution.kind === "invalid") {
+      throw new Error(stateResolution.message);
+    }
   }
 
   throw new Error(`Unsupported reference target: ${expr.target.$refText}`);
@@ -451,10 +491,18 @@ function buildBuiltinScalar(name: string): string {
 
 function getInvalidReferenceResolutionMessage(
   target: string,
-  resolution: ReturnType<typeof resolveEntityAccess> | ReturnType<typeof resolveControllerAccess>,
-  expected: "scalar" | "boolean" | "vec2",
+  resolution:
+    | ReturnType<typeof resolveEntityAccess>
+    | ReturnType<typeof resolveSoundControllerAccess>
+    | ReturnType<typeof resolveStateAccess>
+    | undefined,
+  expected: "scalar" | "boolean" | "string" | "vec2",
 ): string {
-  if (resolution.kind === "invalid") {
+  if (!resolution) {
+    return `Unsupported reference target: ${target}.`;
+  }
+
+  if (resolution.kind === "invalid" && "message" in resolution) {
     return resolution.message;
   }
 
@@ -464,7 +512,7 @@ function getInvalidReferenceResolutionMessage(
 function resolveRefKind(expr: {
   target: { ref?: unknown; $refText?: string };
   access: Parameters<typeof resolveEntityAccess>[1];
-}): "scalar" | "boolean" | "vec2" | "invalid" {
+}): "scalar" | "boolean" | "string" | "vec2" | "invalid" {
   const target = expr.target.ref;
   if (!target) {
     const fallbackTarget = expr.target.$refText;
@@ -486,7 +534,12 @@ function resolveRefKind(expr: {
   }
 
   if (isSoundControllerSystem(target)) {
-    return resolveControllerAccess(expr.access).kind;
+    return resolveSoundControllerAccess(expr.access).kind;
+  }
+
+  const stateResolution = resolveStateAccess(target, expr.access);
+  if (stateResolution) {
+    return stateResolution.kind;
   }
 
   return "invalid";

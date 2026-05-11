@@ -8,7 +8,10 @@ import {
   type SoundControllerSystem,
   type Sounds,
 } from "@/generated/ast";
-import { buildScalarExpression, withLocalBindings } from "@/generation/backends/kaplay/expressions";
+import {
+  buildScalarExpression,
+  withGenerationBindings,
+} from "@/generation/backends/kaplay/expressions";
 import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import { stringify } from "@/lib/helpers";
 
@@ -24,7 +27,7 @@ export const buildSoundOptions = (
   source: Pick<PlaySoundOnceSystem, "options"> | Pick<SoundControllerSystem, "options">,
   ctx: KaplayGenerationCtx,
 ): string => {
-  return withLocalBindings(ctx.localBindings, () => {
+  return withGenerationBindings(ctx.localBindings, ctx.stateBinding, () => {
     const options: string[] = [];
     const sourceOptions = source.options ?? [];
     const loop = sourceOptions.find(isLoopSoundOption);

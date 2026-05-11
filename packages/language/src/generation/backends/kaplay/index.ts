@@ -1,6 +1,6 @@
 import type { Config, Program } from "@/generated/ast";
 import { generateRootEntity } from "@/generation/backends/kaplay/entities";
-import { ROOT_BINDING } from "@/generation/backends/kaplay/shared";
+import { ROOT_BINDING, getStateBinding } from "@/generation/backends/kaplay/shared";
 import { generateSounds } from "@/generation/backends/kaplay/sounds";
 import { generateSprites } from "@/generation/backends/kaplay/sprites";
 import type { GenerationBackend, GenerateArgs } from "@/generation/types";
@@ -15,6 +15,7 @@ export const kaplayBackend: GenerationBackend = {
     const rootEntitySrc = generateRootEntity({
       entity: program.root,
       parentBinding: ROOT_BINDING,
+      stateBinding: getStateBinding(program.root),
     });
 
     return [rootSrc, spritesSrc, soundsSrc, rootEntitySrc].join("\n");

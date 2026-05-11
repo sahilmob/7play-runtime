@@ -6,6 +6,7 @@ import {
   isGenericRefExpr,
   isEventCallTarget,
   isPropertyAccess,
+  isStateTarget,
   isSoundControllerCallTarget,
   isSoundControllerSystem,
   isSpriteComponent,
@@ -15,10 +16,11 @@ import {
   type AccessTarget,
   type Event,
   type Entity,
-  type SoundControllerSystem,
 } from "@/generated/ast";
+import { getAccessMemberName } from "@/services/access-members";
+import { findEntity } from "@/services/find-entity";
 import { findProgram } from "@/services/find-program";
-import { getAccessMemberName } from "@/two-d/semantics/access";
+import { collectSoundControllers } from "@/services/sound-controllers";
 import type { SevenPlay2DServices } from "@/two-d/services";
 
 const ROOT_ENTITY_NAME = "root";
@@ -51,7 +53,11 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
         baseScope,
       );
       return this.createScope(
-        [...this.builtinScalarDescriptions, createRootEntityDescription(program.root)],
+        [
+          ...this.builtinScalarDescriptions,
+          createRootEntityDescription(program.root),
+          createStateTargetDescription(),
+        ],
         controllerScope,
       );
     }
@@ -98,6 +104,9 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
     ) {
       const owner = context.container.$container;
       if (isGenericRefExpr(owner)) {
+        if (isStateTarget(owner.target.ref)) {
+          return this.createScopeForNodes(findEntity(owner)?.states ?? [], baseScope);
+        }
         return this.createScope(getAccessMemberDescriptions(owner, context.container), baseScope);
       }
     }
@@ -169,10 +178,16 @@ function createAccessTargetDescription(name: string): AstNodeDescription {
   };
 }
 
-function collectSoundControllers(root: Entity): SoundControllerSystem[] {
-  const systems = root.systems?.filter(isSoundControllerSystem) ?? [];
-  const children = root.children?.flatMap(collectSoundControllers) ?? [];
-  return [...systems, ...children];
+function createStateTargetDescription(): AstNodeDescription {
+  return {
+    node: {
+      $type: "StateTarget",
+    },
+    name: "state",
+    type: "StateTarget",
+    documentUri: URI.parse("builtin:///seven-play/state-target.seven-play"),
+    path: "state",
+  };
 }
 
 function collectEvents(root: Entity): Event[] {
@@ -201,6 +216,13 @@ function getAccessMemberDescriptions(
     return (currentIsCall ? ["time", "duration"] : ["paused", "volume", "speed"]).map(
       createAccessTargetDescription,
     );
+  }
+
+  if (isStateTarget(target)) {
+    if (currentIsCall || prefix.length > 0) {
+      return [];
+    }
+    return [];
   }
 
   if ("components" in (target as object)) {

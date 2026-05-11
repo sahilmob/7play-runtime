@@ -168,7 +168,7 @@ The first capability model should stay minimal, scene-oriented, and as close as 
 Recommended first entity properties:
 
 - `pos`
-- `rotation`
+- `rotate`
 - `scale`
 
 Possible later:
@@ -177,6 +177,24 @@ Possible later:
 - `visible`
 - `enabled`
 - material-facing properties
+
+### First capability contract
+
+| DSL name | Value type | Nested access        | Assignable | PlayCanvas mapping          |
+| -------- | ---------- | -------------------- | ---------- | --------------------------- |
+| `pos`    | `vec3`     | `.x/.y/.z -> scalar` | not yet    | entity local position       |
+| `rotate` | `vec3`     | `.x/.y/.z -> scalar` | not yet    | entity local Euler rotation |
+| `scale`  | `vec3`     | `.x/.y/.z -> scalar` | not yet    | entity local scale          |
+
+First-pass rules:
+
+- expose only these three transform capabilities
+- require the corresponding component to exist before access is valid
+- keep assignment disabled until the backend and statement surface are explicit enough
+- keep the names aligned with 2D where possible:
+  - `pos`
+  - `rotate`
+  - `scale`
 
 ### Capability design rule
 

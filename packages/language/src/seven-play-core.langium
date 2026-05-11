@@ -11,7 +11,11 @@ interface Expression {}
 
 interface Statement {}
 
+interface StateValue extends Expression {}
+
 interface ReferenceTarget {}
+
+interface StateTarget extends ReferenceTarget {}
 
 interface ScalarTarget extends ReferenceTarget {}
 
@@ -20,7 +24,22 @@ interface Entity extends ScalarTarget {
     components: Component[]
     events: Event[]
     name?: string
+    states: StateBinding[]
     systems: Statement[]
+}
+
+interface StateBinding extends AccessTarget {}
+
+interface ScalarStateBinding extends StateBinding, ScalarTarget {
+    value: ScalarExpr
+}
+
+interface BooleanStateBinding extends StateBinding {
+    value: BooleanExpr
+}
+
+interface StringStateBinding extends StateBinding {
+    value: StringExpr
 }
 
 interface Component {}
@@ -104,6 +123,51 @@ interface Sounds {
     items: Sound[]
 }
 
+interface SoundOption {}
+
+interface LoopSoundOption extends SoundOption {}
+
+interface DetuneSoundOption extends SoundOption {
+    detune: ScalarExpr
+}
+
+interface PausedSoundOption extends SoundOption {}
+
+interface VolumeSoundOption extends SoundOption {
+    volume: ScalarExpr
+}
+
+interface SpeedSoundOption extends SoundOption {
+    speed: ScalarExpr
+}
+
+interface SoundControllerSystem extends System, ControllerTarget {
+    name: string
+    sound: @Sound
+    options: SoundOption[]
+}
+
+interface PauseSoundSystem extends System {
+    controller: @SoundControllerSystem
+}
+
+interface ResumeSoundSystem extends System {
+    controller: @SoundControllerSystem
+}
+
+interface ToggleSoundSystem extends System {
+    controller: @SoundControllerSystem
+}
+
+interface PlaySoundOnceSystem extends System {
+    sound: @Sound
+    options: SoundOption[]
+}
+
+interface SetVolumeSystem extends System {
+    value: ScalarExpr
+}
+
 interface Vec2Expr extends Expression, CallArg {}
 
 interface StringExpr extends Expression, CallArg {}
@@ -143,7 +207,7 @@ interface DivScalarExpr extends ScalarExpr {
     left: ScalarExpr
     right: ScalarExpr
 }
-interface GenericRefExpr extends ScalarExpr, BooleanExpr, Vec2Expr, AccessExpr {
+interface GenericRefExpr extends ScalarExpr, BooleanExpr, StringExpr, Vec2Expr, AccessExpr {
     target: @ReferenceTarget
 }
 interface LocalScalarRefExpr extends ScalarExpr {
@@ -218,7 +282,7 @@ StringLiteralExpr returns StringLiteralExpr:
     value=STRING;
 
 StringExpr returns StringExpr:
-    ConditionalStringExpr | ConcatStringExpr | FixedStringExpr | StringLiteralExpr;
+    ConditionalStringExpr | ConcatStringExpr | FixedStringExpr | StringLiteralExpr | GenericRefExpr;
 
 ConcatStringExpr returns ConcatStringExpr:
     'concat' '[' parts+=StringExpr (',' parts+=StringExpr)* ']';
@@ -291,6 +355,20 @@ SystemCore returns System:
     LetSystem |
     SetSystem;
 
+CoreStateBinding returns StateBinding:
+    ScalarStateBinding |
+    BooleanStateBinding |
+    StringStateBinding;
+
+ScalarStateBinding returns ScalarStateBinding:
+    'scalar' name=ID value=ScalarExpr;
+
+BooleanStateBinding returns BooleanStateBinding:
+    'boolean' name=ID value=BooleanExpr;
+
+StringStateBinding returns StringStateBinding:
+    'string' name=ID value=StringExpr;
+
 LocalScalarRefExpr returns LocalScalarRefExpr:
     'local' local=ID;
 
@@ -308,10 +386,12 @@ LocalAssignmentTarget returns LocalAssignmentTarget:
 
 AssignmentValue:
     ScalarExpr |
-    BooleanExpr;
+    BooleanExpr |
+    StringExpr;
 
 ReferenceTargetName returns string:
     ID |
+    'state' |
     'dt' |
     'height' |
     'width';
@@ -334,13 +414,16 @@ AccessName returns string:
     'paused' |
     'pos' |
     'radius' |
+    'rotate' |
+    'scale' |
     'speed' |
     'time' |
     'velocity' |
     'volume' |
     'width' |
     'x' |
-    'y';
+    'y' |
+    'z';
 
 InputKey returns string:
     'space' |
@@ -389,6 +472,7 @@ entry CoreDocument:
     text=StringExpr
     truthy=BooleanExpr
     key=InputKey?
+    (states+=CoreStateBinding ';')*
     (systems+=SystemCore ';')*;
 
 hidden terminal WS: /\s+/;

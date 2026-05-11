@@ -9,7 +9,6 @@ import * as esbuild from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 import Editor, { type OnMount } from "@monaco-editor/react";
 
-import templates from "@7play/templates/demo";
 import {
   createSevenPlayParser,
   formatDocumentDiagnostics,
@@ -17,6 +16,7 @@ import {
 } from "@7play/api";
 import { createBrowserCompiler } from "@7play/api/browser";
 import AssetsSelect from "./AssetsSelect";
+import { defaultTemplateIds, demoTemplateGroups, type DemoMode } from "./templates";
 
 let esbuildInitialization: Promise<void> | null = null;
 
@@ -31,8 +31,8 @@ const initializeEsbuild = () => {
   return esbuildInitialization;
 };
 
-const MODEL_URI = "inmemory://model/demo.sp2";
-const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
+const SELECTED_MODE_KEY = "selectedDemoMode";
+const SELECTED_TEMPLATE_ID_KEY_PREFIX = "selectedTemplateId:";
 const parser = createSevenPlayParser();
 
 const initialHtmlTemplate = `<!doctype html>
@@ -65,18 +65,22 @@ const initialHtmlTemplate = `<!doctype html>
 </html>`;
 
 function SourceEditor({
+  language,
+  path,
   value,
   onChange,
   onMount,
 }: {
+  language: "seven-play-2d" | "seven-play-3d";
+  path: string;
   value: string;
   onChange: (value: string) => void;
   onMount: OnMount;
 }) {
   return (
     <Editor
-      language="seven-play-2d"
-      defaultLanguage="seven-play-2d"
+      language={language}
+      defaultLanguage={language}
       onChange={(next) => onChange(next ?? "")}
       onMount={onMount}
       options={{
@@ -88,7 +92,7 @@ function SourceEditor({
         scrollBeyondLastLine: false,
         wordWrap: "on",
       }}
-      path={MODEL_URI}
+      path={path}
       theme="vs-dark"
       value={value}
     />
@@ -102,10 +106,17 @@ export function App() {
     NonNullable<Parameters<OnMount>[0]["saveViewState"]>
   > | null>(null);
   const shouldRefocusEditorRef = useRef(false);
+  const [mode, setMode] = useState<DemoMode>(
+    (sessionStorage.getItem(SELECTED_MODE_KEY) as DemoMode) ?? "2d",
+  );
+  const currentGroup = demoTemplateGroups[mode];
+  const selectedTemplateStorageKey = `${SELECTED_TEMPLATE_ID_KEY_PREFIX}${mode}`;
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
+    sessionStorage.getItem(selectedTemplateStorageKey) ?? defaultTemplateIds[mode],
+  );
   const [sourceText, setSourceText] = useState(
-    templates[
-      (sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) as keyof typeof templates) ?? "firstGame"
-    ]?.src ?? templates.firstGame.src,
+    currentGroup.templates[selectedTemplateId]?.src ??
+      currentGroup.templates[defaultTemplateIds[mode]]!.src,
   );
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
@@ -162,7 +173,7 @@ export function App() {
           }
 
           const document = await parser.parseProgram(sourceText, {
-            documentUri: MODEL_URI,
+            documentUri: currentGroup.documentUri,
             validation: true,
           });
           const parseErrors = document.parseResult.parserErrors;
@@ -179,6 +190,7 @@ export function App() {
           const compile = createBrowserCompiler(esbuild);
           const result = await compile(document.parseResult.value, {
             htmlTemplate: initialHtmlTemplate,
+            backend: currentGroup.backend,
           });
 
           setBundledHtml(result.html);
@@ -229,7 +241,19 @@ export function App() {
       window.clearTimeout(timeoutId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, sourceText]);
+  }, [currentGroup, ready, sourceText]);
+
+  useEffect(() => {
+    const nextStorageKey = `${SELECTED_TEMPLATE_ID_KEY_PREFIX}${mode}`;
+    const nextTemplateId = sessionStorage.getItem(nextStorageKey) ?? defaultTemplateIds[mode];
+    const nextTemplate =
+      demoTemplateGroups[mode].templates[nextTemplateId] ??
+      demoTemplateGroups[mode].templates[defaultTemplateIds[mode]]!;
+
+    setSelectedTemplateId(nextTemplateId);
+    setSourceText(nextTemplate.src);
+    sessionStorage.setItem(SELECTED_MODE_KEY, mode);
+  }, [mode]);
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const workspace = workspaceRef.current;
@@ -288,14 +312,27 @@ export function App() {
         </div>
         <div className="status-bar-group status-bar-group__right">
           <select
-            value={sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? "firstGame"}
+            value={mode}
             onChange={(e) => {
-              const templateId = e.target.value as keyof typeof templates;
-              setSourceText(templates[templateId].src);
-              sessionStorage.setItem(SELECTED_TEMPLATE_ID_KEY, e.target.value);
+              setMode(e.target.value as DemoMode);
             }}
           >
-            {Object.entries(templates).map(([k, v]) => (
+            <option value="2d">2D / Kaplay</option>
+            <option value="3d">3D / PlayCanvas</option>
+          </select>
+          <select
+            value={selectedTemplateId}
+            onChange={(e) => {
+              const templateId = e.target.value;
+              const template =
+                demoTemplateGroups[mode].templates[templateId] ??
+                demoTemplateGroups[mode].templates[defaultTemplateIds[mode]]!;
+              setSelectedTemplateId(templateId);
+              setSourceText(template.src);
+              sessionStorage.setItem(selectedTemplateStorageKey, templateId);
+            }}
+          >
+            {Object.entries(currentGroup.templates).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.title}
               </option>
@@ -314,10 +351,12 @@ export function App() {
         >
           <div className="editor-host">
             <SourceEditor
+              language={currentGroup.languageId}
               onChange={setSourceText}
               onMount={(editor) => {
                 editorRef.current = editor;
               }}
+              path={currentGroup.documentUri}
               value={sourceText}
             />
           </div>

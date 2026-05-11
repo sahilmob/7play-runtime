@@ -210,4 +210,26 @@ describe("Parsing tests", () => {
         theme
     `);
   });
+
+  test("parse entity state declarations with string refs", async () => {
+    document = await parse(`
+      entity {
+        state [
+          scalar score 0;
+          boolean collected false;
+          string label "Tap me";
+        ];
+        components [
+          text state.label;
+        ];
+        systems [
+          if !state.collected {
+            set state.score (state.score + 1);
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
 });

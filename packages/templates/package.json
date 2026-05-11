@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./demo": "./src/demo.ts"
+    "./demo": "./src/demo.ts",
+    "./demo-3d": "./src/demo-3d.ts"
   },
   "scripts": {
     "build": "echo \"@7play/templates scaffold: wire build after migration\"",

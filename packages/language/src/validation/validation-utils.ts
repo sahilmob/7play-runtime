@@ -1,4 +1,5 @@
 import type { AstNode, Properties, ValidationAcceptor } from "langium";
+import { isLocalScalarRefExpr } from "@/generated/ast";
 
 type DuplicateValue = string | undefined;
 
@@ -45,4 +46,58 @@ export function reportDuplicateNode(
   accept(severity, `Duplicate ${label}: ${value}`, {
     node,
   });
+}
+
+export function walkAst(node: AstNode | undefined, visit: (node: AstNode) => void): void {
+  if (!node) {
+    return;
+  }
+
+  const visited = new Set<AstNode>();
+
+  const visitNode = (current: AstNode) => {
+    if (visited.has(current)) {
+      return;
+    }
+
+    visited.add(current);
+    visit(current);
+
+    for (const value of Object.values(current as unknown as Record<string, unknown>)) {
+      if (isAstNode(value)) {
+        visitNode(value);
+        continue;
+      }
+
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (isAstNode(item)) {
+            visitNode(item);
+          }
+        }
+      }
+    }
+  };
+
+  visitNode(node);
+}
+
+export function forEachLocalRef(
+  node: AstNode | undefined,
+  visit: (name: string, refNode: AstNode) => void,
+): void {
+  walkAst(node, (current) => {
+    if (isLocalScalarRefExpr(current)) {
+      visit(current.local, current);
+    }
+  });
+}
+
+function isAstNode(value: unknown): value is AstNode {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "$type" in value &&
+    typeof (value as { $type: unknown }).$type === "string"
+  );
 }

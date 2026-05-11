@@ -1,5 +1,13 @@
 import type { ValidationAcceptor } from "langium";
 import type { Entity3D } from "@/generated/ast";
+import {
+  validateComponentSurface,
+  validateEventSurface,
+  validateStatementSurface,
+} from "@/three-d/validation/statement-surface-validator";
+import { validateStateBindingKinds } from "@/three-d/validation/expression-kind-validator";
+import { validateStateLocals } from "@/three-d/validation/local-scope-validator";
+import { validateSoundOptionDuplicates } from "@/validation/sound-options-validator";
 import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/validation-utils";
 
 export class EntityValidator {
@@ -28,5 +36,23 @@ export class EntityValidator {
         reportDuplicateProperty(accept, "error", event, "name", "event name", value);
       },
     );
+
+    forEachDuplicateBy(
+      entity.states,
+      (state) => state.name,
+      (state, value) => {
+        reportDuplicateProperty(accept, "error", state, "name", "state name", value);
+      },
+    );
+
+    validateStateLocals(entity.states, accept);
+    validateStateBindingKinds(entity.states, accept);
+    validateComponentSurface(entity.components, accept);
+    validateStatementSurface(entity.systems, accept);
+    validateSoundOptionDuplicates(entity.systems, accept);
+    validateEventSurface(entity.events, accept);
+    for (const event of entity.events) {
+      validateSoundOptionDuplicates(event.callbacks, accept);
+    }
   }
 }

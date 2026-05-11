@@ -47,4 +47,59 @@ describe("three-d/validating", () => {
       `),
     );
   });
+
+  test("accept valid 3d transform access", async () => {
+    document = await parse(`
+      entity {
+        components [
+          pos vec3(0, 0, 0);
+          rotate vec3(0, 45, 0);
+          scale vec3(1, 1, 1);
+        ];
+        systems [
+          let axisX root.pos.x;
+          let yaw root.rotate.y;
+          moveTo root.scale;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("reject invalid 3d access members", async () => {
+    document = await parse(`
+      entity {
+        components [
+          pos vec3(0, 0, 0);
+        ];
+        systems [
+          let bad root.pos.branch;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Unknown vector axis: branch. Expected x, y, or z.
+      `),
+    );
+  });
+
+  test("reject duplicate 3d sound options", async () => {
+    document = await parse(`
+      sounds [bgm "bgm.mp3"];
+      entity {
+        systems [
+          music soundController bgm volume 0.5 volume 0.2;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Duplicate sound option: volume
+      `),
+    );
+  });
 });

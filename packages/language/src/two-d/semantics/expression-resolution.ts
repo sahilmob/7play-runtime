@@ -1,101 +1,29 @@
 import {
-  isAddScalarExpr,
-  isAndBooleanExpr,
-  isBooleanLiteralExpr,
   isBuiltinScalar,
-  isConcatStringExpr,
-  isConditionalStringExpr,
-  isDivScalarExpr,
   isEntity,
-  isEqScalarExpr,
-  isFixedStringExpr,
-  isGenericRefExpr,
-  isGtScalarExpr,
-  isGteScalarExpr,
-  isLocalScalarRefExpr,
-  isLtScalarExpr,
-  isLteScalarExpr,
-  isMulScalarExpr,
-  isNeScalarExpr,
-  isNotBooleanExpr,
-  isNumberLiteralExpr,
-  isOrBooleanExpr,
   isSoundControllerSystem,
-  isStringLiteralExpr,
-  isSubScalarExpr,
   isVec2LiteralExpr,
+  type GenericRefExpr,
   type BooleanExpr,
   type ScalarExpr,
   type StringExpr,
   type Vec2Expr,
 } from "@/generated/ast";
-import { resolveControllerAccess, resolveEntityAccess } from "@/two-d/semantics/access";
+import { resolveSharedExprType, type SharedExprValueKind } from "@/services/expression-resolution";
+import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
+import { resolveStateAccess } from "@/services/state";
+import { resolveEntityAccess } from "@/two-d/semantics/access";
 
-export type ExprValueKind = "scalar" | "boolean" | "string" | "vec2" | "void" | "unknown";
+export type ExprValueKind = SharedExprValueKind | "vec2";
 
 export function resolveExprType(expr: unknown): ExprValueKind {
-  if (typeof expr === "number") {
-    return "scalar";
-  }
-
-  if (typeof expr === "boolean") {
-    return "boolean";
-  }
-
-  if (typeof expr === "string") {
-    return "string";
-  }
-
-  if (
-    isNumberLiteralExpr(expr) ||
-    isAddScalarExpr(expr) ||
-    isSubScalarExpr(expr) ||
-    isMulScalarExpr(expr) ||
-    isDivScalarExpr(expr) ||
-    isLocalScalarRefExpr(expr)
-  ) {
-    return "scalar";
-  }
-
-  if (isGenericRefExpr(expr)) {
-    return resolveGenericRefExprType(expr);
-  }
-
-  if (
-    isBooleanLiteralExpr(expr) ||
-    isNotBooleanExpr(expr) ||
-    isOrBooleanExpr(expr) ||
-    isAndBooleanExpr(expr) ||
-    isEqScalarExpr(expr) ||
-    isNeScalarExpr(expr) ||
-    isGtScalarExpr(expr) ||
-    isGteScalarExpr(expr) ||
-    isLtScalarExpr(expr) ||
-    isLteScalarExpr(expr)
-  ) {
-    return "boolean";
-  }
-
-  if (
-    isStringLiteralExpr(expr) ||
-    isConditionalStringExpr(expr) ||
-    isConcatStringExpr(expr) ||
-    isFixedStringExpr(expr)
-  ) {
-    return "string";
-  }
-
-  if (isVec2LiteralExpr(expr)) {
-    return "vec2";
-  }
-
-  return "unknown";
+  return resolveSharedExprType<"vec2">(expr, {
+    resolveGenericRefExpr: resolveGenericRefExprType,
+    resolveFamilyExpr: (familyExpr) => (isVec2LiteralExpr(familyExpr) ? "vec2" : "unknown"),
+  });
 }
 
-function resolveGenericRefExprType(expr: {
-  target: { ref?: unknown; $refText?: string };
-  access: Parameters<typeof resolveEntityAccess>[1];
-}): ExprValueKind {
+function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
   const target = expr.target.ref;
   if (!target) {
     const fallbackTarget = expr.target.$refText;
@@ -118,8 +46,13 @@ function resolveGenericRefExprType(expr: {
   }
 
   if (isSoundControllerSystem(target)) {
-    const resolution = resolveControllerAccess(expr.access);
+    const resolution = resolveSoundControllerAccess(expr.access);
     return resolution.kind === "invalid" ? "unknown" : resolution.kind;
+  }
+
+  const stateResolution = resolveStateAccess(target, expr.access);
+  if (stateResolution) {
+    return stateResolution.kind === "invalid" ? "unknown" : stateResolution.kind;
   }
 
   return "unknown";

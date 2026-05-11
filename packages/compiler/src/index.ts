@@ -34,14 +34,17 @@ export const compile = async (
 
   return {
     html: await bundleJsToHtml({
+      backend: options.backend,
       htmlTemplate,
       jsSource,
     }),
   };
 };
 
-export const inlineJsIntoHtml = ({ htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
-  return injectScriptIntoHtml(htmlTemplate, jsSource);
+export const inlineJsIntoHtml = ({ backend, htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
+  const htmlWithRuntime =
+    backend === "playcanvas" ? injectPlayCanvasRuntime(htmlTemplate) : htmlTemplate;
+  return injectScriptIntoHtml(htmlWithRuntime, jsSource);
 };
 
 export const getBundledJs = (result: BuildResult) => {
@@ -63,3 +66,18 @@ export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => 
 
   return `${htmlTemplate}${scriptTag}`;
 };
+
+const PLAYCANVAS_SCRIPT_TAG =
+  '<script src="https://cdn.jsdelivr.net/npm/playcanvas@2.12.2/build/playcanvas.min.js"></script>';
+
+function injectPlayCanvasRuntime(htmlTemplate: string): string {
+  if (htmlTemplate.includes(PLAYCANVAS_SCRIPT_TAG)) {
+    return htmlTemplate;
+  }
+
+  if (htmlTemplate.includes("</body>")) {
+    return htmlTemplate.replace("</body>", `${PLAYCANVAS_SCRIPT_TAG}</body>`);
+  }
+
+  return `${htmlTemplate}${PLAYCANVAS_SCRIPT_TAG}`;
+}

@@ -39,6 +39,7 @@ import {
   isRgbColorComponent,
   isRotateComponent,
   isRotateSystem,
+  isScalarStateBinding,
   isScaleComponent,
   isSetSystem,
   isSetVolumeSystem,
@@ -46,15 +47,19 @@ import {
   isSpeedComponent,
   isSpeedSoundOption,
   isSpinSystem,
+  isStringStateBinding,
   isSubScalarExpr,
   isTextComponent,
   isVec2LiteralExpr,
   isVelocityComponent,
   isVolumeSoundOption,
+  isBooleanStateBinding,
   type Component,
+  type StateBinding,
   type Statement,
 } from "@/generated/ast";
-import { resolveControllerAccess } from "@/two-d/semantics/access";
+import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
+import { resolveStateAccess } from "@/services/state";
 import { type ExprValueKind, resolveExprType } from "@/two-d/semantics/expression-resolution";
 
 export function validateExpressionKindsInComponent(
@@ -223,7 +228,19 @@ export function validateExpressionKindsInSystem(
     }
 
     if (isGenericRefExpr(system.target) && system.target.access.length === 1) {
-      const resolution = resolveControllerAccess(system.target.access);
+      const stateResolution = resolveStateAccess(system.target.target.ref, system.target.access);
+      if (stateResolution && stateResolution.kind !== "invalid") {
+        if (stateResolution.kind === "scalar") {
+          validateScalar(system.value, accept, system, "value");
+        } else if (stateResolution.kind === "boolean") {
+          validateBoolean(system.value, accept, system, "value");
+        } else if (stateResolution.kind === "string") {
+          validateString(system.value, accept, system, "value");
+        }
+        return;
+      }
+
+      const resolution = resolveSoundControllerAccess(system.target.access);
       if (resolution.kind === "scalar") {
         validateScalar(system.value, accept, system, "value");
       } else if (resolution.kind === "boolean") {
@@ -240,6 +257,27 @@ export function validateExpressionKindsInSystem(
 
   if (isSpinSystem(system)) {
     validateScalar(system.speed, accept, system, "speed");
+  }
+}
+
+export function validateStateBindingKinds(
+  states: readonly StateBinding[] | undefined,
+  accept: ValidationAcceptor,
+): void {
+  for (const state of states ?? []) {
+    if (isScalarStateBinding(state)) {
+      validateScalar(state.value, accept, state, "value");
+      continue;
+    }
+
+    if (isBooleanStateBinding(state)) {
+      validateBoolean(state.value, accept, state, "value");
+      continue;
+    }
+
+    if (isStringStateBinding(state)) {
+      validateString(state.value, accept, state, "value");
+    }
   }
 }
 

@@ -1,4 +1,7 @@
+import type { GenerationBackendKind } from "@7play/language";
+
 export type BundleJsToHtmlInput = {
+  backend?: GenerationBackendKind;
   htmlTemplate: string;
   jsSource: string;
 };
@@ -14,11 +17,12 @@ export type BuildResult = {
 export type BundleJsToHtml = (input: BundleJsToHtmlInput) => Promise<string> | string;
 
 export type CompileOptions = {
+  backend?: GenerationBackendKind;
   bundleJsToHtml?: BundleJsToHtml;
   htmlTemplate?: string;
 };
 
-export type PublicCompileOptions = Pick<CompileOptions, "htmlTemplate">;
+export type PublicCompileOptions = Pick<CompileOptions, "backend" | "htmlTemplate">;
 
 export const DEFAULT_HTML_TEMPLATE = `<!doctype html>
 <html lang="en">

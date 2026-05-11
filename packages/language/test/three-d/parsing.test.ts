@@ -29,6 +29,8 @@ describe("three-d/parsing", () => {
         systems [
           moveBy vec3(0, 0, 1);
           rotateBy vec3(0, 45, 0);
+          bgm soundController tap loop volume 0.5;
+          playSoundOnce tap volume 1;
         ];
         events [
           collect touchStart {
@@ -63,10 +65,74 @@ describe("three-d/parsing", () => {
       Systems:
         MoveBy3DSystem
           RotateBy3DSystem
+          SoundControllerSystem
+          PlaySoundOnceSystem
       Events:
         TouchStart3DEvent
       Models:
         crate
     `);
+  });
+
+  test("parse 3d entity access in vec3 and scalar positions", async () => {
+    document = await parse(`
+      entity {
+        components [
+          pos vec3(0, 1, 2);
+          rotate vec3(0, 90, 0);
+          scale vec3(1, 1, 1);
+        ];
+        children [
+          {
+            name child;
+            systems [
+              moveTo root.pos;
+              let yaw root.rotate.y;
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d sound controller access in scalar and boolean positions", async () => {
+    document = await parse(`
+      sounds [bgm "bgm.mp3"];
+      entity {
+        systems [
+          music soundController bgm paused volume 0.5;
+          let level music.volume;
+          if !music.paused {
+            setVolume music.time();
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d entity state declarations and state refs", async () => {
+    document = await parse(`
+      entity {
+        state [
+          scalar score 0;
+          boolean collected false;
+          string label "tap";
+        ];
+        events [
+          tap touchStart {
+            if !state.collected {
+              set state.collected true;
+              set state.score (state.score + 1);
+            };
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
   });
 });

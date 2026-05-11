@@ -1,0 +1,98 @@
+import twoDTemplates from "@7play/templates/demo";
+import burpSoundUrl from "./assets/sound/burp.mp3";
+import humSoundUrl from "./assets/sound/OtherworldlyFoe.mp3";
+
+export type DemoMode = "2d" | "3d";
+
+type DemoTemplate = {
+  title: string;
+  src: string;
+};
+
+type DemoTemplateGroup = {
+  backend: "kaplay" | "playcanvas";
+  documentUri: string;
+  languageId: "seven-play-2d" | "seven-play-3d";
+  templates: Record<string, DemoTemplate>;
+};
+
+const ORB_MODEL_URL =
+  "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb";
+const PEDESTAL_MODEL_URL =
+  "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/BoxTextured/glTF-Binary/BoxTextured.glb";
+
+const threeDTemplates = {
+  tapCollectPrototype: {
+    title: "Tap and collect prototype",
+    src: `
+config {
+  background "#0f1320";
+};
+
+models [orb "${ORB_MODEL_URL}", pedestal "${PEDESTAL_MODEL_URL}"];
+sounds [collect "${burpSoundUrl}", hum "${humSoundUrl}"];
+
+entity {
+  systems [
+    ambience soundController hum loop volume 0.25;
+  ];
+  children [{
+    name pedestalBase;
+    components [
+      model pedestal;
+      pos vec3(0, -1.5, 0);
+      scale vec3(4, 0.5, 4);
+    ];
+  };{
+    name collectible;
+    state [
+      boolean collected false;
+      scalar taps 0;
+    ];
+    components [
+      model orb;
+      pos vec3(0, 0.35, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.9, 0.9, 0.9);
+    ];
+    systems [
+      rotateBy vec3(0, 45, 0);
+    ];
+    events [
+      collectTap touchStart {
+        if !state.collected {
+          set state.collected true;
+          set state.taps (state.taps + 1);
+          playSoundOnce collect volume 1;
+          rotateBy vec3(0, 90, 0);
+          moveBy vec3(0, 0.25, 0);
+          toggleSound ambience;
+          log concat ["collect taps=", fixed (state.taps) 0];
+        };
+      };
+    ];
+  };];
+};
+`.trim(),
+  },
+} as const satisfies Record<string, DemoTemplate>;
+
+export const demoTemplateGroups: Record<DemoMode, DemoTemplateGroup> = {
+  "2d": {
+    backend: "kaplay",
+    documentUri: "inmemory://model/demo.sp2",
+    languageId: "seven-play-2d",
+    templates: twoDTemplates,
+  },
+  "3d": {
+    backend: "playcanvas",
+    documentUri: "inmemory://model/demo.sp3",
+    languageId: "seven-play-3d",
+    templates: threeDTemplates,
+  },
+};
+
+export const defaultTemplateIds: Record<DemoMode, string> = {
+  "2d": "firstGame",
+  "3d": "tapCollectPrototype",
+};

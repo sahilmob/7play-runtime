@@ -322,6 +322,8 @@ PropertyAccessSegment returns PropertyAccess:
 CallAccessSegment returns CallAccess:
     '.' member=[AccessTarget:AccessName] '(' ')';
 
+// Technical parser hook for keyword-like member names after '.'.
+// Semantic ownership of valid members remains in the family language layer.
 AccessName returns string:
     ID |
     'angle' |

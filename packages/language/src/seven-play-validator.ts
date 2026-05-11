@@ -1,12 +1,5 @@
-import type { ValidationChecks } from "langium";
-import type { SevenPlayAstType } from "./generated/ast";
-import type { SevenPlayServices } from "./seven-play-module";
+export { registerCoreValidationChecks } from "@/core/validation/register-validation";
+export { registerTwoDValidationChecks } from "@/two-d/validation/register-validation";
 
-export function registerValidationChecks(services: SevenPlayServices) {
-  const registry = services.validation.ValidationRegistry;
-  const checks: ValidationChecks<SevenPlayAstType> = {
-    Program: services.validation.ProgramValidator.validate,
-    Entity: services.validation.EntityValidator.validate,
-  };
-  registry.register(checks, services.validation.ProgramValidator);
-}
+// Backward-compatible alias for existing callers that target the authored 2D language.
+export { registerTwoDValidationChecks as registerValidationChecks } from "@/two-d/validation/register-validation";

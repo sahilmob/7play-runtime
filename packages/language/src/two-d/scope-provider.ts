@@ -18,9 +18,9 @@ import {
   type Entity,
   type Program,
   type SoundControllerSystem,
-} from "./generated/ast";
-import { getAccessMemberName } from "./semantics/access";
-import type { SevenPlayServices } from "./seven-play-module";
+} from "@/generated/ast";
+import { getAccessMemberName } from "@/two-d/semantics/access";
+import type { SevenPlay2DServices } from "@/two-d/services";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -31,7 +31,7 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
     createBuiltinScalarDescription("height"),
   ];
 
-  constructor(services: SevenPlayServices) {
+  constructor(services: SevenPlay2DServices) {
     super(services);
   }
 

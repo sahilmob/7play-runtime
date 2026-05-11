@@ -7,7 +7,7 @@ import {
   isSetSystem,
   isSoundControllerSystem,
 } from "@/generated/ast";
-import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
+import { resolveControllerAccess, resolveEntityAccess } from "@/two-d/semantics/access";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
   walkAst(node, (current) => {

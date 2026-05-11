@@ -38,7 +38,7 @@ import {
   getAccessMemberName,
   resolveControllerAccess,
   resolveEntityAccess,
-} from "@/semantics/access";
+} from "@/two-d/semantics/access";
 
 export const buildExpression = (expr: StringExpr | string): string => {
   return buildStringExpression(expr);

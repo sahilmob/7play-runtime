@@ -21,7 +21,7 @@ import {
   isVolumeSoundOption,
   type Component,
   type Statement,
-} from "../generated/ast";
+} from "@/generated/ast";
 
 function forEachLocalRef(node: AstNode, visit: (name: string, refNode: AstNode) => void): void {
   const visited = new Set<AstNode>();

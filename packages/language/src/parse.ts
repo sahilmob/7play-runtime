@@ -2,7 +2,11 @@ import { EmptyFileSystem, URI, type LangiumDocument } from "langium";
 import type { DefaultSharedModuleContext } from "langium/lsp";
 import type { Diagnostic } from "vscode-languageserver-types";
 import type { Program } from "./generated/ast";
-import { createSevenPlayServices, type SevenPlayServices } from "./seven-play-module";
+import {
+  createSevenPlayServices,
+  type SevenPlayCoreServices,
+  type SevenPlay2DServices,
+} from "./seven-play-module";
 
 let nextDocumentId = 1;
 
@@ -13,8 +17,8 @@ export type ParseProgramOptions = {
 
 export type SevenPlayParser = {
   services: {
-    SevenPlayCore: SevenPlayServices;
-    SevenPlay2D: SevenPlayServices;
+    SevenPlayCore: SevenPlayCoreServices;
+    SevenPlay2D: SevenPlay2DServices;
   };
   parseProgram: (input: string, options?: ParseProgramOptions) => Promise<LangiumDocument<Program>>;
 };

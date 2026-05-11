@@ -54,8 +54,8 @@ import {
   type Component,
   type Statement,
 } from "@/generated/ast";
-import { resolveControllerAccess } from "@/semantics/access";
-import { type ExprValueKind, resolveExprType } from "@/semantics/expression-resolution";
+import { resolveControllerAccess } from "@/two-d/semantics/access";
+import { type ExprValueKind, resolveExprType } from "@/two-d/semantics/expression-resolution";
 
 export function validateExpressionKindsInComponent(
   component: Component,

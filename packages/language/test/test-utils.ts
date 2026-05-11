@@ -4,11 +4,25 @@ import { EmptyFileSystem, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { clearDocuments, parseHelper } from "langium/test";
 import type { Diagnostic } from "vscode-languageserver-types";
-import type { Program } from "@7play/language";
+import type { CoreDocument, Program } from "@7play/language";
 import { createSevenPlayServices } from "@7play/language";
 
 export type LanguageServices = ReturnType<typeof createSevenPlayServices>;
 export type ParseProgram = (input: string) => Promise<LangiumDocument<Program>>;
+export type ParseCoreDocument = (input: string) => Promise<LangiumDocument<CoreDocument>>;
+
+export async function createCoreLanguageTestServices(options?: { validation?: boolean }): Promise<{
+  services: LanguageServices;
+  parse: ParseCoreDocument;
+}> {
+  const services = createSevenPlayServices(EmptyFileSystem);
+  const baseParse = parseHelper<CoreDocument>(services.SevenPlayCore);
+  const parse: ParseCoreDocument = options?.validation
+    ? (input) => baseParse(input, { validation: true })
+    : (input) => baseParse(input);
+
+  return { services, parse };
+}
 
 export async function createLanguageTestServices(options?: { validation?: boolean }): Promise<{
   services: LanguageServices;

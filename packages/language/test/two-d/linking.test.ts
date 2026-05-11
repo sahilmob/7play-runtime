@@ -6,7 +6,7 @@ import {
   clearLanguageDocuments,
   createLanguageTestServices,
   type LanguageServices,
-} from "./test-utils";
+} from "@test/test-utils";
 
 let services: LanguageServices;
 let parse: (input: string) => Promise<LangiumDocument<Program>>;

@@ -29,7 +29,7 @@ import {
   type StringExpr,
   type Vec2Expr,
 } from "@/generated/ast";
-import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
+import { resolveControllerAccess, resolveEntityAccess } from "@/two-d/semantics/access";
 
 export type ExprValueKind = "scalar" | "boolean" | "string" | "vec2" | "void" | "unknown";
 

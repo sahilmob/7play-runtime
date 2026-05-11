@@ -41,9 +41,9 @@ import {
   type Vec2Expr,
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
-import { getInvalidCallSystemMessage, resolveCallTarget } from "@/semantics/calls";
-import { getAccessMemberName } from "@/semantics/access";
-import { resolveExprType } from "@/semantics/expression-resolution";
+import { getInvalidCallSystemMessage, resolveCallTarget } from "@/two-d/semantics/calls";
+import { getAccessMemberName } from "@/two-d/semantics/access";
+import { resolveExprType } from "@/two-d/semantics/expression-resolution";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   return generateSystemBlock(ctx.entity.systems, {

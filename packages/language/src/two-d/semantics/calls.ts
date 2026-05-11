@@ -6,7 +6,7 @@ import {
   type CallArg,
   type CallSystem,
 } from "@/generated/ast";
-import { resolveExprType } from "@/semantics/expression-resolution";
+import { resolveExprType } from "@/two-d/semantics/expression-resolution";
 
 export type CallTargetKind = "entity" | "event" | "controller";
 type ArgKind = "boolean" | "scalar" | "string" | "vec2";

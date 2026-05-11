@@ -1,6 +1,6 @@
 import type { LangiumDocument } from "langium";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
-import { isBuiltinScalarRefExpr, type Program } from "@7play/language";
+import { isBareScalarRefExpr, type Program } from "@7play/language";
 import {
   checkProgramDocument,
   clearLanguageDocuments,
@@ -83,23 +83,23 @@ describe("Linking tests", () => {
       checkProgramDocument(document) ||
         [
           "value" in systems[0] && "left" in systems[0].value
-            ? isBuiltinScalarRefExpr(systems[0].value.left)
-              ? systems[0].value.left.builtin.ref?.name
+            ? isBareScalarRefExpr(systems[0].value.left)
+              ? systems[0].value.left.target.ref?.name
               : undefined
             : undefined,
           "width" in systems[1]
-            ? isBuiltinScalarRefExpr(systems[1].width)
-              ? systems[1].width.builtin.ref?.name
+            ? isBareScalarRefExpr(systems[1].width)
+              ? systems[1].width.target.ref?.name
               : undefined
             : undefined,
           "height" in systems[1]
-            ? isBuiltinScalarRefExpr(systems[1].height)
-              ? systems[1].height.builtin.ref?.name
+            ? isBareScalarRefExpr(systems[1].height)
+              ? systems[1].height.target.ref?.name
               : undefined
             : undefined,
           "by" in systems[2] && "left" in systems[2].by
-            ? isBuiltinScalarRefExpr(systems[2].by.left)
-              ? systems[2].by.left.builtin.ref?.name
+            ? isBareScalarRefExpr(systems[2].by.left)
+              ? systems[2].by.left.target.ref?.name
               : undefined
             : undefined,
         ].join("\n"),

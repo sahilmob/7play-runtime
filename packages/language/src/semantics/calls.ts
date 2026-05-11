@@ -1,13 +1,15 @@
 import {
   isAndBooleanExpr,
+  isBareScalarRefExpr,
   isBooleanLiteralExpr,
-  isBuiltinScalarRefExpr,
-  isControllerAccessExpr,
-  isEntityAccessExpr,
+  isControllerBooleanRefExpr,
+  isControllerScalarRefExpr,
   isEqScalarExpr,
   isFixedStringExpr,
   isGtScalarExpr,
   isGteScalarExpr,
+  isBuiltinScalar,
+  isEntity,
   isLocalScalarRefExpr,
   isLtScalarExpr,
   isLteScalarExpr,
@@ -35,10 +37,10 @@ type ControllerAccessLike = {
   access: Parameters<typeof resolveControllerAccess>[0];
 };
 
-type EntityAccessLike = {
+type BareScalarRefLike = {
   access: Parameters<typeof resolveEntityAccess>[1];
-  entity: {
-    ref?: Parameters<typeof resolveEntityAccess>[0];
+  target: {
+    ref?: unknown;
   };
 };
 
@@ -137,16 +139,12 @@ function isScalarLikeArg(arg: CallArg): boolean {
     isMulScalarExpr(arg) ||
     isDivScalarExpr(arg) ||
     isLocalScalarRefExpr(arg) ||
-    isBuiltinScalarRefExpr(arg)
+    isScalarBareRefArg(arg)
   ) {
     return true;
   }
 
-  if (isScalarControllerAccessArg(arg)) {
-    return true;
-  }
-
-  if (isScalarEntityAccessArg(arg)) {
+  if (isScalarControllerRefArg(arg)) {
     return true;
   }
 
@@ -163,28 +161,39 @@ function isStringLikeArg(arg: CallArg): boolean {
 }
 
 function isBooleanControllerAccessArg(arg: CallArg): boolean {
-  const access = getControllerAccess(arg);
+  const access = getBooleanControllerAccess(arg);
   return access !== undefined && resolveControllerAccess(access.access).kind === "boolean";
 }
 
-function isScalarControllerAccessArg(arg: CallArg): boolean {
-  const access = getControllerAccess(arg);
+function isScalarControllerRefArg(arg: CallArg): boolean {
+  const access = getControllerScalarRef(arg);
   return access !== undefined && resolveControllerAccess(access.access).kind === "scalar";
 }
 
-function isScalarEntityAccessArg(arg: CallArg): boolean {
-  const access = getEntityAccess(arg);
+function isScalarBareRefArg(arg: CallArg): boolean {
+  const access = getBareScalarRef(arg);
+  if (access === undefined || access.target.ref === undefined) {
+    return false;
+  }
+
+  if (isBuiltinScalar(access.target.ref)) {
+    return access.access.length === 0;
+  }
+
   return (
-    access !== undefined &&
-    access.entity.ref !== undefined &&
-    resolveEntityAccess(access.entity.ref, access.access).kind === "scalar"
+    isEntity(access.target.ref) &&
+    resolveEntityAccess(access.target.ref, access.access).kind === "scalar"
   );
 }
 
-function getControllerAccess(arg: CallArg): ControllerAccessLike | undefined {
-  return isControllerAccessExpr(arg) ? (arg as ControllerAccessLike) : undefined;
+function getBooleanControllerAccess(arg: CallArg): ControllerAccessLike | undefined {
+  return isControllerBooleanRefExpr(arg) ? (arg as ControllerAccessLike) : undefined;
 }
 
-function getEntityAccess(arg: CallArg): EntityAccessLike | undefined {
-  return isEntityAccessExpr(arg) ? (arg as EntityAccessLike) : undefined;
+function getControllerScalarRef(arg: CallArg): ControllerAccessLike | undefined {
+  return isControllerScalarRefExpr(arg) ? (arg as ControllerAccessLike) : undefined;
+}
+
+function getBareScalarRef(arg: CallArg): BareScalarRefLike | undefined {
+  return isBareScalarRefExpr(arg) ? (arg as BareScalarRefLike) : undefined;
 }

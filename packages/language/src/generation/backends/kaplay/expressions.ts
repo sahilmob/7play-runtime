@@ -2,13 +2,17 @@ import {
   isAccess,
   isAddScalarExpr,
   isAndBooleanExpr,
+  isBareScalarRefExpr,
   isBooleanLiteralExpr,
-  isBuiltinScalarRefExpr,
+  isBuiltinScalar,
   isControllerAccessExpr,
+  isControllerBooleanRefExpr,
+  isControllerScalarRefExpr,
   isConcatStringExpr,
   isConditionalStringExpr,
   isCallAccess,
   isDivScalarExpr,
+  isEntity,
   isEntityAccessExpr,
   isEqScalarExpr,
   isFixedStringExpr,
@@ -22,7 +26,6 @@ import {
   isNotBooleanExpr,
   isNumberLiteralExpr,
   isOrBooleanExpr,
-  isPropertyAccess,
   isStringLiteralExpr,
   isSubScalarExpr,
   isVec2LiteralExpr,
@@ -167,24 +170,47 @@ const buildScalarExpressionWithPrecedence = (
     );
   }
 
-  if (isScalarEntityAccessExpr(expr)) {
-    return buildEntityAccess(expr);
-  }
-
-  if (isScalarControllerPropertyExpr(expr)) {
-    return buildControllerAccess(expr);
-  }
-
-  if (isScalarControllerCallExpr(expr)) {
-    return buildControllerAccess(expr);
-  }
-
   if (isLocalScalarRefExpr(expr)) {
     return getLocalBinding(expr.local);
   }
 
-  if (isBuiltinScalarRefExpr(expr)) {
-    return buildBuiltinScalar(expr.builtin.$refText);
+  if (isBareScalarRefExpr(expr)) {
+    const target = expr.target.ref;
+    if (target === undefined) {
+      const fallbackTarget = expr.target.$refText;
+      if (
+        expr.access.length === 0 &&
+        (fallbackTarget === "dt" || fallbackTarget === "width" || fallbackTarget === "height")
+      ) {
+        return buildBuiltinScalar(fallbackTarget);
+      }
+      throw new Error(`Unknown scalar target: ${fallbackTarget}`);
+    }
+
+    if (isBuiltinScalar(target)) {
+      if (expr.access.length > 0) {
+        throw new Error(
+          `Builtin scalar '${target.name}' does not support property or call access.`,
+        );
+      }
+      return buildBuiltinScalar(target.name);
+    }
+
+    if (isEntity(target)) {
+      const resolution = resolveEntityAccess(target, expr.access);
+      if (resolution.kind === "scalar") {
+        return buildScalarTargetAccess(expr.target.$refText, expr.access);
+      }
+      throw new Error(getInvalidBareScalarRefMessage(expr.target.$refText, resolution));
+    }
+  }
+
+  if (isControllerScalarRefExpr(expr)) {
+    const resolution = resolveControllerAccess(expr.access);
+    if (resolution.kind === "scalar") {
+      return `${getSoundControllerBinding(expr.controller.$refText)}${buildAccessSuffix(expr.access)}`;
+    }
+    throw new Error(getInvalidControllerAccessResolutionMessage(resolution));
   }
 
   if (isEntityAccessExpr(expr)) {
@@ -290,11 +316,9 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
     isSubScalarExpr(arg) ||
     isMulScalarExpr(arg) ||
     isDivScalarExpr(arg) ||
-    isScalarEntityAccessExpr(arg) ||
-    isScalarControllerPropertyExpr(arg) ||
-    isScalarControllerCallExpr(arg) ||
-    isLocalScalarRefExpr(arg) ||
-    isBuiltinScalarRefExpr(arg)
+    isBareScalarRefExpr(arg) ||
+    isControllerScalarRefExpr(arg) ||
+    isLocalScalarRefExpr(arg)
   ) {
     return buildScalarExpression(arg);
   }
@@ -385,32 +409,8 @@ function isBooleanControllerAccessExpr(expr: unknown): expr is {
   controller: { $refText: string };
   access: Array<{ member: string }>;
 } {
-  return isControllerAccessExpr(expr) && resolveControllerAccess(expr.access).kind === "boolean";
-}
-
-function isScalarControllerPropertyExpr(expr: unknown): expr is {
-  $type: ScalarExpr["$type"];
-  controller: { $refText: string };
-  access: Array<{ member: string }>;
-} {
   return (
-    isControllerAccessExpr(expr) &&
-    expr.access.length === 1 &&
-    isPropertyAccess(expr.access[0]) &&
-    resolveControllerAccess(expr.access).kind === "scalar"
-  );
-}
-
-function isScalarControllerCallExpr(expr: unknown): expr is {
-  $type: ScalarExpr["$type"];
-  controller: { $refText: string };
-  access: Array<{ member: string }>;
-} {
-  return (
-    isControllerAccessExpr(expr) &&
-    expr.access.length === 1 &&
-    isCallAccess(expr.access[0]) &&
-    resolveControllerAccess(expr.access).kind === "scalar"
+    isControllerBooleanRefExpr(expr) && resolveControllerAccess(expr.access).kind === "boolean"
   );
 }
 
@@ -426,27 +426,19 @@ function isVec2EntityAccessExpr(expr: unknown): expr is {
   );
 }
 
-function isScalarEntityAccessExpr(expr: unknown): expr is {
-  $type: ScalarExpr["$type"];
-  entity: { $refText: string };
-  access: Array<{ member: string }>;
-} {
-  return (
-    isEntityAccessExpr(expr) &&
-    expr.entity.ref !== undefined &&
-    resolveEntityAccess(expr.entity.ref, expr.access).kind === "scalar"
-  );
-}
-
-function buildControllerAccess(expr: {
-  controller: { $refText: string };
-  access: unknown[];
-}): string {
-  return `${getSoundControllerBinding(expr.controller.$refText)}${buildAccessSuffix(expr.access)}`;
-}
+// function buildControllerAccess(expr: {
+//   controller: { $refText: string };
+//   access: unknown[];
+// }): string {
+//   return `${getSoundControllerBinding(expr.controller.$refText)}${buildAccessSuffix(expr.access)}`;
+// }
 
 function buildEntityAccess(expr: { entity: { $refText: string }; access: unknown[] }): string {
   return `${expr.entity.$refText}${buildAccessSuffix(expr.access)}`;
+}
+
+function buildScalarTargetAccess(target: string, access: unknown[]): string {
+  return `${target}${buildAccessSuffix(access)}`;
 }
 
 function buildAccessSuffix(accesses: unknown[]): string {
@@ -481,6 +473,12 @@ function getInvalidControllerAccessMessage(expr: {
   const resolution = resolveControllerAccess(
     expr.access as Parameters<typeof resolveControllerAccess>[0],
   );
+  return getInvalidControllerAccessResolutionMessage(resolution);
+}
+
+function getInvalidControllerAccessResolutionMessage(
+  resolution: ReturnType<typeof resolveControllerAccess>,
+): string {
   if (resolution.kind === "invalid") {
     return resolution.message;
   }
@@ -506,6 +504,17 @@ function getInvalidEntityAccessMessage(expr: {
   }
 
   return `Unsupported entity access kind: ${resolution.kind}`;
+}
+
+function getInvalidBareScalarRefMessage(
+  target: string,
+  resolution: ReturnType<typeof resolveEntityAccess>,
+): string {
+  if (resolution.kind === "invalid") {
+    return resolution.message;
+  }
+
+  return `Scalar reference '${target}' resolved to unsupported kind: ${resolution.kind}`;
 }
 
 function escapeKaplayTextLiteral(value: string): string {

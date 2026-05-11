@@ -1,7 +1,7 @@
 import type { AstNode, AstNodeDescription, ReferenceInfo } from "langium";
 import { DefaultScopeProvider, URI } from "langium";
 import {
-  isBuiltinScalarRefExpr,
+  isBareScalarRefExpr,
   isEventCallTarget,
   isProgram,
   isSoundControllerSystem,
@@ -38,8 +38,11 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(program.sprites?.items ?? [], baseScope);
     }
 
-    if (context.property === "builtin" && isBuiltinScalarRefExpr(context.container)) {
-      return this.createScope(this.builtinScalarDescriptions, baseScope);
+    if (context.property === "target" && isBareScalarRefExpr(context.container)) {
+      return this.createScope(
+        [...this.builtinScalarDescriptions, createRootEntityDescription(program.root)],
+        baseScope,
+      );
     }
 
     if (context.property === "sound") {

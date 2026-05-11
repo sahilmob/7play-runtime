@@ -1,13 +1,80 @@
 import type { AstNode, ValidationAcceptor } from "langium";
 import {
+  isBareScalarRefExpr,
+  isBuiltinScalar,
+  isControllerBooleanRefExpr,
+  isControllerScalarRefExpr,
   isControllerAccessExpr,
   isControllerAssignmentTarget,
+  isEntity,
   isEntityAccessExpr,
 } from "@/generated/ast";
 import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
   walkAst(node, (current) => {
+    if (isBareScalarRefExpr(current)) {
+      const target = current.target.ref;
+      if (!target) {
+        return;
+      }
+
+      if (isBuiltinScalar(target)) {
+        if (current.access.length > 0) {
+          accept(
+            "error",
+            `Builtin scalar '${target.name}' does not support property or call access.`,
+            {
+              node: current,
+              property: "access",
+            },
+          );
+        }
+        return;
+      }
+
+      if (isEntity(target)) {
+        const resolution = resolveEntityAccess(target, current.access);
+        if (resolution.kind !== "scalar") {
+          accept("error", getScalarEntityAccessErrorMessage(target, current.access, resolution), {
+            node: current,
+            property: "access",
+          });
+        }
+      }
+      return;
+    }
+
+    if (isControllerScalarRefExpr(current)) {
+      const resolution = resolveControllerAccess(current.access);
+      if (resolution.kind !== "scalar") {
+        accept(
+          "error",
+          getScalarControllerAccessErrorMessage(current.controller.$refText, resolution),
+          {
+            node: current,
+            property: "access",
+          },
+        );
+      }
+      return;
+    }
+
+    if (isControllerBooleanRefExpr(current)) {
+      const resolution = resolveControllerAccess(current.access);
+      if (resolution.kind !== "boolean") {
+        accept(
+          "error",
+          getBooleanControllerAccessErrorMessage(current.controller.$refText, resolution),
+          {
+            node: current,
+            property: "access",
+          },
+        );
+      }
+      return;
+    }
+
     if (isEntityAccessExpr(current)) {
       const entity = current.entity.ref;
       if (!entity) {
@@ -39,6 +106,44 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
       validateControllerAssignmentTarget(current, accept);
     }
   });
+}
+
+function getScalarEntityAccessErrorMessage(
+  entity: Parameters<typeof resolveEntityAccess>[0],
+  access: Parameters<typeof resolveEntityAccess>[1],
+  resolution: ReturnType<typeof resolveEntityAccess>,
+): string {
+  if (resolution.kind === "invalid") {
+    return resolution.message;
+  }
+
+  return `Entity access '${entity.name ?? "root"}${formatAccess(access)}' is not scalar.`;
+}
+
+function getScalarControllerAccessErrorMessage(
+  controller: string,
+  resolution: ReturnType<typeof resolveControllerAccess>,
+): string {
+  if (resolution.kind === "invalid") {
+    return resolution.message;
+  }
+
+  return `Sound controller access '${controller}' is not scalar.`;
+}
+
+function getBooleanControllerAccessErrorMessage(
+  controller: string,
+  resolution: ReturnType<typeof resolveControllerAccess>,
+): string {
+  if (resolution.kind === "invalid") {
+    return resolution.message;
+  }
+
+  return `Sound controller access '${controller}' is not boolean.`;
+}
+
+function formatAccess(access: readonly { member: string }[]): string {
+  return access.map((segment) => `.${segment.member}`).join("");
 }
 
 function validateControllerAssignmentTarget(

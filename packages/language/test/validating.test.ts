@@ -303,7 +303,7 @@ describe("Validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        Expecting token of type '{' but found \`(\`.
+        but found: '('
       `),
     );
   });

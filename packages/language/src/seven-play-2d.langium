@@ -128,100 +128,24 @@ Vec2Expr returns Vec2Expr:
 
 Vec2LiteralExpr: x=ScalarExpr y=ScalarExpr;
 
-StringExpr returns StringExpr:
-    ConditionalStringExpr | ConcatStringExpr | FixedStringExpr | StringLiteralExpr;
-
-StringLiteralExpr: value=STRING;
-ConcatStringExpr: 'concat' '[' parts+=StringExpr (',' parts+=StringExpr)* ']';
-FixedStringExpr: 'fixed' '(' value=ScalarExpr ')' digits=NUMBER;
-ConditionalStringExpr: 'if' condition=BooleanExpr thenValue=StringExpr elseValue=StringExpr;
-
-ScalarExpr returns ScalarExpr:
-    ScalarAddExpr;
-
-ScalarAddExpr returns ScalarExpr:
-    ScalarMulExpr
-    ({infer AddScalarExpr.left=current} '+' right=ScalarMulExpr
-    | {infer SubScalarExpr.left=current} '-' right=ScalarMulExpr)*;
-
-ScalarMulExpr returns ScalarExpr:
-    ScalarPrimaryExpr
-    ({infer MulScalarExpr.left=current} '*' right=ScalarPrimaryExpr
-    | {infer DivScalarExpr.left=current} '/' right=ScalarPrimaryExpr)*;
-
-ScalarPrimaryExpr returns ScalarExpr:
-    NumberLiteralExpr |
-    ControllerAccessExpr |
-    BuiltinScalarRefExpr |
-    EntityScalarAccessExpr |
-    LocalScalarRefExpr |
-    '(' ScalarExpr ')';
-
-NumberLiteralExpr: {infer NumberLiteralExpr} value=NUMBER;
-BuiltinScalarRefExpr:
-    builtin=[BuiltinScalar:BuiltinScalarName];
-
-BuiltinScalarName returns string:
-    'dt' |
-    'width' |
-    'height';
-
-EntityScalarAccessExpr returns EntityAccessExpr:
-    entity=[Entity:ID] access+=EntityScalarPropertyAccessSegment |
-    entity=[Entity:ID] access+=EntityVec2PropertyAccessSegment access+=EntityVectorAxisAccessSegment;
-
 EntityVec2AccessExpr returns EntityAccessExpr:
     entity=[Entity:ID] access+=EntityVec2PropertyAccessSegment;
 
-LocalScalarRefExpr: 'local' local=ID;
-
-ControllerAccessExpr returns ControllerAccessExpr:
-    'controller' controller=[SoundControllerSystem:ID] access+=ControllerAccessSegment;
-
-ControllerAccessSegment returns Access:
-    ControllerPropertyAccessSegment |
-    ControllerCallAccessSegment;
-
 ControllerPropertyAccessSegment returns PropertyAccess:
     '.' member=ControllerPropertyMember;
-
-ControllerCallAccessSegment returns CallAccess:
-    '.' member=ControllerCallMember '(' ')';
 
 ControllerPropertyMember returns string:
     'paused' |
     'speed' |
     'volume';
 
-ControllerCallMember returns string:
-    'duration' |
-    'time';
-
-EntityScalarPropertyAccessSegment returns PropertyAccess:
-    '.' member=EntityScalarPropertyMember;
-
 EntityVec2PropertyAccessSegment returns PropertyAccess:
     '.' member=EntityVec2PropertyMember;
-
-EntityVectorAxisAccessSegment returns PropertyAccess:
-    '.' member=EntityVectorAxisMember;
-
-EntityScalarPropertyMember returns string:
-    'angle' |
-    'height' |
-    'opacity' |
-    'radius' |
-    'speed' |
-    'width';
 
 EntityVec2PropertyMember returns string:
     'dir' |
     'pos' |
     'velocity';
-
-EntityVectorAxisMember returns string:
-    'x' |
-    'y';
 
 Event returns Event:
     KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DrawEvent | UpdateEvent;
@@ -235,36 +159,6 @@ UpdateEvent: name=ID 'update' EventCallbacks;
 
 fragment EventCallbacks:
     '{' (callbacks+=System';')* '}' ';';
-
-BooleanExpr returns BooleanExpr:
-    BooleanOrExpr;
-
-BooleanOrExpr returns BooleanExpr:
-    BooleanAndExpr ({infer OrBooleanExpr.left=current} '||' right=BooleanAndExpr)*;
-
-BooleanAndExpr returns BooleanExpr:
-    BooleanUnaryExpr ({infer AndBooleanExpr.left=current} '&&' right=BooleanUnaryExpr)*;
-
-BooleanUnaryExpr returns BooleanExpr:
-    {infer NotBooleanExpr} '!' value=BooleanUnaryExpr |
-    BooleanPrimaryExpr;
-
-BooleanPrimaryExpr returns BooleanExpr:
-    BooleanLiteralExpr |
-    ControllerAccessExpr |
-    ScalarComparisonExpr |
-    '(' BooleanExpr ')';
-
-BooleanLiteralExpr: {infer BooleanLiteralExpr} value=('true' | 'false');
-ScalarComparisonExpr returns BooleanExpr:
-    ScalarExpr (
-        {infer EqScalarExpr.left=current} '==' right=ScalarExpr |
-        {infer NeScalarExpr.left=current} '!=' right=ScalarExpr |
-        {infer GteScalarExpr.left=current} '>=' right=ScalarExpr |
-        {infer LteScalarExpr.left=current} '<=' right=ScalarExpr |
-        {infer GtScalarExpr.left=current} '>' right=ScalarExpr |
-        {infer LtScalarExpr.left=current} '<' right=ScalarExpr
-    );
 
 System returns System:
     ArrowKeysMovementSystem |

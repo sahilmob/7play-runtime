@@ -14,10 +14,12 @@ import {
   isAndBooleanExpr,
   isArrowKeysMovementSystem,
   isAddScalarExpr,
+  isBareScalarRefExpr,
   isBooleanLiteralExpr,
-  isBuiltinScalarRefExpr,
+  isBuiltinScalar,
   isCallSystem,
-  isControllerAccessExpr,
+  isControllerBooleanRefExpr,
+  isControllerScalarRefExpr,
   isControllerAssignmentTarget,
   isConstantVelocitySystem,
   isDebugLogSystem,
@@ -30,6 +32,7 @@ import {
   isGtScalarExpr,
   isGteScalarExpr,
   isIfSystem,
+  isEntity,
   isKaboomSystem,
   isLetSystem,
   isLocalScalarRefExpr,
@@ -63,7 +66,7 @@ import {
   type Vec2Expr,
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
-import { resolveControllerAccess } from "@/semantics/access";
+import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
 import { getInvalidCallSystemMessage } from "@/semantics/calls";
 
 type ControllerAccessLike = {
@@ -248,14 +251,33 @@ function isScalarAssignmentValue(value: AssignmentValue): value is ScalarExpr {
     isMulScalarExpr(value) ||
     isDivScalarExpr(value) ||
     isLocalScalarRefExpr(value) ||
-    isBuiltinScalarRefExpr(value) ||
-    (isControllerAccessExpr(value) &&
-      resolveControllerAccess(getControllerAccess(value)!.access).kind === "scalar")
+    isScalarBareAssignmentValue(value) ||
+    (isControllerScalarRefExpr(value) &&
+      resolveControllerAccess(getControllerScalarRef(value)!.access).kind === "scalar")
+  );
+}
+
+function isScalarBareAssignmentValue(value: AssignmentValue): boolean {
+  if (!isBareScalarRefExpr(value) || value.target.ref === undefined) {
+    return false;
+  }
+
+  if (isBuiltinScalar(value.target.ref)) {
+    return value.access.length === 0;
+  }
+
+  return (
+    isEntity(value.target.ref) &&
+    resolveEntityAccess(value.target.ref, value.access).kind === "scalar"
   );
 }
 
 function getControllerAccess(value: AssignmentValue): ControllerAccessLike | undefined {
-  return isControllerAccessExpr(value) ? (value as ControllerAccessLike) : undefined;
+  return isControllerBooleanRefExpr(value) ? (value as ControllerAccessLike) : undefined;
+}
+
+function getControllerScalarRef(value: AssignmentValue): ControllerAccessLike | undefined {
+  return isControllerScalarRefExpr(value) ? (value as ControllerAccessLike) : undefined;
 }
 
 function buildCallTarget(target: CallTarget): string {

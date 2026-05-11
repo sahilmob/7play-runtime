@@ -13,12 +13,15 @@ import { buildSoundOptions } from "@/generation/backends/kaplay/sounds";
 import {
   isAndBooleanExpr,
   isArrowKeysMovementSystem,
+  isAddScalarExpr,
   isBooleanLiteralExpr,
+  isBuiltinScalarRefExpr,
   isCallSystem,
   isControllerAccessExpr,
   isControllerAssignmentTarget,
   isConstantVelocitySystem,
   isDebugLogSystem,
+  isDivScalarExpr,
   isDrawRectSystem,
   isDrawTextSystem,
   isEqScalarExpr,
@@ -29,13 +32,16 @@ import {
   isIfSystem,
   isKaboomSystem,
   isLetSystem,
+  isLocalScalarRefExpr,
   isLocalAssignmentTarget,
   isLtScalarExpr,
   isLteScalarExpr,
   isMoveBySystem,
   isMoveToSystem,
+  isMulScalarExpr,
   isNeScalarExpr,
   isNotBooleanExpr,
+  isNumberLiteralExpr,
   isOrBooleanExpr,
   isPauseSoundSystem,
   isPlaySoundOnceSystem,
@@ -47,15 +53,22 @@ import {
   isSoundControllerCallTarget,
   isSoundControllerSystem,
   isSpinSystem,
+  isSubScalarExpr,
   isToggleSoundSystem,
+  type BooleanExpr,
   type AssignmentValue,
   type CallTarget,
+  type ScalarExpr,
   type System,
   type Vec2Expr,
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
 import { resolveControllerAccess } from "@/semantics/access";
 import { getInvalidCallSystemMessage } from "@/semantics/calls";
+
+type ControllerAccessLike = {
+  access: Parameters<typeof resolveControllerAccess>[0];
+};
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   return generateSystemBlock(ctx.entity.systems, {
@@ -195,8 +208,24 @@ function buildSoundControllerBinding(name: string): string {
 }
 
 function buildAssignmentValue(value: AssignmentValue): string {
-  if (
-    typeof value === "boolean" ||
+  if (isBooleanAssignmentValue(value)) {
+    return buildBooleanExpression(value);
+  }
+
+  if (isScalarAssignmentValue(value)) {
+    return buildScalarExpression(value);
+  }
+
+  throw new Error("Unsupported assignment value.");
+}
+
+function isBooleanControllerAssignmentValue(value: AssignmentValue): boolean {
+  const access = getControllerAccess(value);
+  return access !== undefined && resolveControllerAccess(access.access).kind === "boolean";
+}
+
+function isBooleanAssignmentValue(value: AssignmentValue): value is BooleanExpr {
+  return (
     isBooleanLiteralExpr(value) ||
     isNotBooleanExpr(value) ||
     isOrBooleanExpr(value) ||
@@ -207,12 +236,26 @@ function buildAssignmentValue(value: AssignmentValue): string {
     isGteScalarExpr(value) ||
     isLtScalarExpr(value) ||
     isLteScalarExpr(value) ||
-    (isControllerAccessExpr(value) && resolveControllerAccess(value.access).kind === "boolean")
-  ) {
-    return buildBooleanExpression(value);
-  }
+    isBooleanControllerAssignmentValue(value)
+  );
+}
 
-  return buildScalarExpression(value);
+function isScalarAssignmentValue(value: AssignmentValue): value is ScalarExpr {
+  return (
+    isNumberLiteralExpr(value) ||
+    isAddScalarExpr(value) ||
+    isSubScalarExpr(value) ||
+    isMulScalarExpr(value) ||
+    isDivScalarExpr(value) ||
+    isLocalScalarRefExpr(value) ||
+    isBuiltinScalarRefExpr(value) ||
+    (isControllerAccessExpr(value) &&
+      resolveControllerAccess(getControllerAccess(value)!.access).kind === "scalar")
+  );
+}
+
+function getControllerAccess(value: AssignmentValue): ControllerAccessLike | undefined {
+  return isControllerAccessExpr(value) ? (value as ControllerAccessLike) : undefined;
 }
 
 function buildCallTarget(target: CallTarget): string {

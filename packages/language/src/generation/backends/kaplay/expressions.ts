@@ -381,6 +381,7 @@ function getSoundControllerBinding(name: string): string {
 }
 
 function isBooleanControllerAccessExpr(expr: unknown): expr is {
+  $type: BooleanExpr["$type"];
   controller: { $refText: string };
   access: Array<{ member: string }>;
 } {
@@ -388,6 +389,7 @@ function isBooleanControllerAccessExpr(expr: unknown): expr is {
 }
 
 function isScalarControllerPropertyExpr(expr: unknown): expr is {
+  $type: ScalarExpr["$type"];
   controller: { $refText: string };
   access: Array<{ member: string }>;
 } {
@@ -400,6 +402,7 @@ function isScalarControllerPropertyExpr(expr: unknown): expr is {
 }
 
 function isScalarControllerCallExpr(expr: unknown): expr is {
+  $type: ScalarExpr["$type"];
   controller: { $refText: string };
   access: Array<{ member: string }>;
 } {
@@ -412,6 +415,7 @@ function isScalarControllerCallExpr(expr: unknown): expr is {
 }
 
 function isVec2EntityAccessExpr(expr: unknown): expr is {
+  $type: Vec2Expr["$type"];
   entity: { $refText: string };
   access: Array<{ member: string }>;
 } {
@@ -423,6 +427,7 @@ function isVec2EntityAccessExpr(expr: unknown): expr is {
 }
 
 function isScalarEntityAccessExpr(expr: unknown): expr is {
+  $type: ScalarExpr["$type"];
   entity: { $refText: string };
   access: Array<{ member: string }>;
 } {

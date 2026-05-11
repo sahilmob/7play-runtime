@@ -31,6 +31,17 @@ import {
 } from "@/generated/ast";
 import { resolveControllerAccess, resolveEntityAccess } from "@/semantics/access";
 
+type ControllerAccessLike = {
+  access: Parameters<typeof resolveControllerAccess>[0];
+};
+
+type EntityAccessLike = {
+  access: Parameters<typeof resolveEntityAccess>[1];
+  entity: {
+    ref?: Parameters<typeof resolveEntityAccess>[0];
+  };
+};
+
 export function getInvalidCallSystemMessage(system: CallSystem): string | undefined {
   if (isEntityCallTarget(system.target)) {
     if (system.target.method === "destroy") {
@@ -115,7 +126,7 @@ function isBooleanLikeArg(arg: CallArg): boolean {
     return true;
   }
 
-  return isControllerAccessExpr(arg) && resolveControllerAccess(arg.access).kind === "boolean";
+  return isBooleanControllerAccessArg(arg);
 }
 
 function isScalarLikeArg(arg: CallArg): boolean {
@@ -131,13 +142,15 @@ function isScalarLikeArg(arg: CallArg): boolean {
     return true;
   }
 
-  if (isControllerAccessExpr(arg)) {
-    return resolveControllerAccess(arg.access).kind === "scalar";
+  if (isScalarControllerAccessArg(arg)) {
+    return true;
   }
 
-  return isEntityAccessExpr(arg) && arg.entity.ref !== undefined
-    ? resolveEntityAccess(arg.entity.ref, arg.access).kind === "scalar"
-    : false;
+  if (isScalarEntityAccessArg(arg)) {
+    return true;
+  }
+
+  return false;
 }
 
 function isStringLikeArg(arg: CallArg): boolean {
@@ -147,4 +160,31 @@ function isStringLikeArg(arg: CallArg): boolean {
     isConcatStringExpr(arg) ||
     isFixedStringExpr(arg)
   );
+}
+
+function isBooleanControllerAccessArg(arg: CallArg): boolean {
+  const access = getControllerAccess(arg);
+  return access !== undefined && resolveControllerAccess(access.access).kind === "boolean";
+}
+
+function isScalarControllerAccessArg(arg: CallArg): boolean {
+  const access = getControllerAccess(arg);
+  return access !== undefined && resolveControllerAccess(access.access).kind === "scalar";
+}
+
+function isScalarEntityAccessArg(arg: CallArg): boolean {
+  const access = getEntityAccess(arg);
+  return (
+    access !== undefined &&
+    access.entity.ref !== undefined &&
+    resolveEntityAccess(access.entity.ref, access.access).kind === "scalar"
+  );
+}
+
+function getControllerAccess(arg: CallArg): ControllerAccessLike | undefined {
+  return isControllerAccessExpr(arg) ? (arg as ControllerAccessLike) : undefined;
+}
+
+function getEntityAccess(arg: CallArg): EntityAccessLike | undefined {
+  return isEntityAccessExpr(arg) ? (arg as EntityAccessLike) : undefined;
 }

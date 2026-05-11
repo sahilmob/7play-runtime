@@ -8,7 +8,7 @@
     },
     {
       "name": "keyword.control.seven-play-core",
-      "match": "\\b(a|alt|anchor|angle|arrowKeysMovement|b|background|backspace|bottomleft|bottomright|c|cancel|center|children|circle|color|components|concat|config|constantVelocity|control|controller|d|destroy|detune|dir|down|draw|drawRect|drawText|dt|duration|e|else|enter|entity|escape|event|events|f|false|fixed|g|h|height|hexColor|i|if|j|k|kaboom|keyDown|keyPress|keyPressRepeat|l|left|let|local|log|loop|m|meta|moveBy|moveTo|n|name|nudge|o|opacity|outline|p|pauseSound|paused|playSoundOnce|polygon|pos|q|r|radius|rect|resumeSound|rgbColor|right|rotate|rotateBy|s|scale|seek|set|setLabel|setVolume|shift|size|soundController|sounds|space|speed|spin|sprite|sprites|systems|t|tab|text|time|toggleSound|topleft|topright|touchStart|true|u|up|update|v|vec2|velocity|volume|w|width|x|y|z)\\b"
+      "match": ""
     },
     {
       "name": "string.quoted.double.seven-play-core",

@@ -13,7 +13,7 @@ describe("compiler/templates", () => {
   for (const [templateId, template] of Object.entries(templates)) {
     it(`parses and compiles demo template: ${templateId}`, async () => {
       const document = await parser.parseProgram(template.src, {
-        documentUri: `memory:///${templateId}.sp`,
+        documentUri: `memory:///${templateId}.sp2`,
         validation: true,
       });
 

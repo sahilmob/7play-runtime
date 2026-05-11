@@ -31,7 +31,7 @@ const initializeEsbuild = () => {
   return esbuildInitialization;
 };
 
-const MODEL_URI = "inmemory://model/demo.sp";
+const MODEL_URI = "inmemory://model/demo.sp2";
 const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
 const parser = createSevenPlayParser();
 
@@ -75,7 +75,8 @@ function SourceEditor({
 }) {
   return (
     <Editor
-      defaultLanguage="plaintext"
+      language="seven-play-2d"
+      defaultLanguage="seven-play-2d"
       onChange={(next) => onChange(next ?? "")}
       onMount={onMount}
       options={{

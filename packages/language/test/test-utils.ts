@@ -15,7 +15,7 @@ export async function createLanguageTestServices(options?: { validation?: boolea
   parse: ParseProgram;
 }> {
   const services = createSevenPlayServices(EmptyFileSystem);
-  const baseParse = parseHelper<Program>(services.SevenPlay);
+  const baseParse = parseHelper<Program>(services.SevenPlay2D);
   const parse: ParseProgram = options?.validation
     ? (input) => baseParse(input, { validation: true })
     : (input) => baseParse(input);

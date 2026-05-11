@@ -13,8 +13,8 @@
   ],
   "type": "module",
   "scripts": {
-    "clean": "shx rm -fr *.tsbuildinfo out",
-    "build": "tsc -b tsconfig.json",
+    "clean": "rm -rf *.tsbuildinfo out",
+    "build": "pnpm --filter @7play/language build && tsc -b tsconfig.json",
     "build:clean": "pnpm clean && pnpm build",
     "typecheck": "echo \"@7play/language-cli scaffold: no typecheck yet\""
   },

@@ -1,4 +1,4 @@
-grammar SevenPlay
+grammar SevenPlayCore
 
 interface Program {
     config?: Config

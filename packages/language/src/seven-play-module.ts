@@ -7,7 +7,11 @@ import {
   type LangiumSharedServices,
   type PartialLangiumServices,
 } from "langium/lsp";
-import { SevenPlayGeneratedModule, SevenPlayGeneratedSharedModule } from "./generated/module";
+import {
+  SevenPlayCoreGeneratedModule,
+  SevenPlay2DGeneratedModule,
+  SevenPlayGeneratedSharedModule,
+} from "./generated/module";
 import { SevenPlayScopeProvider } from "./seven-play-scope-provider";
 import { registerValidationChecks } from "./seven-play-validator";
 import { EntityValidator } from "./validation/entity-validator";
@@ -64,20 +68,29 @@ export const SevenPlayModule: Module<
  */
 export function createSevenPlayServices(context: DefaultSharedModuleContext): {
   shared: LangiumSharedServices;
-  SevenPlay: SevenPlayServices;
+  SevenPlayCore: SevenPlayServices;
+  SevenPlay2D: SevenPlayServices;
 } {
   const shared = inject(createDefaultSharedModule(context), SevenPlayGeneratedSharedModule);
-  const SevenPlay = inject(
+  const SevenPlayCore = inject(
     createDefaultModule({ shared }),
-    SevenPlayGeneratedModule,
+    SevenPlayCoreGeneratedModule,
     SevenPlayModule,
   );
-  shared.ServiceRegistry.register(SevenPlay);
-  registerValidationChecks(SevenPlay);
+  const SevenPlay2D = inject(
+    createDefaultModule({ shared }),
+    SevenPlay2DGeneratedModule,
+    SevenPlayModule,
+  );
+
+  shared.ServiceRegistry.register(SevenPlayCore);
+  shared.ServiceRegistry.register(SevenPlay2D);
+  registerValidationChecks(SevenPlayCore);
+  registerValidationChecks(SevenPlay2D);
   if (!context.connection) {
     // We don't run inside a language server
     // Therefore, initialize the configuration provider instantly
     shared.workspace.ConfigurationProvider.initialized({});
   }
-  return { shared, SevenPlay };
+  return { shared, SevenPlayCore, SevenPlay2D };
 }

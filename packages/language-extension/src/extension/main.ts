@@ -34,12 +34,19 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<La
   // Otherwise the run options are used
   const serverOptions: ServerOptions = {
     run: { module: serverModule, transport: TransportKind.ipc },
-    debug: { module: serverModule, transport: TransportKind.ipc, options: debugOptions },
+    debug: {
+      module: serverModule,
+      transport: TransportKind.ipc,
+      options: debugOptions,
+    },
   };
 
   // Options to control the language client
   const clientOptions: LanguageClientOptions = {
-    documentSelector: [{ scheme: "*", language: "seven-play" }],
+    documentSelector: [
+      { scheme: "file", language: "seven-play-core" },
+      { scheme: "file", language: "seven-play-2d" },
+    ],
   };
 
   // Create the language client and start the client.

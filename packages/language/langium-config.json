@@ -2,11 +2,19 @@
   "projectName": "SevenPlay",
   "languages": [
     {
-      "id": "seven-play",
-      "grammar": "src/seven-play.langium",
+      "id": "seven-play-core",
+      "grammar": "src/seven-play-core.langium",
       "fileExtensions": ["sp"],
       "textMate": {
-        "out": "syntaxes/seven-play.tmLanguage.json"
+        "out": "syntaxes/seven-play-core.tmLanguage.json"
+      }
+    },
+    {
+      "id": "seven-play-2d",
+      "grammar": "src/seven-play-2d.langium",
+      "fileExtensions": ["sp2"],
+      "textMate": {
+        "out": "syntaxes/seven-play-2d.tmLanguage.json"
       }
     }
   ],

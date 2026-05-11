@@ -1,3 +1,4 @@
 - Layout components: stack, flex, grid...etc
 - A simple state management solution so agents don't have to invent a new system every time
 - Maybe also expose high level api for state machine
+  -Split api base on interaction family type or could be a combination of multiple things, for now, what I know is interaction family and scripted path (state machine)

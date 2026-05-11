@@ -10,10 +10,10 @@
   "type": "module",
   "main": "./out/extension/main.cjs",
   "scripts": {
-    "clean": "shx rm -fr *.tsbuildinfo out syntaxes",
+    "clean": "rm -rf *.tsbuildinfo out syntaxes",
     "vscode:prepublish": "pnpm build",
-    "build:prepare": "shx mkdir -p ./syntaxes/ && shx cp -f ../language/syntaxes/seven-play.tmLanguage.json ./syntaxes/seven-play.tmLanguage.json",
-    "build": "pnpm build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
+    "build:prepare": "mkdir -p ./syntaxes && cp -f ../language/syntaxes/seven-play-core.tmLanguage.json ./syntaxes/seven-play-core.tmLanguage.json && cp -f ../language/syntaxes/seven-play-2d.tmLanguage.json ./syntaxes/seven-play-2d.tmLanguage.json",
+    "build": "pnpm --filter @7play/language build && pnpm build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
     "build:clean": "pnpm clean && pnpm build",
     "typecheck": "echo \"@7play/language-extension scaffold: no typecheck yet\"",
     "watch": "pnpm build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
@@ -32,27 +32,44 @@
   "contributes": {
     "languages": [
       {
-        "id": "seven-play",
+        "id": "seven-play-core",
         "aliases": [
-          "SevenPlay",
-          "seven-play"
+          "SevenPlayCore",
+          "seven-play-core"
         ],
         "extensions": [
           ".sp"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "seven-play-2d",
+        "aliases": [
+          "SevenPlay2D",
+          "seven-play-2d"
+        ],
+        "extensions": [
+          ".sp2"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "seven-play",
-        "scopeName": "source.seven-play",
-        "path": "syntaxes/seven-play.tmLanguage.json"
+        "language": "seven-play-core",
+        "scopeName": "source.seven-play-core",
+        "path": "syntaxes/seven-play-core.tmLanguage.json"
+      },
+      {
+        "language": "seven-play-2d",
+        "scopeName": "source.seven-play-2d",
+        "path": "syntaxes/seven-play-2d.tmLanguage.json"
       }
     ]
   },
   "activationEvents": [
-    "onLanguage:seven-play"
+    "onLanguage:seven-play-2d",
+    "onLanguage:seven-play-core"
   ],
   "engines": {
     "vscode": "^1.67.0"

@@ -1,5 +1,5 @@
 import type { Program } from "@7play/language";
-import { createSevenPlayServices, SevenPlayLanguageMetaData } from "@7play/language";
+import { createSevenPlayServices, SevenPlay2DLanguageMetaData } from "@7play/language";
 import chalk from "chalk";
 import { Command } from "commander";
 import { extractAstNode } from "./util.js";
@@ -14,7 +14,7 @@ const packagePath = path.resolve(__dirname, "..", "package.json");
 const packageContent = await fs.readFile(packagePath, "utf-8");
 
 export const generateAction = async (fileName: string, opts: GenerateOptions): Promise<void> => {
-  const services = createSevenPlayServices(NodeFileSystem).SevenPlay;
+  const services = createSevenPlayServices(NodeFileSystem).SevenPlay2D;
   const program = await extractAstNode<Program>(fileName, services);
   const generatedFilePath = generateJavaScript(program, fileName, opts.destination);
   console.log(chalk.green(`JavaScript code generated successfully: ${generatedFilePath}`));
@@ -29,7 +29,7 @@ export default function (): void {
 
   program.version(JSON.parse(packageContent).version);
 
-  const fileExtensions = SevenPlayLanguageMetaData.fileExtensions.join(", ");
+  const fileExtensions = SevenPlay2DLanguageMetaData.fileExtensions.join(", ");
   program
     .command("generate")
     .argument("<file>", `source file (possible file extensions: ${fileExtensions})`)

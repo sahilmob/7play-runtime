@@ -13,7 +13,8 @@ export type ParseProgramOptions = {
 
 export type SevenPlayParser = {
   services: {
-    SevenPlay: SevenPlayServices;
+    SevenPlayCore: SevenPlayServices;
+    SevenPlay2D: SevenPlayServices;
   };
   parseProgram: (input: string, options?: ParseProgramOptions) => Promise<LangiumDocument<Program>>;
 };
@@ -22,7 +23,7 @@ export function createSevenPlayParser(
   context: DefaultSharedModuleContext = EmptyFileSystem,
 ): SevenPlayParser {
   const services = createSevenPlayServices(context);
-  const defaultExtension = services.SevenPlay.LanguageMetaData.fileExtensions[0] ?? ".sp";
+  const defaultExtension = services.SevenPlay2D.LanguageMetaData.fileExtensions[0] ?? ".sp2";
 
   return {
     services,

@@ -1,4 +1,8 @@
-import { generateComponents } from "@/generation/backends/kaplay/components";
+import {
+  generateComponents,
+  generateVisibilitySync,
+  getVisibleComponent,
+} from "@/generation/backends/kaplay/components";
 import {
   buildBooleanExpression,
   buildExpression,
@@ -34,10 +38,12 @@ function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean)
   const eventsSrc = generateEvents(ctx);
   const declarationSystemsSrc = generateDeclarationSystems(ctx);
   const stateSrc = generateStateBinding(ctx);
+  const visibilityInit = generateVisibilityInit(ctx, root);
 
   return [
     stateSrc,
     !root && generateEntityBinding(ctx),
+    visibilityInit,
     eventsSrc,
     declarationSystemsSrc,
     childrenDeclarations,
@@ -48,11 +54,12 @@ function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean)
 
 function generateEntityExecutionPhase(ctx: KaplayGenerationCtx): string {
   const systemsSrc = generateExecutableSystems(ctx);
+  const visibilitySync = generateReactiveVisibilitySync(ctx);
   const childExecutions = (ctx.entity.children ?? [])
     .map((child) => generateEntityExecutionPhase(createChildContext(ctx, child)))
     .join("\n");
 
-  return [systemsSrc, childExecutions].filter(Boolean).join("\n");
+  return [systemsSrc, visibilitySync, childExecutions].filter(Boolean).join("\n");
 }
 
 function createChildContext(
@@ -72,6 +79,28 @@ function generateEntityBinding(ctx: KaplayGenerationCtx): string {
   }
 
   return `const ${ctx.entity.name} = ${ctx.parentBinding}.add([${generateComponents(ctx.entity.components, ctx)}]);`;
+}
+
+function generateVisibilityInit(ctx: KaplayGenerationCtx, root: boolean): string {
+  if (root || !ctx.entity.name) {
+    return "";
+  }
+
+  return generateVisibilitySync(ctx.entity.components, ctx.entity.name, ctx);
+}
+
+function generateReactiveVisibilitySync(ctx: KaplayGenerationCtx): string {
+  const entityBinding = ctx.entity.name;
+  if (!entityBinding || getVisibleComponent(ctx.entity.components) === undefined) {
+    return "";
+  }
+
+  const sync = generateVisibilitySync(ctx.entity.components, entityBinding, ctx);
+  if (!sync) {
+    return "";
+  }
+
+  return `${entityBinding}.onUpdate(() => {\n${indentBlock(sync)}\n})`;
 }
 
 function generateStateBinding(ctx: KaplayGenerationCtx): string {
@@ -101,4 +130,11 @@ function generateStateBinding(ctx: KaplayGenerationCtx): string {
   );
 
   return [...lines, ...initializers].join("\n");
+}
+
+function indentBlock(source: string): string {
+  return source
+    .split("\n")
+    .map((line) => (line.length > 0 ? `  ${line}` : line))
+    .join("\n");
 }

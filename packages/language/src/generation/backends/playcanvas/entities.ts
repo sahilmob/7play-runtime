@@ -1,4 +1,8 @@
-import { generateComponents } from "@/generation/backends/playcanvas/components";
+import {
+  generateComponents,
+  generateVisibilitySync,
+  getVisibleComponent,
+} from "@/generation/backends/playcanvas/components";
 import {
   buildBooleanExpression,
   buildScalarExpression,
@@ -7,6 +11,7 @@ import {
 import { generateEvents } from "@/generation/backends/playcanvas/events";
 import { generateSystemBlock } from "@/generation/backends/playcanvas/systems";
 import {
+  APP_BINDING,
   type PlayCanvasGenerationCtx,
   getEntityBinding,
   getStateBinding,
@@ -18,6 +23,11 @@ export function generateEntity(ctx: PlayCanvasGenerationCtx): string {
   const entityName = ctx.entity.name ?? "root";
   const state = generateStateBinding(ctx);
   const components = generateComponents(ctx.entity.components, ctx);
+  const visibilitySync = generateVisibilitySync(ctx.entity.components, ctx);
+  const reactiveVisibility =
+    getVisibleComponent(ctx.entity.components) !== undefined
+      ? `${APP_BINDING}.on("update", () => {\n${indentBlock(visibilitySync)}\n})`
+      : "";
   const systems = generateSystemBlock(ctx.entity.systems, {
     ...ctx,
     localBindings: new Map(ctx.localBindings),
@@ -39,11 +49,20 @@ export function generateEntity(ctx: PlayCanvasGenerationCtx): string {
     `${ctx.parentBinding}.addChild(${entityBinding});`,
     state,
     components,
+    visibilitySync,
+    reactiveVisibility,
     systems,
     events,
     children,
   ]
     .filter(Boolean)
+    .join("\n");
+}
+
+function indentBlock(source: string): string {
+  return source
+    .split("\n")
+    .map((line) => (line.length > 0 ? `  ${line}` : line))
     .join("\n");
 }
 

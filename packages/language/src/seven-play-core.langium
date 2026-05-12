@@ -44,6 +44,10 @@ interface StringStateBinding extends StateBinding {
 
 interface Component {}
 
+interface VisibleComponent extends Component {
+    visible: BooleanExpr
+}
+
 interface System extends Statement {}
 
 interface LetSystem extends System {

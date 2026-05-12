@@ -17,11 +17,14 @@ import {
   isSpriteComponent,
   isTextComponent,
   isVelocityComponent,
+  isVisibleComponent,
   type Component,
   type Vec2Expr,
+  type VisibleComponent,
 } from "@/generated/ast";
 import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import {
+  buildBooleanExpression,
   buildScalarExpression,
   buildTextExpression,
   buildVec2Expression,
@@ -74,6 +77,8 @@ export const generateComponents = (components: Component[], ctx: KaplayGeneratio
           return `${ROOT_BINDING}.sprite(${stringify(component.spriteRef.ref?.name)})`;
         } else if (isTextComponent(component)) {
           return `${ROOT_BINDING}.text(${buildTextExpression(component.content)})`;
+        } else if (isVisibleComponent(component)) {
+          return "";
         } else if (isVelocityComponent(component)) {
           return `{ velocity: ${buildVec2(component.velocity, ctx)} }`;
         }
@@ -85,4 +90,27 @@ export const generateComponents = (components: Component[], ctx: KaplayGeneratio
 function buildVec2(value: Vec2Expr, ctx: KaplayGenerationCtx): string {
   void ctx;
   return buildVec2Expression(value, ROOT_BINDING);
+}
+
+export function getVisibleComponent(
+  components: readonly Component[],
+): VisibleComponent | undefined {
+  return components.find(isVisibleComponent);
+}
+
+export function generateVisibilitySync(
+  components: readonly Component[],
+  entityBinding: string,
+  ctx: KaplayGenerationCtx,
+): string {
+  const visible = getVisibleComponent(components);
+  if (!visible) {
+    return "";
+  }
+
+  return withGenerationBindings(
+    ctx.localBindings,
+    ctx.stateBinding,
+    () => `${entityBinding}.hidden = !(${buildBooleanExpression(visible.visible)})`,
+  );
 }

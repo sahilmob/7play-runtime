@@ -94,7 +94,8 @@ Component returns Component:
     ModelComponent |
     Pos3DComponent |
     Rotate3DComponent |
-    Scale3DComponent;
+    Scale3DComponent |
+    VisibleComponent;
 
 ModelComponent:
     'model' model=[ModelAsset:ID];
@@ -107,6 +108,9 @@ Rotate3DComponent:
 
 Scale3DComponent:
     'scale' (scalar=ScalarExpr | vec3=Vec3LiteralExpr);
+
+VisibleComponent returns VisibleComponent:
+    'visible' visible=BooleanExpr;
 
 Vec3Expr returns Vec3Expr:
     Vec3LiteralExpr |

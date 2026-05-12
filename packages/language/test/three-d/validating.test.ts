@@ -67,6 +67,21 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
+  test("accept boolean visible component values", async () => {
+    document = await parse(`
+      entity {
+        state [
+          boolean collected false;
+        ];
+        components [
+          visible !state.collected;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
   test("reject invalid 3d access members", async () => {
     document = await parse(`
       entity {

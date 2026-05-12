@@ -22,6 +22,7 @@ describe("three-d/parsing", () => {
       entity {
         components [
           model crate;
+          visible true;
           pos vec3(0, 1, 2);
           rotate vec3(0, 90, 0);
           scale vec3(1, 1, 1);
@@ -59,6 +60,7 @@ describe("three-d/parsing", () => {
         Entity3D
       Components:
         ModelComponent
+          VisibleComponent
           Pos3DComponent
           Rotate3DComponent
           Scale3DComponent
@@ -78,6 +80,7 @@ describe("three-d/parsing", () => {
     document = await parse(`
       entity {
         components [
+          visible true;
           pos vec3(0, 1, 2);
           rotate vec3(0, 90, 0);
           scale vec3(1, 1, 1);

@@ -34,6 +34,7 @@ import {
   isStringStateBinding,
   isSubScalarExpr,
   isVec3LiteralExpr,
+  isVisibleComponent,
   isVolumeSoundOption,
   isBooleanStateBinding,
   type Component,
@@ -64,6 +65,11 @@ export function validateExpressionKindsInComponent(
     if (component.vec3) {
       validateVec3(component.vec3, accept, component, "vec3");
     }
+    return;
+  }
+
+  if (isVisibleComponent(component)) {
+    validateBoolean(component.visible, accept, component, "visible");
   }
 }
 

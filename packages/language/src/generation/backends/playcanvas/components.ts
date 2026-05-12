@@ -3,7 +3,9 @@ import {
   isPos3DComponent,
   isRotate3DComponent,
   isScale3DComponent,
+  isVisibleComponent,
   type Component,
+  type VisibleComponent,
 } from "@/generated/ast";
 import {
   MODEL_ASSET_BINDING,
@@ -12,6 +14,7 @@ import {
 } from "@/generation/backends/playcanvas/shared";
 import {
   buildScalarExpression,
+  buildBooleanExpression,
   buildVec3Expression,
 } from "@/generation/backends/playcanvas/expressions";
 import { stringify } from "@/lib/helpers";
@@ -48,8 +51,31 @@ export function generateComponents(
           : `${entityBinding}.setLocalScale(${buildVec3Expression(component.vec3!, ctx)})`;
       }
 
+      if (isVisibleComponent(component)) {
+        return "";
+      }
+
       return "";
     })
     .filter(Boolean)
     .join(";\n");
+}
+
+export function getVisibleComponent(
+  components: readonly Component[],
+): VisibleComponent | undefined {
+  return components.find(isVisibleComponent);
+}
+
+export function generateVisibilitySync(
+  components: readonly Component[],
+  ctx: PlayCanvasGenerationCtx,
+): string {
+  const visible = getVisibleComponent(components);
+  if (!visible) {
+    return "";
+  }
+
+  const entityBinding = getEntityBinding(ctx.entity);
+  return `${entityBinding}.enabled = ${buildBooleanExpression(visible.visible, ctx)}`;
 }

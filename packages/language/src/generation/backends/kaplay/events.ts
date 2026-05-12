@@ -58,12 +58,23 @@ function buildEventHandler(
 ) {
   const callArgs = args.length > 0 ? `${args.join(", ")}, ` : "";
   const entityBinding = ctx.entity.name ?? ctx.parentBinding;
+  const hiddenGuard =
+    methodName === "onTouchStart" && ctx.entity.name
+      ? `if (${entityBinding}.hidden) {\n${indentBlock("return;")}\n}\n`
+      : "";
 
   return `const ${name} = ${entityBinding}.${methodName}(${callArgs}() => {
-             ${generateCallbacks(callbacks, ctx)}
+             ${hiddenGuard}${generateCallbacks(callbacks, ctx)}
          });`;
 }
 
 function generateCallbacks(callbacks: Statement[], ctx: KaplayGenerationCtx) {
   return callbacks.map((callback) => generateSystem(callback, ctx)).join("\n");
+}
+
+function indentBlock(source: string): string {
+  return source
+    .split("\n")
+    .map((line) => (line.length > 0 ? `  ${line}` : line))
+    .join("\n");
 }

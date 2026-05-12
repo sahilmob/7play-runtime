@@ -17,8 +17,8 @@ entity {
     name pedestalBase;
     components [
       model pedestal;
-      pos vec3(0, -1, 0);
-      scale vec3(2, 2, 2);
+      pos vec3(0, -1.5, 0);
+      scale vec3(4, 0.5, 4);
     ];
   };{
     name collectible;
@@ -28,9 +28,10 @@ entity {
     ];
     components [
       model orb;
-      pos vec3(0, 1, 0);
-      rotate vec3(0, 0, 0);
-      scale vec3(1, 1, 1);
+      visible !state.collected;
+      pos vec3(0, 0.35, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.9, 0.9, 0.9);
     ];
     systems [
       rotateBy vec3(0, 45, 0);
@@ -44,7 +45,7 @@ entity {
           rotateBy vec3(0, 90, 0);
           moveBy vec3(0, 0.25, 0);
           toggleSound ambience;
-          log "collect";
+          log concat ["collect taps=", fixed (state.taps) 0];
         };
       };
     ];

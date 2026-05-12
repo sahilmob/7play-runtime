@@ -82,6 +82,10 @@ const __screenToCanvasPoint = (event) => {
   };
 };
 const __eventRaycastHitsEntity = (event, entity) => {
+  if (!entity?.enabled) {
+    return false;
+  }
+
   const cameraComponent = ${CAMERA_BINDING}?.camera;
   if (!cameraComponent) {
     return false;

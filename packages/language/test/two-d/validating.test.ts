@@ -43,6 +43,21 @@ describe("Validating", () => {
     );
   });
 
+  test("accept boolean visible component values", async () => {
+    document = await parse(`
+      entity {
+        state [
+          boolean collected false;
+        ];
+        components [
+          visible !state.collected;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
   test("warn on duplicate sprite src", async () => {
     document = await parse(`
       entity {

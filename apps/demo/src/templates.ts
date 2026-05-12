@@ -51,6 +51,7 @@ entity {
     ];
     components [
       model orb;
+      visible !state.collected;
       pos vec3(0, 0.35, 0);
       rotate vec3(0, 180, 0);
       scale vec3(0.9, 0.9, 0.9);

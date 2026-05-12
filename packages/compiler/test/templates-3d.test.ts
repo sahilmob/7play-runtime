@@ -37,6 +37,7 @@ describe("compiler/templates-3d", () => {
       expect(result.html).toContain("const collectible_state = {};");
       expect(result.html).toContain("collectible_state.collected = false;");
       expect(result.html).toContain("collectible_state.taps = 0;");
+      expect(result.html).toContain("collectible.enabled = !(collectible_state.collected)");
       expect(result.html).toContain("collectible_state.collected = true");
       expect(result.html).toContain("collectible_state.taps = collectible_state.taps + 1");
       expect(result.html).toContain('__loadContainerAsset(app, "orb", "./orb.glb")');

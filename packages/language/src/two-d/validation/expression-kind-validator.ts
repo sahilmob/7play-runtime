@@ -50,6 +50,7 @@ import {
   isStringStateBinding,
   isSubScalarExpr,
   isTextComponent,
+  isVisibleComponent,
   isVec2LiteralExpr,
   isVelocityComponent,
   isVolumeSoundOption,
@@ -133,6 +134,11 @@ export function validateExpressionKindsInComponent(
 
   if (isTextComponent(component)) {
     validateString(component.content, accept, component, "content");
+    return;
+  }
+
+  if (isVisibleComponent(component)) {
+    validateBoolean(component.visible, accept, component, "visible");
     return;
   }
 

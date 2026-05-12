@@ -86,6 +86,7 @@ Component returns Component:
     SpeedComponent |
     SpriteComponent |
     TextComponent |
+    VisibleComponent |
     VelocityComponent;
 
 AnchorValue returns string:
@@ -110,6 +111,7 @@ ScaleComponent:
 SpeedComponent: 'speed' speed=ScalarExpr;
 SpriteComponent: 'sprite' spriteRef=[Sprite:ID];
 TextComponent: 'text' content=StringExpr;
+VisibleComponent returns VisibleComponent: 'visible' visible=BooleanExpr;
 DirComponent: 'dir' dir=Vec2Expr;
 VelocityComponent: 'velocity' velocity=Vec2Expr;
 

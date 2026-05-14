@@ -4,9 +4,7 @@ import {
   CAMERA_BINDING,
   CANVAS_BINDING,
   DT_BINDING,
-  MASTER_VOLUME_BINDING,
   SOUND_ASSET_BINDING,
-  SOUND_CONTROLLERS_BINDING,
   TIME_BINDING,
 } from "@/generation/backends/playcanvas/shared";
 import { stringify } from "@/lib/helpers";
@@ -39,6 +37,7 @@ export function generateBootstrapSource({
       ? generateCssColorHelpers(config)
       : `const __clearColor = new pc.Color(0, 0, 0, 1);`,
     hasModels ? generateModelLoaderHelpers() : "",
+    hasSoundRuntime ? generateSoundLoaderHelpers() : "",
     hasSoundRuntime ? generateSoundRuntimeHelpers() : "",
   ]
     .filter(Boolean)
@@ -72,8 +71,6 @@ ${APP_BINDING}.on("update", (dt) => {
 
 function generateSoundStateSource(): string {
   return `
-let ${MASTER_VOLUME_BINDING} = 1;
-const ${SOUND_CONTROLLERS_BINDING} = new Set();
 const ${SOUND_ASSET_BINDING} = {};
 `.trim();
 }
@@ -211,63 +208,126 @@ const __loadContainerAsset = async (app, name, url) => {
 `.trim();
 }
 
+function generateSoundLoaderHelpers(): string {
+  return `
+const __loadSoundAsset = async (app, name, url) => {
+  return await new Promise((resolve, reject) => {
+    app.assets.loadFromUrl(url, "audio", (error, asset) => {
+      if (error || !asset) {
+        reject(error ?? new Error(\`Failed to load sound asset: \${name}\`));
+        return;
+      }
+      resolve(asset);
+    });
+  });
+};
+`.trim();
+}
+
 function generateSoundRuntimeHelpers(): string {
   return `
-const __applySoundConfig = (controller) => {
-  const volume = Math.max(0, Math.min(1, (controller.baseVolume ?? 1) * ${MASTER_VOLUME_BINDING}));
-  const detuneMultiplier = Math.pow(2, (controller.detune ?? 0) / 1200);
-  controller.audio.volume = volume;
-  controller.audio.playbackRate = Math.max(0.01, (controller.speed ?? 1) * detuneMultiplier);
-};
+const __clampVolume = (value) => Math.max(0, Math.min(1, value));
+const __detuneToPitch = (speed, detune) =>
+  Math.max(0.01, speed * Math.pow(2, (detune ?? 0) / 1200));
 const __createSoundController = (soundName, options = {}) => {
-  const src = __soundAssets[soundName];
-  if (!src) {
+  const asset = __soundAssets[soundName];
+  if (!asset) {
     throw new Error(\`Unknown sound asset: \${soundName}\`);
   }
+  const entity = new pc.Entity(\`sound:\${soundName}\`);
+  const baseVolume = __clampVolume(options.volume ?? 1);
+  const detune = options.detune ?? 0;
+  const speed = options.speed ?? 1;
+  const pitch = __detuneToPitch(speed, detune);
+  entity.addComponent("sound", {
+    positional: false,
+    volume: baseVolume,
+    pitch,
+  });
+  ${APP_BINDING}.root.addChild(entity);
 
-  const audio = new Audio(src);
-  audio.preload = "auto";
-  audio.loop = options.loop === true;
+  const slot = entity.sound.addSlot("main", {
+    asset,
+    autoPlay: false,
+    loop: options.loop === true,
+    overlap: false,
+    pitch,
+    volume: baseVolume,
+  });
+  if (!slot) {
+    throw new Error(\`Failed to create sound slot: \${soundName}\`);
+  }
+
+  let instance = null;
+  let paused = options.paused === true;
+  let pendingTime = 0;
 
   const controller = {
-    audio,
+    entity,
+    slot,
     label: soundName,
     persisted: false,
-    baseVolume: options.volume ?? 1,
-    speedValue: options.speed ?? 1,
-    detune: options.detune ?? 0,
+    baseVolume,
+    speedValue: speed,
+    detune,
     get paused() {
-      return audio.paused;
+      return paused;
     },
     set paused(value) {
+      paused = value === true;
+      if (!instance) {
+        return;
+      }
       if (value) {
-        audio.pause();
+        instance.pause();
       } else {
-        void audio.play().catch(() => {});
+        if (instance.isPaused) {
+          instance.resume();
+          return;
+        }
+        if (instance.isStopped) {
+          instance = slot.play();
+          if (instance && pendingTime > 0) {
+            instance.currentTime = pendingTime;
+          }
+        }
       }
     },
     get volume() {
       return controller.baseVolume;
     },
     set volume(value) {
-      controller.baseVolume = value;
-      __applySoundConfig(controller);
+      const nextVolume = __clampVolume(value);
+      controller.baseVolume = nextVolume;
+      entity.sound.volume = nextVolume;
+      slot.volume = nextVolume;
+      if (instance) {
+        instance.volume = nextVolume;
+      }
     },
     get speed() {
       return controller.speedValue;
     },
     set speed(value) {
       controller.speedValue = value;
-      __applySoundConfig(controller);
+      const nextPitch = __detuneToPitch(value, controller.detune);
+      entity.sound.pitch = nextPitch;
+      slot.pitch = nextPitch;
+      if (instance) {
+        instance.pitch = nextPitch;
+      }
     },
     time() {
-      return audio.currentTime || 0;
+      return instance?.currentTime ?? pendingTime;
     },
     duration() {
-      return Number.isFinite(audio.duration) ? audio.duration : 0;
+      return instance?.duration ?? asset.resource?.duration ?? 0;
     },
     seek(seconds) {
-      audio.currentTime = Math.max(0, seconds);
+      pendingTime = Math.max(0, seconds);
+      if (instance) {
+        instance.currentTime = pendingTime;
+      }
     },
     setLabel(label, persist) {
       controller.label = label;
@@ -275,18 +335,20 @@ const __createSoundController = (soundName, options = {}) => {
     },
   };
 
-  __applySoundConfig(controller);
-  ${SOUND_CONTROLLERS_BINDING}.add(controller);
-  audio.addEventListener("ended", () => {
-    if (!audio.loop) {
-      ${SOUND_CONTROLLERS_BINDING}.delete(controller);
-    }
-  });
+  ${APP_BINDING}.systems.sound.volume = 1;
 
-  if (options.paused === true) {
-    audio.pause();
-  } else {
-    void audio.play().catch(() => {});
+  if (!paused) {
+    instance = slot.play();
+    if (instance) {
+      if (pendingTime > 0) {
+        instance.currentTime = pendingTime;
+      }
+      instance.once("end", () => {
+        if (!slot.loop && !controller.persisted) {
+          entity.destroy();
+        }
+      });
+    }
   }
 
   return controller;

@@ -254,3 +254,225 @@ That audit should explicitly answer:
 
 - which current helper responsibilities are truly unavoidable adapter logic
 - which are only temporary because we have not yet used native PlayCanvas sound support
+
+## Phase 1 Audit
+
+This audit is based on current official PlayCanvas docs and API references:
+
+- [SoundComponent](https://api.playcanvas.com/engine/classes/SoundComponent.html)
+- [SoundSlot](https://api.playcanvas.com/engine/classes/SoundSlot.html)
+- [SoundInstance](https://api.playcanvas.com/engine/classes/SoundInstance.html)
+- [SoundComponentSystem](https://api.playcanvas.com/engine/classes/SoundComponentSystem.html)
+- [Sound component manual](https://developer.playcanvas.com/user-manual/editor/scenes/components/sound/)
+
+### Summary
+
+PlayCanvas already supports most of the sound features our DSL needs natively.
+
+The current helper in:
+
+- [packages/language/src/generation/backends/playcanvas/bootstrap.ts](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language/src/generation/backends/playcanvas/bootstrap.ts)
+
+is therefore doing more manual work than it should.
+
+The biggest current mismatch is not capability. It is shape:
+
+- our DSL wants a controller-like object
+- PlayCanvas naturally gives us a `SoundComponent`, `SoundSlot`, and `SoundInstance`
+
+So the likely correct target is:
+
+- **native PlayCanvas sound underneath**
+- **thin controller adapter on top**
+
+not:
+
+- raw `Audio` implementation in bootstrap
+
+### Capability Table
+
+#### `loop`
+
+Status:
+
+- native
+
+Evidence:
+
+- `SoundSlot.loop` exists
+- `SoundInstance.loop` exists
+- `SoundComponent.addSlot(...)` accepts `loop`
+
+Conclusion:
+
+- should move to native PlayCanvas sound
+
+#### `paused`
+
+Status:
+
+- native with thin adapter
+
+Evidence:
+
+- `SoundSlot.pause()`
+- `SoundSlot.resume()`
+- `SoundSlot.isPaused`
+- `SoundComponent.pause()`
+- `SoundComponent.resume()`
+
+Conclusion:
+
+- the DSL property `controller.paused` can be a thin getter/setter adapter over native pause/resume behavior
+
+#### `volume`
+
+Status:
+
+- native
+
+Evidence:
+
+- `SoundComponent.volume`
+- `SoundSlot.volume`
+- `SoundInstance.volume`
+- `SoundComponentSystem.volume` for global sound-system volume
+
+Conclusion:
+
+- we should stop manually multiplying and fanning volume through raw `Audio` if PlayCanvas already gives us engine-level volume controls
+
+#### `speed`
+
+Status:
+
+- native with mapping
+
+Evidence:
+
+- PlayCanvas exposes `pitch` on `SoundComponent`, `SoundSlot`, and `SoundInstance`
+
+Conclusion:
+
+- our DSL `speed` likely maps onto PlayCanvas `pitch`
+- if we want to preserve the DSL name `speed`, that is a thin semantic mapping, not a reason to keep raw `Audio`
+
+#### `detune`
+
+Status:
+
+- manual mapping still needed
+
+Evidence:
+
+- PlayCanvas docs surfaced `pitch`, not `detune` as a first-class field
+
+Conclusion:
+
+- this should be implemented as an adapter mapping:
+  - `detune -> pitch multiplier`
+- but this does not justify a full raw-`Audio` runtime
+
+#### `time()`
+
+Status:
+
+- native with thin adapter
+
+Evidence:
+
+- `SoundInstance.currentTime`
+
+Conclusion:
+
+- this should come from the active native `SoundInstance`, not a raw `Audio` object
+
+#### `duration()`
+
+Status:
+
+- native with thin adapter
+
+Evidence:
+
+- `SoundSlot.duration`
+- `SoundInstance.duration`
+
+Conclusion:
+
+- use native duration information
+
+#### `seek(seconds)`
+
+Status:
+
+- native with thin adapter
+
+Evidence:
+
+- `SoundInstance.currentTime` has both getter and setter
+
+Conclusion:
+
+- native support exists through the playing instance
+
+#### master volume
+
+Status:
+
+- native
+
+Evidence:
+
+- `SoundComponentSystem.volume` controls volume for the entire sound system
+
+Conclusion:
+
+- the current custom `__masterVolume` bookkeeping is likely unnecessary or should become a very thin wrapper over the PlayCanvas sound system volume
+
+#### one-shot playback
+
+Status:
+
+- native
+
+Evidence:
+
+- `SoundSlot.play()` returns a `SoundInstance`
+- `SoundComponent.play(...)` is part of the component API
+
+Conclusion:
+
+- `playSoundOnce` should be able to lower through native slot/instance playback
+
+### What Looks Like Pure Implementation Debt
+
+These parts of the current helper are the strongest candidates for removal or replacement:
+
+- raw `Audio` construction
+- storing plain URL strings in `__soundAssets`
+- custom pause/resume implementation on raw audio
+- custom duration/currentTime handling via raw audio
+- custom master-volume fanout if PlayCanvas system volume is enough
+
+### What Still Looks Legitimate
+
+These still look like real DSL adapter concerns:
+
+- exposing a controller object with the DSL’s property names
+- mapping `speed` to native `pitch`
+- mapping `detune` onto pitch math if we keep `detune` in the DSL
+- deciding which current `SoundInstance` the controller talks to
+- preserving `setLabel(...)` / persistence metadata if those stay in the DSL
+
+### Audit Decision
+
+The next refactor should **not** start by redesigning the DSL sound model.
+
+It should start by:
+
+1. loading sounds as PlayCanvas sound assets
+2. creating/playing native PlayCanvas slots or instances
+3. replacing raw `Audio` with a thin controller adapter over those native objects
+
+That means most of `generateSoundRuntimeHelpers()` should shrink, not just move around.

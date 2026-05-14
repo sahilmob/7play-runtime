@@ -18,7 +18,9 @@ import { stringify } from "@/lib/helpers";
 export function generateSounds(sounds: Sounds | undefined): string {
   const lines: string[] = [];
   for (const sound of sounds?.items ?? []) {
-    lines.push(`${SOUND_ASSET_BINDING}[${stringify(sound.name)}] = ${stringify(sound.src)};`);
+    lines.push(
+      `${SOUND_ASSET_BINDING}[${stringify(sound.name)}] = await __loadSoundAsset(app, ${stringify(sound.name)}, ${stringify(sound.src)});`,
+    );
   }
   return lines.join("\n");
 }

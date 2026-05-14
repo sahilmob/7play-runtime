@@ -44,8 +44,12 @@ describe("language/generation/playcanvas/index", () => {
       '__modelAssets["crate"] = await __loadContainerAsset(app, "crate", "./crate.glb");',
     );
     expect(result).toContain("const __soundAssets = {};");
-    expect(result).toContain('__soundAssets["bgm"] = "./bgm.mp3";');
-    expect(result).toContain("const __soundControllers = new Set();");
+    expect(result).toContain(
+      '__soundAssets["bgm"] = await __loadSoundAsset(app, "bgm", "./bgm.mp3");',
+    );
+    expect(result).toContain('entity.addComponent("sound", {');
+    expect(result).toContain('const slot = entity.sound.addSlot("main", {');
+    expect(result).toContain("app.systems.sound.volume = 1;");
     expect(result).toContain(
       'const soundController_music = __createSoundController("bgm", { loop: true, volume: 0.5 })',
     );

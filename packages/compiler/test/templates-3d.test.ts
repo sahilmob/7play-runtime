@@ -45,6 +45,8 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain("collectible_state.collected = true");
         expect(result.html).toContain("collectible_state.taps = collectible_state.taps + 1");
         expect(result.html).toContain('__loadContainerAsset(app, "orb", "./orb.glb")');
+        expect(result.html).toContain('__loadSoundAsset(app, "hum", "./hum.mp3")');
+        expect(result.html).toContain('__loadSoundAsset(app, "collect", "./collect.mp3")');
         expect(result.html).toContain(
           '__createSoundController("hum", { loop: true, volume: 0.25 })',
         );

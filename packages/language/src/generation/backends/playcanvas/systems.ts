@@ -138,7 +138,7 @@ export function generateSystem(system: Statement, ctx: PlayCanvasGenerationCtx):
 
   if (isSetVolumeSystem(system)) {
     ctx.helperRegistry.add("sound-runtime");
-    return `__masterVolume = ${buildScalarExpression(system.value, ctx)};\nfor (const __controller of __soundControllers) {\n  __applySoundConfig(__controller);\n}`;
+    return `app.systems.sound.volume = ${buildScalarExpression(system.value, ctx)}`;
   }
 
   if (isSoundControllerSystem(system)) {

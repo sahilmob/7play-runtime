@@ -1,6 +1,6 @@
 import type { Plugin } from "esbuild";
 
-import { browserRuntimeModuleSources } from "../generated/browser-runtime-sources";
+import { threeRuntimeModuleSources } from "../generated/three-runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
@@ -8,36 +8,7 @@ import {
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
 } from "./three-module";
-
-const splitPosixPath = (value: string): string[] => value.split("/").filter(Boolean);
-
-const dirnamePosix = (value: string): string => {
-  const parts = splitPosixPath(value);
-  parts.pop();
-  return parts.join("/");
-};
-
-const normalizePosix = (value: string): string => {
-  const normalizedParts: string[] = [];
-
-  for (const part of value.split("/")) {
-    if (part === "" || part === ".") {
-      continue;
-    }
-
-    if (part === "..") {
-      normalizedParts.pop();
-      continue;
-    }
-
-    normalizedParts.push(part);
-  }
-
-  return normalizedParts.join("/");
-};
-
-const resolveRelativePosixImport = (importer: string, specifier: string): string =>
-  normalizePosix(`${dirnamePosix(importer)}/${specifier}`);
+import { resolveRelativePosixImport } from "./posix-path";
 
 export const createVirtualThreeJsPlugin = (): Plugin => ({
   name: "virtual-three",
@@ -69,7 +40,7 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
     }));
 
     build.onLoad({ filter: /.*/, namespace: THREE_MODULE_NAMESPACE }, (args) => {
-      const contents = browserRuntimeModuleSources[args.path];
+      const contents = threeRuntimeModuleSources[args.path];
       if (contents === undefined) {
         throw new Error(`Missing local browser runtime source for ${args.path}`);
       }

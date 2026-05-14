@@ -49,12 +49,12 @@ while (queue.length > 0) {
   }
 }
 
-const outputPath = path.join(projectRoot, "src/generated/browser-runtime-sources.ts");
+const outputPath = path.join(projectRoot, "src/generated/three-runtime-sources.ts");
 mkdirSync(path.dirname(outputPath), { recursive: true });
 
 const sortedEntries = [...modules.entries()].sort(([left], [right]) => left.localeCompare(right));
 
-const output = `export const browserRuntimeModuleSources: Record<string, string> = ${JSON.stringify(
+const output = `export const threeRuntimeModuleSources: Record<string, string> = ${JSON.stringify(
   Object.fromEntries(sortedEntries),
 )};\n`;
 

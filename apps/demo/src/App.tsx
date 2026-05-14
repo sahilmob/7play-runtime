@@ -318,7 +318,7 @@ export function App() {
             }}
           >
             <option value="2d">2D / Kaplay</option>
-            <option value="3d">3D / PlayCanvas</option>
+            <option value="3d">3D / Three.js + bitECS</option>
           </select>
           <select
             value={selectedTemplateId}

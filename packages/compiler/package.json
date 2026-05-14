@@ -20,6 +20,10 @@
   "dependencies": {
     "@7play/kaplay-runtime": "workspace:*",
     "@7play/language": "workspace:*",
-    "@7play/templates": "workspace:*"
+    "@7play/templates": "workspace:*",
+    "@7play/three-runtime": "workspace:*",
+    "bitecs": "^0.3.40",
+    "kaplay": "^3001.0.19",
+    "three": "^0.184.0"
   }
 }

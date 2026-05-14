@@ -42,8 +42,7 @@ export const compile = async (
 };
 
 export const inlineJsIntoHtml = ({ backend, htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
-  const htmlWithRuntime =
-    backend === "playcanvas" ? injectPlayCanvasRuntime(htmlTemplate) : htmlTemplate;
+  const htmlWithRuntime = prepareHtmlForBackend(htmlTemplate, backend);
   return injectScriptIntoHtml(htmlWithRuntime, jsSource);
 };
 
@@ -69,6 +68,20 @@ export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => 
 
 const PLAYCANVAS_SCRIPT_TAG =
   '<script src="https://cdn.jsdelivr.net/npm/playcanvas@2.12.2/build/playcanvas.min.js"></script>';
+const THREEJS_IMPORT_MAP = `<script type="importmap">{"imports":{"three":"https://esm.sh/three@0.184.0","three/":"https://esm.sh/three@0.184.0/","bitecs":"https://esm.sh/bitecs@0.3.40"}}</script>`;
+
+export function prepareHtmlForBackend(
+  htmlTemplate: string,
+  backend: BundleJsToHtmlInput["backend"],
+): string {
+  if (backend === "playcanvas") {
+    return injectPlayCanvasRuntime(htmlTemplate);
+  }
+  if (backend === "threejs") {
+    return injectThreeJsRuntime(htmlTemplate);
+  }
+  return htmlTemplate;
+}
 
 function injectPlayCanvasRuntime(htmlTemplate: string): string {
   if (htmlTemplate.includes(PLAYCANVAS_SCRIPT_TAG)) {
@@ -80,4 +93,16 @@ function injectPlayCanvasRuntime(htmlTemplate: string): string {
   }
 
   return `${htmlTemplate}${PLAYCANVAS_SCRIPT_TAG}`;
+}
+
+function injectThreeJsRuntime(htmlTemplate: string): string {
+  if (htmlTemplate.includes(THREEJS_IMPORT_MAP)) {
+    return htmlTemplate;
+  }
+
+  if (htmlTemplate.includes("</head>")) {
+    return htmlTemplate.replace("</head>", `${THREEJS_IMPORT_MAP}</head>`);
+  }
+
+  return `${THREEJS_IMPORT_MAP}${htmlTemplate}`;
 }

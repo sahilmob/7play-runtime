@@ -8,14 +8,14 @@ This plan should produce:
 
 - a minimal authored `.sp3` surface
 - a clear ownership split between `7play-core` and `7play-3d`
-- a first PlayCanvas-oriented runtime contract
+- a first Three.js + bitECS-oriented runtime contract
 - a phased implementation path with low regression risk
 
 ## Non-Goals
 
 This plan is not trying to:
 
-- fully model PlayCanvas as a DSL
+- fully model Three.js + bitECS as a DSL
 - design every future 3D feature now
 - build the higher-level playable-ad layer yet
 - unify all 2D and 3D constructs prematurely
@@ -55,7 +55,7 @@ Core should remain primitive.
 - 3D transforms
 - 3D capability vocabulary
 - 3D components / systems / events
-- PlayCanvas-oriented runtime assumptions
+- Three.js + bitECS-oriented runtime assumptions
 
 ### 2. Keep the authored DSL explicit
 
@@ -180,7 +180,7 @@ Possible later:
 
 ### First capability contract
 
-| DSL name | Value type | Nested access        | Assignable | PlayCanvas mapping          |
+| DSL name | Value type | Nested access        | Assignable | Three.js + bitECS mapping   |
 | -------- | ---------- | -------------------- | ---------- | --------------------------- |
 | `pos`    | `vec3`     | `.x/.y/.z -> scalar` | not yet    | entity local position       |
 | `rotate` | `vec3`     | `.x/.y/.z -> scalar` | not yet    | entity local Euler rotation |
@@ -204,7 +204,7 @@ Only expose capability names that:
 - are likely to survive beyond the first backend
 - are useful for playable ads immediately
 
-So avoid dumping PlayCanvas API details directly into the grammar.
+So avoid dumping Three.js + bitECS API details directly into the grammar.
 
 ## First 3D Components
 
@@ -216,7 +216,7 @@ Recommended first component set:
 - `model <ModelRef>`
 - `enabled <BooleanExpr>` if needed early
 
-Possible PlayCanvas-specific components to defer:
+Possible Three.js + bitECS-specific components to defer:
 
 - rigidbody
 - collision
@@ -285,42 +285,42 @@ Possibly later:
 Recommendation:
 
 - begin with only model references for the first pass
-- keep material and animation concerns out of the first pass unless the PlayCanvas target absolutely needs them for a useful demo
+- keep material and animation concerns out of the first pass unless the Three.js + bitECS target absolutely needs them for a useful demo
 
 ## First Backend Assumption
 
 Backend target for the first 3D pass:
 
-- PlayCanvas only
+- Three.js + bitECS only
 
 This means:
 
-- 3D runtime/codegen can initially assume PlayCanvas semantics
-- the language should still avoid direct PlayCanvas API leakage where possible
+- 3D runtime/codegen can initially assume Three.js + bitECS semantics
+- the language should still avoid direct Three.js + bitECS API leakage where possible
 
 Examples of acceptable first-pass assumptions:
 
-- model entities are rendered through PlayCanvas model/container concepts
-- transforms map to PlayCanvas entity transforms
+- model entities are rendered through Three.js + bitECS model/container concepts
+- transforms map to Three.js + bitECS entity transforms
 
 Examples to avoid encoding in grammar:
 
-- raw PlayCanvas script API names
+- raw Three.js + bitECS script API names
 - low-level engine method names as authored language surface
 
 ## Ownership Matrix
 
-| Area                            | Owner        | Notes                                 |
-| ------------------------------- | ------------ | ------------------------------------- |
-| scalar/boolean/string mechanics | `7play-core` | already shared                        |
-| generic ref/access/call shape   | `7play-core` | semantics supplied by family layer    |
-| vec3 values                     | `7play-3d`   | new family type                       |
-| 3D property vocabulary          | `7play-3d`   | `position`, `rotation`, `scale`, etc. |
-| model assets                    | `7play-3d`   | not core                              |
-| 3D components                   | `7play-3d`   | explicit DSL surface                  |
-| 3D systems                      | `7play-3d`   | explicit DSL surface                  |
-| 3D events                       | `7play-3d`   | explicit DSL surface                  |
-| PlayCanvas codegen assumptions  | `7play-3d`   | backend-facing                        |
+| Area                                  | Owner        | Notes                                 |
+| ------------------------------------- | ------------ | ------------------------------------- |
+| scalar/boolean/string mechanics       | `7play-core` | already shared                        |
+| generic ref/access/call shape         | `7play-core` | semantics supplied by family layer    |
+| vec3 values                           | `7play-3d`   | new family type                       |
+| 3D property vocabulary                | `7play-3d`   | `position`, `rotation`, `scale`, etc. |
+| model assets                          | `7play-3d`   | not core                              |
+| 3D components                         | `7play-3d`   | explicit DSL surface                  |
+| 3D systems                            | `7play-3d`   | explicit DSL surface                  |
+| 3D events                             | `7play-3d`   | explicit DSL surface                  |
+| Three.js + bitECS codegen assumptions | `7play-3d`   | backend-facing                        |
 
 ## First Implementation Phases
 
@@ -376,7 +376,7 @@ Success criteria:
 - invalid 3D property accesses fail semantically
 - editor completions are family-correct
 
-### Phase 4: Minimal PlayCanvas Generation
+### Phase 4: Minimal Three.js + bitECS Generation
 
 Implement enough codegen for:
 
@@ -388,7 +388,7 @@ Implement enough codegen for:
 
 Success criteria:
 
-- one real `.sp3` sample generates working PlayCanvas output
+- one real `.sp3` sample generates working Three.js + bitECS output
 
 ### Phase 5: First Demo / Fixture Pass
 
@@ -410,7 +410,7 @@ These are now locked for the first 3D pass:
 1. Keep the authored surface as close as possible to 2D:
    - prefer `pos`, `rotate`, `scale`
    - keep familiar system names like `moveBy`, `moveTo`, `rotateBy`
-2. Use whatever fits PlayCanvas best for rotation in the first pass:
+2. Use whatever fits Three.js + bitECS best for rotation in the first pass:
    - default to `Vec3Expr`
    - do not introduce a separate rotation type yet
 3. Keep `sounds` in the first `.sp3` version
@@ -425,7 +425,7 @@ The first `.sp3` success case should be a simple tap/collect style 3D playable-a
 - a movable/collectable target
 - one simple interaction loop
 - optional sound feedback
-- minimal but real PlayCanvas output
+- minimal but real Three.js + bitECS output
 
 ## Immediate Next Step
 

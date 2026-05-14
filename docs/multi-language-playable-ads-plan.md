@@ -22,7 +22,7 @@ The right direction is a layered language architecture:
 This plan assumes:
 
 - KAPLAY remains the 2D backend
-- PlayCanvas becomes the first 3D backend
+- Three.js + bitECS becomes the first 3D backend
 - the product is optimized for playable ads, not general game development
 - the future drag-and-drop builder should expose only relevant concepts for the chosen ad format
 
@@ -137,7 +137,7 @@ Examples of concepts that belong here:
 
 The first backend profile under `7play-3d` is:
 
-- PlayCanvas
+- Three.js + bitECS
 
 Future 3D backends can be added later without changing the authored `.sp3` surface.
 
@@ -182,7 +182,7 @@ Example:
 
 - `7play-3d-collection-ad`
   - may expose pickups, camera rig, orbit or follow camera, path movement, goal zones
-  - may normalize to PlayCanvas scene entities, transforms, collisions, audio, UI
+  - may normalize to Three.js + bitECS scene entities, transforms, collisions, audio, UI
 
 ## Architecture Shape
 

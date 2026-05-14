@@ -1,8 +1,11 @@
 import { build } from "esbuild";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { compile, getBundledJs, injectScriptIntoHtml } from "@/index";
-import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
+import { compile, getBundledJs, injectScriptIntoHtml, prepareHtmlForBackend } from "@/index";
 import { createVirtualPlayCanvasPlugin } from "@/playcanvas-esbuild-plugin";
+
+const COMPILER_PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 import type { Program } from "@7play/language";
 import { BundleJsToHtml, BundleJsToHtmlInput, PublicCompileOptions } from "./types";
 
@@ -16,9 +19,9 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
       contents: jsSource,
       sourcefile: "entry.ts",
       loader: "ts",
-      resolveDir: ".",
+      resolveDir: COMPILER_PACKAGE_DIR,
     },
-    plugins: [createVirtualKaplayPlugin(), createVirtualPlayCanvasPlugin()],
+    plugins: [createVirtualPlayCanvasPlugin()],
     bundle: true,
     write: false,
     platform: "browser",
@@ -28,7 +31,7 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
   });
 
   const htmlWithRuntime =
-    backend === "playcanvas" ? injectPlayCanvasRuntime(htmlTemplate) : htmlTemplate;
+    backend === "playcanvas" ? prepareHtmlForBackend(htmlTemplate, backend) : htmlTemplate;
 
   return injectScriptIntoHtml(htmlWithRuntime, getBundledJs(result));
 };
@@ -39,18 +42,3 @@ export const compileWithEsbuild = (program: Program, options: PublicCompileOptio
     bundleJsToHtml: bundleJsToHtmlWithEsbuild,
   });
 };
-
-const PLAYCANVAS_SCRIPT_TAG =
-  '<script src="https://cdn.jsdelivr.net/npm/playcanvas@2.12.2/build/playcanvas.min.js"></script>';
-
-function injectPlayCanvasRuntime(htmlTemplate: string): string {
-  if (htmlTemplate.includes(PLAYCANVAS_SCRIPT_TAG)) {
-    return htmlTemplate;
-  }
-
-  if (htmlTemplate.includes("</body>")) {
-    return htmlTemplate.replace("</body>", `${PLAYCANVAS_SCRIPT_TAG}</body>`);
-  }
-
-  return `${htmlTemplate}${PLAYCANVAS_SCRIPT_TAG}`;
-}

@@ -1,0 +1,9 @@
+export {
+  BITECS_MODULE_ID,
+  BITECS_ROOT_MODULE,
+  createVirtualThreeJsPlugin,
+  THREE_ADDITIONS_PREFIX,
+  THREE_MODULE_ID,
+  THREE_MODULE_NAMESPACE,
+  THREE_ROOT_MODULE,
+} from "./esbuild-plugin";

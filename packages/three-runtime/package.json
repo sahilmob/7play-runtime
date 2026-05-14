@@ -1,0 +1,25 @@
+{
+  "name": "@7play/three-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Three.js + bitECS runtime integration and virtual module tooling",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./esbuild-plugin": "./dist/esbuild-plugin.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "pnpm sync:source && tsdown --config tsdown.config.ts",
+    "dev": "tsdown --config tsdown.config.ts --watch",
+    "dev:sync": "node --watch scripts/generate-browser-runtime-sources.mjs",
+    "sync:source": "node scripts/generate-browser-runtime-sources.mjs",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "bitecs": "^0.3.40",
+    "three": "^0.184.0"
+  }
+}

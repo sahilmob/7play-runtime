@@ -364,7 +364,7 @@ A feature is ready to merge when:
 Do not add a feature only because:
 
 - KAPLAY exposes it
-- PlayCanvas exposes it
+- Three.js + bitECS exposes it
 - it seems "generally useful"
 
 without template proof.

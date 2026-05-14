@@ -135,7 +135,7 @@ The first surface should lower directly to backend/runtime detection:
 
 - 2D / Kaplay:
   - area / overlap / collision-style checks
-- 3D / PlayCanvas:
+- 3D / Three.js + bitECS:
   - simplified bounding-volume or target-zone checks for the first slice
 
 The important rule is:
@@ -337,7 +337,7 @@ Recommendation:
 
 - Kaplay:
   - area/overlap-style runtime checks
-- PlayCanvas:
+- Three.js + bitECS:
   - simplified bounding/zone checks
 
 ### Phase 4. Template proof

@@ -39,7 +39,7 @@ That means the strategy is not only about which mechanic families matter. It is 
 
 The right question is not:
 
-- "What can KAPLAY or PlayCanvas do?"
+- "What can KAPLAY or Three.js + bitECS do?"
 
 The right question is:
 

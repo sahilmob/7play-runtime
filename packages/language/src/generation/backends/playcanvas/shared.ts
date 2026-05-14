@@ -12,11 +12,13 @@ export const SOUND_ASSET_BINDING = "__soundAssets";
 export const SOUND_CONTROLLERS_BINDING = "__soundControllers";
 export const MASTER_VOLUME_BINDING = "__masterVolume";
 
+export type PlayCanvasHelperId = "sound-runtime" | "touch-raycast" | "overlap";
+
 export type PlayCanvasGenerationCtx = {
   entity: Entity;
   parentBinding: string;
   localBindings: Map<string, string>;
-  stateBinding: string;
+  helperRegistry: Set<PlayCanvasHelperId>;
 };
 
 export function getEntityBinding(entity: Entity): string {

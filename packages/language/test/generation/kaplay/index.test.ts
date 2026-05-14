@@ -1,5 +1,5 @@
 import type { LangiumDocument } from "langium";
-import { it, describe, beforeAll } from "vitest";
+import { it, describe, beforeAll, expect } from "vitest";
 import type { Program } from "@7play/language";
 import { generate } from "@/generation/index";
 import { createLanguageTestServices, expectJsAstToEqual } from "@test/test-utils";
@@ -75,5 +75,37 @@ if (root.time() > 2) {
 }
 `,
     );
+  });
+
+  it("should generate overlap checks for named entities", async () => {
+    document = await parse(`
+        entity {
+          children [
+            {
+              name player;
+              components [
+                area;
+                rect 20 20;
+              ];
+            };
+            {
+              name goal;
+              components [
+                area;
+                circle 12;
+              ];
+            };
+          ];
+          systems [
+            if overlaps(player, goal) {
+              log "hit";
+            };
+          ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expect(result).toContain("player.isColliding(goal)");
+    expect(result).toContain("root.add([root.area(), root.rect(20, 20)])");
+    expect(result).toContain("root.add([root.area(), root.circle(12)])");
   });
 });

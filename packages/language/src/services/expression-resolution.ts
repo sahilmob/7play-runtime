@@ -17,6 +17,7 @@ import {
   isNeScalarExpr,
   isNotBooleanExpr,
   isNumberLiteralExpr,
+  isOverlapExpr,
   isOrBooleanExpr,
   isStringLiteralExpr,
   isSubScalarExpr,
@@ -66,6 +67,7 @@ export function resolveSharedExprType<FamilyKind extends string>(
     isNotBooleanExpr(expr) ||
     isOrBooleanExpr(expr) ||
     isAndBooleanExpr(expr) ||
+    isOverlapExpr(expr) ||
     isEqScalarExpr(expr) ||
     isNeScalarExpr(expr) ||
     isGtScalarExpr(expr) ||

@@ -29,6 +29,7 @@ import {
 import {
   type PlayCanvasGenerationCtx,
   getEntityBinding,
+  getStateBinding,
 } from "@/generation/backends/playcanvas/shared";
 import { buildSoundOptions } from "@/generation/backends/playcanvas/sounds";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
@@ -36,6 +37,7 @@ import { getAccessMemberName } from "@/services/access-members";
 import { resolveStateAccess } from "@/services/state";
 import { getInvalidCallSystemMessage, resolveCallTarget } from "@/three-d/semantics/calls";
 import { resolveExprType } from "@/three-d/semantics/expression-resolution";
+import { indentBlock } from "@/generation/utils";
 
 export function generateSystemBlock(
   systems: readonly Statement[] | undefined,
@@ -94,10 +96,12 @@ export function generateSystem(system: Statement, ctx: PlayCanvasGenerationCtx):
   }
 
   if (isPauseSoundSystem(system)) {
+    ctx.helperRegistry.add("sound-runtime");
     return `${buildSoundControllerBinding(system.controller.$refText)}.paused = true`;
   }
 
   if (isPlaySoundOnceSystem(system)) {
+    ctx.helperRegistry.add("sound-runtime");
     return `__createSoundController(${stringify(system.sound.$refText)}, ${buildSoundOptions(system, ctx)})`;
   }
 
@@ -106,6 +110,7 @@ export function generateSystem(system: Statement, ctx: PlayCanvasGenerationCtx):
   }
 
   if (isResumeSoundSystem(system)) {
+    ctx.helperRegistry.add("sound-runtime");
     return `${buildSoundControllerBinding(system.controller.$refText)}.paused = false`;
   }
 
@@ -127,33 +132,28 @@ export function generateSystem(system: Statement, ctx: PlayCanvasGenerationCtx):
       if (!member) {
         throw new Error("Unknown state binding member.");
       }
-      return `${ctx.stateBinding}.${member} = ${buildAssignmentValue(system.value, ctx)}`;
+      return `${getStateBinding(ctx.entity)}.${member} = ${buildAssignmentValue(system.value, ctx)}`;
     }
   }
 
   if (isSetVolumeSystem(system)) {
+    ctx.helperRegistry.add("sound-runtime");
     return `__masterVolume = ${buildScalarExpression(system.value, ctx)};\nfor (const __controller of __soundControllers) {\n  __applySoundConfig(__controller);\n}`;
   }
 
   if (isSoundControllerSystem(system)) {
+    ctx.helperRegistry.add("sound-runtime");
     return `const ${buildSoundControllerBinding(system.name)} = __createSoundController(${stringify(system.sound.$refText)}, ${buildSoundOptions(system, ctx)})`;
   }
 
   if (isToggleSoundSystem(system)) {
     const binding = buildSoundControllerBinding(system.controller.$refText);
+    ctx.helperRegistry.add("sound-runtime");
     return `${binding}.paused = !${binding}.paused`;
   }
 
   return "";
 }
-
-function indentBlock(source: string): string {
-  return source
-    .split("\n")
-    .map((line) => (line.length > 0 ? `  ${line}` : line))
-    .join("\n");
-}
-
 function buildSoundControllerBinding(name: string): string {
   return getSoundControllerVarName(name);
 }

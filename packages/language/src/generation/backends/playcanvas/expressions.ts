@@ -19,6 +19,7 @@ import {
   isNeScalarExpr,
   isNotBooleanExpr,
   isNumberLiteralExpr,
+  isOverlapExpr,
   isOrBooleanExpr,
   isSoundControllerSystem,
   isStringLiteralExpr,
@@ -37,6 +38,7 @@ import {
   TIME_BINDING,
   type PlayCanvasGenerationCtx,
   getEntityBinding,
+  getStateBinding,
 } from "@/generation/backends/playcanvas/shared";
 import { getSoundControllerVarName, stringify } from "@/lib/helpers";
 import { getAccessMemberName } from "@/services/access-members";
@@ -98,6 +100,11 @@ function buildBooleanExpressionWithPrecedence(
 
   if (isEqScalarExpr(expr)) {
     return `${buildScalarExpression(expr.left, ctx)} === ${buildScalarExpression(expr.right, ctx)}`;
+  }
+
+  if (isOverlapExpr(expr)) {
+    ctx.helperRegistry.add("overlap");
+    return `__entitiesOverlap(${getOverlapEntityBinding(expr.left.$refText)}, ${getOverlapEntityBinding(expr.right.$refText)})`;
   }
 
   if (isNeScalarExpr(expr)) {
@@ -258,7 +265,7 @@ function buildGenericRefAccess(
   const stateResolution = resolveStateAccess(target, access);
   if (stateResolution && stateResolution.kind !== "invalid") {
     const member = getAccessMemberName(access[0]);
-    return member ? `${ctx.stateBinding}.${member}` : "";
+    return member ? `${getStateBinding(ctx.entity)}.${member}` : "";
   }
 
   void ctx;
@@ -311,6 +318,14 @@ function buildEntityAccess(entityBinding: string, access: readonly Access[]): st
     default:
       return "";
   }
+}
+
+function getOverlapEntityBinding(refText: string | undefined): string {
+  if (!refText) {
+    throw new Error("Overlap expressions require named entity references.");
+  }
+
+  return refText;
 }
 
 function getLocalBinding(local: string, ctx: PlayCanvasGenerationCtx): string {

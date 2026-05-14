@@ -112,4 +112,43 @@ describe("language/generation/playcanvas/index", () => {
 
     expect(result).toContain("reward.destroy()");
   });
+
+  it("should generate overlap checks for named 3d entities", async () => {
+    document = await parse(`
+      models [orb "./orb.glb", zone "./zone.glb"];
+      entity {
+        children [{
+          name runner;
+          state [
+            boolean scored false;
+          ];
+          components [
+            model orb;
+          ];
+          events [
+            score update {
+              if !state.scored && overlaps(runner, goalZone) {
+                set state.scored true;
+                entity goalZone.destroy();
+              };
+            };
+          ];
+        };{
+          name goalZone;
+          components [
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "playcanvas",
+    });
+
+    expect(result).toContain("const __collectRenderMeshInstances = (entity) => {");
+    expect(result).toContain("const __entitiesOverlap = (left, right) => {");
+    expect(result).toContain("__entitiesOverlap(runner, goalZone)");
+    expect(result).toContain("goalZone.destroy()");
+  });
 });

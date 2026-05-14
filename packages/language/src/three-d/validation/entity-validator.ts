@@ -7,6 +7,7 @@ import {
 } from "@/three-d/validation/statement-surface-validator";
 import { validateStateBindingKinds } from "@/three-d/validation/expression-kind-validator";
 import { validateStateLocals } from "@/three-d/validation/local-scope-validator";
+import { validateOverlapsInNode } from "@/three-d/validation/overlap-validator";
 import { validateSoundOptionDuplicates } from "@/validation/sound-options-validator";
 import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/validation-utils";
 
@@ -47,6 +48,9 @@ export class EntityValidator {
 
     validateStateLocals(entity.states, accept);
     validateStateBindingKinds(entity.states, accept);
+    for (const state of entity.states) {
+      validateOverlapsInNode(state, accept);
+    }
     validateComponentSurface(entity.components, accept);
     validateStatementSurface(entity.systems, accept);
     validateSoundOptionDuplicates(entity.systems, accept);

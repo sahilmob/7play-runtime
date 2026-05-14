@@ -2,44 +2,79 @@
 
 ## Goal
 
-Choose the next primitive **after** `visible` and `time` using the composability and template-driven validation rules.
+Choose the next language step **after** `visible`, `time`, and `destroy()`.
 
-This document should answer:
+At this point, the decision is no longer only:
 
-- what should come next
-- why it belongs at the primitive layer
-- how it composes with current language abilities
-- what template(s) should prove its value
+- "which primitive next?"
+
+It is also:
+
+- "are we ready for the first real helper layer?"
+
+This document makes that choice explicit.
 
 ## Current Checkpoint
 
-The last completed primitives were:
+The current primitive base now includes:
 
 - `visible`
 - `time`
+- `destroy()`
 
-Together they already prove:
+Together, these already cover:
 
-- cross-family value
-- 2D/3D relevance
-- direct composition with `state`
-- real template payoff in:
-  - 3D tap/collect
-  - 3D timed reveal
+- reversible presence
+- temporal gating
+- irreversible lifecycle completion
 
-So the next primitive should extend the lifecycle model rather than repeat presentation or timing.
+This is enough to support believable authored flows, but it is still not enough for many high-value interaction families. The main missing area is **interaction resolution between entities and targets**.
 
 ## Recommendation
 
 The next primitive should be:
 
-- **`destroy()`**
+- **overlap / zone triggers**
 
 This should come before:
 
-- drag / drop
-- overlap / zone triggers
-- higher-level timing helpers like `delay` or `countdown`
+- drag / drop primitives
+- the first high-level helper
+
+## Why This Is Next
+
+Drag/drop looks attractive, but it is not the right next foundation.
+
+A drag system without a reusable target/zone interaction model tends to become:
+
+- pointer handling first
+- semantics later
+- helper design too early
+
+That is backwards.
+
+Overlap / zone triggers are a better next primitive because they unlock:
+
+- drag / place
+- runner / avoid
+- collect on contact
+- target zone reveals
+- branch / path triggers
+- timed crossing events
+
+They are also a better foundation for later helpers like:
+
+- `droppable`
+- `snapTarget`
+- `collectible`
+- `hazard`
+- `goalZone`
+
+So the correct order should be:
+
+1. overlap / zone triggers
+2. drag / drop primitives
+3. first helper layer built on the proven primitive base
 
 ## Classification
 
@@ -47,31 +82,31 @@ This should come before:
 
 Why:
 
-- it expresses a broadly reusable lifecycle completion capability
-- it is not tied to one playable-ad family only
-- many interaction families need irreversible removal after success, failure, or transition
-- helpers like `collectible`, `consumable`, `replaceWith`, and timed cleanup can all build on it later
+- overlap / zone detection is a reusable interaction capability
+- it is not tied to one ad family
+- it composes with the current primitive base
+- many higher-level helpers depend on it
 
 ## Composition
 
-`destroy()` should compose directly with:
+Overlap / zone triggers should compose directly with:
 
 - `state`
 - `if`
-- `touchStart`
 - `time`
 - `visible`
-- sound and motion feedback
+- `destroy()`
+- movement systems
+- touch / drag later
 
 Typical composition shapes:
 
 ```txt
 events [
-  collectTap touchStart {
-    if !state.collected {
+  tick update {
+    if entity coin overlaps entity goal {
       set state.collected true;
-      playSoundOnce collect;
-      entity reward.destroy();
+      entity coin.destroy();
     };
   };
 ];
@@ -79,9 +114,9 @@ events [
 
 ```txt
 events [
-  cleanup update {
-    if time > 3 {
-      entity prompt.destroy();
+  tick update {
+    if entity player enters zone finish {
+      set state.done true;
     };
   };
 ];
@@ -89,33 +124,26 @@ events [
 
 This is important because:
 
-- it proves `destroy()` is not just a more final `visible false`
-- it gives authored logic a real end-of-life primitive
-- it composes cleanly with the new timing and visibility layers
+- it proves the primitive belongs in gameplay resolution, not only rendering or timing
+- it enables both direct authored logic and future helpers
 
 ## Lowering
 
-`destroy()` should be introduced as a primitive, not as a helper first.
+Overlap / zone triggers should be introduced as a primitive, not a helper first.
 
-The first surface should lower directly to backend/runtime lifecycle completion:
+The first surface should lower directly to backend/runtime detection:
 
 - 2D / Kaplay:
-  - destroy/remove the target game object
+  - area / overlap / collision-style checks
 - 3D / PlayCanvas:
-  - remove/destroy the target entity from the scene hierarchy
-
-That means:
-
-- no hidden replacement behavior
-- no automatic score/state changes
-- no implicit fade-out
-- just lifecycle finalization
+  - simplified bounding-volume or target-zone checks for the first slice
 
 The important rule is:
 
 - backend mappings may differ internally
-- authored semantics should stay shared:
-  - after `destroy()`, the entity should be considered gone
+- authored semantics should stay shared
+
+We do **not** need a full physics engine abstraction in the first slice.
 
 ## Modifiers
 
@@ -123,18 +151,14 @@ First slice:
 
 - no dedicated modifier surface
 
-Examples:
+Likely later modifier directions:
 
-- `entity coin.destroy()`
-- `if time > 2 { entity coin.destroy() }`
+- `overlaps once`
+- `enters zone`
+- `while overlapping`
+- `overlap when expr`
 
-Likely later modifier/helper directions:
-
-- `destroy after 1`
-- `destroy when expr`
-- `replace entityA with entityB`
-
-But those should come later if repeated templates justify them.
+But those should come later, after the base overlap model proves itself.
 
 ## Template Impact
 
@@ -142,185 +166,190 @@ This primitive is justified because it improves multiple realistic playable-ad f
 
 ### Primary impacted template
 
-- `3d / tapCollectPrototype`
-
-Expected improvement:
-
-- after collection, the collectible can actually be removed from the scene
-- the authored interaction becomes lifecycle-truthful, not only visibility-truthful
-
-Why this matters:
-
-- proves `destroy()` improves a real existing acceptance template
-- differentiates final removal from reversible visibility
-
-### Secondary impacted template
-
-- future `3d / reveal-transform`
+- future `2d / drag-place`
 
 Expected use:
 
-- remove the cover/before object permanently after reveal
-- optionally leave only the transformed result in the scene
+- detect when the dragged item is over the correct slot or zone
 
 Why this matters:
 
-- proves `destroy()` is not just for collect ads
-- validates it for transformation-oriented flows too
+- this is one of the highest-value playable-ad families
+- it cannot be expressed cleanly from the current primitive base alone
 
-### Tertiary impacted template
+### Secondary impacted template
 
 - future `2d / lane-runner beat`
 
 Expected use:
 
-- remove collected items or expired obstacles
-- clean up transient prompts or reward entities
+- detect contact with collectibles, hazards, or finish zones
 
 Why this matters:
 
-- proves `destroy()` is cross-dimensional
-- supports motion-heavy ad families too
+- proves the primitive is not drag-specific
+- validates it for motion-driven ads too
+
+### Tertiary impacted template
+
+- future `3d / target-reveal` or `3d / move-into-zone`
+
+Expected use:
+
+- detect when a 3D object enters a goal volume or reveal trigger
+
+Why this matters:
+
+- proves the primitive is cross-dimensional
+- keeps the interaction model aligned between 2D and 3D
 
 ## Non-Redundancy
 
-`destroy()` deserves to exist because it is not just:
+Overlap / zone triggers deserve to exist because they are not just:
 
-- an alias for `visible false`
-- a collect-specific helper
-- a backend-exposed command with no DSL value
+- a drag helper
+- a runner helper
+- a collision-engine exposure
 
-It is a reusable lifecycle primitive that helps across:
+They are a reusable interaction-resolution primitive.
 
-- collect loops
-- reveal/transform flows
-- timed cleanup
-- transient prompt removal
-- replacement and spawn/remove loops later
+They answer:
 
-`visible false` is reversible.
+- "did these objects meaningfully meet?"
+- "did this object reach this target area?"
 
-`destroy()` is final.
+That is a foundational gameplay question across many ad families.
 
-That distinction matters semantically and architecturally.
+## Why Not a Helper Yet
 
-## Why `destroy()` Now
+A helper layer is close, but not yet justified as the very next step.
 
-`destroy()` should come next because:
+Reason:
 
-- `visible` already covers reversible presentation state
-- `time` already covers temporal gating
-- the missing piece is irreversible lifecycle completion
+- helpers should be composed from a stable primitive base
+- we now have lifecycle and timing primitives
+- but we still lack a reusable spatial interaction primitive
 
-This creates a clean primitive trio:
+If we introduced helpers now, they would either:
 
-1. `visible`
-2. `time`
-3. `destroy()`
+- hardcode spatial logic internally
+- or invent helper-specific targeting behavior
 
-That trio supports:
+That would violate the composability model.
 
-- show / hide
-- wait / gate
-- remove / complete
+So the right path is:
 
-This is a stronger foundation for helpers than jumping directly to drag or overlap.
+- one more foundational primitive first
+- then the first true helper layer
+
+## Why Not Drag First
+
+Drag is a strong candidate, but it should come after overlap / zone triggers because:
+
+- drag needs target semantics to feel product-complete
+- overlap primitives can help many families even before drag arrives
+- overlap is easier to keep generic
+- drag is more input-policy heavy and more modifier-heavy
+
+So:
+
+- overlap is the better primitive
+- drag is the better next feature after that
 
 ## Proposed First Surface
 
-The first `destroy()` slice should stay narrow:
+The first overlap slice should stay small.
 
-- statement call only
+Recommended direction:
 
-Recommended authored form:
+- overlap checks between named entities
+- possibly target-zone checks as a specialized entity or component form
 
-```txt
-entity coin.destroy()
-```
+Avoid in the first slice:
 
-Why this surface:
+- full physics modeling
+- forces
+- restitution
+- mass
+- arbitrary collision layers
 
-- already aligned with the explicit statement-call DSL style
-- easy to read
-- already conceptually present in 2D call-target syntax
-- avoids introducing a separate statement keyword
+Keep the first contract at the playable-ad level:
 
-Do **not** add in the first slice:
-
-- `destroy self`
-- `destroy root`
-- replacement helpers
-- delayed destroy helpers
-
-Keep the first contract small.
+- detect meaningful contact / zone entry
 
 ## Validation Scope
 
 First-pass validation should ensure:
 
-- `destroy()` is only allowed on entity call targets
-- the target entity exists
-- no arguments are accepted
-- use after destroy is not over-modeled statically in the first slice
+- referenced entities/zones exist
+- overlap/zone checks are used in valid contexts
+- unsupported dimensional combinations are rejected cleanly
 
-No advanced flow analysis should be added in the first pass.
+No advanced physics validation should be added in the first slice.
 
 ## Test Scope
 
 ### 2D tests
 
-- parse `entity coin.destroy()`
-- validate illegal `entity coin.destroy(1)`
-- generate correct Kaplay destruction code
+- parse overlap / zone expressions
+- validate basic target existence
+- generate correct runtime checks
 
 ### 3D tests
 
-- parse `entity coin.destroy()`
-- validate illegal `entity coin.destroy(1)`
-- generate correct PlayCanvas destruction/removal code
+- parse overlap / zone expressions
+- validate basic target existence
+- generate correct runtime checks or target-volume checks
 
 ### Acceptance/template checks
 
-Update at least one real template to prove:
+Add at least one realistic template proving:
 
-- the object is actually removed after success
-
-Recommended first proof:
-
-- extend `3d / tapCollectPrototype`
+- drag / place target resolution
+  or
+- collect / reach zone flow
 
 ## Implementation Phases
 
-### Phase 1. Confirm shared call contract
+### Phase 1. Decide the narrow authored surface
 
-Use the existing statement-call surface:
+Define the smallest shared way to express:
 
-- `entity <ref>.destroy()`
+- overlap
+  or
+- zone entry
 
-No new high-level syntax should be added.
+without overcommitting to physics syntax.
 
-### Phase 2. Semantics and validation
+### Phase 2. Shared semantic contract
 
-- make `destroy` an allowed entity statement-call method in both families
-- ensure argument contract is empty
+Make the contract explicit:
+
+- overlap as boolean condition?
+- event trigger?
+- both later?
+
+Recommendation:
+
+- start as a boolean condition first
 
 ### Phase 3. Backend lowering
 
 - Kaplay:
-  - lower to the runtime destroy/remove behavior
+  - area/overlap-style runtime checks
 - PlayCanvas:
-  - lower to entity removal/destruction behavior
+  - simplified bounding/zone checks
 
 ### Phase 4. Template proof
 
-- update one real acceptance template
-- verify the result is cleaner than `visible false` when final removal is intended
+- add/update at least one realistic acceptance template
+- show the primitive is the missing foundation for drag/place or contact-driven interactions
 
 ## Success Criteria
 
-`destroy()` should be considered successful only if it:
+Overlap / zone triggers should be considered successful only if they:
 
-1. improves at least one realistic acceptance template
-2. clearly generalizes to multiple playable-ad families
-3. composes cleanly with `state`, `if`, `time`, and `visible`
-4. establishes a meaningful distinction from reversible visibility
+1. improve at least one realistic acceptance template
+2. clearly generalize to multiple playable-ad families
+3. compose cleanly with `state`, `time`, `visible`, and `destroy()`
+4. make the first true helper layer possible without hidden engine-specific logic

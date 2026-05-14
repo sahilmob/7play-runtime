@@ -16,6 +16,7 @@ import {
   getEntityBinding,
   getStateBinding,
 } from "@/generation/backends/playcanvas/shared";
+import { indentBlock } from "@/generation/utils";
 import { isBooleanStateBinding, isScalarStateBinding, isStringStateBinding } from "@/generated/ast";
 
 export function generateEntity(ctx: PlayCanvasGenerationCtx): string {
@@ -33,16 +34,14 @@ export function generateEntity(ctx: PlayCanvasGenerationCtx): string {
     localBindings: new Map(ctx.localBindings),
   });
   const events = generateEvents(ctx);
-  const children = ctx.entity.children
-    .map((child) =>
-      generateEntity({
-        entity: child,
-        parentBinding: entityBinding,
-        localBindings: new Map(ctx.localBindings),
-        stateBinding: getStateBinding(child),
-      }),
-    )
-    .join("\n");
+  const childResults = ctx.entity.children.map((child) =>
+    generateEntity({
+      entity: child,
+      parentBinding: entityBinding,
+      localBindings: new Map(ctx.localBindings),
+      helperRegistry: ctx.helperRegistry,
+    }),
+  );
 
   return [
     `const ${entityBinding} = new pc.Entity(${JSON.stringify(entityName)});`,
@@ -53,41 +52,32 @@ export function generateEntity(ctx: PlayCanvasGenerationCtx): string {
     reactiveVisibility,
     systems,
     events,
-    children,
+    childResults.join("\n"),
   ]
     .filter(Boolean)
     .join("\n");
 }
-
-function indentBlock(source: string): string {
-  return source
-    .split("\n")
-    .map((line) => (line.length > 0 ? `  ${line}` : line))
-    .join("\n");
-}
-
 function generateStateBinding(ctx: PlayCanvasGenerationCtx): string {
   if ((ctx.entity.states?.length ?? 0) === 0) {
     return "";
   }
 
-  const lines = [`const ${ctx.stateBinding} = {};`];
+  const stateBinding = getStateBinding(ctx.entity);
+  const lines = [`const ${stateBinding} = {};`];
 
   for (const state of ctx.entity.states ?? []) {
     if (isScalarStateBinding(state)) {
-      lines.push(`${ctx.stateBinding}.${state.name} = ${buildScalarExpression(state.value, ctx)};`);
+      lines.push(`${stateBinding}.${state.name} = ${buildScalarExpression(state.value, ctx)};`);
       continue;
     }
 
     if (isBooleanStateBinding(state)) {
-      lines.push(
-        `${ctx.stateBinding}.${state.name} = ${buildBooleanExpression(state.value, ctx)};`,
-      );
+      lines.push(`${stateBinding}.${state.name} = ${buildBooleanExpression(state.value, ctx)};`);
       continue;
     }
 
     if (isStringStateBinding(state)) {
-      lines.push(`${ctx.stateBinding}.${state.name} = ${buildStringExpression(state.value, ctx)};`);
+      lines.push(`${stateBinding}.${state.name} = ${buildStringExpression(state.value, ctx)};`);
     }
   }
 

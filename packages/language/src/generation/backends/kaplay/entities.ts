@@ -15,6 +15,7 @@ import {
   generateDeclarationSystems,
   generateExecutableSystems,
 } from "@/generation/backends/kaplay/systems";
+import { indentBlock } from "@/generation/utils";
 import { isBooleanStateBinding, isScalarStateBinding, isStringStateBinding } from "@/generated/ast";
 
 export const generateRootEntity = (ctx: KaplayGenerationCtx) => {
@@ -130,11 +131,4 @@ function generateStateBinding(ctx: KaplayGenerationCtx): string {
   );
 
   return [...lines, ...initializers].join("\n");
-}
-
-function indentBlock(source: string): string {
-  return source
-    .split("\n")
-    .map((line) => (line.length > 0 ? `  ${line}` : line))
-    .join("\n");
 }

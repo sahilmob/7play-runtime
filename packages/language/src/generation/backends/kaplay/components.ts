@@ -1,4 +1,5 @@
 import {
+  isAreaComponent,
   isAnchorComponent,
   isCircleComponent,
   isDirComponent,
@@ -32,11 +33,13 @@ import {
 } from "@/generation/backends/kaplay/expressions";
 import { stringify } from "@/lib/helpers";
 export const generateComponents = (components: Component[], ctx: KaplayGenerationCtx): string => {
-  return withGenerationBindings(ctx.localBindings, ctx.stateBinding, () =>
-    (components || [])
+  return withGenerationBindings(ctx.localBindings, ctx.stateBinding, () => {
+    const generated = (components || [])
       .map((component: Component) => {
         if (isAnchorComponent(component)) {
           return `${ROOT_BINDING}.anchor(${stringify(component.anchor)})`;
+        } else if (isAreaComponent(component)) {
+          return `${ROOT_BINDING}.area()`;
         } else if (isCircleComponent(component)) {
           return `${ROOT_BINDING}.circle(${buildScalarExpression(component.radius)})`;
         } else if (isDirComponent(component)) {
@@ -83,8 +86,10 @@ export const generateComponents = (components: Component[], ctx: KaplayGeneratio
           return `{ velocity: ${buildVec2(component.velocity, ctx)} }`;
         }
       })
-      .join(", "),
-  );
+      .filter((value): value is string => Boolean(value));
+
+    return generated.join(", ");
+  });
 };
 
 function buildVec2(value: Vec2Expr, ctx: KaplayGenerationCtx): string {

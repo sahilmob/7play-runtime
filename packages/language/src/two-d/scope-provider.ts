@@ -5,6 +5,7 @@ import {
   isEntityCallTarget,
   isGenericRefExpr,
   isEventCallTarget,
+  isOverlapExpr,
   isPropertyAccess,
   isStateTarget,
   isSoundControllerCallTarget,
@@ -18,6 +19,7 @@ import {
   type Entity,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
+import { collectNamedEntities } from "@/services/collect-entities";
 import { findEntity } from "@/services/find-entity";
 import { findProgram } from "@/services/find-program";
 import { collectSoundControllers } from "@/services/sound-controllers";
@@ -73,6 +75,13 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
 
     if (context.property === "entity") {
       return this.createScope([createRootEntityDescription(program.root)], baseScope);
+    }
+
+    if (
+      (context.property === "left" || context.property === "right") &&
+      isOverlapExpr(context.container)
+    ) {
+      return this.createNamedNodeScope(collectNamedEntities(program.root), baseScope);
     }
 
     if (context.property === "event" && isEventCallTarget(context.container)) {

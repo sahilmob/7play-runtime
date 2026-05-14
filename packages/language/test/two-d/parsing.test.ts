@@ -233,6 +233,33 @@ describe("Parsing tests", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse 2d overlap expressions", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name player;
+          components [
+            area;
+            rect 32 32;
+          ];
+        };{
+          name goal;
+          components [
+            area;
+            circle 16;
+          ];
+        };];
+        systems [
+          if overlaps(player, goal) {
+            log "hit";
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 2d time builtin in visibility and update flow", async () => {
     document = await parse(`
       entity {

@@ -176,4 +176,32 @@ describe("three-d/parsing", () => {
 
     expect(checkProgramDocument(document)).toBeUndefined();
   });
+
+  test("parse 3d overlap expressions", async () => {
+    document = await parse(`
+      models [orb "orb.glb", zone "zone.glb"];
+      entity {
+        children [{
+          name runner;
+          components [
+            model orb;
+          ];
+          events [
+            score update {
+              if overlaps(runner, goalZone) {
+                entity goalZone.destroy();
+              };
+            };
+          ];
+        };{
+          name goalZone;
+          components [
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
 });

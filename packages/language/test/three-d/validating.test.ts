@@ -133,4 +133,33 @@ describe("three-d/validating", () => {
       `),
     );
   });
+
+  test("reject 3d overlaps on entities without models", async () => {
+    document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name runner;
+          events [
+            score update {
+              if overlaps(runner, goalZone) {
+                log "hit";
+              };
+            };
+          ];
+        };{
+          name goalZone;
+          components [
+            model orb;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'runner' requires a model component for overlaps().
+      `),
+    );
+  });
 });

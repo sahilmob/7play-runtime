@@ -10,6 +10,7 @@ import {
   validateComponentLocals,
   validateSystemBlockLocals,
 } from "@/two-d/validation/local-scope-validator";
+import { validateOverlapsInNode } from "@/two-d/validation/overlap-validator";
 
 export function validateComponentSurface(
   components: readonly Component[],
@@ -20,6 +21,7 @@ export function validateComponentSurface(
   for (const component of components) {
     validateAccessesInNode(component, accept);
     validateExpressionKindsInComponent(component, accept);
+    validateOverlapsInNode(component, accept);
   }
 }
 
@@ -32,6 +34,7 @@ export function validateStatementSurface(
   for (const system of systems) {
     validateAccessesInNode(system, accept);
     validateExpressionKindsInSystem(system, accept);
+    validateOverlapsInNode(system, accept);
     if (isCallSystem(system)) {
       const message = getInvalidCallSystemMessage(system);
       if (message) {
@@ -44,6 +47,7 @@ export function validateStatementSurface(
 export function validateEventSurface(events: readonly Event[], accept: ValidationAcceptor): void {
   for (const event of events) {
     validateAccessesInNode(event, accept);
+    validateOverlapsInNode(event, accept);
     validateStatementSurface(event.callbacks, accept);
   }
 }

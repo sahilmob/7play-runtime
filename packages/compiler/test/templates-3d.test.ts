@@ -59,6 +59,14 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain("rewardObject.enabled = __time >= 1.5");
         expect(result.html).toContain("if (__time > 2.5)");
       }
+
+      if (templateId === "overlapZonePrototype") {
+        expect(result.html).toContain("const runner_state = {};");
+        expect(result.html).toContain("runner_state.scored = false;");
+        expect(result.html).toContain("__entitiesOverlap(runner, goalZone)");
+        expect(result.html).toContain("goalZone.destroy()");
+        expect(result.html).toContain('__createSoundController("collect", { volume: 1 })');
+      }
     });
   }
 });

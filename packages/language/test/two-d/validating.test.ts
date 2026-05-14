@@ -239,6 +239,39 @@ describe("Validating", () => {
     );
   });
 
+  test("reject 2d overlaps on entities without overlap shapes", async () => {
+    document = await parse(`
+      entity {
+        children [
+          {
+            name player;
+            components [
+              area;
+            ];
+          };
+          {
+            name goal;
+            components [
+              area;
+              rect 20 20;
+            ];
+          };
+        ];
+        systems [
+          if overlaps(player, goal) {
+            log "hit";
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'player' requires a sprite, rect, circle, or polygon component for area.
+      `),
+    );
+  });
+
   test("reject locals referenced before declaration in systems", async () => {
     document = await parse(`
       entity {

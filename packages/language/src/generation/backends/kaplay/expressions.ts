@@ -21,6 +21,7 @@ import {
   isNeScalarExpr,
   isNotBooleanExpr,
   isNumberLiteralExpr,
+  isOverlapExpr,
   isOrBooleanExpr,
   isSoundControllerSystem,
   isStringLiteralExpr,
@@ -85,6 +86,10 @@ const buildBooleanExpressionWithPrecedence = (
 
   if (isEqScalarExpr(expr)) {
     return `${buildScalarExpression(expr.left)} === ${buildScalarExpression(expr.right)}`;
+  }
+
+  if (isOverlapExpr(expr)) {
+    return `${getOverlapEntityBinding(expr.left.$refText)}.isColliding(${getOverlapEntityBinding(expr.right.$refText)})`;
   }
 
   if (isNeScalarExpr(expr)) {
@@ -551,6 +556,14 @@ function resolveRefKind(expr: {
   }
 
   return "invalid";
+}
+
+function getOverlapEntityBinding(refText: string | undefined): string {
+  if (!refText) {
+    throw new Error("Overlap expressions require named entity references.");
+  }
+
+  return refText;
 }
 
 function escapeKaplayTextLiteral(value: string): string {

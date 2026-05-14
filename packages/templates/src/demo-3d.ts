@@ -104,6 +104,54 @@ entity {
 };
 `.trim(),
   },
+  overlapZonePrototype: {
+    title: "Overlap zone prototype",
+    src: `
+config {
+  background "#0d1726";
+};
+
+models [orb "./orb.glb", zone "./pedestal.glb"];
+sounds [collect "./collect.mp3"];
+
+entity {
+  children [{
+    name runner;
+    state [
+      boolean scored false;
+    ];
+    components [
+      model orb;
+      pos vec3(-2.5, 0.25, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.65, 0.65, 0.65);
+    ];
+    systems [
+      if !state.scored {
+        moveBy vec3((dt * 1.25), 0, 0);
+        rotateBy vec3(0, 50, 0);
+      };
+    ];
+    events [
+      scoreCheck update {
+        if !state.scored && overlaps(runner, goalZone) {
+          set state.scored true;
+          playSoundOnce collect volume 1;
+          entity goalZone.destroy();
+        };
+      };
+    ];
+  };{
+    name goalZone;
+    components [
+      model zone;
+      pos vec3(1.5, -1.2, 0);
+      scale vec3(1.6, 0.2, 1.6);
+    ];
+  };];
+};
+`.trim(),
+  },
 } as const;
 
 export default templates;

@@ -9,6 +9,7 @@ import {
   isUpdateEvent,
   type Statement,
 } from "@/generated/ast";
+import { indentBlock } from "@/generation/utils";
 import { stringify } from "@/lib/helpers";
 
 export function generateEvents(ctx: KaplayGenerationCtx) {
@@ -70,11 +71,4 @@ function buildEventHandler(
 
 function generateCallbacks(callbacks: Statement[], ctx: KaplayGenerationCtx) {
   return callbacks.map((callback) => generateSystem(callback, ctx)).join("\n");
-}
-
-function indentBlock(source: string): string {
-  return source
-    .split("\n")
-    .map((line) => (line.length > 0 ? `  ${line}` : line))
-    .join("\n");
 }

@@ -257,6 +257,10 @@ interface OrBooleanExpr extends BooleanExpr {
     left: BooleanExpr
     right: BooleanExpr
 }
+interface OverlapExpr extends BooleanExpr {
+    left: @Entity
+    right: @Entity
+}
 interface BuiltinScalar extends ScalarTarget {
     name: string
 }
@@ -316,8 +320,12 @@ BooleanUnaryExpr returns BooleanExpr:
 BooleanPrimaryExpr returns BooleanExpr:
     BooleanLiteralExpr |
     GenericRefExpr |
+    OverlapExpr |
     ScalarComparisonExpr |
     '(' BooleanExpr ')';
+
+OverlapExpr returns OverlapExpr:
+    'overlaps' '(' left=[Entity:ID] ',' right=[Entity:ID] ')';
 
 ScalarComparisonExpr returns BooleanExpr:
     ScalarExpr (

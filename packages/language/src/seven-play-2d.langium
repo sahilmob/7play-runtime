@@ -5,6 +5,7 @@ import 'seven-play-core';
 interface Program2D extends Program {}
 
 interface Entity2D extends Entity {}
+interface AreaComponent extends Component {}
 
 entry Program2D returns Program2D:
     Program2DRootFirst | Program2DConfigFirst | Program2DSpritesFirst;
@@ -71,6 +72,7 @@ StateBinding returns StateBinding:
     CoreStateBinding;
 
 Component returns Component:
+    AreaComponent |
     AnchorComponent |
     CircleComponent |
     DirComponent |
@@ -89,6 +91,7 @@ Component returns Component:
     VisibleComponent |
     VelocityComponent;
 
+AreaComponent returns AreaComponent: {AreaComponent} 'area';
 AnchorValue returns string:
     'center' |
     'topleft' |

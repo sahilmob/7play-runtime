@@ -46,6 +46,7 @@ import { getInvalidCallSystemMessage, resolveCallTarget } from "@/two-d/semantic
 import { getAccessMemberName } from "@/services/access-members";
 import { resolveStateAccess } from "@/services/state";
 import { resolveExprType } from "@/two-d/semantics/expression-resolution";
+import { indentBlock } from "@/generation/utils";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   return generateSystemBlock(ctx.entity.systems, {
@@ -261,14 +262,6 @@ function buildCallTarget(target: Parameters<typeof resolveCallTarget>[0]): strin
 function generateSystemBlock(systems: Statement[] | undefined, ctx: KaplayGenerationCtx) {
   return (systems ?? []).map((callback) => generateSystem(callback, ctx)).join(";\n");
 }
-
-function indentBlock(source: string): string {
-  return source
-    .split("\n")
-    .map((line) => (line.length > 0 ? `  ${line}` : line))
-    .join("\n");
-}
-
 function buildArrowKeysMovementBody(speed: string, ctx: KaplayGenerationCtx): string {
   const direction = getLocalVarName("direction");
   const entityBinding = ctx.entity.name ?? ROOT_BINDING;

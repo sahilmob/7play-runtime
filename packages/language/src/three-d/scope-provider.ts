@@ -7,6 +7,7 @@ import {
   isEntity,
   isGenericRefExpr,
   isModelComponent,
+  isOverlapExpr,
   isProgram3D,
   isPropertyAccess,
   isStateTarget,
@@ -19,6 +20,7 @@ import {
   type Entity,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
+import { collectNamedEntities } from "@/services/collect-entities";
 import { findEntity } from "@/services/find-entity";
 import { findProgram } from "@/services/find-program";
 import { collectSoundControllers } from "@/services/sound-controllers";
@@ -52,6 +54,13 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
     if (context.property === "method" && isEntityCallTarget(context.container)) {
       return this.createScope([createCallMethodDescription("destroy")], baseScope);
+    }
+
+    if (
+      (context.property === "left" || context.property === "right") &&
+      isOverlapExpr(context.container)
+    ) {
+      return this.createNamedNodeScope(collectNamedEntities(program.root), baseScope);
     }
 
     if (context.property === "controller") {

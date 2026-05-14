@@ -44,6 +44,18 @@ Every new primitive, helper, or high-level API should satisfy at least one of:
 
 If it does none of these, it should usually not be added yet.
 
+This rule should now be read together with:
+
+- [Composable API Design Principles](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/docs/composable-api-design-principles.md)
+
+Template proof is necessary, but not sufficient. A feature should also prove:
+
+- what layer it belongs to
+- how it composes
+- how it lowers if it is not a primitive
+- whether modifiers are the right refinement mechanism
+- why it is not redundant
+
 ## What Counts as a Template
 
 A template is not just a syntax example.
@@ -135,6 +147,15 @@ When adding a feature, we should explicitly answer:
 4. Could the same result already be expressed cleanly with existing language surface?
 5. Does this improvement help one template only, or a family of templates?
 
+In addition, every feature plan should explicitly include:
+
+- `Classification`
+- `Composition`
+- `Lowering`
+- `Modifiers`
+- `Template Impact`
+- `Non-Redundancy`
+
 ## Evidence Types
 
 A feature can prove value in one or more of these ways.
@@ -205,6 +226,12 @@ This metadata can live in docs first and later in code if needed.
 ## Recommended Template Matrix
 
 We should maintain a matrix of realistic playable-ad templates, not just one demo per dimension.
+
+This matrix is also where composability should be proven in practice. A strong feature should ideally:
+
+- improve one existing acceptance template immediately
+- generalize to another template family
+- and, when possible, carry across both 2D and 3D over time
 
 ## 2D Acceptance Templates
 
@@ -282,25 +309,39 @@ For every new feature:
    - primitive
    - helper
    - high-level API
-2. identify target template(s)
-3. define expected improvement before implementation
-4. implement feature
-5. update template(s)
-6. compare:
+   - modifier
+2. explain composition
+   - what it composes with
+   - what lower-level APIs it depends on
+3. explain lowering
+   - if it is not a primitive
+4. explain modifier story
+   - current, future, or intentionally unsupported
+5. identify target template(s)
+6. define expected improvement before implementation
+7. implement feature
+8. update template(s)
+9. compare:
    - before
    - after
-7. record whether the feature:
-   - reduced boilerplate
-   - improved clarity
-   - unlocked a family
+10. record whether the feature:
+
+- reduced boilerplate
+- improved clarity
+- unlocked a family
 
 ## Documentation Requirement
 
 Every language feature plan should include a short section:
 
+- `Classification`
+- `Composition`
+- `Lowering`
+- `Modifiers`
 - `Template Impact`
+- `Non-Redundancy`
 
-That section should name:
+Those sections should name:
 
 - which existing template improves
 - or which new template becomes viable

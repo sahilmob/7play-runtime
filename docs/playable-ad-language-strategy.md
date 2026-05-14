@@ -26,6 +26,17 @@ It should not optimize for:
 - one-off bespoke mechanics
 - backend API exposure for its own sake
 
+This strategy should now be read together with:
+
+- [Composable API Design Principles](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/docs/composable-api-design-principles.md)
+
+That means the strategy is not only about which mechanic families matter. It is also about how language surface should emerge:
+
+- primitives first
+- helpers through repeated composition
+- high-level APIs through proven lowering
+- modifiers instead of endless API variants where possible
+
 The right question is not:
 
 - "What can KAPLAY or PlayCanvas do?"
@@ -49,6 +60,7 @@ That gives us a stable way to decide whether something should become:
 - a primitive
 - a reusable helper
 - a high-level DSL construct
+- a modifier
 
 ## Classification Axes
 

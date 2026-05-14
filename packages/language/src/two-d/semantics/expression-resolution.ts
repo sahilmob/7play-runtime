@@ -29,7 +29,10 @@ function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
     const fallbackTarget = expr.target.$refText;
     if (
       expr.access.length === 0 &&
-      (fallbackTarget === "dt" || fallbackTarget === "width" || fallbackTarget === "height")
+      (fallbackTarget === "dt" ||
+        fallbackTarget === "time" ||
+        fallbackTarget === "width" ||
+        fallbackTarget === "height")
     ) {
       return "scalar";
     }

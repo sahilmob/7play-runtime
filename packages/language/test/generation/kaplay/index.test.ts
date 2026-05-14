@@ -52,4 +52,28 @@ root.angle += root.dt() * 10;
 `,
     );
   });
+
+  it("should generate time as an implicit root builtin scalar", async () => {
+    document = await parse(`
+        entity {
+            systems [
+              if time > 2 {
+                rotateBy (time * 10);
+              };
+            ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+if (root.time() > 2) {
+  root.angle += root.time() * 10;
+}
+`,
+    );
+  });
 });

@@ -63,4 +63,53 @@ describe("language/generation/playcanvas/index", () => {
       '__instance = __modelAssets["crate"]?.resource.instantiateRenderEntity()',
     );
   });
+
+  it("should generate shared time builtin support", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name reveal;
+          components [
+            visible time > 1;
+            pos vec3(0, 0, 0);
+          ];
+          events [
+            tick update {
+              if time > 2.5 {
+                moveBy vec3(0, 0.1, 0);
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "playcanvas",
+    });
+
+    expect(result).toContain("let __time = 0;");
+    expect(result).toContain("__time += dt;");
+    expect(result).toContain("reveal.enabled = __time > 1");
+    expect(result).toContain("if (__time > 2.5)");
+  });
+
+  it("should generate entity destroy calls", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name reward;
+        };];
+        systems [
+          entity reward.destroy();
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "playcanvas",
+    });
+
+    expect(result).toContain("reward.destroy()");
+  });
 });

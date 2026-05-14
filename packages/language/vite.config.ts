@@ -1,12 +1,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 const packageDir = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
-  plugins: [tsconfigPaths({ ignoreConfigErrors: true })],
+  resolve: {
+    tsconfigPaths: true,
+  },
   build: {
     lib: {
       entry: path.resolve(packageDir, "src/index.ts"),

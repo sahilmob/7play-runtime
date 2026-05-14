@@ -3,6 +3,7 @@ import { DefaultScopeProvider, URI } from "langium";
 import {
   isBuiltinScalar,
   isCallAccess,
+  isEntityCallTarget,
   isEntity,
   isGenericRefExpr,
   isModelComponent,
@@ -14,6 +15,7 @@ import {
   type Access,
   type AccessTarget,
   type BuiltinScalar,
+  type CallMethodTarget,
   type Entity,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
@@ -44,6 +46,14 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createScopeForNodes(program.sounds?.items ?? [], baseScope);
     }
 
+    if (context.property === "entity" && isEntityCallTarget(context.container)) {
+      return this.createScope([createRootEntityDescription(program.root)], baseScope);
+    }
+
+    if (context.property === "method" && isEntityCallTarget(context.container)) {
+      return this.createScope([createCallMethodDescription("destroy")], baseScope);
+    }
+
     if (context.property === "controller") {
       return this.createNamedNodeScope(collectSoundControllers(program.root), baseScope);
     }
@@ -59,6 +69,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createScope(
         [
           createBuiltinScalarDescription("dt"),
+          createBuiltinScalarDescription("time"),
           createBuiltinScalarDescription("width"),
           createBuiltinScalarDescription("height"),
           createRootEntityDescription(program.root),
@@ -129,6 +140,21 @@ function createAccessTargetDescription(name: string): AstNodeDescription {
     name,
     type: "AccessTarget",
     documentUri: URI.parse("builtin:///seven-play/access.seven-play"),
+    path: name,
+  };
+}
+
+function createCallMethodDescription(name: string): AstNodeDescription {
+  const node: CallMethodTarget = {
+    $type: "CallMethodTarget",
+    name,
+  };
+
+  return {
+    node,
+    name,
+    type: "CallMethodTarget",
+    documentUri: URI.parse("builtin:///seven-play/calls.seven-play"),
     path: name,
   };
 }

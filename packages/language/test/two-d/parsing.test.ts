@@ -232,4 +232,27 @@ describe("Parsing tests", () => {
 
     expect(checkProgramDocument(document)).toBeUndefined();
   });
+
+  test("parse 2d time builtin in visibility and update flow", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name prompt;
+          components [
+            visible time < 2;
+            text "Tap";
+          ];
+          events [
+            tick update {
+              if time > 1.5 {
+                log concat ["time=", fixed (time) 1];
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
 });

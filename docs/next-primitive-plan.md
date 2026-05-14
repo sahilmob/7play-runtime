@@ -2,358 +2,325 @@
 
 ## Goal
 
-Choose the first post-3D-demo primitive slice and define a small implementation plan that is:
+Choose the next primitive **after** `visible` and `time` using the composability and template-driven validation rules.
 
-- cross-family
-- useful in both 2D and 3D
-- directly motivated by playable-ad authoring
-- small enough to land without reopening the whole architecture
+This document should answer:
+
+- what should come next
+- why it belongs at the primitive layer
+- how it composes with current language abilities
+- what template(s) should prove its value
+
+## Current Checkpoint
+
+The last completed primitives were:
+
+- `visible`
+- `time`
+
+Together they already prove:
+
+- cross-family value
+- 2D/3D relevance
+- direct composition with `state`
+- real template payoff in:
+  - 3D tap/collect
+  - 3D timed reveal
+
+So the next primitive should extend the lifecycle model rather than repeat presentation or timing.
 
 ## Recommendation
 
-The first next primitive should be:
+The next primitive should be:
 
-- **visibility / enabled lifecycle**
+- **`destroy()`**
 
 This should come before:
 
-- destroy / remove
-- timers
 - drag / drop
 - overlap / zone triggers
+- higher-level timing helpers like `delay` or `countdown`
+
+## Classification
+
+- `Primitive`
+
+Why:
+
+- it expresses a broadly reusable lifecycle completion capability
+- it is not tied to one playable-ad family only
+- many interaction families need irreversible removal after success, failure, or transition
+- helpers like `collectible`, `consumable`, `replaceWith`, and timed cleanup can all build on it later
+
+## Composition
+
+`destroy()` should compose directly with:
+
+- `state`
+- `if`
+- `touchStart`
+- `time`
+- `visible`
+- sound and motion feedback
+
+Typical composition shapes:
+
+```txt
+events [
+  collectTap touchStart {
+    if !state.collected {
+      set state.collected true;
+      playSoundOnce collect;
+      entity reward.destroy();
+    };
+  };
+];
+```
+
+```txt
+events [
+  cleanup update {
+    if time > 3 {
+      entity prompt.destroy();
+    };
+  };
+];
+```
+
+This is important because:
+
+- it proves `destroy()` is not just a more final `visible false`
+- it gives authored logic a real end-of-life primitive
+- it composes cleanly with the new timing and visibility layers
+
+## Lowering
+
+`destroy()` should be introduced as a primitive, not as a helper first.
+
+The first surface should lower directly to backend/runtime lifecycle completion:
+
+- 2D / Kaplay:
+  - destroy/remove the target game object
+- 3D / PlayCanvas:
+  - remove/destroy the target entity from the scene hierarchy
+
+That means:
+
+- no hidden replacement behavior
+- no automatic score/state changes
+- no implicit fade-out
+- just lifecycle finalization
+
+The important rule is:
+
+- backend mappings may differ internally
+- authored semantics should stay shared:
+  - after `destroy()`, the entity should be considered gone
+
+## Modifiers
+
+First slice:
+
+- no dedicated modifier surface
+
+Examples:
+
+- `entity coin.destroy()`
+- `if time > 2 { entity coin.destroy() }`
+
+Likely later modifier/helper directions:
+
+- `destroy after 1`
+- `destroy when expr`
+- `replace entityA with entityB`
+
+But those should come later if repeated templates justify them.
 
 ## Template Impact
 
-This primitive is justified because it improves multiple realistic templates immediately.
+This primitive is justified because it improves multiple realistic playable-ad families.
 
 ### Primary impacted template
 
 - `3d / tapCollectPrototype`
 
-Current limitation:
+Expected improvement:
 
-- the collectible becomes logically collected
-- but it still remains visible and still reads like a live object in the scene
+- after collection, the collectible can actually be removed from the scene
+- the authored interaction becomes lifecycle-truthful, not only visibility-truthful
 
-Improvement after `visible`:
+Why this matters:
 
-- the collectible can become hidden once collected
-- the authored intent matches the visual result
-- the template feels more like a real playable ad and less like a raw engine demo
-
-Expected authored improvement:
-
-```txt
-state [
-  boolean collected false;
-];
-
-components [
-  visible !state.collected;
-];
-```
-
-Why this is better:
-
-- no custom removal logic needed
-- no backend-specific hack needed
-- state drives presentation directly
-- interaction outcome is much clearer to the player
+- proves `destroy()` improves a real existing acceptance template
+- differentiates final removal from reversible visibility
 
 ### Secondary impacted template
 
-- future `3d / reveal-transform` acceptance template
+- future `3d / reveal-transform`
 
 Expected use:
 
-- hide the "before" object when interaction succeeds
-- show the "after" object
+- remove the cover/before object permanently after reveal
+- optionally leave only the transformed result in the scene
 
 Why this matters:
 
-- proves `visible` is not just for collect ads
-- validates it across another major playable-ad family
+- proves `destroy()` is not just for collect ads
+- validates it for transformation-oriented flows too
 
 ### Tertiary impacted template
 
-- future `2d / reveal-fix` or `2d / tap-collect` template
+- future `2d / lane-runner beat`
 
 Expected use:
 
-- hide claimed/repaired/replaced objects
-- reveal transformed reward/result state
+- remove collected items or expired obstacles
+- clean up transient prompts or reward entities
 
 Why this matters:
 
-- proves `visible` is cross-dimensional
-- keeps the primitive in the shared language direction rather than making it a 3D-only patch
+- proves `destroy()` is cross-dimensional
+- supports motion-heavy ad families too
 
-## Proof of Value
+## Non-Redundancy
 
-`visible` should be considered successful only if it produces at least these improvements:
+`destroy()` deserves to exist because it is not just:
 
-1. the 3D tap/collect template becomes visually truthful after collection
-2. the same primitive is clearly reusable for reveal/transform templates
-3. the feature removes ad-authoring boilerplate instead of just shifting it
+- an alias for `visible false`
+- a collect-specific helper
+- a backend-exposed command with no DSL value
 
-If `visible` cannot satisfy those three points, it should be reconsidered before implementation.
+It is a reusable lifecycle primitive that helps across:
 
-## Why This Primitive First
+- collect loops
+- reveal/transform flows
+- timed cleanup
+- transient prompt removal
+- replacement and spawn/remove loops later
 
-From the playable-ad strategy, visibility is the highest-leverage next addition because it helps across many ad families:
+`visible false` is reversible.
 
-- tap / collect
-- reveal / transform
-- choice / branch
-- drag / place
-- merge / combine
-- runner / avoid
+`destroy()` is final.
 
-It is also a better first lifecycle primitive than `destroy()` because:
+That distinction matters semantically and architecturally.
 
-- it is reversible
-- it is easier to validate and debug
-- it supports more ad patterns immediately
-- it avoids early commitment to removal semantics
+## Why `destroy()` Now
 
-## Product-Level Use Cases
+`destroy()` should come next because:
 
-### 1. Collected item disappears
+- `visible` already covers reversible presentation state
+- `time` already covers temporal gating
+- the missing piece is irreversible lifecycle completion
 
-Examples:
+This creates a clean primitive trio:
 
-- coin disappears after tap
-- reward card flips/hides
-- claimed object fades out later
+1. `visible`
+2. `time`
+3. `destroy()`
 
-### 2. Before / after reveal
+That trio supports:
 
-Examples:
+- show / hide
+- wait / gate
+- remove / complete
 
-- dirty object hidden, clean object shown
-- closed chest hidden, open chest shown
-- obstacle hidden after action
-
-### 3. Guided staged interaction
-
-Examples:
-
-- phase 1 objects shown
-- phase 2 objects revealed
-- CTA shown only after success
-
-### 4. Choice / branch presentation
-
-Examples:
-
-- selected path remains visible
-- unchosen options disappear
-
-## Language-Level Target
-
-This should be a **shared primitive contract** with family-owned runtime semantics.
-
-### Core ownership
-
-Core should own:
-
-- the conceptual lifecycle/visibility contract
-- expression-kind expectations
-- shared validation shape if possible
-
-### Family ownership
-
-2D and 3D should own:
-
-- concrete component grammar
-- concrete runtime mapping
-- any backend-specific effect on rendering/updating
+This is a stronger foundation for helpers than jumping directly to drag or overlap.
 
 ## Proposed First Surface
 
-## Component form
+The first `destroy()` slice should stay narrow:
 
-Start with an explicit component:
+- statement call only
 
-```txt
-components [
-  visible true;
-];
-```
-
-This fits the current authored DSL style best.
-
-Why component first:
-
-- aligns with existing component-based surface
-- easy to read in both 2D and 3D
-- naturally persistent
-
-### Value type
-
-`visible` should accept:
-
-- `BooleanExpr`
-
-So this is legal:
+Recommended authored form:
 
 ```txt
-visible !state.collected;
+entity coin.destroy()
 ```
 
-## Statement form
+Why this surface:
 
-Do **not** add `show()` / `hide()` in the first slice.
+- already aligned with the explicit statement-call DSL style
+- easy to read
+- already conceptually present in 2D call-target syntax
+- avoids introducing a separate statement keyword
 
-Those can come later if they are still useful.
+Do **not** add in the first slice:
 
-For the first implementation, authors can express state-driven visibility through:
+- `destroy self`
+- `destroy root`
+- replacement helpers
+- delayed destroy helpers
 
-- `visible state.someFlag`
-- `set state.someFlag true`
-
-That keeps the surface smaller and more uniform.
-
-## Semantics Contract
-
-The minimum contract should be:
-
-- hidden entities are not rendered
-- hidden entities do not receive targeted interaction
-
-Open question for first pass:
-
-- should hidden entities still run systems/events?
-
-Recommended first behavior:
-
-- hide rendering
-- disable targeted interaction
-- keep general update/event execution unchanged for now
-
-Reason:
-
-- smallest safe slice
-- avoids conflating `visible` with `enabled`
-
-Then later:
-
-- add `enabled`
-- or decide whether `enabled` is needed separately
-
-## Backend Mapping
-
-## 2D / KAPLAY
-
-Likely mapping:
-
-- entity hidden via render visibility property or render suppression
-- targeted interaction should treat invisible entities as non-interactive
-
-## 3D / PlayCanvas
-
-Likely mapping:
-
-- entity visibility via render/model enabled state or hierarchy disable of renderable child nodes
-- raycast targeting should ignore hidden entities
-
-Implementation note:
-
-- we should keep the authored language generic even if backend mappings differ internally
+Keep the first contract small.
 
 ## Validation Scope
 
 First-pass validation should ensure:
 
-- `visible` receives a boolean expression
-- component appears in valid entity component contexts
+- `destroy()` is only allowed on entity call targets
+- the target entity exists
+- no arguments are accepted
+- use after destroy is not over-modeled statically in the first slice
 
-No extra policy should be added in the first pass.
+No advanced flow analysis should be added in the first pass.
 
 ## Test Scope
 
 ### 2D tests
 
-- parse `visible true`
-- parse `visible !state.collected`
-- reject `visible 1`
-- generation reflects hidden-state mapping
+- parse `entity coin.destroy()`
+- validate illegal `entity coin.destroy(1)`
+- generate correct Kaplay destruction code
 
 ### 3D tests
 
-- parse `visible true`
-- parse `visible !state.collected`
-- reject `visible 1`
-- generation reflects hidden-state mapping
-- targeted tap path ignores hidden entities
+- parse `entity coin.destroy()`
+- validate illegal `entity coin.destroy(1)`
+- generate correct PlayCanvas destruction/removal code
 
-### Demo/acceptance checks
+### Acceptance/template checks
 
-Small follow-up acceptance use:
+Update at least one real template to prove:
 
-- collectible becomes hidden after first tap
+- the object is actually removed after success
 
-That gives us a visible product payoff immediately.
+Recommended first proof:
+
+- extend `3d / tapCollectPrototype`
 
 ## Implementation Phases
 
-## Phase 1. Grammar + AST
+### Phase 1. Confirm shared call contract
 
-Add `visible` component to:
+Use the existing statement-call surface:
 
-- `7play-2d`
-- `7play-3d`
+- `entity <ref>.destroy()`
 
-Keep the expression/value contract shared.
+No new high-level syntax should be added.
 
-## Phase 2. Validation + Resolution
+### Phase 2. Semantics and validation
 
-Add boolean-kind validation and any shared helpers needed.
+- make `destroy` an allowed entity statement-call method in both families
+- ensure argument contract is empty
 
-## Phase 3. Backend Generation
+### Phase 3. Backend lowering
 
-Map visibility to:
+- Kaplay:
+  - lower to the runtime destroy/remove behavior
+- PlayCanvas:
+  - lower to entity removal/destruction behavior
 
-- KAPLAY
-- PlayCanvas
+### Phase 4. Template proof
 
-And ensure targeted interaction respects hidden state.
-
-## Phase 4. Acceptance Update
-
-Update the 3D demo sample to:
-
-- hide the collectible after collection
-
-Optionally add a 2D sample later.
-
-## Explicit Non-Goals
-
-This plan does not include:
-
-- `destroy()`
-- `enabled`
-- spawn / remove / replace
-- timers
-- drag / drop
-- overlap/collision
-
-Those should be planned after visibility lands.
-
-## Follow-On Order
-
-If `visible` lands cleanly, the next primitives should be:
-
-1. `destroy()` / remove lifecycle
-2. timers / elapsed helpers
-3. drag / drop
-4. overlap / target-zone triggers
+- update one real acceptance template
+- verify the result is cleaner than `visible false` when final removal is intended
 
 ## Success Criteria
 
-This primitive is complete when:
+`destroy()` should be considered successful only if it:
 
-- both 2D and 3D can express boolean-driven visibility
-- visibility can be derived from shared state
-- hidden entities no longer behave like visible interactive targets
-- the feature clearly improves at least one real playable-ad sample
+1. improves at least one realistic acceptance template
+2. clearly generalizes to multiple playable-ad families
+3. composes cleanly with `state`, `if`, `time`, and `visible`
+4. establishes a meaningful distinction from reversible visibility

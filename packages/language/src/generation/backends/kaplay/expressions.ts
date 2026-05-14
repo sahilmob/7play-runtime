@@ -392,7 +392,10 @@ function buildGenericRefAccess(
     if (
       expected === "scalar" &&
       expr.access.length === 0 &&
-      (fallbackTarget === "dt" || fallbackTarget === "width" || fallbackTarget === "height")
+      (fallbackTarget === "dt" ||
+        fallbackTarget === "time" ||
+        fallbackTarget === "width" ||
+        fallbackTarget === "height")
     ) {
       return buildBuiltinScalar(fallbackTarget);
     }
@@ -480,6 +483,8 @@ function buildBuiltinScalar(name: string): string {
   switch (name) {
     case "dt":
       return "root.dt()";
+    case "time":
+      return "root.time()";
     case "width":
       return "root.width()";
     case "height":
@@ -518,7 +523,10 @@ function resolveRefKind(expr: {
     const fallbackTarget = expr.target.$refText;
     if (
       expr.access.length === 0 &&
-      (fallbackTarget === "dt" || fallbackTarget === "width" || fallbackTarget === "height")
+      (fallbackTarget === "dt" ||
+        fallbackTarget === "time" ||
+        fallbackTarget === "width" ||
+        fallbackTarget === "height")
     ) {
       return "scalar";
     }

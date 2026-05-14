@@ -28,6 +28,7 @@ const ROOT_ENTITY_NAME = "root";
 export class SevenPlayScopeProvider extends DefaultScopeProvider {
   private readonly builtinScalarDescriptions: AstNodeDescription[] = [
     createBuiltinScalarDescription("dt"),
+    createBuiltinScalarDescription("time"),
     createBuiltinScalarDescription("width"),
     createBuiltinScalarDescription("height"),
   ];

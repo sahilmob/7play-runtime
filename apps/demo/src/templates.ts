@@ -76,6 +76,57 @@ entity {
 };
 `.trim(),
   },
+  timedRevealPrototype: {
+    title: "Timed reveal prototype",
+    src: `
+config {
+  background "#101522";
+};
+
+models [reward "${ORB_MODEL_URL}", cover "${PEDESTAL_MODEL_URL}"];
+
+entity {
+  children [{
+    name coverObject;
+    state [
+      boolean removed false;
+    ];
+    components [
+      model cover;
+      pos vec3(0, -0.5, 0);
+      scale vec3(3, 1.5, 3);
+    ];
+    events [
+      cleanup update {
+        if !state.removed && time > 1.5 {
+          set state.removed true;
+          entity coverObject.destroy();
+        };
+      };
+    ];
+  };{
+    name rewardObject;
+    components [
+      model reward;
+      visible time >= 1.5;
+      pos vec3(0, 0.5, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.9, 0.9, 0.9);
+    ];
+    systems [
+      rotateBy vec3(0, 30, 0);
+    ];
+    events [
+      revealTick update {
+        if time > 2.5 {
+          moveBy vec3(0, 0.1, 0);
+        };
+      };
+    ];
+  };];
+};
+`.trim(),
+  },
 } as const satisfies Record<string, DemoTemplate>;
 
 export const demoTemplateGroups: Record<DemoMode, DemoTemplateGroup> = {

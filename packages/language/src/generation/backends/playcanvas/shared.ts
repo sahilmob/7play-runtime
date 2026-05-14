@@ -6,6 +6,7 @@ export const CANVAS_BINDING = "canvas";
 export const ROOT_BINDING = "root";
 export const CAMERA_BINDING = "__camera";
 export const DT_BINDING = "__dt";
+export const TIME_BINDING = "__time";
 export const MODEL_ASSET_BINDING = "__modelAssets";
 export const SOUND_ASSET_BINDING = "__soundAssets";
 export const SOUND_CONTROLLERS_BINDING = "__soundControllers";

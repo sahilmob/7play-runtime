@@ -138,4 +138,42 @@ describe("three-d/parsing", () => {
 
     expect(checkProgramDocument(document)).toBeUndefined();
   });
+
+  test("parse 3d time builtin in visibility and update flow", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name reveal;
+          components [
+            visible time > 1;
+            pos vec3(0, 0, 0);
+          ];
+          events [
+            tick update {
+              if time > 2.5 {
+                moveBy vec3(0, 0.1, 0);
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d entity destroy calls", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name reward;
+        };];
+        systems [
+          entity reward.destroy();
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
 });

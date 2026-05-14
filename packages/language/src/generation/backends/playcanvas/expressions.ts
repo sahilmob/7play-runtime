@@ -34,6 +34,7 @@ import {
 import {
   APP_BINDING,
   DT_BINDING,
+  TIME_BINDING,
   type PlayCanvasGenerationCtx,
   getEntityBinding,
 } from "@/generation/backends/playcanvas/shared";
@@ -235,6 +236,8 @@ function buildGenericRefAccess(
     switch (target.name) {
       case "dt":
         return DT_BINDING;
+      case "time":
+        return TIME_BINDING;
       case "width":
         return `${APP_BINDING}.graphicsDevice.width`;
       case "height":

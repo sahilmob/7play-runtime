@@ -117,4 +117,20 @@ describe("three-d/validating", () => {
       `),
     );
   });
+
+  test("reject invalid 3d destroy call arguments", async () => {
+    document = await parse(`
+      entity {
+        systems [
+          entity root.destroy(1);
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Expected 0 call argument(s), got 1.
+      `),
+    );
+  });
 });

@@ -397,6 +397,7 @@ ReferenceTargetName returns string:
     ID |
     'state' |
     'dt' |
+    'time' |
     'height' |
     'width';
 

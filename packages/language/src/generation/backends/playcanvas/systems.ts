@@ -1,4 +1,5 @@
 import {
+  isCallSystem,
   isDebugLog3DSystem,
   isIfSystem,
   isLetSystem,
@@ -33,6 +34,7 @@ import { buildSoundOptions } from "@/generation/backends/playcanvas/sounds";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
 import { getAccessMemberName } from "@/services/access-members";
 import { resolveStateAccess } from "@/services/state";
+import { getInvalidCallSystemMessage, resolveCallTarget } from "@/three-d/semantics/calls";
 import { resolveExprType } from "@/three-d/semantics/expression-resolution";
 
 export function generateSystemBlock(
@@ -50,6 +52,15 @@ export function generateSystem(system: Statement, ctx: PlayCanvasGenerationCtx):
 
   if (isDebugLog3DSystem(system)) {
     return `console.log(${system.args.map((arg) => buildStringExpression(arg, ctx)).join(", ")})`;
+  }
+
+  if (isCallSystem(system)) {
+    const invalidCall = getInvalidCallSystemMessage(system);
+    if (invalidCall) {
+      throw new Error(invalidCall);
+    }
+
+    return buildCallTarget(system.target);
   }
 
   if (isIfSystem(system)) {
@@ -161,6 +172,15 @@ function buildAssignmentValue(value: AssignmentValue, ctx: PlayCanvasGenerationC
   }
 
   throw new Error("Unsupported assignment value.");
+}
+
+function buildCallTarget(target: Parameters<typeof resolveCallTarget>[0]): string {
+  const resolved = resolveCallTarget(target);
+  if (resolved.kind === "invalid") {
+    throw new Error(resolved.message);
+  }
+
+  return `${resolved.receiverRefText}.destroy()`;
 }
 
 function isBooleanAssignmentValue(value: AssignmentValue): value is BooleanExpr {

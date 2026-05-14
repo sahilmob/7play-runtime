@@ -1,5 +1,6 @@
 import type { ValidationAcceptor } from "langium";
-import { type Component, type Event, type Statement } from "@/generated/ast";
+import { isCallSystem, type Component, type Event, type Statement } from "@/generated/ast";
+import { getInvalidCallSystemMessage } from "@/three-d/semantics/calls";
 import { validateAccessesInNode } from "@/three-d/validation/access-validator";
 import {
   validateExpressionKindsInComponent,
@@ -31,6 +32,12 @@ export function validateStatementSurface(
   for (const system of systems) {
     validateAccessesInNode(system, accept);
     validateExpressionKindsInSystem(system, accept);
+    if (isCallSystem(system)) {
+      const message = getInvalidCallSystemMessage(system);
+      if (message) {
+        accept("error", message, { node: system, property: "args" });
+      }
+    }
   }
 }
 

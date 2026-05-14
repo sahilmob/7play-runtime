@@ -141,6 +141,7 @@ fragment EventCallbacks3D:
 
 System returns System:
     SystemCore |
+    CallSystem |
     DebugLog3DSystem |
     IfSystem |
     MoveBy3DSystem |
@@ -192,3 +193,22 @@ SetVolumeSystem returns SetVolumeSystem:
 
 IfSystem returns IfSystem:
     'if' condition=BooleanExpr '{' (thenBranch+=System ';')* '}' ('else' '{' (elseBranch+=System ';')* '}')?;
+
+CallSystem returns CallSystem:
+    target=CallTarget '(' (args+=CallArg (',' args+=CallArg)*)? ')';
+
+CallTarget returns CallTarget:
+    EntityCallTarget;
+
+EntityCallTarget returns EntityCallTarget:
+    'entity' entity=[Entity:ID] '.' method=[CallMethodTarget:CallMethodName];
+
+CallMethodName returns string:
+    ID |
+    'destroy';
+
+CallArg returns CallArg:
+    BooleanExpr |
+    ScalarExpr |
+    StringExpr |
+    Vec3Expr;

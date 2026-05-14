@@ -9,6 +9,7 @@ import {
   MODEL_ASSET_BINDING,
   SOUND_ASSET_BINDING,
   SOUND_CONTROLLERS_BINDING,
+  TIME_BINDING,
   getStateBinding,
 } from "@/generation/backends/playcanvas/shared";
 import { generateSounds } from "@/generation/backends/playcanvas/sounds";
@@ -62,8 +63,10 @@ ${APP_BINDING}.setCanvasResolution(pc.RESOLUTION_AUTO);
 window.addEventListener("resize", () => ${APP_BINDING}.resizeCanvas());
 
 let ${DT_BINDING} = 0;
+let ${TIME_BINDING} = 0;
 ${APP_BINDING}.on("update", (dt) => {
   ${DT_BINDING} = dt;
+  ${TIME_BINDING} += dt;
 });
 
 let ${MASTER_VOLUME_BINDING} = 1;

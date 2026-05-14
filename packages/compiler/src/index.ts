@@ -60,7 +60,7 @@ export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => 
   const scriptTag = `<script type="module">${jsSource}</script>`;
 
   if (htmlTemplate.includes("</body>")) {
-    return htmlTemplate.replace("</body>", `${scriptTag}</body>`);
+    return htmlTemplate.replace("</body>", () => `${scriptTag}</body>`);
   }
 
   return `${htmlTemplate}${scriptTag}`;
@@ -89,7 +89,7 @@ function injectPlayCanvasRuntime(htmlTemplate: string): string {
   }
 
   if (htmlTemplate.includes("</body>")) {
-    return htmlTemplate.replace("</body>", `${PLAYCANVAS_SCRIPT_TAG}</body>`);
+    return htmlTemplate.replace("</body>", () => `${PLAYCANVAS_SCRIPT_TAG}</body>`);
   }
 
   return `${htmlTemplate}${PLAYCANVAS_SCRIPT_TAG}`;
@@ -101,7 +101,7 @@ function injectThreeJsRuntime(htmlTemplate: string): string {
   }
 
   if (htmlTemplate.includes("</head>")) {
-    return htmlTemplate.replace("</head>", `${THREEJS_IMPORT_MAP}</head>`);
+    return htmlTemplate.replace("</head>", () => `${THREEJS_IMPORT_MAP}</head>`);
   }
 
   return `${THREEJS_IMPORT_MAP}${htmlTemplate}`;

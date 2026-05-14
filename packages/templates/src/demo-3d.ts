@@ -145,8 +145,8 @@ entity {
     name goalZone;
     components [
       model zone;
-      pos vec3(1.5, -1.2, 0);
-      scale vec3(1.6, 0.2, 1.6);
+      pos vec3(1.5, 0.15, 0);
+      scale vec3(1.8, 1.8, 1.8);
     ];
   };];
 };

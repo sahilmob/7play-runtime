@@ -62,40 +62,50 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
-    expect(result).toContain(
-      `import { addComponent, addEntity, createWorld, defineComponent, defineQuery, hasComponent, removeEntity, Types } from "bitecs";`,
-    );
-    expect(result).toContain(
-      `import { Audio, AudioListener, AudioLoader, Box3, Clock, Euler, Group, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";`,
-    );
-    expect(result).toContain(`import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";`);
+    expect(result).toContain(`import { addComponent, defineComponent, Types } from "bitecs";`);
+    expect(result).toContain(`import { Euler, Group, Vector3 } from "three";`);
+    expect(result).toContain(`import { createThreeRuntime } from "@7play/three-runtime/runtime";`);
     expect(result).toContain(`const __modelUrls = {`);
     expect(result).toContain(`orb: "./orb.glb"`);
     expect(result).toContain(`collect: "./collect.mp3"`);
-    expect(result).toContain(`const world = createWorld();`);
-    expect(result).toContain(
-      `const RuntimeFlags = defineComponent({ alive: Types.ui8, visible: Types.ui8 });`,
-    );
-    expect(result).toContain(`const __runtimeQuery = defineQuery([Transform, RuntimeFlags]);`);
-    expect(result).toContain(`const __updatableQuery = defineQuery([Updatable, RuntimeFlags]);`);
-    expect(result).toContain(
-      `await Promise.all(Object.entries(__modelUrls).map(async ([name, url]) => {`,
-    );
-    expect(result).toContain(`__modelAssets[name] = await __gltfLoader.loadAsync(url);`);
+    expect(result).toContain(`const __runtime = createThreeRuntime();`);
+    expect(result).toContain(`const {`);
+    expect(result).toContain(`  world,`);
+    expect(result).toContain(`  RuntimeFlags,`);
+    expect(result).toContain(`  createRuntimeEntity: __createRuntimeEntity,`);
+    expect(result).toContain(`await __loadModelAssets(__modelUrls);`);
+    expect(result).toContain(`await __loadSoundAssets(__soundUrls);`);
     expect(result).toContain(`const root = __createRuntimeEntity(new Group());`);
     expect(result).toContain(
       `const runner = __createRuntimeEntity(__modelAssets["orb"].scene.clone(), root);`,
     );
     expect(result).toContain(
-      `__registerUpdate(runner, () => { RuntimeFlags.visible[runner] = !(runner_state.scored) ? 1 : 0; });`,
+      `const runner_state = defineComponent({ scored: Types.ui8, taps: Types.f32 });`,
     );
-    expect(result).toContain(`renderer.domElement.addEventListener("pointerdown", (__event) => {`);
+    expect(result).toContain(`addComponent(world, runner_state, runner);`);
+    expect(result).toContain(`runner_state.scored[runner] = false;`);
+    expect(result).toContain(`runner_state.taps[runner] = 0;`);
+    expect(result).toContain(`addComponent(world, Updatable, runner);`);
+    expect(result).toContain(`addComponent(world, Touchable, runner);`);
+    expect(result).toContain(`__updateHandlers[runner] = () => {`);
+    expect(result).toContain(`__touchHandlers[runner] = (__event) => {`);
+    expect(result).toContain(
+      `RuntimeFlags.visible[runner] = !(runner_state.scored[runner]) ? 1 : 0;`,
+    );
+    expect(result).toContain(`runner_state.scored[runner] = true;`);
+    expect(result).toContain(`runner_state.taps[runner] = runner_state.taps[runner] + 1;`);
+    expect(result).toContain(
+      `const __runEntityUpdate = (entity) => { __updateHandlers[entity]?.(); };`,
+    );
+    expect(result).toContain(
+      `const __handleTouchStart = (entity, __event) => { __touchHandlers[entity]?.(__event); };`,
+    );
     expect(result).toContain(`if (__entitiesOverlap(runner, goalZone)) {`);
     expect(result).toContain(`__destroyEntity(goalZone);`);
-    expect(result).toContain(`if (__time > 2) {`);
+    expect(result).toContain(`if (__runtime.time > 2) {`);
     expect(result).toContain(
       `const soundController_ambience = __createSoundController("hum", { loop: true, volume: 0.25 });`,
     );
-    expect(result).toContain(`__animate();`);
+    expect(result).toContain(`__start();`);
   });
 });

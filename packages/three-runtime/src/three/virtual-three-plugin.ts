@@ -1,10 +1,14 @@
 import type { Plugin } from "esbuild";
 
 import { threeRuntimeModuleSources } from "../generated/three-runtime-sources";
+import { threeRuntimeSource } from "../generated/runtime-source";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
   THREE_ADDITIONS_PREFIX,
+  THREE_MESH_BVH_MODULE_ID,
+  THREE_MESH_BVH_ROOT_MODULE,
+  THREE_RUNTIME_MODULE_ID,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
 } from "./three-module";
@@ -34,12 +38,41 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
       };
     });
 
+    build.onResolve({ filter: /^three-mesh-bvh$/ }, (args) => {
+      if (args.path !== THREE_MESH_BVH_MODULE_ID) {
+        return;
+      }
+
+      return {
+        path: THREE_MESH_BVH_ROOT_MODULE,
+        namespace: THREE_MODULE_NAMESPACE,
+      };
+    });
+
+    build.onResolve({ filter: /^@7play\/three-runtime\/runtime$/ }, (args) => {
+      if (args.path !== THREE_RUNTIME_MODULE_ID) {
+        return;
+      }
+
+      return {
+        path: THREE_RUNTIME_MODULE_ID,
+        namespace: THREE_MODULE_NAMESPACE,
+      };
+    });
+
     build.onResolve({ filter: /^\.\.?\//, namespace: THREE_MODULE_NAMESPACE }, (args) => ({
       path: resolveRelativePosixImport(args.importer, args.path),
       namespace: THREE_MODULE_NAMESPACE,
     }));
 
     build.onLoad({ filter: /.*/, namespace: THREE_MODULE_NAMESPACE }, (args) => {
+      if (args.path === THREE_RUNTIME_MODULE_ID) {
+        return {
+          contents: threeRuntimeSource,
+          loader: "ts",
+        };
+      }
+
       const contents = threeRuntimeModuleSources[args.path];
       if (contents === undefined) {
         throw new Error(`Missing local browser runtime source for ${args.path}`);

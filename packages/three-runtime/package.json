@@ -7,6 +7,7 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./esbuild-plugin": "./dist/esbuild-plugin.mjs",
+    "./runtime": "./dist/runtime.mjs",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -20,6 +21,10 @@
   },
   "dependencies": {
     "bitecs": "^0.3.40",
-    "three": "^0.184.0"
+    "three": "^0.184.0",
+    "three-mesh-bvh": "^0.9.10"
+  },
+  "devDependencies": {
+    "@types/three": "^0.184.0"
   }
 }

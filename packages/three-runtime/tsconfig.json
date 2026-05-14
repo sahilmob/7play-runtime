@@ -9,7 +9,8 @@
       "@/*": ["src/*"],
       "@test/*": ["test/*"],
       "@7play/three-runtime": ["src/index.ts"],
-      "@7play/three-runtime/esbuild-plugin": ["src/esbuild-plugin.ts"]
+      "@7play/three-runtime/esbuild-plugin": ["src/esbuild-plugin.ts"],
+      "@7play/three-runtime/runtime": ["src/runtime.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

@@ -3,9 +3,14 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
+const runtimeSourcePath = path.join(projectRoot, "src/runtime.ts");
 
 const threeRoot = path.resolve(path.dirname(requireResolveFromProject("three")), "..");
 const bitecsRoot = path.resolve(path.dirname(requireResolveFromProject("bitecs")), "..");
+const threeMeshBvhRoot = path.resolve(
+  path.dirname(requireResolveFromProject("three-mesh-bvh")),
+  "..",
+);
 
 const entries = [
   {
@@ -19,6 +24,10 @@ const entries = [
   {
     key: "bitecs/dist/index.mjs",
     filePath: path.join(bitecsRoot, "dist/index.mjs"),
+  },
+  {
+    key: "three-mesh-bvh/src/index.js",
+    filePath: path.join(threeMeshBvhRoot, "src/index.js"),
   },
 ];
 
@@ -49,16 +58,22 @@ while (queue.length > 0) {
   }
 }
 
-const outputPath = path.join(projectRoot, "src/generated/three-runtime-sources.ts");
-mkdirSync(path.dirname(outputPath), { recursive: true });
+const moduleOutputPath = path.join(projectRoot, "src/generated/three-runtime-sources.ts");
+const runtimeOutputPath = path.join(projectRoot, "src/generated/runtime-source.ts");
+mkdirSync(path.dirname(moduleOutputPath), { recursive: true });
 
 const sortedEntries = [...modules.entries()].sort(([left], [right]) => left.localeCompare(right));
 
-const output = `export const threeRuntimeModuleSources: Record<string, string> = ${JSON.stringify(
+const moduleOutput = `export const threeRuntimeModuleSources: Record<string, string> = ${JSON.stringify(
   Object.fromEntries(sortedEntries),
 )};\n`;
 
-writeFileSync(outputPath, output, "utf8");
+writeFileSync(moduleOutputPath, moduleOutput, "utf8");
+writeFileSync(
+  runtimeOutputPath,
+  `export const threeRuntimeSource = ${JSON.stringify(readFileSync(runtimeSourcePath, "utf8"))};\n`,
+  "utf8",
+);
 
 function requireResolveFromProject(specifier) {
   return createRequire(import.meta.url).resolve(specifier, { paths: [projectRoot] });

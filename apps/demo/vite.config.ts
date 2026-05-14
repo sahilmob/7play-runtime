@@ -27,6 +27,18 @@ export default defineConfig({
         replacement: path.resolve(demoDir, "../../packages/language/src/index.ts"),
       },
       {
+        find: /^@7play\/compiler$/,
+        replacement: path.resolve(demoDir, "../../packages/compiler/src/index.ts"),
+      },
+      {
+        find: /^@7play\/compiler\/browser$/,
+        replacement: path.resolve(demoDir, "../../packages/compiler/src/browser.ts"),
+      },
+      {
+        find: /^@7play\/compiler\/esbuild$/,
+        replacement: path.resolve(demoDir, "../../packages/compiler/src/esbuild.ts"),
+      },
+      {
         find: /^@7play\/templates\/demo$/,
         replacement: path.resolve(demoDir, "../../packages/templates/src/demo.ts"),
       },

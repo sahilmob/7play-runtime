@@ -1,0 +1,37 @@
+import { isTouchStart3DEvent, isUpdate3DEvent, type Entity } from "@/generated/ast";
+import { generateSystem } from "./systems";
+import type { ThreeJsGenerationCtx } from "./shared";
+
+export function generateUpdateEventBody(
+  binding: string,
+  event: Entity["events"][number],
+  ctx: ThreeJsGenerationCtx,
+): string | undefined {
+  if (!isUpdate3DEvent(event)) {
+    return undefined;
+  }
+
+  return (event.callbacks ?? [])
+    .map((statement) =>
+      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
+    )
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function generateTouchStartEventBody(
+  binding: string,
+  event: Entity["events"][number],
+  ctx: ThreeJsGenerationCtx,
+): string | undefined {
+  if (!isTouchStart3DEvent(event)) {
+    return undefined;
+  }
+
+  return (event.callbacks ?? [])
+    .map((statement) =>
+      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
+    )
+    .filter(Boolean)
+    .join("\n");
+}

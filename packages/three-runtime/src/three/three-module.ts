@@ -4,3 +4,6 @@ export const THREE_MODULE_NAMESPACE = "virtual-three";
 export const THREE_ROOT_MODULE = "three/build/three.module.js";
 export const BITECS_MODULE_ID = "bitecs";
 export const BITECS_ROOT_MODULE = "bitecs/dist/index.mjs";
+export const THREE_MESH_BVH_MODULE_ID = "three-mesh-bvh";
+export const THREE_MESH_BVH_ROOT_MODULE = "three-mesh-bvh/src/index.js";
+export const THREE_RUNTIME_MODULE_ID = "@7play/three-runtime/runtime";

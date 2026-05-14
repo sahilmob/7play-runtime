@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { OnLoadOptions, OnResolveArgs } from "esbuild";
+import type { OnLoadOptions, OnResolveOptions } from "esbuild";
 import { createVirtualThreeJsPlugin } from "@/esbuild-plugin";
 import { threeRuntimeModuleSources } from "@/generated/three-runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
+  THREE_MESH_BVH_MODULE_ID,
+  THREE_MESH_BVH_ROOT_MODULE,
   THREE_MODULE_ID,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
@@ -16,7 +18,7 @@ describe("three-runtime/esbuild-plugin", () => {
     const plugin = createVirtualThreeJsPlugin();
 
     const resolveHandlers: Array<{
-      options: OnResolveArgs;
+      options: OnResolveOptions;
       callback: (args: {
         path: string;
         importer: string;
@@ -31,7 +33,7 @@ describe("three-runtime/esbuild-plugin", () => {
     }> = [];
 
     plugin.setup({
-      onResolve(options: OnResolveArgs, callback: (typeof resolveHandlers)[number]["callback"]) {
+      onResolve(options: OnResolveOptions, callback: (typeof resolveHandlers)[number]["callback"]) {
         resolveHandlers.push({ options, callback });
       },
       onLoad(options: OnLoadOptions, callback: (typeof loadHandlers)[number]["callback"]) {
@@ -71,6 +73,11 @@ describe("three-runtime/esbuild-plugin", () => {
       namespace: THREE_MODULE_NAMESPACE,
     });
 
+    expect(resolve({ path: THREE_MESH_BVH_MODULE_ID, importer: "" })).toEqual({
+      path: THREE_MESH_BVH_ROOT_MODULE,
+      namespace: THREE_MODULE_NAMESPACE,
+    });
+
     expect(
       resolve({
         path: "../math/MathUtils.js",
@@ -96,5 +103,6 @@ describe("three-runtime/esbuild-plugin", () => {
     expect(Object.keys(threeRuntimeModuleSources).length).toBeGreaterThan(5);
     expect(threeRuntimeModuleSources[THREE_ROOT_MODULE]).toContain("Vector3");
     expect(threeRuntimeModuleSources[BITECS_ROOT_MODULE]).toContain("defineComponent");
+    expect(threeRuntimeModuleSources[THREE_MESH_BVH_ROOT_MODULE]).toContain("ExtensionUtilities");
   });
 });

@@ -49,7 +49,7 @@ fragment RootEntity2DBody:
 fragment ChildEntity2DBody:
     '{'
         Entity2DSectionList
-        'name' name=ID';'
+        'name' name=Identifier';'
         Entity2DSectionList
     '}' ';';
 
@@ -150,8 +150,8 @@ TouchStartEvent: name=ID 'touchStart' EventCallbacks;
 DragStartEvent: name=ID 'dragStart' EventCallbacks;
 DragMoveEvent: name=ID 'dragMove' EventCallbacks;
 DragEndEvent: name=ID 'dragEnd' EventCallbacks;
-EnterEvent: name=ID 'enter' target=[Entity:ID] EventCallbacks;
-ExitEvent: name=ID 'exit' target=[Entity:ID] EventCallbacks;
+EnterEvent: name=ID 'enter' target=[Entity:Identifier] EventCallbacks;
+ExitEvent: name=ID 'exit' target=[Entity:Identifier] EventCallbacks;
 DrawEvent: name=ID 'draw' EventCallbacks;
 UpdateEvent: name=ID 'update' EventCallbacks;
 
@@ -233,7 +233,7 @@ CallTarget returns CallTarget:
     SoundControllerCallTarget;
 
 EntityCallTarget returns EntityCallTarget:
-    'entity' entity=[Entity:ID] '.' method=[CallMethodTarget:CallMethodName];
+    'entity' entity=[Entity:Identifier] '.' method=[CallMethodTarget:CallMethodName];
 
 EventCallTarget returns EventCallTarget:
     'event' event=[Event:ID] '.' method=[CallMethodTarget:CallMethodName];

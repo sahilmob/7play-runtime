@@ -1,6 +1,6 @@
 import { type Enter3DEvent, type Entity, type Exit3DEvent, type Statement } from "@/generated/ast";
 import { toIdentifier } from "@/lib/helpers";
-import { lower3DStatements } from "@/three-d/lowering";
+import { lower3DStatements } from "@/three-d/lowering/statements";
 import { generateSystem } from "./systems";
 import type { ThreeJsGenerationCtx } from "./shared";
 

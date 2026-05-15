@@ -322,6 +322,7 @@ entity {
       scalar stock 3;
     ];
     components [
+      sourceZone stock stock;
       model crate;
       pos vec3(-3.2, 0, -1.4);
       scale vec3(1.6, 1.2, 1.6);
@@ -369,6 +370,7 @@ entity {
       boolean hovered false;
     ];
     components [
+      buildZone progress progress goal goal complete complete;
       goalZone;
       model crate;
       pos vec3(2.8, 0, 1.4);
@@ -512,6 +514,7 @@ entity {
       scalar stock 2;
     ];
     components [
+      sourceZone stock stock;
       model crate;
       pos vec3(-2.9, 0, 1.8);
       scale vec3(1.7, 1.1, 1.7);
@@ -551,6 +554,7 @@ entity {
       boolean hovered false;
     ];
     components [
+      buildZone progress progress goal goal complete complete;
       goalZone;
       model crate;
       pos vec3(2.5, 0, -1.7);
@@ -678,6 +682,7 @@ entity {
       scalar stock 2;
     ];
     components [
+      sourceZone stock stock;
       model crate;
       pos vec3(-2.2, 0, -1.2);
       scale vec3(1.35, 1.0, 1.35);
@@ -714,6 +719,7 @@ entity {
       scalar stock 2;
     ];
     components [
+      sourceZone stock stock;
       model crate;
       pos vec3(-2.2, 0, 1.2);
       scale vec3(1.35, 1.0, 1.35);
@@ -753,6 +759,7 @@ entity {
       boolean hovered false;
     ];
     components [
+      buildZone progress progress goal goal complete complete;
       goalZone;
       model crate;
       pos vec3(2.0, 0, 0);

@@ -327,7 +327,7 @@ BooleanPrimaryExpr returns BooleanExpr:
     '(' BooleanExpr ')';
 
 OverlapExpr returns OverlapExpr:
-    'overlaps' '(' left=[Entity:ID] ',' right=[Entity:ID] ')';
+    'overlaps' '(' left=[Entity:Identifier] ',' right=[Entity:Identifier] ')';
 
 ScalarComparisonExpr returns BooleanExpr:
     ScalarExpr (
@@ -374,14 +374,21 @@ CoreStateBinding returns StateBinding:
     BooleanStateBinding |
     StringStateBinding;
 
+Identifier returns string:
+    ID |
+    'complete' |
+    'goal' |
+    'progress' |
+    'stock';
+
 ScalarStateBinding returns ScalarStateBinding:
-    'scalar' name=ID value=ScalarExpr;
+    'scalar' name=Identifier value=ScalarExpr;
 
 BooleanStateBinding returns BooleanStateBinding:
-    'boolean' name=ID value=BooleanExpr;
+    'boolean' name=Identifier value=BooleanExpr;
 
 StringStateBinding returns StringStateBinding:
-    'string' name=ID value=StringExpr;
+    'string' name=Identifier value=StringExpr;
 
 LocalScalarRefExpr returns LocalScalarRefExpr:
     'local' local=ID;
@@ -422,16 +429,20 @@ CallAccessSegment returns CallAccess:
 AccessName returns string:
     ID |
     'angle' |
+    'complete' |
     'dir' |
     'duration' |
+    'goal' |
     'height' |
     'opacity' |
     'paused' |
     'pos' |
+    'progress' |
     'radius' |
     'rotate' |
     'scale' |
     'speed' |
+    'stock' |
     'state' |
     'time' |
     'velocity' |

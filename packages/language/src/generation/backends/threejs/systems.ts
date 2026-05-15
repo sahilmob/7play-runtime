@@ -1,6 +1,7 @@
 import type { Statement } from "@/generated/ast";
 import { indentBlock } from "@/generation/utils";
-import { lower3DEntity, type Lowered3DStatement } from "@/three-d/lowering";
+import { lower3DEntity } from "@/three-d/lowering/analysis";
+import type { Lowered3DStatement } from "@/three-d/lowering/types";
 import {
   buildAssignmentValue,
   buildBooleanExpression,

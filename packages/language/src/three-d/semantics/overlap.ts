@@ -1,6 +1,6 @@
 import type { Entity } from "@/generated/ast";
-import type { Lowered3DEntity } from "@/three-d/lowering";
-import { lower3DEntity } from "@/three-d/lowering";
+import type { Lowered3DEntity } from "@/three-d/lowering/types";
+import { lower3DEntity } from "@/three-d/lowering/analysis";
 
 export function validateOverlapEntity(
   entity: Entity,

@@ -16,7 +16,7 @@ import {
 } from "@/generated/ast";
 import { indentBlock } from "@/generation/utils";
 import { stringify, toIdentifier } from "@/lib/helpers";
-import { lower2DStatements } from "@/two-d/lowering";
+import { lower2DStatements } from "@/two-d/lowering/statements";
 
 export function generateEvents(ctx: KaplayGenerationCtx) {
   const dragState = hasDragEvents(ctx)
@@ -239,7 +239,7 @@ ${indentBlock("return;")}
 }
 
 function hasDragEvents(ctx: KaplayGenerationCtx): boolean {
-  return ctx.loweredEntity?.hasDragEvents ?? false;
+  return ctx.loweredEntity?.interactions.hasDragEvents ?? false;
 }
 
 function getDragStateBinding(ctx: KaplayGenerationCtx): string {

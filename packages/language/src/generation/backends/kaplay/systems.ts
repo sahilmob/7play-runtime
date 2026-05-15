@@ -23,7 +23,8 @@ import {
 } from "@/generated/ast";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
 import { resolveExprType } from "@/two-d/semantics/expression-resolution";
-import { lower2DEntity, type Lowered2DStatement } from "@/two-d/lowering";
+import { lower2DEntity } from "@/two-d/lowering/analysis";
+import type { Lowered2DStatement } from "@/two-d/lowering/types";
 
 export const generateSystems = (ctx: KaplayGenerationCtx) => {
   const loweredEntity = ctx.loweredEntity ?? lower2DEntity(ctx.entity);

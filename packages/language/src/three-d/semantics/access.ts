@@ -1,6 +1,7 @@
 import { isPropertyAccess, type Access, type Entity } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
-import { lower3DEntity, type Lowered3DEntity } from "@/three-d/lowering";
+import { lower3DEntity } from "@/three-d/lowering/analysis";
+import { has3DTransform, type Lowered3DEntity } from "@/three-d/lowering/types";
 
 export type AccessValueKind = "scalar" | "vec3";
 
@@ -39,11 +40,11 @@ export function resolveEntityAccess(
     const member = getAccessMemberName(first);
     switch (member) {
       case "pos":
-        return requireCapability(entity, lowered.hasPos, "pos", "vec3");
+        return requireCapability(entity, has3DTransform(lowered, "pos"), "pos", "vec3");
       case "rotate":
-        return requireCapability(entity, lowered.hasRotate, "rotate", "vec3");
+        return requireCapability(entity, has3DTransform(lowered, "rotate"), "rotate", "vec3");
       case "scale":
-        return requireCapability(entity, lowered.hasScale, "scale", "vec3");
+        return requireCapability(entity, has3DTransform(lowered, "scale"), "scale", "vec3");
       default:
         return {
           kind: "invalid",
@@ -56,9 +57,9 @@ export function resolveEntityAccess(
     const firstMember = getAccessMemberName(first);
     const secondMember = getAccessMemberName(second);
     if (
-      (firstMember === "pos" && lowered.hasPos) ||
-      (firstMember === "rotate" && lowered.hasRotate) ||
-      (firstMember === "scale" && lowered.hasScale)
+      (firstMember === "pos" && has3DTransform(lowered, "pos")) ||
+      (firstMember === "rotate" && has3DTransform(lowered, "rotate")) ||
+      (firstMember === "scale" && has3DTransform(lowered, "scale"))
     ) {
       if (secondMember === "x" || secondMember === "y" || secondMember === "z") {
         return { kind: "scalar" };

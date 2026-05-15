@@ -19,7 +19,8 @@ import {
 import { buildSoundOptions } from "@/generation/backends/playcanvas/sounds";
 import { indentBlock } from "@/generation/utils";
 import { getLocalVarName, getSoundControllerVarName, stringify } from "@/lib/helpers";
-import { lower3DStatements, type Lowered3DStatement } from "@/three-d/lowering";
+import { lower3DStatements } from "@/three-d/lowering/statements";
+import type { Lowered3DStatement } from "@/three-d/lowering/types";
 import { resolveExprType } from "@/three-d/semantics/expression-resolution";
 
 export function generateSystemBlock(

@@ -5,7 +5,7 @@ import {
 } from "@/generation/backends/kaplay/expressions";
 import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import { stringify } from "@/lib/helpers";
-import type { Lowered2DSoundOptions } from "@/two-d/lowering";
+import type { Lowered2DSoundOptions } from "@/two-d/lowering/types";
 
 export const generateSounds = (sounds: Sounds | undefined): string => {
   return (sounds?.items ?? [])

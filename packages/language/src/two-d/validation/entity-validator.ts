@@ -1,11 +1,17 @@
 import type { ValidationAcceptor } from "langium";
-import { type EnterEvent, type Entity, type ExitEvent } from "@/generated/ast";
-import { analyze2DNode, lower2DEntity } from "@/two-d/lowering";
+import type { Entity } from "@/generated/ast";
+import { analyze2DNode } from "@/two-d/lowering/analysis";
 import { validateEntityStructure } from "@/two-d/validation/entity-structure-validator";
+import {
+  validateAreaComponents,
+  validateHelperRoles,
+  validatePointerTargetComponents,
+} from "@/two-d/validation/helper-role-validator";
 import {
   validateComponentOptionDuplicates,
   validateSoundOptionDuplicates,
 } from "@/two-d/validation/options-validator";
+import { validateOverlapLifecycleEvents } from "@/two-d/validation/overlap-lifecycle-validator";
 import {
   validateComponentSurface,
   validateEventSurface,
@@ -45,119 +51,4 @@ export class EntityValidator {
       validateSoundOptionDuplicates(event.callbacks, accept);
     }
   }
-}
-
-function validateHelperRoles(entity: Entity, accept: ValidationAcceptor): void {
-  const lowered = lower2DEntity(entity);
-
-  if (!entity.name) {
-    for (const component of lowered.dragSource?.sources ?? []) {
-      accept("error", "Helper-backed drag targets must be named entities.", { node: component });
-    }
-    for (const component of lowered.dropTarget?.sources ?? []) {
-      accept("error", "Helper-backed drop targets must be named entities.", { node: component });
-    }
-  }
-
-  if (!lowered.goalTarget || !lowered.dropTarget) {
-    return;
-  }
-
-  for (const component of lowered.dropTarget.sources) {
-    if (component.$type === "DroppableComponent") {
-      accept(
-        "error",
-        "goalZone already implies droppable semantics. Use either droppable or goalZone, not both.",
-        { node: component },
-      );
-    }
-  }
-}
-
-function validateAreaComponents(entity: Entity, accept: ValidationAcceptor): void {
-  const lowered = lower2DEntity(entity);
-  const area = lowered.area;
-
-  if (!area || lowered.hasShape) {
-    return;
-  }
-
-  for (const component of area.sources) {
-    accept(
-      "error",
-      `Entity '${entity.name ?? "root"}' requires a sprite, rect, circle, or polygon component for area.`,
-      { node: component },
-    );
-  }
-}
-
-function validatePointerTargetComponents(entity: Entity, accept: ValidationAcceptor): void {
-  const lowered = lower2DEntity(entity);
-  const needsPointerTarget = lowered.hasPointerTargetEvents && entity.name;
-
-  if (!needsPointerTarget) {
-    return;
-  }
-
-  if (lowered.area) {
-    return;
-  }
-
-  accept("error", `Entity '${entity.name}' requires an area component for touch/drag events.`, {
-    node: entity,
-  });
-}
-
-function validateOverlapLifecycleEvents(
-  entity: Entity,
-  accept: ValidationAcceptor,
-  loweredProgram: ReturnType<typeof analyze2DNode>,
-): void {
-  for (const event of entity.events) {
-    let overlapEvent: EnterEvent | ExitEvent | undefined;
-    switch (event.$type) {
-      case "EnterEvent":
-      case "ExitEvent":
-        overlapEvent = event as EnterEvent | ExitEvent;
-        break;
-      default:
-        continue;
-    }
-
-    const selfMessage = getOverlapLifecycleEntityMessage(
-      entity,
-      loweredProgram.entities.get(entity),
-    );
-    if (selfMessage) {
-      accept("error", selfMessage, { node: event });
-    }
-
-    const target = overlapEvent.target.ref;
-    if (!target) {
-      continue;
-    }
-
-    const targetMessage = getOverlapLifecycleEntityMessage(
-      target,
-      loweredProgram.entities.get(target),
-    );
-    if (targetMessage) {
-      accept("error", targetMessage, { node: event });
-    }
-  }
-}
-
-function getOverlapLifecycleEntityMessage(
-  entity: Entity,
-  lowered = lower2DEntity(entity),
-): string | undefined {
-  if (!lowered.area) {
-    return `Entity '${entity.name ?? "root"}' requires an area component for enter/exit events.`;
-  }
-
-  if (lowered.hasShape) {
-    return undefined;
-  }
-
-  return `Entity '${entity.name ?? "root"}' requires a sprite, rect, circle, or polygon component for enter/exit events.`;
 }

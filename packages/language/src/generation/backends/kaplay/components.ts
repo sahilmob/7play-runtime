@@ -32,7 +32,7 @@ import {
 import { stringify } from "@/lib/helpers";
 export const generateComponents = (components: Component[], ctx: KaplayGenerationCtx): string => {
   return withGenerationBindings(ctx.localBindings, ctx.stateBinding, () => {
-    const area = ctx.loweredEntity?.area;
+    const area = ctx.loweredEntity?.components.area;
     const generated = (components || [])
       .map((component: Component) => {
         if (area?.sources.includes(component)) {

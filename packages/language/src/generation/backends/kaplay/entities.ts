@@ -17,7 +17,7 @@ import {
 } from "@/generation/backends/kaplay/systems";
 import { indentBlock } from "@/generation/utils";
 import { isBooleanStateBinding, isScalarStateBinding, isStringStateBinding } from "@/generated/ast";
-import { lower2DEntity } from "@/two-d/lowering";
+import { lower2DEntity } from "@/two-d/lowering/analysis";
 
 export const generateRootEntity = (ctx: KaplayGenerationCtx) => {
   const declarationPhase = generateEntityDeclarationPhase(ctx, true);

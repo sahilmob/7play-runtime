@@ -252,6 +252,97 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
+  test("reject sourceZone with non-scalar stock binding in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            boolean stocked false;
+          ];
+          components [
+            sourceZone stock stocked;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'source' uses SourceZone but its stock binding must reference a scalar state.
+      `),
+    );
+  });
+
+  test("reject buildZone with invalid binding kinds in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            boolean started false;
+            string finishLabel "done";
+            scalar targetAmount 3;
+          ];
+          components [
+            buildZone progress started goal finishLabel complete targetAmount;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'site' uses BuildZone but its progress binding must reference a scalar state.
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'site' uses BuildZone but its goal binding must reference a scalar state.
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'site' uses BuildZone but its complete binding must reference a boolean state.
+      `),
+    );
+  });
+
+  test("accept explicit sourceZone and buildZone bindings in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar availableUnits 2;
+          ];
+          components [
+            sourceZone stock availableUnits;
+            model crate;
+          ];
+        };{
+          name site;
+          state [
+            scalar fillAmount 0;
+            scalar requiredFill 2;
+            boolean unlocked false;
+          ];
+          components [
+            buildZone progress fillAmount goal requiredFill complete unlocked;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
   test("reject 3d enter and exit events on entities without models", async () => {
     document = await parse(`
       models [zone "zone.glb"];

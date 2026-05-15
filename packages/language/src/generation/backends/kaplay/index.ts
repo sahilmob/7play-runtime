@@ -5,7 +5,7 @@ import { generateSounds } from "@/generation/backends/kaplay/sounds";
 import { generateSprites } from "@/generation/backends/kaplay/sprites";
 import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { stringify } from "@/lib/helpers";
-import { lower2DProgram } from "@/two-d/lowering";
+import { lower2DProgram } from "@/two-d/lowering/analysis";
 
 export const kaplayBackend: GenerationBackend = {
   kind: "kaplay",

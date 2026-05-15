@@ -10,6 +10,14 @@ interface Entity3D extends Entity {}
 interface DraggableComponent extends Component {}
 interface DroppableComponent extends Component {}
 interface GoalZoneComponent extends Component {}
+interface SourceZoneComponent extends Component {
+    stock: @StateBinding
+}
+interface BuildZoneComponent extends Component {
+    progress: @StateBinding
+    goal: @StateBinding
+    complete: @StateBinding
+}
 interface Vec3RefExpr extends Vec3Expr, AccessExpr {
     target: @ReferenceTarget
 }
@@ -73,7 +81,7 @@ fragment RootEntity3DBody:
 fragment ChildEntity3DBody:
     '{'
         Entity3DSectionList
-        'name' name=ID ';'
+        'name' name=Identifier ';'
         Entity3DSectionList
     '}' ';';
 
@@ -102,6 +110,8 @@ Component returns Component:
     DraggableComponent |
     DroppableComponent |
     GoalZoneComponent |
+    SourceZoneComponent |
+    BuildZoneComponent |
     ModelComponent |
     Pos3DComponent |
     Rotate3DComponent |
@@ -116,6 +126,15 @@ DroppableComponent returns DroppableComponent:
 
 GoalZoneComponent returns GoalZoneComponent:
     {GoalZoneComponent} 'goalZone';
+
+SourceZoneComponent returns SourceZoneComponent:
+    'sourceZone' 'stock' stock=[StateBinding:Identifier];
+
+BuildZoneComponent returns BuildZoneComponent:
+    'buildZone'
+    'progress' progress=[StateBinding:Identifier]
+    'goal' goal=[StateBinding:Identifier]
+    'complete' complete=[StateBinding:Identifier];
 
 ModelComponent:
     'model' model=[ModelAsset:ID];
@@ -168,10 +187,10 @@ DragEnd3DEvent:
     name=ID 'dragEnd' EventCallbacks3D;
 
 Enter3DEvent:
-    name=ID 'enter' target=[Entity:ID] EventCallbacks3D;
+    name=ID 'enter' target=[Entity:Identifier] EventCallbacks3D;
 
 Exit3DEvent:
-    name=ID 'exit' target=[Entity:ID] EventCallbacks3D;
+    name=ID 'exit' target=[Entity:Identifier] EventCallbacks3D;
 
 Update3DEvent:
     name=ID 'update' EventCallbacks3D;
@@ -241,7 +260,7 @@ CallTarget returns CallTarget:
     EntityCallTarget;
 
 EntityCallTarget returns EntityCallTarget:
-    'entity' entity=[Entity:ID] '.' method=[CallMethodTarget:CallMethodName];
+    'entity' entity=[Entity:Identifier] '.' method=[CallMethodTarget:CallMethodName];
 
 CallMethodName returns string:
     ID |

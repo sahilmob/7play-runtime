@@ -1,5 +1,5 @@
 import type { Entity } from "@/generated/ast";
-import type { Lowered3DEntity, Lowered3DProgram } from "@/three-d/lowering";
+import type { Lowered3DEntity, Lowered3DProgram } from "@/three-d/lowering/types";
 
 export type ThreeJsGenerationCtx = {
   entity: Entity;

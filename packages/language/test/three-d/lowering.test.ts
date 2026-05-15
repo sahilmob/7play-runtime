@@ -1,7 +1,7 @@
 import type { LangiumDocument } from "langium";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Program3D } from "@7play/language";
-import { lower3DEntity } from "@/three-d/lowering";
+import { lower3DEntity } from "@/three-d/lowering/analysis";
 import { createThreeDLanguageTestServices } from "@test/test-utils";
 
 let parse: (input: string) => Promise<LangiumDocument<Program3D>>;
@@ -39,14 +39,56 @@ describe("three-d/lowering", () => {
 
     expect(tokenLowered.model).toBeDefined();
     expect(slotLowered.model).toBeDefined();
-    expect(tokenLowered.hasPointerTargetEvents).toBe(false);
-    expect(slotLowered.hasPointerTargetEvents).toBe(false);
-    expect(tokenLowered.hasPos).toBe(true);
-    expect(slotLowered.hasScale).toBe(true);
-    expect(tokenLowered.dragSource?.sources).toHaveLength(1);
-    expect(tokenLowered.dropTarget).toBeUndefined();
-    expect(slotLowered.dropTarget?.sources).toHaveLength(1);
-    expect(slotLowered.goalTarget?.sources).toHaveLength(1);
+    expect(tokenLowered.interactions.hasPointerTargetEvents).toBe(false);
+    expect(slotLowered.interactions.hasPointerTargetEvents).toBe(false);
+    expect(tokenLowered.transforms.available.pos).toBe(true);
+    expect(slotLowered.transforms.available.scale).toBe(true);
+    expect(tokenLowered.interactions.dragSource?.sources).toHaveLength(1);
+    expect(tokenLowered.interactions.dropTarget).toBeUndefined();
+    expect(slotLowered.interactions.dropTarget?.sources).toHaveLength(1);
+    expect(slotLowered.interactions.goalTarget?.sources).toHaveLength(1);
+  });
+
+  test("lowers sourceZone and buildZone into distinct helper roles", async () => {
+    const document = await parse(`
+      models [orb "orb.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar availableUnits 2;
+          ];
+          components [
+            sourceZone stock availableUnits;
+            model crate;
+          ];
+        };{
+          name site;
+          state [
+            scalar fillAmount 0;
+            scalar requiredFill 2;
+            boolean unlocked false;
+          ];
+          components [
+            buildZone progress fillAmount goal requiredFill complete unlocked;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const [source, site] = document.parseResult.value.root.children;
+    const sourceLowered = lower3DEntity(source);
+    const siteLowered = lower3DEntity(site);
+
+    expect(sourceLowered.interactions.sourceZone?.sources).toHaveLength(1);
+    expect(sourceLowered.interactions.sourceZone?.stockBindingName).toBe("availableUnits");
+    expect(sourceLowered.interactions.buildZone).toBeUndefined();
+    expect(siteLowered.interactions.buildZone?.sources).toHaveLength(1);
+    expect(siteLowered.interactions.buildZone?.progressBindingName).toBe("fillAmount");
+    expect(siteLowered.interactions.buildZone?.goalBindingName).toBe("requiredFill");
+    expect(siteLowered.interactions.buildZone?.completeBindingName).toBe("unlocked");
+    expect(siteLowered.interactions.sourceZone).toBeUndefined();
   });
 
   test("lowers 3d pointer-target event presence", async () => {
@@ -71,7 +113,7 @@ describe("three-d/lowering", () => {
     const [token] = document.parseResult.value.root.children;
     const lowered = lower3DEntity(token);
 
-    expect(lowered.hasPointerTargetEvents).toBe(true);
+    expect(lowered.interactions.hasPointerTargetEvents).toBe(true);
   });
 
   test("lowers 3d movement helpers before code generation", async () => {

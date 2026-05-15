@@ -1,6 +1,7 @@
 import { isPropertyAccess, type Access, type Entity } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
-import { lower2DEntity, type Lowered2DEntity } from "@/two-d/lowering";
+import { lower2DEntity } from "@/two-d/lowering/analysis";
+import { has2DComponentCapability, type Lowered2DEntity } from "@/two-d/lowering/types";
 
 export type AccessValueKind = "scalar" | "boolean" | "vec2";
 
@@ -39,20 +40,45 @@ export function resolveEntityAccess(
     const member = getAccessMemberName(first);
     switch (member) {
       case "angle":
-        return requireCapability(entity, lowered.hasRotate, "rotate", "scalar");
+        return requireCapability(
+          entity,
+          has2DComponentCapability(lowered, "angle"),
+          "rotate",
+          "scalar",
+        );
       case "speed":
-        return requireCapability(entity, lowered.hasSpeed, "speed", "scalar");
+        return requireCapability(
+          entity,
+          has2DComponentCapability(lowered, "speed"),
+          "speed",
+          "scalar",
+        );
       case "opacity":
-        return requireCapability(entity, lowered.hasOpacity, "opacity", "scalar");
+        return requireCapability(
+          entity,
+          has2DComponentCapability(lowered, "opacity"),
+          "opacity",
+          "scalar",
+        );
       case "width":
       case "height":
-        return requireCapability(entity, lowered.hasRect, "rect", "scalar");
+        return requireCapability(
+          entity,
+          has2DComponentCapability(lowered, "width"),
+          "rect",
+          "scalar",
+        );
       case "pos":
-        return requireCapability(entity, lowered.hasPos, "pos", "vec2");
+        return requireCapability(entity, has2DComponentCapability(lowered, "pos"), "pos", "vec2");
       case "dir":
-        return requireCapability(entity, lowered.hasDir, "dir", "vec2");
+        return requireCapability(entity, has2DComponentCapability(lowered, "dir"), "dir", "vec2");
       case "velocity":
-        return requireCapability(entity, lowered.hasVelocity, "velocity", "vec2");
+        return requireCapability(
+          entity,
+          has2DComponentCapability(lowered, "velocity"),
+          "velocity",
+          "vec2",
+        );
       default:
         return {
           kind: "invalid",
@@ -65,9 +91,9 @@ export function resolveEntityAccess(
     const firstMember = getAccessMemberName(first);
     const secondMember = getAccessMemberName(second);
     if (
-      (firstMember === "pos" && lowered.hasPos) ||
-      (firstMember === "dir" && lowered.hasDir) ||
-      (firstMember === "velocity" && lowered.hasVelocity)
+      (firstMember === "pos" && has2DComponentCapability(lowered, "pos")) ||
+      (firstMember === "dir" && has2DComponentCapability(lowered, "dir")) ||
+      (firstMember === "velocity" && has2DComponentCapability(lowered, "velocity"))
     ) {
       if (secondMember === "x" || secondMember === "y") {
         return { kind: "scalar" };

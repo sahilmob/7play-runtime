@@ -1,0 +1,140 @@
+import type { AstNode } from "langium";
+import {
+  isProgram3D,
+  type Entity,
+  type Program,
+  type SoundControllerSystem,
+} from "@/generated/ast";
+import { findProgram } from "@/services/find-program";
+import { lower3DEntityStandalone } from "@/three-d/lowering/entity";
+import type {
+  Lowered3DEntity,
+  Lowered3DProgram,
+  NamedEntity,
+  ProgramAnalysis3D,
+  ThreeJsRuntimeFeatures,
+} from "@/three-d/lowering/types";
+import { walkAst } from "@/validation/validation-utils";
+
+const analyzed3DPrograms = new WeakMap<Program, ProgramAnalysis3D>();
+const analyzed3DEntities = new WeakMap<Entity, ProgramAnalysis3D>();
+
+export function lower3DEntity(entity: Entity): Lowered3DEntity {
+  const analysis = analyzed3DEntities.get(entity);
+  if (analysis) {
+    return analysis.entities.get(entity)!;
+  }
+  return lower3DEntityStandalone(entity);
+}
+
+export function getLowered3DProgram(node: Entity): Lowered3DProgram {
+  return analyzed3DEntities.get(node) ?? analyze3DProgram(requireProgram(node));
+}
+
+export function lower3DProgram(program: Program): Lowered3DProgram {
+  return analyze3DProgram(program);
+}
+
+export function analyze3DProgram(program: Program): ProgramAnalysis3D {
+  let analysis = analyzed3DPrograms.get(program);
+  if (!analysis) {
+    analysis = build3DProgramAnalysis(program);
+    analyzed3DPrograms.set(program, analysis);
+  }
+  return analysis;
+}
+
+export function analyze3DNode(node: Entity): ProgramAnalysis3D {
+  return analyze3DProgram(requireProgram(node));
+}
+
+export function analyze3DAstNode(node: AstNode): ProgramAnalysis3D | undefined {
+  const program = findProgram(node);
+  return program ? analyze3DProgram(program) : undefined;
+}
+
+function requireProgram(node: Entity): Program {
+  const program = findProgram(node);
+  if (!program) {
+    throw new Error("Expected entity to belong to a program.");
+  }
+  return program;
+}
+
+function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
+  const entities = new WeakMap<Entity, Lowered3DEntity>();
+  const namedEntities: NamedEntity[] = [];
+  const soundControllers: SoundControllerSystem[] = [];
+  const features: ThreeJsRuntimeFeatures = {
+    drag: false,
+    models: isProgram3D(program) && (program.models?.items.length ?? 0) > 0,
+    overlap: false,
+    sound: false,
+    touch: false,
+  };
+
+  const visit = (entity: Entity) => {
+    entities.set(entity, lower3DEntityStandalone(entity));
+    if (entity.name) namedEntities.push(entity as NamedEntity);
+
+    for (const system of entity.systems) {
+      switch (system.$type) {
+        case "SoundControllerSystem":
+          soundControllers.push(system as SoundControllerSystem);
+          features.sound = true;
+          break;
+        case "PlaySoundOnceSystem":
+        case "PauseSoundSystem":
+        case "ResumeSoundSystem":
+        case "ToggleSoundSystem":
+        case "SetVolumeSystem":
+          features.sound = true;
+          break;
+      }
+    }
+
+    for (const event of entity.events) {
+      switch (event.$type) {
+        case "TouchStart3DEvent":
+          features.touch = true;
+          break;
+        case "DragStart3DEvent":
+        case "DragMove3DEvent":
+        case "DragEnd3DEvent":
+          features.drag = true;
+          break;
+        case "Enter3DEvent":
+        case "Exit3DEvent":
+          features.overlap = true;
+          break;
+      }
+    }
+
+    for (const child of entity.children) {
+      visit(child);
+    }
+  };
+
+  visit(program.root);
+  walkOverlaps(program.root, () => {
+    features.overlap = true;
+  });
+
+  const analysis = { entities, features, namedEntities, program, soundControllers };
+  const register = (entity: Entity) => {
+    analyzed3DEntities.set(entity, analysis);
+    for (const child of entity.children) {
+      register(child);
+    }
+  };
+  register(program.root);
+  return analysis;
+}
+
+function walkOverlaps(entity: Entity, onOverlap: () => void): void {
+  walkAst(entity, (node) => {
+    if (node.$type === "OverlapExpr") {
+      onOverlap();
+    }
+  });
+}

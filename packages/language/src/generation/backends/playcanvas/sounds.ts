@@ -5,7 +5,7 @@ import {
 } from "@/generation/backends/playcanvas/shared";
 import { buildScalarExpression } from "@/generation/backends/playcanvas/expressions";
 import { stringify } from "@/lib/helpers";
-import type { Lowered3DSoundOptions } from "@/three-d/lowering";
+import type { Lowered3DSoundOptions } from "@/three-d/lowering/types";
 
 export function generateSounds(sounds: Sounds | undefined): string {
   const lines: string[] = [];

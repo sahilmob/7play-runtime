@@ -1,4 +1,4 @@
-import type { Lowered3DSoundOptions } from "@/three-d/lowering";
+import type { Lowered3DSoundOptions } from "@/three-d/lowering/types";
 import { buildScalarExpression } from "./expressions";
 import { type ThreeJsGenerationCtx } from "./shared";
 

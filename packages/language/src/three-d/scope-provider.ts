@@ -21,7 +21,8 @@ import {
 import { getAccessMemberName } from "@/services/access-members";
 import { findEntity } from "@/services/find-entity";
 import type { SevenPlay3DServices } from "@/three-d/services";
-import { analyze3DAstNode, is3DVectorAccessProperty, lower3DEntity } from "@/three-d/lowering";
+import { analyze3DAstNode, lower3DEntity } from "@/three-d/lowering/analysis";
+import { is3DVectorAccessProperty } from "@/three-d/lowering/types";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -32,6 +33,17 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
   override getScope(context: ReferenceInfo) {
     const baseScope = super.getScope(context);
+
+    if (
+      (context.property === "stock" && context.container.$type === "SourceZoneComponent") ||
+      ((context.property === "progress" ||
+        context.property === "goal" ||
+        context.property === "complete") &&
+        context.container.$type === "BuildZoneComponent")
+    ) {
+      return this.createScopeForNodes(findEntity(context.container)?.states ?? [], baseScope);
+    }
+
     const analysis = analyze3DAstNode(context.container);
     if (!analysis || !isProgram3D(analysis.program)) {
       return baseScope;
@@ -239,7 +251,7 @@ function getAccessMemberDescriptions(
     }
 
     if (prefix.length === 0) {
-      return ["state", ...lowered.accessProperties].map(createAccessTargetDescription);
+      return ["state", ...lowered.members.accessProperties].map(createAccessTargetDescription);
     }
 
     if (prefix.length === 1) {

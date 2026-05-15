@@ -1,7 +1,7 @@
 import type { ValidationAcceptor } from "langium";
 import { isCallSystem, type Component, type Event, type Statement } from "@/generated/ast";
 import { getInvalidCallSystemMessage } from "@/three-d/semantics/calls";
-import type { Lowered3DProgram } from "@/three-d/lowering";
+import type { Lowered3DProgram } from "@/three-d/lowering/types";
 import { validateAccessesInNode } from "@/three-d/validation/access-validator";
 import {
   validateExpressionKindsInComponent,

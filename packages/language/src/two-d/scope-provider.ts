@@ -19,7 +19,8 @@ import {
 import { getAccessMemberName } from "@/services/access-members";
 import { findEntity } from "@/services/find-entity";
 import type { SevenPlay2DServices } from "@/two-d/services";
-import { analyze2DAstNode, is2DVectorAccessProperty, lower2DEntity } from "@/two-d/lowering";
+import { analyze2DAstNode, lower2DEntity } from "@/two-d/lowering/analysis";
+import { is2DVectorAccessProperty } from "@/two-d/lowering/types";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -263,7 +264,7 @@ function getAccessMemberDescriptions(
       if (currentIsCall) {
         return [];
       }
-      return ["state", ...lowered.accessProperties].map(createAccessTargetDescription);
+      return ["state", ...lowered.members.accessProperties].map(createAccessTargetDescription);
     }
 
     if (prefix.length === 1) {

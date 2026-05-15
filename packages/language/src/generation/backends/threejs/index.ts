@@ -5,7 +5,7 @@ import { generateDispatchers } from "./dispatch";
 import { generateEntity } from "./entities";
 import { generateRuntimeBinding, generateRuntimeImports } from "./runtime";
 import { createGenerationState, createRootCtx } from "./shared";
-import { analyze3DProgram } from "@/three-d/lowering";
+import { analyze3DProgram } from "@/three-d/lowering/analysis";
 
 export const threejsBackend: GenerationBackend = {
   kind: "threejs",

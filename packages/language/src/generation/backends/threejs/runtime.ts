@@ -1,5 +1,5 @@
 import type { Config } from "@/generated/ast";
-import type { ThreeJsRuntimeFeatures } from "@/three-d/lowering";
+import type { ThreeJsRuntimeFeatures } from "@/three-d/lowering/types";
 import { stringify } from "@/lib/helpers";
 
 export function generateRuntimeImports(features: ThreeJsRuntimeFeatures): string[] {

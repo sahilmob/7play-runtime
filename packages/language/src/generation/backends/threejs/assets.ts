@@ -1,5 +1,5 @@
 import type { Program3D } from "@/generated/ast";
-import type { ThreeJsRuntimeFeatures } from "@/three-d/lowering";
+import type { ThreeJsRuntimeFeatures } from "@/three-d/lowering/types";
 import { indentBlock } from "@/generation/utils";
 import { stringify, toIdentifier } from "@/lib/helpers";
 

@@ -1,7 +1,7 @@
 import type { AstNode, ValidationAcceptor } from "langium";
 import { isOverlapExpr } from "@/generated/ast";
 import { validateOverlapEntity } from "@/two-d/semantics/overlap";
-import type { Lowered2DProgram } from "@/two-d/lowering";
+import type { Lowered2DProgram } from "@/two-d/lowering/types";
 import { walkAst } from "@/validation/validation-utils";
 
 export function validateOverlapsInNode(

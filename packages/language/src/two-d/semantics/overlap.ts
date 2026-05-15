@@ -1,16 +1,16 @@
 import type { Entity } from "@/generated/ast";
-import type { Lowered2DEntity } from "@/two-d/lowering";
-import { lower2DEntity } from "@/two-d/lowering";
+import type { Lowered2DEntity } from "@/two-d/lowering/types";
+import { lower2DEntity } from "@/two-d/lowering/analysis";
 
 export function validateOverlapEntity(
   entity: Entity,
   lowered: Lowered2DEntity = lower2DEntity(entity),
 ): string | undefined {
-  if (!lowered.area) {
+  if (!lowered.components.area) {
     return `Entity '${entity.name ?? "root"}' requires an area component for overlaps().`;
   }
 
-  if (lowered.hasShape) {
+  if (lowered.components.hasShape) {
     return undefined;
   }
 

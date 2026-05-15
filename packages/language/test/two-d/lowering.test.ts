@@ -1,7 +1,7 @@
 import type { LangiumDocument } from "langium";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Program } from "@7play/language";
-import { lower2DEntity } from "@/two-d/lowering";
+import { lower2DEntity } from "@/two-d/lowering/analysis";
 import { createLanguageTestServices } from "@test/test-utils";
 
 let parse: (input: string) => Promise<LangiumDocument<Program>>;
@@ -35,18 +35,18 @@ describe("two-d/lowering", () => {
     const tokenLowered = lower2DEntity(token);
     const slotLowered = lower2DEntity(slot);
 
-    expect(tokenLowered.area).toBeDefined();
-    expect(slotLowered.area).toBeDefined();
-    expect(tokenLowered.dragSource?.sources).toHaveLength(1);
-    expect(tokenLowered.dropTarget).toBeUndefined();
-    expect(slotLowered.dropTarget?.sources).toHaveLength(1);
-    expect(slotLowered.goalTarget?.sources).toHaveLength(1);
-    expect(tokenLowered.hasPointerTargetEvents).toBe(false);
-    expect(slotLowered.hasPointerTargetEvents).toBe(false);
-    expect(tokenLowered.hasShape).toBe(true);
-    expect(slotLowered.hasShape).toBe(true);
-    expect(tokenLowered.hasDragEvents).toBe(false);
-    expect(slotLowered.hasRect).toBe(true);
+    expect(tokenLowered.components.area).toBeDefined();
+    expect(slotLowered.components.area).toBeDefined();
+    expect(tokenLowered.interactions.dragSource?.sources).toHaveLength(1);
+    expect(tokenLowered.interactions.dropTarget).toBeUndefined();
+    expect(slotLowered.interactions.dropTarget?.sources).toHaveLength(1);
+    expect(slotLowered.interactions.goalTarget?.sources).toHaveLength(1);
+    expect(tokenLowered.interactions.hasPointerTargetEvents).toBe(false);
+    expect(slotLowered.interactions.hasPointerTargetEvents).toBe(false);
+    expect(tokenLowered.components.hasShape).toBe(true);
+    expect(slotLowered.components.hasShape).toBe(true);
+    expect(tokenLowered.interactions.hasDragEvents).toBe(false);
+    expect(slotLowered.components.available.width).toBe(true);
   });
 
   test("preserves explicit area as the same lowered primitive", async () => {
@@ -63,11 +63,11 @@ describe("two-d/lowering", () => {
     `);
 
     const [player] = document.parseResult.value.root.children;
-    const area = lower2DEntity(player).area;
+    const area = lower2DEntity(player).components.area;
 
     expect(area).toBeDefined();
     expect(area?.sources).toHaveLength(1);
-    expect(lower2DEntity(player).hasShape).toBe(true);
+    expect(lower2DEntity(player).components.hasShape).toBe(true);
   });
 
   test("lowers pointer-target event presence", async () => {
@@ -92,8 +92,8 @@ describe("two-d/lowering", () => {
     const [token] = document.parseResult.value.root.children;
     const lowered = lower2DEntity(token);
 
-    expect(lowered.hasDragEvents).toBe(true);
-    expect(lowered.hasPointerTargetEvents).toBe(true);
+    expect(lowered.interactions.hasDragEvents).toBe(true);
+    expect(lowered.interactions.hasPointerTargetEvents).toBe(true);
   });
 
   test("lowers movement helpers before code generation", async () => {

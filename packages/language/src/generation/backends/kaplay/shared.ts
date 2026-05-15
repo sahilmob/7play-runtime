@@ -1,5 +1,5 @@
 import type { Entity } from "@/generated/ast";
-import type { Lowered2DEntity, Lowered2DProgram } from "@/two-d/lowering";
+import type { Lowered2DEntity, Lowered2DProgram } from "@/two-d/lowering/types";
 import { toIdentifier } from "@/lib/helpers";
 
 export const ROOT_BINDING = "root";

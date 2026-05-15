@@ -7,14 +7,38 @@ Choose the next language step after:
 - normalized analysis / lowered statement IR
 - drag lifecycle primitives
 - overlap lifecycle primitives
-- drag/drop helper consolidation
+- `enter` / `exit`
+- first-class `isometric` view
+- three 3D carrier/deposit/build proof templates
 
-The next gap is no longer direct-manipulation infrastructure.
-It is **3D board-style presentation and resource-loop authoring**.
+The current gap is no longer “can we express this family at all?”
+It is now:
 
-## Next Direction
+- **what is the smallest justified helper layer for isometric resource loops?**
 
-The next family should be:
+## Current State
+
+We now have three proof templates in the same family:
+
+- `gatherDepositPrototype`
+- `stockAndBuildPrototype`
+- `dualSourceBuildPrototype`
+
+They all converge on the same semantic shape:
+
+- source-side `stock`
+- worker-side `dragging`, `carried`, `capacity`
+- target-side `progress`, `goal`, `complete`, `hovered`
+- collect on `enter worker`
+- deposit on `enter worker`
+- hover clear on `exit worker`
+- completion on `update`
+
+That is enough evidence to move from “proof templates only” to a first helper proposal.
+
+## Family
+
+The family remains:
 
 - **isometric carrier / deposit / build**
 
@@ -26,37 +50,23 @@ This direction is motivated by Whiteout-style playable ads:
 - deposit into stations/build targets
 - unlock or expand the board by paying progress
 
-## Order
-
-The next steps should happen in this order:
-
-1. make **isometric view** first-class
-2. build the first **3D carrier/deposit/build** proof template
-3. use the **current primitive/state model first**
-4. only then decide whether this family needs new helpers or primitives
-
-That order matters because the board-style template wants correct framing immediately.
-If we skip the view preset, we will hardcode camera assumptions inside templates or runtimes again.
-
-## What Should Become First-Class
+## What Is Already First-Class
 
 ### `isometric` view preset
 
-This should be first-class as a **presentation/camera mode**, not as a gameplay system.
+This is already the correct level of first-class support:
 
-Good scope:
+- a **presentation/camera mode**
+- not a gameplay model
 
-- `view isometric`
-- or `camera isometric`
-
-What it should control:
+It should continue to control:
 
 - camera tilt/orbit defaults
 - framing distance
 - look-at defaults
 - sensible board-friendly view setup
 
-What it should **not** imply yet:
+It should still **not** imply:
 
 - pathfinding
 - tile grids
@@ -64,111 +74,134 @@ What it should **not** imply yet:
 - auto-depth gameplay rules
 - movement semantics
 
-So the language should treat isometric as:
+## Helper Proposal
 
-- a first-class **view preset**
-- not a first-class **gameplay model**
+The first helper layer should stay narrow.
 
-## Family Shape
+Recommended first helpers:
 
-The first proof should target this loop:
+1. `sourceZone`
+2. `buildZone`
 
-1. worker enters source area
-2. worker gains carried resource
-3. worker enters deposit/build area
-4. carried amount is reduced
-5. target progress increases
-6. reaching goal reveals/unlocks something
+These are better than adding more primitives first because the repeated pain is not event syntax.
+The repeated pain is authoring the same zone roles and state expectations over and over.
 
-This is a better fit for the ad family than swipe, hold, or another drag/drop refinement.
+### `sourceZone`
 
-## Primitive Strategy
+Meaning:
 
-The first template should try to use the current surface:
+- this entity is a collectable source
+- it is expected to own source-like state such as `stock`
+- it is expected to be a valid interaction/overlap target for the worker loop
 
-- `touchStart`
-- `dragStart`
-- `dragMove`
-- `dragEnd`
-- `enter`
-- `exit`
-- `update`
-- `overlaps(...)`
-- cross-entity state
-- `visible`
-- `destroy()`
+What it should **not** imply yet:
 
-That means:
+- automatic stock decrement
+- automatic worker inventory increment
+- automatic resource type system
+- implicit spawn/regeneration logic
 
-- **do not add new primitives first**
-- prove the family with current language features
-- add new surface only if the first proof exposes real friction
+So `sourceZone` should be:
 
-## State Model
+- a semantic role
+- not a hidden transfer engine
 
-For the first proof, state should carry most of the semantics.
+### `buildZone`
 
-Worker-like entity:
+Meaning:
 
-- `scalar carried 0`
-- maybe `scalar capacity ...`
-- maybe `boolean active ...`
+- this entity is a progress-accepting deposit target
+- it is expected to own build-like state such as `progress`, `goal`, `complete`
+- it is expected to act like the completion-bearing target in the loop
 
-Station/zone-like entity:
+What it should **not** imply yet:
 
-- `scalar progress 0`
-- `scalar goal ...`
-- `boolean complete false`
-- `boolean active true`
+- automatic carried-to-progress transfer
+- automatic completion rewards
+- automatic reveal/unlock behavior
+- automatic visual stack/progress rendering
 
-This keeps the language model clean:
+So `buildZone` should be:
 
-- state remains state
-- backend storage can still lower it efficiently
+- a semantic role
+- not an implicit construction system
 
-## First Proof Template
+## What Should Stay Explicit
 
-The first proof template should be:
+These should remain authored logic for now:
 
-- **3D / gather-and-deposit**
+- transfer amount / rate
+- carried amount math
+- stock decrement logic
+- progress increment logic
+- completion side effects
+- visual stack placement
+- worker movement/control
 
-Recommended shape:
+Those still vary enough across ads that hiding them now would be premature.
 
-- one worker/avatar
-- one source zone
-- one deposit/build zone
-- visible carried stack or simple progress representation
-- deposit completion reveals a next object or clears an obstacle
+## Lowering Shape
 
-Keep it intentionally small:
+The helper layer should follow the same discipline as the rest of the compiler:
 
-- no pathfinding
-- no real production queue
-- no multiple resource types
-- no new helper family yet
+1. authored helper
+2. normalized IR role/capability
+3. validation on normalized facts
+4. codegen only sees lowered facts
+
+So:
+
+- `sourceZone` should lower into source-role facts
+- `buildZone` should lower into build-role facts
+
+But the actual transfer statements should still be explicit authored logic for now.
+
+## Validation Value
+
+The first value of these helpers is validation and authoring guidance, not runtime magic.
+
+Examples of useful validation:
+
+- `sourceZone` without source-like state is suspicious
+- `buildZone` without build-like state is suspicious
+- invalid overlap/interaction usage can point at the intended role
+
+This mirrors what worked well earlier with:
+
+- `draggable`
+- `droppable`
+- `goalZone`
+
+## What We Should Not Add Yet
+
+Do **not** add these yet:
+
+- resource type systems
+- generic inventory abstractions
+- production queue helpers
+- grid/pathfinding helpers
+- camera-follow-with-bounds gameplay features
+- implicit collection/deposit transfer primitives
+
+Those are larger bets and have not been earned yet.
 
 ## Success Criteria
 
 This phase is successful if:
 
-1. `isometric` view can be authored without hardcoded template camera hacks
-2. a Whiteout-style 3D proof template is possible with the current primitive/state model
-3. the template reveals any missing abstraction clearly
-4. we avoid inventing a new helper family before the first proof earns it
+1. the first helper layer makes carrier/build authoring clearer
+2. the helper meaning is visible in validation and normalized IR
+3. generators do not gain new high-level gameplay knowledge
+4. transfer/completion behavior remains explicit enough to avoid hiding variation
 
-## Decision Gate After The First Proof
+## Immediate Next Step
 
-Only after the first isometric carrier/deposit/build prototype should we decide whether to add:
+The next implementation step should be:
 
-- source/deposit/build helpers
-- transfer lifecycle primitives
-- board/grid helpers
+1. add `sourceZone`
+2. add `buildZone`
+3. lower them into normalized 3D analysis
+4. add validation around expected state shape and usage
+5. leave actual transfer/completion logic explicit in templates
 
-The threshold is the same as before:
-
-- repeated
-- semantically stable
-- error-prone
-
-If the first proof is expressive enough, the next step may be just a second template.
-If it is too awkward, then we add the smallest justified abstraction.
+That is the smallest move that respects the evidence we have from the three proof templates.

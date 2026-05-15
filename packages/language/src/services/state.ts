@@ -1,6 +1,7 @@
 import {
   isBooleanStateBinding,
   isCallAccess,
+  isEntity,
   isPropertyAccess,
   isScalarStateBinding,
   isStateBinding,
@@ -44,10 +45,21 @@ export function resolveStateAccess<FamilyKind extends string = never>(
   access: readonly Access[],
   options: ResolveStateBindingKindOptions<FamilyKind> = {},
 ): StateAccessResolution<FamilyKind> | undefined {
-  if (!isStateTarget(target)) {
-    return undefined;
+  if (isStateTarget(target)) {
+    return resolveCurrentEntityStateAccess(access, options);
   }
 
+  if (isEntity(target)) {
+    return resolveNamedEntityStateAccess(target.states ?? [], access, options);
+  }
+
+  return undefined;
+}
+
+function resolveCurrentEntityStateAccess<FamilyKind extends string = never>(
+  access: readonly Access[],
+  options: ResolveStateBindingKindOptions<FamilyKind> = {},
+): StateAccessResolution<FamilyKind> | undefined {
   if (access.length !== 1) {
     return {
       kind: "invalid",
@@ -85,6 +97,63 @@ export function resolveStateAccess<FamilyKind extends string = never>(
     };
   }
 
+  return resolveBindingKind(binding, options);
+}
+
+function resolveNamedEntityStateAccess<FamilyKind extends string = never>(
+  bindings: readonly StateBinding[],
+  access: readonly Access[],
+  options: ResolveStateBindingKindOptions<FamilyKind> = {},
+): StateAccessResolution<FamilyKind> | undefined {
+  if (access.length !== 2) {
+    return undefined;
+  }
+
+  const [first, second] = access;
+  if (!first || !isPropertyAccess(first)) {
+    return undefined;
+  }
+
+  if (first.member.$refText !== "state") {
+    return undefined;
+  }
+
+  if (!second) {
+    return {
+      kind: "invalid",
+      message: "Entity state access must include a binding like entity.state.score.",
+    };
+  }
+
+  if (isCallAccess(second)) {
+    return {
+      kind: "invalid",
+      message: "State bindings are properties and cannot be called.",
+    };
+  }
+
+  if (!isPropertyAccess(second)) {
+    return {
+      kind: "invalid",
+      message: "Entity state access must use property syntax like entity.state.score.",
+    };
+  }
+
+  const binding = bindings.find((candidate) => candidate.name === second.member.$refText);
+  if (!binding) {
+    return {
+      kind: "invalid",
+      message: `Unknown state binding: ${second.member.$refText ?? "?"}.`,
+    };
+  }
+
+  return resolveBindingKind(binding, options);
+}
+
+function resolveBindingKind<FamilyKind extends string = never>(
+  binding: StateBinding,
+  options: ResolveStateBindingKindOptions<FamilyKind> = {},
+): StateAccessResolution<FamilyKind> {
   const kind = resolveStateBindingKind(binding, options);
   if (kind === "unknown") {
     return {

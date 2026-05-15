@@ -41,6 +41,18 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isEntity(target)) {
+      const stateResolution = resolveStateAccess(target, expr.access);
+      if (stateResolution) {
+        if (stateResolution.kind === "invalid") {
+          accept("error", stateResolution.message, {
+            node: expr,
+            property: "access",
+          });
+          return;
+        }
+        return;
+      }
+
       const resolution = resolveEntityAccess(target, expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {

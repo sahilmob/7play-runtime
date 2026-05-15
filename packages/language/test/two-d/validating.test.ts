@@ -257,6 +257,70 @@ describe("Validating", () => {
     );
   });
 
+  test("reject unnamed 2d helper-backed entities", async () => {
+    document = await parse(`
+      entity {
+        components [
+          draggable;
+          goalZone;
+          rect 20 20;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Helper-backed drag targets must be named entities.
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Helper-backed drop targets must be named entities.
+      `),
+    );
+  });
+
+  test("reject redundant 2d droppable and goalZone helpers", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name slot;
+          components [
+            droppable;
+            goalZone;
+            rect 20 20;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        goalZone already implies droppable semantics. Use either droppable or goalZone, not both.
+      `),
+    );
+  });
+
+  test("accept cross-entity state assignment in 2d", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+        };{
+          name panel;
+          systems [
+            set token.state.placed true;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
   test("reject duplicate sound options", async () => {
     document = await parse(`
       entity {

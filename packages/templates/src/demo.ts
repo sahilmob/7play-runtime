@@ -126,6 +126,96 @@ entity {
 sprites [bean "/src/assets/sprites/bean.png"];
 `.trim(),
   },
+  sortIntoSlotPrototype: {
+    title: "Sort into slot (droppable + goalZone)",
+    src: `
+config {
+  background "#f1ead9";
+};
+
+entity {
+  children [{
+    name previewSlot;
+    state [
+      boolean hovered false;
+    ];
+    components [
+      droppable;
+      rect 110 110;
+      pos vec2(300, 220);
+      outline 6 color "#5f6f52" opacity 1;
+      rgbColor 190 210 181;
+    ];
+  };{
+    name previewSlotGlow;
+    components [
+      visible previewSlot.state.hovered;
+      rect 132 132;
+      pos vec2(289, 209);
+      outline 6 color "#7aa36f" opacity 1;
+      rgbColor 214 232 200;
+      opacity 0.8;
+    ];
+  };{
+    name goalSlot;
+    state [
+      boolean hovered false;
+    ];
+    components [
+      goalZone;
+      rect 110 110;
+      pos vec2(470, 220);
+      outline 6 color "#9b6b2f" opacity 1;
+      rgbColor 230 204 157;
+    ];
+  };{
+    name goalSlotGlow;
+    components [
+      visible goalSlot.state.hovered;
+      rect 132 132;
+      pos vec2(459, 209);
+      outline 6 color "#d9983c" opacity 1;
+      rgbColor 244 220 176;
+      opacity 0.85;
+    ];
+  };{
+    name token;
+    state [
+      boolean placed false;
+    ];
+    components [
+      draggable;
+      sprite bean;
+      pos vec2(130, 220);
+      anchor center;
+      scale 2;
+    ];
+    events [
+      pick dragStart {
+        set state.placed false;
+        set previewSlot.state.hovered false;
+        set goalSlot.state.hovered false;
+      };
+      follow dragMove {
+        moveTo pointer;
+        set previewSlot.state.hovered overlaps(token, previewSlot);
+        set goalSlot.state.hovered overlaps(token, goalSlot);
+      };
+      drop dragEnd {
+        if overlaps(token, goalSlot) {
+          set state.placed true;
+          moveTo goalSlot.pos;
+        };
+        set previewSlot.state.hovered false;
+        set goalSlot.state.hovered false;
+      };
+    ];
+  };];
+};
+
+sprites [bean "/src/assets/sprites/bean.png"];
+`.trim(),
+  },
   components: {
     title: "Components",
     src: `

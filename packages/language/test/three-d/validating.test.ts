@@ -181,4 +181,74 @@ describe("three-d/validating", () => {
       `),
     );
   });
+
+  test("reject unnamed 3d helper-backed entities", async () => {
+    document = await parse(`
+      models [orb "orb.glb", zone "zone.glb"];
+      entity {
+        components [
+          draggable;
+          goalZone;
+          model orb;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Helper-backed drag targets must be named entities.
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Helper-backed drop targets must be named entities.
+      `),
+    );
+  });
+
+  test("reject redundant 3d droppable and goalZone helpers", async () => {
+    document = await parse(`
+      models [zone "zone.glb"];
+      entity {
+        children [{
+          name slot;
+          components [
+            droppable;
+            goalZone;
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        goalZone already implies droppable semantics. Use either droppable or goalZone, not both.
+      `),
+    );
+  });
+
+  test("accept cross-entity state assignment in 3d", async () => {
+    document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+          components [
+            model orb;
+          ];
+        };{
+          name panel;
+          systems [
+            set token.state.placed true;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
 });

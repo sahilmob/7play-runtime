@@ -146,4 +146,55 @@ if (root.time() > 2) {
     expect(result).toContain("token.pos = root.toWorld(root.mousePos())");
     expect(result).toContain("root.toWorld(root.mousePos()).x > 20");
   });
+
+  it("should generate cross-entity state reads", async () => {
+    document = await parse(`
+        entity {
+          children [
+            {
+              name token;
+              state [
+                boolean placed false;
+              ];
+            };
+            {
+              name panel;
+              components [
+                visible token.state.placed;
+                text "Placed";
+              ];
+            };
+          ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expect(result).toContain("const token_state = {};");
+    expect(result).toContain("token_state.placed = false");
+    expect(result).toContain("panel.hidden = !(token_state.placed)");
+  });
+
+  it("should generate cross-entity state writes", async () => {
+    document = await parse(`
+        entity {
+          children [
+            {
+              name token;
+              state [
+                boolean placed false;
+              ];
+            };
+            {
+              name panel;
+              systems [
+                set token.state.placed true;
+              ];
+            };
+          ];
+        };
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expect(result).toContain("const token_state = {};");
+    expect(result).toContain("token_state.placed = false");
+    expect(result).toContain("token_state.placed = true");
+  });
 });

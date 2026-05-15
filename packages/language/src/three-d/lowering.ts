@@ -23,6 +23,10 @@ export type Lowered3DPrimitive = {
   sources: ModelComponent[];
 };
 
+export type Lowered3DHelperRole = {
+  sources: Component[];
+};
+
 export type Lowered3DSoundOptions = {
   detune?: ScalarExpr;
   loop: boolean;
@@ -39,6 +43,7 @@ export type Lowered3DStatement =
     }
   | {
       kind: "assignStateMember";
+      entity?: string;
       member: string;
       value: AssignmentValue;
     }
@@ -76,13 +81,15 @@ export type Lowered3DStatement =
 export type Lowered3DEntity = {
   accessProperties: string[];
   declarationSystems: Lowered3DStatement[];
+  dragSource?: Lowered3DHelperRole;
+  dropTarget?: Lowered3DHelperRole;
   entity: Entity;
   executionSystems: Lowered3DStatement[];
+  goalTarget?: Lowered3DHelperRole;
   hasPointerTargetEvents: boolean;
   hasPos: boolean;
   hasRotate: boolean;
   hasScale: boolean;
-  interactionHelperSources: Component[];
   model?: Lowered3DPrimitive;
 };
 
@@ -223,7 +230,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
 }
 
 function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
-  const interactionHelperSources: Component[] = [];
+  const dragSourceComponents: Component[] = [];
+  const dropTargetComponents: Component[] = [];
+  const goalTargetComponents: Component[] = [];
   const modelSources: ModelComponent[] = [];
   let hasPointerTargetEvents = false;
   let hasPos = false;
@@ -233,9 +242,14 @@ function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
   for (const component of entity.components) {
     switch (component.$type) {
       case "DraggableComponent":
+        dragSourceComponents.push(component);
+        break;
       case "DroppableComponent":
+        dropTargetComponents.push(component);
+        break;
       case "GoalZoneComponent":
-        interactionHelperSources.push(component);
+        dropTargetComponents.push(component);
+        goalTargetComponents.push(component);
         break;
       case "ModelComponent":
         modelSources.push(component as ModelComponent);
@@ -270,13 +284,15 @@ function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
       hasScale,
     }),
     declarationSystems: lower3DStatementsByPhase(entity.systems, "declaration"),
+    dragSource: dragSourceComponents.length > 0 ? { sources: dragSourceComponents } : undefined,
+    dropTarget: dropTargetComponents.length > 0 ? { sources: dropTargetComponents } : undefined,
     entity,
     executionSystems: lower3DStatementsByPhase(entity.systems, "execution"),
+    goalTarget: goalTargetComponents.length > 0 ? { sources: goalTargetComponents } : undefined,
     hasPointerTargetEvents,
     hasPos,
     hasRotate,
     hasScale,
-    interactionHelperSources,
     model: modelSources.length > 0 ? { sources: modelSources } : undefined,
   };
 }
@@ -409,6 +425,18 @@ function lower3DStatement(statement: Statement): Lowered3DStatement {
           if (member) {
             return {
               kind: "assignStateMember",
+              member,
+              value: setSystem.value,
+            };
+          }
+        }
+        if (setSystem.target.access.length === 2) {
+          const first = getPropertyAccessMemberName(setSystem.target.access[0]);
+          const member = getPropertyAccessMemberName(setSystem.target.access[1]);
+          if (first === "state" && member) {
+            return {
+              kind: "assignStateMember",
+              entity: setSystem.target.target.$refText ?? "",
               member,
               value: setSystem.value,
             };

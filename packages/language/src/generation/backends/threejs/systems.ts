@@ -10,7 +10,13 @@ import {
   buildVec3Expression,
 } from "./expressions";
 import { buildSoundOptions } from "./sounds";
-import { getLocalName, getSoundControllerBinding, type ThreeJsGenerationCtx } from "./shared";
+import {
+  getEntityBinding,
+  getLocalName,
+  getSoundControllerBinding,
+  getStateBinding,
+  type ThreeJsGenerationCtx,
+} from "./shared";
 
 export function generateDeclarationSystems(
   binding: string,
@@ -42,10 +48,7 @@ export function generateSystem(
       return `${local} = ${buildAssignmentValue(system.value, ctx)};`;
     }
     case "assignStateMember":
-      if (!ctx.stateBinding) {
-        throw new Error("State binding is not available in the current generation context.");
-      }
-      return `${ctx.stateBinding}.${system.member}[${binding}] = ${buildAssignmentValue(system.value, ctx)};`;
+      return `${getTargetStateBinding(system.entity, ctx)}.${system.member}[${getTargetStateIndex(system.entity, binding)}] = ${buildAssignmentValue(system.value, ctx)};`;
     case "callEntity":
       return `__destroyEntity(${system.entity});`;
     case "debugLog":
@@ -88,6 +91,23 @@ export function generateSystem(
       return `${controller}.paused = !${controller}.paused;`;
     }
   }
+}
+
+function getTargetStateBinding(entityName: string | undefined, ctx: ThreeJsGenerationCtx): string {
+  if (!entityName) {
+    if (!ctx.stateBinding) {
+      throw new Error("State binding is not available in the current generation context.");
+    }
+    return ctx.stateBinding;
+  }
+  return getStateBinding({ $type: "Entity", name: entityName } as never);
+}
+
+function getTargetStateIndex(entityName: string | undefined, currentBinding: string): string {
+  if (!entityName) {
+    return currentBinding;
+  }
+  return getEntityBinding({ $type: "Entity", name: entityName } as never);
 }
 
 function generateSystemList(

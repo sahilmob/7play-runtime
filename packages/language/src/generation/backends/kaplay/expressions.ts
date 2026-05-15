@@ -28,6 +28,7 @@ import {
   isStringLiteralExpr,
   isSubScalarExpr,
   isVec2LiteralExpr,
+  type Entity,
   type CallArg,
   type BooleanExpr,
   type GenericRefExpr,
@@ -40,6 +41,7 @@ import { getAccessMemberName } from "@/services/access-members";
 import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
 import { resolveStateAccess } from "@/services/state";
 import { resolveEntityAccess } from "@/two-d/semantics/access";
+import { getStateBinding } from "./shared";
 
 export const buildExpression = (expr: StringExpr | string): string => {
   return buildStringExpression(expr);
@@ -419,6 +421,18 @@ function buildGenericRefAccess(
   }
 
   if (isEntity(target)) {
+    const stateResolution = resolveStateAccess(
+      target,
+      expr.access as Parameters<typeof resolveStateAccess>[1],
+    );
+    if (stateResolution) {
+      if (stateResolution.kind === expected) {
+        return buildEntityStateAccess(target, expr.access);
+      }
+      if (stateResolution.kind === "invalid") {
+        throw new Error(stateResolution.message);
+      }
+    }
     const resolution = resolveEntityAccess(
       target,
       expr.access as Parameters<typeof resolveEntityAccess>[1],
@@ -554,6 +568,10 @@ function resolveRefKind(expr: {
   }
 
   if (isEntity(target)) {
+    const stateResolution = resolveStateAccess(target, expr.access);
+    if (stateResolution) {
+      return stateResolution.kind;
+    }
     return resolveEntityAccess(target, expr.access).kind;
   }
 
@@ -579,6 +597,15 @@ function resolveRefKind(expr: {
 
 function buildPointerVector(): string {
   return "root.toWorld(root.mousePos())";
+}
+
+function buildEntityStateAccess(entity: Entity, access: readonly unknown[]): string {
+  const stateBinding = getStateBinding(entity);
+  const member = getAccessMemberName(access[1] as Parameters<typeof getAccessMemberName>[0]);
+  if (!member) {
+    throw new Error("Unknown state binding member.");
+  }
+  return `${stateBinding}.${member}`;
 }
 
 function getOverlapEntityBinding(refText: string | undefined): string {

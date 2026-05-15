@@ -233,6 +233,47 @@ describe("Parsing tests", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse cross-entity state refs", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+        };{
+          name panel;
+          components [
+            visible token.state.placed;
+            text "Placed";
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse cross-entity state assignment", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+        };{
+          name panel;
+          systems [
+            set token.state.placed true;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 2d overlap expressions", async () => {
     document = await parse(`
       entity {

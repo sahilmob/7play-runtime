@@ -139,6 +139,55 @@ describe("three-d/parsing", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse 3d cross-entity state refs", async () => {
+    document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+          components [
+            model orb;
+          ];
+        };{
+          name indicator;
+          components [
+            model orb;
+            visible token.state.placed;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d cross-entity state assignment", async () => {
+    document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+          components [
+            model orb;
+          ];
+        };{
+          name panel;
+          systems [
+            set token.state.placed true;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 3d time builtin in visibility and update flow", async () => {
     document = await parse(`
       entity {

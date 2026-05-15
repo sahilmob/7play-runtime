@@ -160,6 +160,10 @@ export function buildGenericRef(
     }
   }
   if (isEntity(target)) {
+    const stateAccess = buildStateAccess(target, access, ctx);
+    if (stateAccess) {
+      return stateAccess;
+    }
     return buildEntityAccess(getEntityBinding(target), access);
   }
   if (isPointerTarget(target)) {

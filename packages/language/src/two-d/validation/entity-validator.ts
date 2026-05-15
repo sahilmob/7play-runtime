@@ -33,6 +33,7 @@ export class EntityValidator {
       validateOverlapsInNode(state, accept, loweredProgram);
     }
     validateAreaComponents(entity, accept);
+    validateHelperRoles(entity, accept);
     validatePointerTargetComponents(entity, accept);
     validateComponentSurface(entity.components, accept, loweredProgram);
     validateStatementSurface(entity.systems, accept, loweredProgram);
@@ -41,6 +42,33 @@ export class EntityValidator {
     validateEventSurface(entity.events, accept, loweredProgram);
     for (const event of entity.events) {
       validateSoundOptionDuplicates(event.callbacks, accept);
+    }
+  }
+}
+
+function validateHelperRoles(entity: Entity, accept: ValidationAcceptor): void {
+  const lowered = lower2DEntity(entity);
+
+  if (!entity.name) {
+    for (const component of lowered.dragSource?.sources ?? []) {
+      accept("error", "Helper-backed drag targets must be named entities.", { node: component });
+    }
+    for (const component of lowered.dropTarget?.sources ?? []) {
+      accept("error", "Helper-backed drop targets must be named entities.", { node: component });
+    }
+  }
+
+  if (!lowered.goalTarget || !lowered.dropTarget) {
+    return;
+  }
+
+  for (const component of lowered.dropTarget.sources) {
+    if (component.$type === "DroppableComponent") {
+      accept(
+        "error",
+        "goalZone already implies droppable semantics. Use either droppable or goalZone, not both.",
+        { node: component },
+      );
     }
   }
 }

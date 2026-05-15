@@ -232,11 +232,14 @@ function getAccessMemberDescriptions(
     }
 
     if (prefix.length === 0) {
-      return lowered.accessProperties.map(createAccessTargetDescription);
+      return ["state", ...lowered.accessProperties].map(createAccessTargetDescription);
     }
 
     if (prefix.length === 1) {
       const first = getAccessMemberName(prefix[0]);
+      if (first === "state") {
+        return target.states.map((state) => createAccessTargetDescription(state.name));
+      }
       if (is3DVectorAccessProperty(first)) {
         return ["x", "y", "z"].map(createAccessTargetDescription);
       }

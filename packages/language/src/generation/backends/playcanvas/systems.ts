@@ -14,6 +14,7 @@ import {
 import {
   type PlayCanvasGenerationCtx,
   getEntityBinding,
+  getStateBinding,
 } from "@/generation/backends/playcanvas/shared";
 import { buildSoundOptions } from "@/generation/backends/playcanvas/sounds";
 import { indentBlock } from "@/generation/utils";
@@ -46,7 +47,7 @@ export function generateSystem(system: Lowered3DStatement, ctx: PlayCanvasGenera
       return `${binding} = ${buildScalarExpression(system.value as ScalarExpr, ctx)}`;
     }
     case "assignStateMember":
-      return `${getStateBindingFromEntityBinding(entityBinding)}.${system.member} = ${buildAssignmentValue(system.value, ctx)}`;
+      return `${getTargetStateBinding(system.entity, entityBinding)}.${system.member} = ${buildAssignmentValue(system.value, ctx)}`;
     case "callEntity":
       return `${system.entity}.destroy()`;
     case "debugLog":
@@ -133,6 +134,10 @@ function isScalarAssignmentValue(value: AssignmentValue): value is ScalarExpr {
   return resolveExprType(value) === "scalar";
 }
 
-function getStateBindingFromEntityBinding(entityBinding: string): string {
-  return `${entityBinding}_state`;
+function getTargetStateBinding(entityName: string | undefined, entityBinding: string): string {
+  if (!entityName) {
+    return `${entityBinding}_state`;
+  }
+
+  return getStateBinding({ $type: "Entity", name: entityName } as never);
 }

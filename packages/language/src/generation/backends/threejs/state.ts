@@ -1,5 +1,6 @@
 import {
   isBooleanStateBinding,
+  isEntity,
   isScalarStateBinding,
   isStringStateBinding,
   type Entity,
@@ -10,7 +11,12 @@ import {
   buildScalarExpression,
   buildStringExpression,
 } from "./expressions";
-import { getStateBinding, getStateStringsBinding, type ThreeJsGenerationCtx } from "./shared";
+import {
+  getEntityBinding,
+  getStateBinding,
+  getStateStringsBinding,
+  type ThreeJsGenerationCtx,
+} from "./shared";
 
 export function generateStateStorage(
   entity: Entity,
@@ -70,17 +76,22 @@ export function buildStateAccess(
   }
 
   const member = resolution.binding.name;
-  if (!ctx.entityBinding) {
-    return "";
-  }
-
   if (resolution.kind === "string") {
-    return ctx.stateStringsBinding
+    if (isEntity(target)) {
+      return `${getStateStringsBinding(target)}.${member}[${getEntityBinding(target)}]`;
+    }
+    return ctx.stateStringsBinding && ctx.entityBinding
       ? `${ctx.stateStringsBinding}.${member}[${ctx.entityBinding}]`
       : "";
   }
 
-  return ctx.stateBinding ? `${ctx.stateBinding}.${member}[${ctx.entityBinding}]` : "";
+  if (isEntity(target)) {
+    return `${getStateBinding(target)}.${member}[${getEntityBinding(target)}]`;
+  }
+
+  return ctx.stateBinding && ctx.entityBinding
+    ? `${ctx.stateBinding}.${member}[${ctx.entityBinding}]`
+    : "";
 }
 
 export function buildStateAssignment(

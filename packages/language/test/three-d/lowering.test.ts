@@ -43,8 +43,10 @@ describe("three-d/lowering", () => {
     expect(slotLowered.hasPointerTargetEvents).toBe(false);
     expect(tokenLowered.hasPos).toBe(true);
     expect(slotLowered.hasScale).toBe(true);
-    expect(tokenLowered.interactionHelperSources).toHaveLength(1);
-    expect(slotLowered.interactionHelperSources).toHaveLength(1);
+    expect(tokenLowered.dragSource?.sources).toHaveLength(1);
+    expect(tokenLowered.dropTarget).toBeUndefined();
+    expect(slotLowered.dropTarget?.sources).toHaveLength(1);
+    expect(slotLowered.goalTarget?.sources).toHaveLength(1);
   });
 
   test("lowers 3d pointer-target event presence", async () => {

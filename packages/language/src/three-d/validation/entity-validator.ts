@@ -67,11 +67,36 @@ export class EntityValidator {
 function validateInteractionHelpers(entity: Entity3D, accept: ValidationAcceptor): void {
   const lowered = lower3DEntity(entity);
 
+  if (!entity.name) {
+    for (const component of lowered.dragSource?.sources ?? []) {
+      accept("error", "Helper-backed drag targets must be named entities.", { node: component });
+    }
+    for (const component of lowered.dropTarget?.sources ?? []) {
+      accept("error", "Helper-backed drop targets must be named entities.", { node: component });
+    }
+  }
+
+  if (lowered.goalTarget && lowered.dropTarget) {
+    for (const component of lowered.dropTarget.sources) {
+      if (component.$type === "DroppableComponent") {
+        accept(
+          "error",
+          "goalZone already implies droppable semantics. Use either droppable or goalZone, not both.",
+          { node: component },
+        );
+      }
+    }
+  }
+
   if (lowered.model) {
     return;
   }
 
-  for (const component of lowered.interactionHelperSources) {
+  const helperSources = [
+    ...(lowered.dragSource?.sources ?? []),
+    ...(lowered.dropTarget?.sources ?? []),
+  ];
+  for (const component of helperSources) {
     accept(
       "error",
       `Entity '${entity.name ?? "root"}' requires a model component for ${component.$type.replace("Component", "").toLowerCase()}.`,

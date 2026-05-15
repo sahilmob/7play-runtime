@@ -200,6 +200,90 @@ entity {
 };
 `.trim(),
   },
+  sortIntoSlotPrototype: {
+    title: "Sort into slot (droppable + goalZone)",
+    src: `
+config {
+  background "#151d2b";
+};
+
+models [orb "./orb.glb", zone "./pedestal.glb"];
+
+entity {
+  children [{
+    name previewSlot;
+    state [
+      boolean hovered false;
+    ];
+    components [
+      droppable;
+      model zone;
+      pos vec3(0.4, 0.15, 0);
+      scale vec3(1.4, 1.4, 1.4);
+    ];
+  };{
+    name previewSlotGlow;
+    components [
+      model zone;
+      visible previewSlot.state.hovered;
+      pos vec3(0.4, 0.15, 0);
+      scale vec3(1.7, 1.7, 1.7);
+    ];
+  };{
+    name goalSlot;
+    state [
+      boolean hovered false;
+    ];
+    components [
+      goalZone;
+      model zone;
+      pos vec3(2.6, 0.15, 0);
+      scale vec3(1.8, 1.8, 1.8);
+    ];
+  };{
+    name goalSlotGlow;
+    components [
+      model zone;
+      visible goalSlot.state.hovered;
+      pos vec3(2.6, 0.15, 0);
+      scale vec3(2.1, 2.1, 2.1);
+    ];
+  };{
+    name token;
+    state [
+      boolean placed false;
+    ];
+    components [
+      draggable;
+      model orb;
+      pos vec3(-2.2, 0.2, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.7, 0.7, 0.7);
+    ];
+    events [
+      pick dragStart {
+        set state.placed false;
+        set previewSlot.state.hovered false;
+        set goalSlot.state.hovered false;
+      };
+      follow dragMove {
+        moveTo pointer;
+        set previewSlot.state.hovered overlaps(token, previewSlot);
+        set goalSlot.state.hovered overlaps(token, goalSlot);
+      };
+      drop dragEnd {
+        if overlaps(token, goalSlot) {
+          set state.placed true;
+          moveTo goalSlot.pos;
+        };
+        set previewSlot.state.hovered false;
+        set goalSlot.state.hovered false;
+      };
+    ];
+  };];
+};
+`.trim(),
+  },
 } as const;
 
 export default templates;

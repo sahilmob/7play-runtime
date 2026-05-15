@@ -21,6 +21,10 @@ export type Lowered2DPrimitive = {
   sources: Component[];
 };
 
+export type Lowered2DHelperRole = {
+  sources: Component[];
+};
+
 export type Lowered2DSoundOptions = {
   detune?: ScalarExpr;
   loop: boolean;
@@ -43,6 +47,7 @@ export type Lowered2DStatement =
     }
   | {
       kind: "assignStateMember";
+      entity?: string;
       member: string;
       value: AssignmentValue;
     }
@@ -122,8 +127,11 @@ export type Lowered2DEntity = {
   accessProperties: string[];
   area?: Lowered2DPrimitive;
   declarationSystems: Lowered2DStatement[];
+  dragSource?: Lowered2DHelperRole;
+  dropTarget?: Lowered2DHelperRole;
   entity: Entity;
   executionSystems: Lowered2DStatement[];
+  goalTarget?: Lowered2DHelperRole;
   hasDir: boolean;
   hasDragEvents: boolean;
   hasOpacity: boolean;
@@ -230,6 +238,9 @@ function build2DProgramAnalysis(program: Program): ProgramAnalysis2D {
 
 function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {
   const areaSources: Component[] = [];
+  const dragSourceComponents: Component[] = [];
+  const dropTargetComponents: Component[] = [];
+  const goalTargetComponents: Component[] = [];
   let hasDir = false;
   let hasOpacity = false;
   let hasPos = false;
@@ -244,10 +255,20 @@ function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {
   for (const component of entity.components) {
     switch (component.$type) {
       case "AreaComponent":
+        areaSources.push(component);
+        break;
       case "DraggableComponent":
+        areaSources.push(component);
+        dragSourceComponents.push(component);
+        break;
       case "DroppableComponent":
+        areaSources.push(component);
+        dropTargetComponents.push(component);
+        break;
       case "GoalZoneComponent":
         areaSources.push(component);
+        dropTargetComponents.push(component);
+        goalTargetComponents.push(component);
         break;
       case "SpriteComponent":
       case "CircleComponent":
@@ -305,8 +326,11 @@ function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {
     }),
     area: areaSources.length > 0 ? { sources: areaSources } : undefined,
     declarationSystems: lower2DStatementsByPhase(entity.systems, "declaration"),
+    dragSource: dragSourceComponents.length > 0 ? { sources: dragSourceComponents } : undefined,
+    dropTarget: dropTargetComponents.length > 0 ? { sources: dropTargetComponents } : undefined,
     entity,
     executionSystems: lower2DStatementsByPhase(entity.systems, "execution"),
+    goalTarget: goalTargetComponents.length > 0 ? { sources: goalTargetComponents } : undefined,
     hasDir,
     hasDragEvents,
     hasOpacity,
@@ -541,6 +565,18 @@ function lower2DStatement(statement: Statement): Lowered2DStatement {
           if (member) {
             return {
               kind: "assignStateMember",
+              member,
+              value: setSystem.value,
+            };
+          }
+        }
+        if (setSystem.target.access.length === 2) {
+          const first = getPropertyAccessMemberName(setSystem.target.access[0]);
+          const member = getPropertyAccessMemberName(setSystem.target.access[1]);
+          if (first === "state" && member) {
+            return {
+              kind: "assignStateMember",
+              entity: setSystem.target.target.$refText ?? "",
               member,
               value: setSystem.value,
             };

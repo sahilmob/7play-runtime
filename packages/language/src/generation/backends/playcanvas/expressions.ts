@@ -28,6 +28,7 @@ import {
   isVec3RefExpr,
   type Access,
   type BooleanExpr,
+  type Entity,
   type ScalarExpr,
   type StringExpr,
   type Vec3Expr,
@@ -255,6 +256,11 @@ function buildGenericRefAccess(
   }
 
   if (isEntity(target)) {
+    const stateResolution = resolveStateAccess(target, access);
+    if (stateResolution && stateResolution.kind !== "invalid") {
+      const member = getAccessMemberName(access[1]);
+      return member ? `${getStateBinding(target as Entity)}.${member}` : "";
+    }
     return buildEntityAccess(getEntityBinding(target), access);
   }
 

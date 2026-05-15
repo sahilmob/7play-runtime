@@ -66,6 +66,10 @@ function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
   }
 
   if (isEntity(target)) {
+    const stateResolution = resolveStateAccess(target, expr.access);
+    if (stateResolution) {
+      return stateResolution.kind === "invalid" ? "unknown" : stateResolution.kind;
+    }
     const resolution = resolveEntityAccess(target, expr.access);
     return resolution.kind === "invalid" ? "unknown" : resolution.kind;
   }
@@ -98,6 +102,10 @@ function resolveVec3RefExprType(expr: {
   }
 
   if (isEntity(target)) {
+    const stateResolution = resolveStateAccess(target, expr.access);
+    if (stateResolution) {
+      return stateResolution.kind === "invalid" ? "unknown" : stateResolution.kind;
+    }
     const resolution = resolveEntityAccess(target, expr.access);
     return resolution.kind === "invalid" ? "unknown" : resolution.kind;
   }

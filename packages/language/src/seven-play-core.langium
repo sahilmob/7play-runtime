@@ -431,6 +431,7 @@ AccessName returns string:
     'rotate' |
     'scale' |
     'speed' |
+    'state' |
     'time' |
     'velocity' |
     'volume' |

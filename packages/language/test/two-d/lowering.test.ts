@@ -37,6 +37,10 @@ describe("two-d/lowering", () => {
 
     expect(tokenLowered.area).toBeDefined();
     expect(slotLowered.area).toBeDefined();
+    expect(tokenLowered.dragSource?.sources).toHaveLength(1);
+    expect(tokenLowered.dropTarget).toBeUndefined();
+    expect(slotLowered.dropTarget?.sources).toHaveLength(1);
+    expect(slotLowered.goalTarget?.sources).toHaveLength(1);
     expect(tokenLowered.hasPointerTargetEvents).toBe(false);
     expect(slotLowered.hasPointerTargetEvents).toBe(false);
     expect(tokenLowered.hasShape).toBe(true);

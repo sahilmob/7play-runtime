@@ -8,7 +8,11 @@ import {
   withGenerationBindings,
 } from "@/generation/backends/kaplay/expressions";
 import { buildSoundOptions } from "@/generation/backends/kaplay/sounds";
-import { ROOT_BINDING, type KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
+import {
+  ROOT_BINDING,
+  getStateBinding,
+  type KaplayGenerationCtx,
+} from "@/generation/backends/kaplay/shared";
 import { indentBlock } from "@/generation/utils";
 import {
   type AssignmentValue,
@@ -63,10 +67,7 @@ export const generateSystem = (system: Lowered2DStatement, ctx: KaplayGeneration
       case "assignSoundControllerMember":
         return `${buildSoundControllerBinding(system.controller)}.${system.member} = ${buildAssignmentValue(system.value)}`;
       case "assignStateMember":
-        if (!ctx.stateBinding) {
-          throw new Error("State binding is not available in the current generation context.");
-        }
-        return `${ctx.stateBinding}.${system.member} = ${buildAssignmentValue(system.value)}`;
+        return `${getTargetStateBinding(system.entity, ctx)}.${system.member} = ${buildAssignmentValue(system.value)}`;
       case "debugLog":
         return `${ROOT_BINDING}.debug.log(${system.args.map(buildExpression).join(",")});`;
       case "declareLocal": {
@@ -176,6 +177,17 @@ export const generateSystem = (system: Lowered2DStatement, ctx: KaplayGeneration
 
 function buildVec2(value: Vec2Expr, _ctx: KaplayGenerationCtx): string {
   return buildVec2Expression(value, ROOT_BINDING);
+}
+
+function getTargetStateBinding(entityName: string | undefined, ctx: KaplayGenerationCtx): string {
+  if (!entityName) {
+    if (!ctx.stateBinding) {
+      throw new Error("State binding is not available in the current generation context.");
+    }
+    return ctx.stateBinding;
+  }
+
+  return getStateBinding({ $type: "Entity", name: entityName } as never);
 }
 
 function buildSoundControllerBinding(name: string): string {

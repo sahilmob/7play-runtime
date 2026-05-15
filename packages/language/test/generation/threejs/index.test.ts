@@ -248,4 +248,67 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`  Touchable,`);
     expect(result).not.toContain(`  Draggable,`);
   });
+
+  it("should generate cross-entity state reads", async () => {
+    const document = await parse(`
+      models [orb "./orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+          components [
+            model orb;
+          ];
+        };{
+          name indicator;
+          components [
+            model orb;
+            visible token.state.placed;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`const token_state = defineComponent({ placed: Types.ui8 });`);
+    expect(result).toContain(`token_state.placed[token] = false;`);
+    expect(result).toContain(
+      `RuntimeFlags.visible[indicator] = token_state.placed[token] ? 1 : 0;`,
+    );
+  });
+
+  it("should generate cross-entity state writes", async () => {
+    const document = await parse(`
+      models [orb "./orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            boolean placed false;
+          ];
+          components [
+            model orb;
+          ];
+        };{
+          name panel;
+          systems [
+            set token.state.placed true;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`const token_state = defineComponent({ placed: Types.ui8 });`);
+    expect(result).toContain(`token_state.placed[token] = false;`);
+    expect(result).toContain(`token_state.placed[token] = true;`);
+  });
 });

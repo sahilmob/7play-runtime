@@ -256,11 +256,14 @@ function getAccessMemberDescriptions(
       if (currentIsCall) {
         return [];
       }
-      return lowered.accessProperties.map(createAccessTargetDescription);
+      return ["state", ...lowered.accessProperties].map(createAccessTargetDescription);
     }
 
     if (prefix.length === 1) {
       const first = getAccessMemberName(prefix[0]);
+      if (first === "state" && !currentIsCall) {
+        return entity.states.map((state) => createAccessTargetDescription(state.name));
+      }
       if (!currentIsCall && is2DVectorAccessProperty(first)) {
         return ["x", "y"].map(createAccessTargetDescription);
       }

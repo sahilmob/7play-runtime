@@ -119,6 +119,52 @@ describe("compiler/templates-3d", () => {
           "__object3D(token).position.copy(__object3D(dropZone).position.clone())",
         );
       }
+
+      if (templateId === "gatherDepositPrototype") {
+        expect(result.html).toContain(
+          `const __runtime = createCoreRuntime({ background: "#dce9f2", view: "isometric" });`,
+        );
+        expect(result.html).toContain(
+          "const worker_state = defineComponent({ dragging: Types.ui8, carried: Types.f32, capacity: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const sourcePile_state = defineComponent({ stock: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const buildPad_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
+        );
+        expect(result.html).toContain(
+          "worker_state.carried[worker] = worker_state.carried[worker] + 1",
+        );
+        expect(result.html).toContain(
+          "buildPad_state.progress[buildPad] = buildPad_state.progress[buildPad] + worker_state.carried[worker]",
+        );
+        expect(result.html).toContain("worker_state.carried[worker] = 0");
+        expect(result.html).toContain("buildPad_state.complete[buildPad] = true");
+      }
+
+      if (templateId === "stockAndBuildPrototype") {
+        expect(result.html).toContain(
+          `const __runtime = createCoreRuntime({ background: "#d7e4ef", view: "isometric" });`,
+        );
+        expect(result.html).toContain(
+          "const carrier_state = defineComponent({ dragging: Types.ui8, carried: Types.f32, capacity: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const supplyCache_state = defineComponent({ stock: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const beaconSite_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
+        );
+        expect(result.html).toContain(
+          "carrier_state.carried[carrier] = carrier_state.carried[carrier] + 1",
+        );
+        expect(result.html).toContain(
+          "beaconSite_state.progress[beaconSite] = beaconSite_state.progress[beaconSite] + carrier_state.carried[carrier]",
+        );
+        expect(result.html).toContain("carrier_state.carried[carrier] = 0");
+        expect(result.html).toContain("beaconSite_state.complete[beaconSite] = true");
+      }
     });
   }
 });

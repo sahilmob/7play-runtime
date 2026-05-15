@@ -54,11 +54,18 @@ export const playcanvasBackend: GenerationBackend = {
 };
 
 function generateSceneDefaultsSource(_config?: Config): string {
+  const isometricCamera =
+    _config?.view === "isometric"
+      ? `
+${CAMERA_BINDING}.setLocalPosition(7, 7, 7);
+${CAMERA_BINDING}.lookAt(0, 0, 0);`
+      : `
+${CAMERA_BINDING}.setLocalPosition(0, 1.5, 8);
+${CAMERA_BINDING}.lookAt(0, 0, 0);`;
   return `
 ${CAMERA_BINDING} = new pc.Entity("camera");
 ${CAMERA_BINDING}.addComponent("camera", { clearColor: __clearColor });
-${CAMERA_BINDING}.setLocalPosition(0, 1.5, 8);
-${CAMERA_BINDING}.lookAt(0, 0, 0);
+${isometricCamera}
 ${APP_BINDING}.root.addChild(${CAMERA_BINDING});
 
 const __light = new pc.Entity("light");

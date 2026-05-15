@@ -124,7 +124,7 @@ export function App() {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [editorHeight, setEditorHeight] = useState<number | null>(null);
+  const [editorWidth, setEditorWidth] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
 
   useEffect(() => {
@@ -264,24 +264,30 @@ export function App() {
 
     const handle = event.currentTarget;
     const workspaceRect = workspace.getBoundingClientRect();
-    const minPaneHeight = 160;
+    const isDesktopLayout = window.matchMedia("(min-width: 961px)").matches;
+
+    if (!isDesktopLayout) {
+      return;
+    }
+
+    const minPaneWidth = 360;
 
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
     setIsResizing(true);
 
-    const resize = (clientY: number) => {
-      const nextHeight = clientY - workspaceRect.top;
-      const maxPaneHeight = workspaceRect.height - minPaneHeight;
-      const clampedHeight = Math.min(Math.max(nextHeight, minPaneHeight), maxPaneHeight);
+    const resize = (clientX: number) => {
+      const nextWidth = clientX - workspaceRect.left;
+      const maxPaneWidth = workspaceRect.width - minPaneWidth;
+      const clampedWidth = Math.min(Math.max(nextWidth, minPaneWidth), maxPaneWidth);
 
-      setEditorHeight(clampedHeight);
+      setEditorWidth(clampedWidth);
     };
 
-    resize(event.clientY);
+    resize(event.clientX);
 
     const onPointerMove = (moveEvent: PointerEvent) => {
-      resize(moveEvent.clientY);
+      resize(moveEvent.clientX);
     };
 
     const onPointerUp = () => {
@@ -347,7 +353,7 @@ export function App() {
       <section className="workspace" ref={workspaceRef}>
         <section
           className="editor-pane"
-          style={editorHeight ? { height: `${editorHeight}px`, flex: "0 0 auto" } : undefined}
+          style={editorWidth ? { width: `${editorWidth}px`, flex: "0 0 auto" } : undefined}
         >
           <div className="editor-host">
             <SourceEditor
@@ -370,11 +376,16 @@ export function App() {
         />
 
         <section className="preview-pane">
-          <iframe
-            className="preview-frame"
-            srcDoc={bundledHtml || initialHtmlTemplate}
-            title="Gameplay preview"
-          />
+          <div className="preview-device">
+            <div className="preview-device__speaker" />
+            <div className="preview-device__screen">
+              <iframe
+                className="preview-frame"
+                srcDoc={bundledHtml || initialHtmlTemplate}
+                title="Gameplay preview"
+              />
+            </div>
+          </div>
         </section>
 
         {isResizing ? <div className="resize-overlay" /> : null}

@@ -17,8 +17,11 @@ export type SoundControllerOptions = {
   volume?: number;
 };
 
+export type ThreeRuntimeViewPreset = "default" | "isometric";
+
 export type ThreeRuntimeOptions = {
   background?: string;
+  view?: ThreeRuntimeViewPreset;
 };
 
 export type SoundController = {

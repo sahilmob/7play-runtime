@@ -115,27 +115,27 @@ body {
   flex: 1;
   min-height: 0;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   overflow: hidden;
   position: relative;
 }
 
 .editor-pane {
-  flex: 0 0 42%;
-  min-height: 160px;
+  flex: 0 0 56%;
+  min-width: 360px;
   overflow: hidden;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  border-right: 1px solid rgba(148, 163, 184, 0.18);
 }
 
 .editor-host {
   height: 100%;
-  min-height: 159px;
+  min-width: 359px;
 }
 
 .splitter {
   flex: 0 0 10px;
   position: relative;
-  cursor: ns-resize;
+  cursor: ew-resize;
   background: #020617;
   touch-action: none;
   user-select: none;
@@ -145,14 +145,56 @@ body {
 .splitter::before {
   content: "";
   position: absolute;
-  inset: 4px 0;
-  border-top: 1px solid rgba(148, 163, 184, 0.26);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  inset: 0 4px;
+  border-left: 1px solid rgba(148, 163, 184, 0.26);
+  border-right: 1px solid rgba(148, 163, 184, 0.08);
 }
 
 .preview-pane {
   flex: 1;
   min-height: 0;
+  min-width: 320px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top, rgba(56, 189, 248, 0.14), transparent 38%),
+    linear-gradient(180deg, #06111f 0%, #020617 100%);
+}
+
+.preview-device {
+  width: min(100%, 390px);
+  aspect-ratio: 390 / 844;
+  padding: 18px 14px 16px;
+  border-radius: 38px;
+  background: linear-gradient(160deg, rgba(30, 41, 59, 0.95), rgba(2, 6, 23, 0.98)), #020617;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow:
+    0 35px 80px rgba(2, 6, 23, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.preview-device__speaker {
+  width: 96px;
+  height: 7px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.preview-device__screen {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(148, 163, 184, 0.08),
+    0 20px 40px rgba(2, 6, 23, 0.28);
 }
 
 .preview-frame {
@@ -165,7 +207,7 @@ body {
 .resize-overlay {
   position: absolute;
   inset: 0;
-  cursor: ns-resize;
+  cursor: ew-resize;
   z-index: 3;
 }
 
@@ -176,7 +218,45 @@ body {
     padding: 8px 12px;
   }
 
+  .workspace {
+    flex-direction: column;
+  }
+
   .editor-pane {
-    flex-basis: 38%;
+    width: auto !important;
+    min-width: 0;
+    min-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    flex-basis: 42%;
+  }
+
+  .editor-host {
+    min-width: 0;
+  }
+
+  .splitter {
+    cursor: ns-resize;
+  }
+
+  .splitter::before {
+    inset: 4px 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.26);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  }
+
+  .preview-pane {
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .preview-device {
+    width: min(100%, 360px);
+  }
+
+  .resize-overlay {
+    cursor: ns-resize;
   }
 }

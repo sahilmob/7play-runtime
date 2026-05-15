@@ -76,6 +76,20 @@ describe("three-d/parsing", () => {
     `);
   });
 
+  test("parse 3d program with isometric view preset", async () => {
+    document = await parse(`
+      config {
+        background "black";
+        view isometric;
+      };
+      entity {
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(document.parseResult.value.config?.view).toBe("isometric");
+  });
+
   test("parse 3d entity access in vec3 and scalar positions", async () => {
     document = await parse(`
       entity {

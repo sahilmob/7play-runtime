@@ -107,6 +107,7 @@ interface Event {
 
 interface Config {
     background?: string
+    view?: string
 }
 
 interface Sprite {

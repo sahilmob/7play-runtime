@@ -17,7 +17,7 @@ import {
   WebGLRenderer,
   type Object3D,
 } from "three";
-import type { ThreeRuntime, ThreeRuntimeOptions } from "./types";
+import type { ThreeRuntime, ThreeRuntimeOptions, ThreeRuntimeViewPreset } from "./types";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const world = createWorld();
@@ -46,8 +46,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   scene.add(fillLight);
 
   const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 1.5, 8);
-  camera.lookAt(0, 0, 0);
+  applyCameraPreset(camera, options.view);
 
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -143,4 +142,17 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   };
 
   return runtime;
+}
+
+function applyCameraPreset(camera: PerspectiveCamera, view?: ThreeRuntimeViewPreset): void {
+  switch (view) {
+    case "isometric":
+      camera.position.set(7, 7, 7);
+      camera.lookAt(0, 0, 0);
+      break;
+    default:
+      camera.position.set(0, 1.5, 8);
+      camera.lookAt(0, 0, 0);
+      break;
+  }
 }

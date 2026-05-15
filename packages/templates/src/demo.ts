@@ -127,7 +127,7 @@ sprites [bean "/src/assets/sprites/bean.png"];
 `.trim(),
   },
   sortIntoSlotPrototype: {
-    title: "Sort into slot (droppable + goalZone)",
+    title: "Sort into slot (enter/exit + droppable + goalZone)",
     src: `
 config {
   background "#f1ead9";

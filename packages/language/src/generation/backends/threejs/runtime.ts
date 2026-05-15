@@ -29,7 +29,7 @@ export function generateRuntimeBinding(
   features: ThreeJsRuntimeFeatures,
 ): string {
   const lines = [
-    `const __runtime = createCoreRuntime({ background: ${stringify(config?.background ?? "black")} });`,
+    `const __runtime = createCoreRuntime({ background: ${stringify(config?.background ?? "black")}, view: ${stringify(config?.view ?? "default")} });`,
   ];
 
   if (features.models) {

@@ -40,7 +40,12 @@ Config returns Config:
     '}' ';';
 
 fragment ConfigSections3D:
-    ('background' background=STRING ';')?;
+    ('background' background=STRING ';')?
+    ('view' view=ViewPreset3D ';')?;
+
+ViewPreset3D returns string:
+    'default' |
+    'isometric';
 
 Models3D returns Models3D:
     'models' '[' (items+=ModelAsset (',' items+=ModelAsset)*)? ']' ';';

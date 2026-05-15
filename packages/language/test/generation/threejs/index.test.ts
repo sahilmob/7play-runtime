@@ -78,7 +78,9 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`const __modelUrls = {`);
     expect(result).toContain(`orb: "./orb.glb"`);
     expect(result).toContain(`collect: "./collect.mp3"`);
-    expect(result).toContain(`const __runtime = createCoreRuntime({ background: "black" });`);
+    expect(result).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "default" });`,
+    );
     expect(result).toContain(`attachModelAssets(__runtime);`);
     expect(result).toContain(`attachSound(__runtime);`);
     expect(result).toContain(`attachTouch(__runtime);`);
@@ -247,6 +249,25 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(`  Touchable,`);
     expect(result).not.toContain(`  Draggable,`);
+  });
+
+  it("should generate isometric view in 3d runtime config", async () => {
+    const document = await parse(`
+      config {
+        background "black";
+        view isometric;
+      };
+      entity {
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "isometric" });`,
+    );
   });
 
   it("should generate cross-entity state reads", async () => {

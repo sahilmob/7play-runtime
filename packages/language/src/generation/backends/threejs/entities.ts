@@ -49,21 +49,26 @@ export function generateEntity(
     lines.push(generateStateStorage(entity, binding, localCtx));
   }
 
-  lines.push(
-    ...(entity.components ?? [])
-      .map((component) => generateComponent(binding, component, localCtx))
-      .filter(Boolean),
-  );
+  for (const component of entity.components ?? []) {
+    const generated = generateComponent(binding, component, localCtx);
+    if (generated) {
+      lines.push(generated);
+    }
+  }
 
-  const updateBodies = [
-    ...generateExecutableSystems(binding, entity.systems, localCtx),
-    ...(entity.components ?? [])
-      .map((component) => buildVisibleComponentUpdateBody(binding, component, localCtx))
-      .filter((value): value is string => Boolean(value)),
-    ...(entity.events ?? [])
-      .map((event) => generateUpdateEventBody(binding, event, localCtx))
-      .filter((value): value is string => Boolean(value)),
-  ];
+  const updateBodies = [...generateExecutableSystems(binding, entity.systems, localCtx)];
+  for (const component of entity.components ?? []) {
+    const generated = buildVisibleComponentUpdateBody(binding, component, localCtx);
+    if (generated) {
+      updateBodies.push(generated);
+    }
+  }
+  for (const event of entity.events ?? []) {
+    const generated = generateUpdateEventBody(binding, event, localCtx);
+    if (generated) {
+      updateBodies.push(generated);
+    }
+  }
   if (updateBodies.length > 0) {
     lines.push(`addComponent(world, Updatable, ${binding});`);
     state.updateHandlerRegistrations.push(
@@ -71,25 +76,34 @@ export function generateEntity(
     );
   }
 
-  const touchBodies = (entity.events ?? [])
-    .map((event) => generateTouchStartEventBody(binding, event, localCtx))
-    .filter((value): value is string => Boolean(value));
+  const touchBodies: string[] = [];
+  const dragStartBodies: string[] = [];
+  const dragMoveBodies: string[] = [];
+  const dragEndBodies: string[] = [];
+  for (const event of entity.events ?? []) {
+    const touchBody = generateTouchStartEventBody(binding, event, localCtx);
+    if (touchBody) {
+      touchBodies.push(touchBody);
+    }
+    const dragStartBody = generateDragStartEventBody(binding, event, localCtx);
+    if (dragStartBody) {
+      dragStartBodies.push(dragStartBody);
+    }
+    const dragMoveBody = generateDragMoveEventBody(binding, event, localCtx);
+    if (dragMoveBody) {
+      dragMoveBodies.push(dragMoveBody);
+    }
+    const dragEndBody = generateDragEndEventBody(binding, event, localCtx);
+    if (dragEndBody) {
+      dragEndBodies.push(dragEndBody);
+    }
+  }
   if (touchBodies.length > 0) {
     lines.push(`addComponent(world, Touchable, ${binding});`);
     state.touchHandlerRegistrations.push(
       `__touchHandlers[${binding}] = (__event) => {\n${indentBlock(touchBodies.join("\n"))}\n};`,
     );
   }
-
-  const dragStartBodies = (entity.events ?? [])
-    .map((event) => generateDragStartEventBody(binding, event, localCtx))
-    .filter((value): value is string => Boolean(value));
-  const dragMoveBodies = (entity.events ?? [])
-    .map((event) => generateDragMoveEventBody(binding, event, localCtx))
-    .filter((value): value is string => Boolean(value));
-  const dragEndBodies = (entity.events ?? [])
-    .map((event) => generateDragEndEventBody(binding, event, localCtx))
-    .filter((value): value is string => Boolean(value));
   if (dragStartBodies.length > 0 || dragMoveBodies.length > 0 || dragEndBodies.length > 0) {
     lines.push(`addComponent(world, Draggable, ${binding});`);
   }

@@ -34,9 +34,10 @@ export const generateEntity = (ctx: KaplayGenerationCtx, root: boolean): string 
 };
 
 function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean): string {
-  const childrenDeclarations = (ctx.entity.children ?? [])
-    .map((child) => generateEntityDeclarationPhase(createChildContext(ctx, child), false))
-    .join("\n");
+  const childDeclarations: string[] = [];
+  for (const child of ctx.entity.children ?? []) {
+    childDeclarations.push(generateEntityDeclarationPhase(createChildContext(ctx, child), false));
+  }
   const eventsSrc = generateEvents(ctx);
   const declarationSystemsSrc = generateDeclarationSystems(ctx);
   const stateSrc = generateStateBinding(ctx);
@@ -48,7 +49,7 @@ function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean)
     visibilityInit,
     eventsSrc,
     declarationSystemsSrc,
-    childrenDeclarations,
+    childDeclarations.join("\n"),
   ]
     .filter(Boolean)
     .join("\n");
@@ -57,11 +58,12 @@ function generateEntityDeclarationPhase(ctx: KaplayGenerationCtx, root: boolean)
 function generateEntityExecutionPhase(ctx: KaplayGenerationCtx): string {
   const systemsSrc = generateExecutableSystems(ctx);
   const visibilitySync = generateReactiveVisibilitySync(ctx);
-  const childExecutions = (ctx.entity.children ?? [])
-    .map((child) => generateEntityExecutionPhase(createChildContext(ctx, child)))
-    .join("\n");
+  const childExecutions: string[] = [];
+  for (const child of ctx.entity.children ?? []) {
+    childExecutions.push(generateEntityExecutionPhase(createChildContext(ctx, child)));
+  }
 
-  return [systemsSrc, visibilitySync, childExecutions].filter(Boolean).join("\n");
+  return [systemsSrc, visibilitySync, childExecutions.join("\n")].filter(Boolean).join("\n");
 }
 
 function createChildContext(

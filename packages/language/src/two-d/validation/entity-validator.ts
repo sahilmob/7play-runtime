@@ -1,5 +1,5 @@
 import type { ValidationAcceptor } from "langium";
-import { type Entity } from "@/generated/ast";
+import { type EnterEvent, type Entity, type ExitEvent } from "@/generated/ast";
 import { analyze2DNode, lower2DEntity } from "@/two-d/lowering";
 import { validateEntityStructure } from "@/two-d/validation/entity-structure-validator";
 import {
@@ -35,6 +35,7 @@ export class EntityValidator {
     validateAreaComponents(entity, accept);
     validateHelperRoles(entity, accept);
     validatePointerTargetComponents(entity, accept);
+    validateOverlapLifecycleEvents(entity, accept, loweredProgram);
     validateComponentSurface(entity.components, accept, loweredProgram);
     validateStatementSurface(entity.systems, accept, loweredProgram);
     validateComponentOptionDuplicates(entity.components, accept);
@@ -105,4 +106,58 @@ function validatePointerTargetComponents(entity: Entity, accept: ValidationAccep
   accept("error", `Entity '${entity.name}' requires an area component for touch/drag events.`, {
     node: entity,
   });
+}
+
+function validateOverlapLifecycleEvents(
+  entity: Entity,
+  accept: ValidationAcceptor,
+  loweredProgram: ReturnType<typeof analyze2DNode>,
+): void {
+  for (const event of entity.events) {
+    let overlapEvent: EnterEvent | ExitEvent | undefined;
+    switch (event.$type) {
+      case "EnterEvent":
+      case "ExitEvent":
+        overlapEvent = event as EnterEvent | ExitEvent;
+        break;
+      default:
+        continue;
+    }
+
+    const selfMessage = getOverlapLifecycleEntityMessage(
+      entity,
+      loweredProgram.entities.get(entity),
+    );
+    if (selfMessage) {
+      accept("error", selfMessage, { node: event });
+    }
+
+    const target = overlapEvent.target.ref;
+    if (!target) {
+      continue;
+    }
+
+    const targetMessage = getOverlapLifecycleEntityMessage(
+      target,
+      loweredProgram.entities.get(target),
+    );
+    if (targetMessage) {
+      accept("error", targetMessage, { node: event });
+    }
+  }
+}
+
+function getOverlapLifecycleEntityMessage(
+  entity: Entity,
+  lowered = lower2DEntity(entity),
+): string | undefined {
+  if (!lowered.area) {
+    return `Entity '${entity.name ?? "root"}' requires an area component for enter/exit events.`;
+  }
+
+  if (lowered.hasShape) {
+    return undefined;
+  }
+
+  return `Entity '${entity.name ?? "root"}' requires a sprite, rect, circle, or polygon component for enter/exit events.`;
 }

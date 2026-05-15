@@ -46,6 +46,13 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createScopeForNodes(program.sounds?.items ?? [], baseScope);
     }
 
+    if (
+      context.property === "target" &&
+      (context.container.$type === "Enter3DEvent" || context.container.$type === "Exit3DEvent")
+    ) {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
+    }
+
     if (context.property === "entity" && isEntityCallTarget(context.container)) {
       return this.createScope([createRootEntityDescription(program.root)], baseScope);
     }

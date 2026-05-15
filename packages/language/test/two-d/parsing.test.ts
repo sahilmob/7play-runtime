@@ -301,6 +301,37 @@ describe("Parsing tests", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse 2d enter and exit events", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            draggable;
+            sprite bean;
+          ];
+          events [
+            entered enter slot {
+              log "entered";
+            };
+            exited exit slot {
+              log "exited";
+            };
+          ];
+        };{
+          name slot;
+          components [
+            goalZone;
+            rect 20 20;
+          ];
+        };];
+      };
+      sprites [bean "bean.png"];
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 2d drag-drop helper components", async () => {
     document = await parse(`
       entity {

@@ -8,6 +8,7 @@ import {
   generateDragEndEventBody,
   generateDragMoveEventBody,
   generateDragStartEventBody,
+  generateOverlapLifecycleEventDeclaration,
   generateTouchStartEventBody,
   generateUpdateEventBody,
 } from "./events";
@@ -53,6 +54,13 @@ export function generateEntity(
     const generated = generateComponent(binding, component, localCtx);
     if (generated) {
       lines.push(generated);
+    }
+  }
+
+  for (const event of entity.events ?? []) {
+    const declaration = generateOverlapLifecycleEventDeclaration(binding, event);
+    if (declaration) {
+      lines.push(declaration);
     }
   }
 

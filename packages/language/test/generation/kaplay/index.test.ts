@@ -197,4 +197,42 @@ if (root.time() > 2) {
     expect(result).toContain("token_state.placed = false");
     expect(result).toContain("token_state.placed = true");
   });
+
+  it("should generate 2d enter and exit lifecycle events", async () => {
+    document = await parse(`
+        entity {
+          children [
+            {
+              name token;
+              components [
+                draggable;
+                sprite bean;
+              ];
+              events [
+                entered enter slot {
+                  log "entered";
+                };
+                exited exit slot {
+                  log "exited";
+                };
+              ];
+            };
+            {
+              name slot;
+              components [
+                goalZone;
+                rect 20 20;
+              ];
+            };
+          ];
+        };
+        sprites [bean "bean.png"];
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expect(result).toContain("const overlapState_token_entered = { active: false };");
+    expect(result).toContain("const overlapState_token_exited = { active: false };");
+    expect(result).toContain("const __isOverlapping = token.isColliding(slot);");
+    expect(result).toContain("if (__isOverlapping && !overlapState_token_entered.active) {");
+    expect(result).toContain("if (!overlapState_token_exited.active) {");
+  });
 });

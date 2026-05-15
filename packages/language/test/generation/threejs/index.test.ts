@@ -311,4 +311,49 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`token_state.placed[token] = false;`);
     expect(result).toContain(`token_state.placed[token] = true;`);
   });
+
+  it("should generate 3d enter and exit lifecycle events", async () => {
+    const document = await parse(`
+      models [orb "./orb.glb", zone "./zone.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+          ];
+          events [
+            entered enter targetZone {
+              log "entered";
+            };
+            exited exit targetZone {
+              log "exited";
+            };
+          ];
+        };{
+          name targetZone;
+          components [
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`,
+    );
+    expect(result).toContain(`attachOverlap(__runtime);`);
+    expect(result).toContain(`const __overlapState_token_entered = { active: false };`);
+    expect(result).toContain(`const __overlapState_token_exited = { active: false };`);
+    expect(result).toContain(
+      `const __isOverlapping_token_entered = __entitiesOverlap(token, targetZone);`,
+    );
+    expect(result).toContain(
+      `if (__isOverlapping_token_entered && !__overlapState_token_entered.active) {`,
+    );
+    expect(result).toContain(`} else if (__overlapState_token_exited.active) {`);
+  });
 });

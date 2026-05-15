@@ -321,6 +321,40 @@ describe("Validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
+  test("reject 2d enter and exit events on entities without overlap shape support", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            area;
+          ];
+          events [
+            entered enter slot {
+              log "entered";
+            };
+          ];
+        };{
+          name slot;
+          components [
+            rect 20 20;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'token' requires a sprite, rect, circle, or polygon component for enter/exit events.
+      `),
+    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'slot' requires an area component for enter/exit events.
+      `),
+    );
+  });
+
   test("reject duplicate sound options", async () => {
     document = await parse(`
       entity {

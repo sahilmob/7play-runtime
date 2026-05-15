@@ -64,12 +64,15 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(program.sounds?.items ?? [], baseScope);
     }
 
-    if (context.property === "controller") {
-      return this.createNamedNodeScope(analysis.soundControllers, baseScope);
+    if (
+      context.property === "target" &&
+      (context.container.$type === "EnterEvent" || context.container.$type === "ExitEvent")
+    ) {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
-    if (context.property === "entity") {
-      return this.createScope([createRootEntityDescription(program.root)], baseScope);
+    if (context.property === "controller") {
+      return this.createNamedNodeScope(analysis.soundControllers, baseScope);
     }
 
     if (
@@ -77,6 +80,10 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       context.container.$type === "OverlapExpr"
     ) {
       return this.createNamedNodeScope(analysis.namedEntities, baseScope);
+    }
+
+    if (context.property === "entity") {
+      return this.createScope([createRootEntityDescription(program.root)], baseScope);
     }
 
     if (context.property === "event" && isEventCallTarget(context.container)) {

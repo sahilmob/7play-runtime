@@ -251,4 +251,31 @@ describe("three-d/validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
+
+  test("reject 3d enter and exit events on entities without models", async () => {
+    document = await parse(`
+      models [zone "zone.glb"];
+      entity {
+        children [{
+          name token;
+          events [
+            entered enter targetZone {
+              log "entered";
+            };
+          ];
+        };{
+          name targetZone;
+          components [
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'token' requires a model component for enter/exit events.
+      `),
+    );
+  });
 });

@@ -146,6 +146,8 @@ Event returns Event:
     DragStart3DEvent |
     DragMove3DEvent |
     DragEnd3DEvent |
+    Enter3DEvent |
+    Exit3DEvent |
     Update3DEvent;
 
 TouchStart3DEvent:
@@ -159,6 +161,12 @@ DragMove3DEvent:
 
 DragEnd3DEvent:
     name=ID 'dragEnd' EventCallbacks3D;
+
+Enter3DEvent:
+    name=ID 'enter' target=[Entity:ID] EventCallbacks3D;
+
+Exit3DEvent:
+    name=ID 'exit' target=[Entity:ID] EventCallbacks3D;
 
 Update3DEvent:
     name=ID 'update' EventCallbacks3D;

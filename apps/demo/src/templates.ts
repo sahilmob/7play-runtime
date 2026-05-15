@@ -244,6 +244,16 @@ entity {
       pos vec3(0.4, 0.15, 0);
       scale vec3(1.4, 1.4, 1.4);
     ];
+    events [
+      tokenEnter enter token {
+        if token.state.dragging {
+          set state.hovered true;
+        };
+      };
+      tokenExit exit token {
+        set state.hovered false;
+      };
+    ];
   };{
     name previewSlotGlow;
     components [
@@ -263,6 +273,16 @@ entity {
       pos vec3(2.6, 0.15, 0);
       scale vec3(1.8, 1.8, 1.8);
     ];
+    events [
+      tokenEnter enter token {
+        if token.state.dragging {
+          set state.hovered true;
+        };
+      };
+      tokenExit exit token {
+        set state.hovered false;
+      };
+    ];
   };{
     name goalSlotGlow;
     components [
@@ -274,6 +294,7 @@ entity {
   };{
     name token;
     state [
+      boolean dragging false;
       boolean placed false;
     ];
     components [
@@ -285,16 +306,16 @@ entity {
     ];
     events [
       pick dragStart {
+        set state.dragging true;
         set state.placed false;
         set previewSlot.state.hovered false;
         set goalSlot.state.hovered false;
       };
       follow dragMove {
         moveTo pointer;
-        set previewSlot.state.hovered overlaps(token, previewSlot);
-        set goalSlot.state.hovered overlaps(token, goalSlot);
       };
       drop dragEnd {
+        set state.dragging false;
         if overlaps(token, goalSlot) {
           set state.placed true;
           moveTo goalSlot.pos;

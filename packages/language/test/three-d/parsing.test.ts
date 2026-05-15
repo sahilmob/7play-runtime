@@ -254,6 +254,35 @@ describe("three-d/parsing", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse 3d enter and exit events", async () => {
+    document = await parse(`
+      models [orb "orb.glb", zone "zone.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+          ];
+          events [
+            entered enter targetZone {
+              log "entered";
+            };
+            exited exit targetZone {
+              log "exited";
+            };
+          ];
+        };{
+          name targetZone;
+          components [
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 3d drag-drop helper components", async () => {
     document = await parse(`
       models [orb "orb.glb", zone "zone.glb"];

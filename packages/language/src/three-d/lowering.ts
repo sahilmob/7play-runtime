@@ -198,6 +198,10 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
         case "DragEnd3DEvent":
           features.drag = true;
           break;
+        case "Enter3DEvent":
+        case "Exit3DEvent":
+          features.overlap = true;
+          break;
       }
     }
 

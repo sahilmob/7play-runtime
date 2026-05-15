@@ -5,6 +5,8 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
   type DrawEvent,
+  type EnterEvent,
+  type ExitEvent,
   type KeyDownEvent,
   type KeyPressEvent,
   type KeyPressRepeatEvent,
@@ -20,76 +22,104 @@ export function generateEvents(ctx: KaplayGenerationCtx) {
   const dragState = hasDragEvents(ctx)
     ? `const ${getDragStateBinding(ctx)} = { active: false };`
     : "";
+  const overlapStates = generateOverlapLifecycleStates(ctx);
 
-  const handlers =
-    ctx.entity.events
-      ?.map((event) => {
-        switch (event.$type) {
-          case "KeyPressEvent": {
-            const keyPressEvent = event as KeyPressEvent;
-            return buildEventHandler(
-              ctx,
-              keyPressEvent.name,
-              "onKeyPress",
-              [stringify(keyPressEvent.key)],
-              keyPressEvent.callbacks,
-            );
-          }
-          case "KeyDownEvent": {
-            const keyDownEvent = event as KeyDownEvent;
-            return buildEventHandler(
-              ctx,
-              keyDownEvent.name,
-              "onKeyDown",
-              [stringify(keyDownEvent.key)],
-              keyDownEvent.callbacks,
-            );
-          }
-          case "KeyPressRepeatEvent": {
-            const keyPressRepeatEvent = event as KeyPressRepeatEvent;
-            return buildEventHandler(
-              ctx,
-              keyPressRepeatEvent.name,
-              "onKeyPressRepeat",
-              [stringify(keyPressRepeatEvent.key)],
-              keyPressRepeatEvent.callbacks,
-            );
-          }
-          case "TouchStartEvent": {
-            const touchStartEvent = event as TouchStartEvent;
-            return buildEventHandler(
-              ctx,
-              touchStartEvent.name,
-              "onTouchStart",
-              [],
-              touchStartEvent.callbacks,
-            );
-          }
-          case "DragStartEvent": {
-            const dragStartEvent = event as DragStartEvent;
-            return buildDragStartEventHandler(ctx, dragStartEvent.name, dragStartEvent.callbacks);
-          }
-          case "DragMoveEvent": {
-            const dragMoveEvent = event as DragMoveEvent;
-            return buildDragMoveEventHandler(ctx, dragMoveEvent.name, dragMoveEvent.callbacks);
-          }
-          case "DragEndEvent": {
-            const dragEndEvent = event as DragEndEvent;
-            return buildDragEndEventHandler(ctx, dragEndEvent.name, dragEndEvent.callbacks);
-          }
-          case "DrawEvent": {
-            const drawEvent = event as DrawEvent;
-            return buildEventHandler(ctx, drawEvent.name, "onDraw", [], drawEvent.callbacks);
-          }
-          case "UpdateEvent": {
-            const updateEvent = event as UpdateEvent;
-            return buildEventHandler(ctx, updateEvent.name, "onUpdate", [], updateEvent.callbacks);
-          }
-        }
-      })
-      .join("\n") ?? "";
+  const handlers: string[] = [];
+  for (const event of ctx.entity.events ?? []) {
+    switch (event.$type) {
+      case "KeyPressEvent": {
+        const keyPressEvent = event as KeyPressEvent;
+        handlers.push(
+          buildEventHandler(
+            ctx,
+            keyPressEvent.name,
+            "onKeyPress",
+            [stringify(keyPressEvent.key)],
+            keyPressEvent.callbacks,
+          ),
+        );
+        break;
+      }
+      case "KeyDownEvent": {
+        const keyDownEvent = event as KeyDownEvent;
+        handlers.push(
+          buildEventHandler(
+            ctx,
+            keyDownEvent.name,
+            "onKeyDown",
+            [stringify(keyDownEvent.key)],
+            keyDownEvent.callbacks,
+          ),
+        );
+        break;
+      }
+      case "KeyPressRepeatEvent": {
+        const keyPressRepeatEvent = event as KeyPressRepeatEvent;
+        handlers.push(
+          buildEventHandler(
+            ctx,
+            keyPressRepeatEvent.name,
+            "onKeyPressRepeat",
+            [stringify(keyPressRepeatEvent.key)],
+            keyPressRepeatEvent.callbacks,
+          ),
+        );
+        break;
+      }
+      case "TouchStartEvent": {
+        const touchStartEvent = event as TouchStartEvent;
+        handlers.push(
+          buildEventHandler(
+            ctx,
+            touchStartEvent.name,
+            "onTouchStart",
+            [],
+            touchStartEvent.callbacks,
+          ),
+        );
+        break;
+      }
+      case "DragStartEvent": {
+        const dragStartEvent = event as DragStartEvent;
+        handlers.push(
+          buildDragStartEventHandler(ctx, dragStartEvent.name, dragStartEvent.callbacks),
+        );
+        break;
+      }
+      case "DragMoveEvent": {
+        const dragMoveEvent = event as DragMoveEvent;
+        handlers.push(buildDragMoveEventHandler(ctx, dragMoveEvent.name, dragMoveEvent.callbacks));
+        break;
+      }
+      case "DragEndEvent": {
+        const dragEndEvent = event as DragEndEvent;
+        handlers.push(buildDragEndEventHandler(ctx, dragEndEvent.name, dragEndEvent.callbacks));
+        break;
+      }
+      case "EnterEvent": {
+        handlers.push(buildEnterEventHandler(ctx, event as EnterEvent));
+        break;
+      }
+      case "ExitEvent": {
+        handlers.push(buildExitEventHandler(ctx, event as ExitEvent));
+        break;
+      }
+      case "DrawEvent": {
+        const drawEvent = event as DrawEvent;
+        handlers.push(buildEventHandler(ctx, drawEvent.name, "onDraw", [], drawEvent.callbacks));
+        break;
+      }
+      case "UpdateEvent": {
+        const updateEvent = event as UpdateEvent;
+        handlers.push(
+          buildEventHandler(ctx, updateEvent.name, "onUpdate", [], updateEvent.callbacks),
+        );
+        break;
+      }
+    }
+  }
 
-  return [dragState, handlers].filter(Boolean).join("\n");
+  return [dragState, overlapStates, handlers.join("\n")].filter(Boolean).join("\n");
 }
 
 function buildEventHandler(
@@ -163,10 +193,59 @@ function generateCallbacks(callbacks: Statement[], ctx: KaplayGenerationCtx) {
     .join("\n");
 }
 
+function generateOverlapLifecycleStates(ctx: KaplayGenerationCtx): string {
+  const states: string[] = [];
+  for (const event of ctx.entity.events ?? []) {
+    if (event.$type === "EnterEvent" || event.$type === "ExitEvent") {
+      states.push(`const ${getOverlapStateBinding(ctx, event.name)} = { active: false };`);
+    }
+  }
+  return states.join("\n");
+}
+
+function buildEnterEventHandler(ctx: KaplayGenerationCtx, event: EnterEvent): string {
+  const entityBinding = ctx.entity.name ?? ctx.parentBinding;
+  const targetBinding = event.target.$refText;
+  const overlapStateBinding = getOverlapStateBinding(ctx, event.name);
+
+  return `const ${event.name} = root.onUpdate(() => {
+             const __isOverlapping = ${entityBinding}.isColliding(${targetBinding});
+             if (__isOverlapping && !${overlapStateBinding}.active) {
+${indentBlock(`${overlapStateBinding}.active = true;\n${generateCallbacks(event.callbacks, ctx)}`)}
+               return;
+             }
+             if (!__isOverlapping) {
+${indentBlock(`${overlapStateBinding}.active = false;`)}
+             }
+         });`;
+}
+
+function buildExitEventHandler(ctx: KaplayGenerationCtx, event: ExitEvent): string {
+  const entityBinding = ctx.entity.name ?? ctx.parentBinding;
+  const targetBinding = event.target.$refText;
+  const overlapStateBinding = getOverlapStateBinding(ctx, event.name);
+
+  return `const ${event.name} = root.onUpdate(() => {
+             const __isOverlapping = ${entityBinding}.isColliding(${targetBinding});
+             if (__isOverlapping) {
+${indentBlock(`${overlapStateBinding}.active = true;\nreturn;`)}
+             }
+             if (!${overlapStateBinding}.active) {
+${indentBlock("return;")}
+             }
+             ${overlapStateBinding}.active = false;
+             ${generateCallbacks(event.callbacks, ctx)}
+         });`;
+}
+
 function hasDragEvents(ctx: KaplayGenerationCtx): boolean {
   return ctx.loweredEntity?.hasDragEvents ?? false;
 }
 
 function getDragStateBinding(ctx: KaplayGenerationCtx): string {
   return `dragState_${toIdentifier(ctx.entity.name ?? ctx.parentBinding)}`;
+}
+
+function getOverlapStateBinding(ctx: KaplayGenerationCtx, eventName: string): string {
+  return `overlapState_${toIdentifier(ctx.entity.name ?? ctx.parentBinding)}_${toIdentifier(eventName)}`;
 }

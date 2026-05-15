@@ -1,11 +1,5 @@
-import {
-  isDragEnd3DEvent,
-  isDragMove3DEvent,
-  isDragStart3DEvent,
-  isTouchStart3DEvent,
-  isUpdate3DEvent,
-  type Entity,
-} from "@/generated/ast";
+import { type Enter3DEvent, type Entity, type Exit3DEvent, type Statement } from "@/generated/ast";
+import { toIdentifier } from "@/lib/helpers";
 import { lower3DStatements } from "@/three-d/lowering";
 import { generateSystem } from "./systems";
 import type { ThreeJsGenerationCtx } from "./shared";
@@ -15,16 +9,32 @@ export function generateUpdateEventBody(
   event: Entity["events"][number],
   ctx: ThreeJsGenerationCtx,
 ): string | undefined {
-  if (!isUpdate3DEvent(event)) {
-    return undefined;
+  switch (event.$type) {
+    case "Update3DEvent":
+      return generateCallbacks(binding, event.callbacks ?? [], ctx);
+    case "Enter3DEvent": {
+      const enterEvent = event as Enter3DEvent;
+      return buildEnterEventBody(
+        binding,
+        enterEvent.name,
+        enterEvent.target.$refText,
+        enterEvent.callbacks ?? [],
+        ctx,
+      );
+    }
+    case "Exit3DEvent": {
+      const exitEvent = event as Exit3DEvent;
+      return buildExitEventBody(
+        binding,
+        exitEvent.name,
+        exitEvent.target.$refText,
+        exitEvent.callbacks ?? [],
+        ctx,
+      );
+    }
+    default:
+      return undefined;
   }
-
-  return lower3DStatements(event.callbacks ?? [])
-    .map((statement) =>
-      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-    )
-    .filter(Boolean)
-    .join("\n");
 }
 
 export function generateTouchStartEventBody(
@@ -32,16 +42,11 @@ export function generateTouchStartEventBody(
   event: Entity["events"][number],
   ctx: ThreeJsGenerationCtx,
 ): string | undefined {
-  if (!isTouchStart3DEvent(event)) {
+  if (event.$type !== "TouchStart3DEvent") {
     return undefined;
   }
 
-  return lower3DStatements(event.callbacks ?? [])
-    .map((statement) =>
-      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-    )
-    .filter(Boolean)
-    .join("\n");
+  return generateCallbacks(binding, event.callbacks ?? [], ctx);
 }
 
 export function generateDragStartEventBody(
@@ -49,16 +54,11 @@ export function generateDragStartEventBody(
   event: Entity["events"][number],
   ctx: ThreeJsGenerationCtx,
 ): string | undefined {
-  if (!isDragStart3DEvent(event)) {
+  if (event.$type !== "DragStart3DEvent") {
     return undefined;
   }
 
-  return lower3DStatements(event.callbacks ?? [])
-    .map((statement) =>
-      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-    )
-    .filter(Boolean)
-    .join("\n");
+  return generateCallbacks(binding, event.callbacks ?? [], ctx);
 }
 
 export function generateDragMoveEventBody(
@@ -66,16 +66,11 @@ export function generateDragMoveEventBody(
   event: Entity["events"][number],
   ctx: ThreeJsGenerationCtx,
 ): string | undefined {
-  if (!isDragMove3DEvent(event)) {
+  if (event.$type !== "DragMove3DEvent") {
     return undefined;
   }
 
-  return lower3DStatements(event.callbacks ?? [])
-    .map((statement) =>
-      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-    )
-    .filter(Boolean)
-    .join("\n");
+  return generateCallbacks(binding, event.callbacks ?? [], ctx);
 }
 
 export function generateDragEndEventBody(
@@ -83,14 +78,83 @@ export function generateDragEndEventBody(
   event: Entity["events"][number],
   ctx: ThreeJsGenerationCtx,
 ): string | undefined {
-  if (!isDragEnd3DEvent(event)) {
+  if (event.$type !== "DragEnd3DEvent") {
     return undefined;
   }
 
-  return lower3DStatements(event.callbacks ?? [])
+  return generateCallbacks(binding, event.callbacks ?? [], ctx);
+}
+
+export function generateOverlapLifecycleEventDeclaration(
+  binding: string,
+  event: Entity["events"][number],
+): string | undefined {
+  switch (event.$type) {
+    case "Enter3DEvent":
+    case "Exit3DEvent":
+      return `const ${getOverlapStateBinding(binding, event.name)} = { active: false };`;
+    default:
+      return undefined;
+  }
+}
+
+function generateCallbacks(
+  binding: string,
+  callbacks: Statement[],
+  ctx: ThreeJsGenerationCtx,
+): string {
+  return lower3DStatements(callbacks)
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )
     .filter(Boolean)
     .join("\n");
+}
+
+function buildEnterEventBody(
+  binding: string,
+  name: string,
+  target: string,
+  callbacks: Statement[],
+  ctx: ThreeJsGenerationCtx,
+): string {
+  const overlapStateBinding = getOverlapStateBinding(binding, name);
+  const overlapCheckBinding = getOverlapCheckBinding(binding, name);
+  const callbackBody = generateCallbacks(binding, callbacks, ctx);
+
+  return `const ${overlapCheckBinding} = __entitiesOverlap(${binding}, ${target});
+if (${overlapCheckBinding} && !${overlapStateBinding}.active) {
+  ${overlapStateBinding}.active = true;
+  ${callbackBody}
+} else if (!${overlapCheckBinding}) {
+  ${overlapStateBinding}.active = false;
+}`;
+}
+
+function buildExitEventBody(
+  binding: string,
+  name: string,
+  target: string,
+  callbacks: Statement[],
+  ctx: ThreeJsGenerationCtx,
+): string {
+  const overlapStateBinding = getOverlapStateBinding(binding, name);
+  const overlapCheckBinding = getOverlapCheckBinding(binding, name);
+  const callbackBody = generateCallbacks(binding, callbacks, ctx);
+
+  return `const ${overlapCheckBinding} = __entitiesOverlap(${binding}, ${target});
+if (${overlapCheckBinding}) {
+  ${overlapStateBinding}.active = true;
+} else if (${overlapStateBinding}.active) {
+  ${overlapStateBinding}.active = false;
+  ${callbackBody}
+}`;
+}
+
+function getOverlapStateBinding(binding: string, eventName: string): string {
+  return `__overlapState_${toIdentifier(binding)}_${toIdentifier(eventName)}`;
+}
+
+function getOverlapCheckBinding(binding: string, eventName: string): string {
+  return `__isOverlapping_${toIdentifier(binding)}_${toIdentifier(eventName)}`;
 }

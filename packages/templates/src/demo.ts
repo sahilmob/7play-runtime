@@ -146,6 +146,16 @@ entity {
       outline 6 color "#5f6f52" opacity 1;
       rgbColor 190 210 181;
     ];
+    events [
+      tokenEnter enter token {
+        if token.state.dragging {
+          set state.hovered true;
+        };
+      };
+      tokenExit exit token {
+        set state.hovered false;
+      };
+    ];
   };{
     name previewSlotGlow;
     components [
@@ -168,6 +178,16 @@ entity {
       outline 6 color "#9b6b2f" opacity 1;
       rgbColor 230 204 157;
     ];
+    events [
+      tokenEnter enter token {
+        if token.state.dragging {
+          set state.hovered true;
+        };
+      };
+      tokenExit exit token {
+        set state.hovered false;
+      };
+    ];
   };{
     name goalSlotGlow;
     components [
@@ -181,6 +201,7 @@ entity {
   };{
     name token;
     state [
+      boolean dragging false;
       boolean placed false;
     ];
     components [
@@ -192,16 +213,16 @@ entity {
     ];
     events [
       pick dragStart {
+        set state.dragging true;
         set state.placed false;
         set previewSlot.state.hovered false;
         set goalSlot.state.hovered false;
       };
       follow dragMove {
         moveTo pointer;
-        set previewSlot.state.hovered overlaps(token, previewSlot);
-        set goalSlot.state.hovered overlaps(token, goalSlot);
       };
       drop dragEnd {
+        set state.dragging false;
         if overlaps(token, goalSlot) {
           set state.placed true;
           moveTo goalSlot.pos;

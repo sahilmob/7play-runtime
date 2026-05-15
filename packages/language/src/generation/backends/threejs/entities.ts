@@ -35,12 +35,14 @@ export function generateEntity(
     entity,
     entityBinding: binding,
     localBindings: new Map(ctx.localBindings),
+    loweredEntity: ctx.loweredProgram?.entities.get(entity),
+    loweredProgram: ctx.loweredProgram,
     stateBinding,
     stateStringsBinding: getStateStringsBinding(entity),
   };
   const lines: string[] = [];
   lines.push(
-    `const ${binding} = __createRuntimeEntity(${buildEntityObject(entity)}${parentBinding ? `, ${parentBinding}` : ""});`,
+    `const ${binding} = __createRuntimeEntity(${buildEntityObject(entity, localCtx)}${parentBinding ? `, ${parentBinding}` : ""});`,
   );
 
   if ((entity.states?.length ?? 0) > 0) {
@@ -111,7 +113,13 @@ export function generateEntity(
 
   for (const child of entity.children ?? []) {
     lines.push(
-      generateEntity(child, createRootCtx(child), state, getEntityBinding(child), binding),
+      generateEntity(
+        child,
+        createRootCtx(child, ctx.loweredProgram),
+        state,
+        getEntityBinding(child),
+        binding,
+      ),
     );
   }
 

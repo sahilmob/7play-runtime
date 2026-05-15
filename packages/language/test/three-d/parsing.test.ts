@@ -188,14 +188,37 @@ describe("three-d/parsing", () => {
           ];
           events [
             score update {
-              if overlaps(runner, goalZone) {
-                entity goalZone.destroy();
+              if overlaps(runner, targetZone) {
+                entity targetZone.destroy();
               };
             };
           ];
         };{
-          name goalZone;
+          name targetZone;
           components [
+            model zone;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d drag-drop helper components", async () => {
+    document = await parse(`
+      models [orb "orb.glb", zone "zone.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            draggable;
+            model orb;
+          ];
+        };{
+          name slot;
+          components [
+            goalZone;
             model zone;
           ];
         };];

@@ -6,6 +6,7 @@ import { generateEntity } from "./entities";
 import { collectThreeJsRuntimeFeatures } from "./features";
 import { generateRuntimeBinding, generateRuntimeImports } from "./runtime";
 import { createGenerationState, createRootCtx } from "./shared";
+import { lower3DProgram } from "@/three-d/lowering";
 
 export const threejsBackend: GenerationBackend = {
   kind: "threejs",
@@ -15,6 +16,7 @@ export const threejsBackend: GenerationBackend = {
     }
     const generationState = createGenerationState();
     const features = collectThreeJsRuntimeFeatures(program);
+    const loweredProgram = lower3DProgram(program);
 
     return [
       `import { addComponent, defineComponent, Types } from "bitecs";`,
@@ -24,7 +26,12 @@ export const threejsBackend: GenerationBackend = {
       features.sound ? generateSoundManifest(program) : "",
       generateRuntimeBinding(program.config, features),
       generateAssetLoading(program, features),
-      generateEntity(program.root, createRootCtx(program.root), generationState, "root"),
+      generateEntity(
+        program.root,
+        createRootCtx(program.root, loweredProgram),
+        generationState,
+        "root",
+      ),
       generateDispatchers(generationState),
       `__start();`,
     ]

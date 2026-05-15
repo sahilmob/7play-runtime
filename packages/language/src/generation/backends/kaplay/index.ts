@@ -5,15 +5,19 @@ import { generateSounds } from "@/generation/backends/kaplay/sounds";
 import { generateSprites } from "@/generation/backends/kaplay/sprites";
 import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { stringify } from "@/lib/helpers";
+import { lower2DProgram } from "@/two-d/lowering";
 
 export const kaplayBackend: GenerationBackend = {
   kind: "kaplay",
   generateProgram(program: Program, _args: GenerateArgs): string {
+    const loweredProgram = lower2DProgram(program);
     const rootSrc = generateRootSrc(program.config);
     const spritesSrc = generateSprites(program.sprites);
     const soundsSrc = generateSounds(program.sounds);
     const rootEntitySrc = generateRootEntity({
       entity: program.root,
+      loweredEntity: loweredProgram.entities.get(program.root),
+      loweredProgram,
       parentBinding: ROOT_BINDING,
       stateBinding: getStateBinding(program.root),
     });

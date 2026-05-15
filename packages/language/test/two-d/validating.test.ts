@@ -204,6 +204,59 @@ describe("Validating", () => {
     );
   });
 
+  test("accept drag-drop helpers as area-backed overlap targets", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            draggable;
+            sprite bean;
+          ];
+        };{
+          name slot;
+          components [
+            goalZone;
+            rect 20 20;
+          ];
+        };];
+        systems [
+          if overlaps(token, slot) {
+            log "hit";
+          };
+        ];
+      };
+      sprites [bean "bean.png"];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("reject touch and drag events on 2d entities without area or draggable", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            sprite bean;
+          ];
+          events [
+            pick dragStart {
+              log "pick";
+            };
+          ];
+        };];
+      };
+      sprites [bean "bean.png"];
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'token' requires an area component for touch/drag events.
+      `),
+    );
+  });
+
   test("reject duplicate sound options", async () => {
     document = await parse(`
       entity {

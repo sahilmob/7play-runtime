@@ -1,16 +1,6 @@
-import {
-  isDirComponent,
-  isOpacityComponent,
-  isPosComponent,
-  isPropertyAccess,
-  isRectComponent,
-  isRotateComponent,
-  isSpeedComponent,
-  isVelocityComponent,
-  type Access,
-  type Entity,
-} from "@/generated/ast";
+import { isPropertyAccess, type Access, type Entity } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
+import { lower2DEntity, type Lowered2DEntity } from "@/two-d/lowering";
 
 export type AccessValueKind = "scalar" | "boolean" | "vec2";
 
@@ -25,7 +15,11 @@ function getEntityDisplayName(entity: Entity): string {
   return entity.name ?? "root";
 }
 
-export function resolveEntityAccess(entity: Entity, access: readonly Access[]): AccessResolution {
+export function resolveEntityAccess(
+  entity: Entity,
+  access: readonly Access[],
+  lowered: Lowered2DEntity = lower2DEntity(entity),
+): AccessResolution {
   if (access.length === 0) {
     return {
       kind: "invalid",
@@ -45,20 +39,20 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
     const member = getAccessMemberName(first);
     switch (member) {
       case "angle":
-        return requireComponent(entity, isRotateComponent, "rotate", "scalar");
+        return requireCapability(entity, lowered.hasRotate, "rotate", "scalar");
       case "speed":
-        return requireComponent(entity, isSpeedComponent, "speed", "scalar");
+        return requireCapability(entity, lowered.hasSpeed, "speed", "scalar");
       case "opacity":
-        return requireComponent(entity, isOpacityComponent, "opacity", "scalar");
+        return requireCapability(entity, lowered.hasOpacity, "opacity", "scalar");
       case "width":
       case "height":
-        return requireComponent(entity, isRectComponent, "rect", "scalar");
+        return requireCapability(entity, lowered.hasRect, "rect", "scalar");
       case "pos":
-        return requireComponent(entity, isPosComponent, "pos", "vec2");
+        return requireCapability(entity, lowered.hasPos, "pos", "vec2");
       case "dir":
-        return requireComponent(entity, isDirComponent, "dir", "vec2");
+        return requireCapability(entity, lowered.hasDir, "dir", "vec2");
       case "velocity":
-        return requireComponent(entity, isVelocityComponent, "velocity", "vec2");
+        return requireCapability(entity, lowered.hasVelocity, "velocity", "vec2");
       default:
         return {
           kind: "invalid",
@@ -71,9 +65,9 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
     const firstMember = getAccessMemberName(first);
     const secondMember = getAccessMemberName(second);
     if (
-      (firstMember === "pos" && hasComponent(entity, isPosComponent)) ||
-      (firstMember === "dir" && hasComponent(entity, isDirComponent)) ||
-      (firstMember === "velocity" && hasComponent(entity, isVelocityComponent))
+      (firstMember === "pos" && lowered.hasPos) ||
+      (firstMember === "dir" && lowered.hasDir) ||
+      (firstMember === "velocity" && lowered.hasVelocity)
     ) {
       if (secondMember === "x" || secondMember === "y") {
         return { kind: "scalar" };
@@ -97,20 +91,13 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
   };
 }
 
-function hasComponent<T extends Entity["components"][number]>(
+function requireCapability(
   entity: Entity,
-  predicate: (component: Entity["components"][number]) => component is T,
-): boolean {
-  return entity.components.some(predicate);
-}
-
-function requireComponent<T extends Entity["components"][number]>(
-  entity: Entity,
-  predicate: (component: Entity["components"][number]) => component is T,
+  available: boolean,
   componentName: string,
   kind: AccessValueKind,
 ): AccessResolution {
-  if (hasComponent(entity, predicate)) {
+  if (available) {
     return { kind };
   }
 

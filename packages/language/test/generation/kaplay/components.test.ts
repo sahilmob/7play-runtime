@@ -184,6 +184,33 @@ const childEntity = root.add([
     );
   });
 
+  it("should lower drag-drop helpers to a single area component", async () => {
+    document = await parse(`
+        entity {
+            children [{
+                name token;
+                components [draggable; sprite hero;];
+            };{
+                name slot;
+                components [goalZone; rect 20 20;];
+            };];
+        };
+        sprites [hero "./assets/hero.png"];
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expectJsAstToEqual(
+      result,
+      `
+import kaplay from "kaplay";
+
+const root = kaplay({"global":false});
+root.loadSprite("hero", "./assets/hero.png");
+const token = root.add([root.area(), root.sprite("hero")]);
+const slot = root.add([root.area(), root.rect(20, 20)]);
+`,
+    );
+  });
+
   it("should escape kaplay styled-text brackets in rendered text", async () => {
     document = await parse(`
         entity {

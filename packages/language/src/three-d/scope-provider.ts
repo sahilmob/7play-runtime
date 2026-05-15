@@ -27,6 +27,7 @@ import { findEntity } from "@/services/find-entity";
 import { findProgram } from "@/services/find-program";
 import { collectSoundControllers } from "@/services/sound-controllers";
 import type { SevenPlay3DServices } from "@/three-d/services";
+import { is3DVectorAccessProperty, lower3DEntity } from "@/three-d/lowering";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -230,17 +231,18 @@ function getAccessMemberDescriptions(
   }
 
   if (isEntity(target)) {
+    const lowered = lower3DEntity(target);
     if (currentIsCall) {
       return [];
     }
 
     if (prefix.length === 0) {
-      return getEntityAccessPropertyNames(target).map(createAccessTargetDescription);
+      return lowered.accessProperties.map(createAccessTargetDescription);
     }
 
     if (prefix.length === 1) {
       const first = getAccessMemberName(prefix[0]);
-      if (first === "pos" || first === "rotate" || first === "scale") {
+      if (is3DVectorAccessProperty(first)) {
         return ["x", "y", "z"].map(createAccessTargetDescription);
       }
     }
@@ -257,18 +259,4 @@ function getAccessMemberDescriptions(
   }
 
   return [];
-}
-
-function getEntityAccessPropertyNames(entity: Entity): string[] {
-  const members: string[] = [];
-  if (entity.components.some((component) => component.$type === "Pos3DComponent")) {
-    members.push("pos");
-  }
-  if (entity.components.some((component) => component.$type === "Rotate3DComponent")) {
-    members.push("rotate");
-  }
-  if (entity.components.some((component) => component.$type === "Scale3DComponent")) {
-    members.push("scale");
-  }
-  return members;
 }

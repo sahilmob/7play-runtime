@@ -116,7 +116,7 @@ if (root.time() > 2) {
             {
               name token;
               components [
-                area;
+                draggable;
                 sprite bean;
                 pos vec2(10, 10);
               ];

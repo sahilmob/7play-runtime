@@ -93,8 +93,8 @@ describe("compiler/templates-3d", () => {
           "const runner_state = defineComponent({ scored: Types.ui8 });",
         );
         expect(result.html).toContain("runner_state.scored[runner] = false;");
-        expect(result.html).toContain("__entitiesOverlap(runner, goalZone)");
-        expect(result.html).toContain("__destroyEntity(goalZone)");
+        expect(result.html).toContain("__entitiesOverlap(runner, targetZone)");
+        expect(result.html).toContain("__destroyEntity(targetZone)");
         expect(result.html).toContain('__createSoundController("collect", { volume: 1 })');
       }
 
@@ -113,10 +113,10 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain(
           "__object3D(token).position.copy(__runtime.pointerPosition.clone())",
         );
-        expect(result.html).toContain("if (__entitiesOverlap(token, goalZone)) {");
+        expect(result.html).toContain("if (__entitiesOverlap(token, dropZone)) {");
         expect(result.html).toContain("token_state.placed[token] = true");
         expect(result.html).toContain(
-          "__object3D(token).position.copy(__object3D(goalZone).position.clone())",
+          "__object3D(token).position.copy(__object3D(dropZone).position.clone())",
         );
       }
     });

@@ -40,8 +40,8 @@ describe("language/generation/threejs", () => {
               };
             };
             tick update {
-              if overlaps(runner, goalZone) {
-                entity goalZone.destroy();
+              if overlaps(runner, targetZone) {
+                entity targetZone.destroy();
               };
               if time > 2 {
                 moveBy vec3(0, 0.1, 0);
@@ -49,7 +49,7 @@ describe("language/generation/threejs", () => {
             };
           ];
         };{
-          name goalZone;
+          name targetZone;
           components [
             model zone;
             pos vec3(0, 0, 0);
@@ -114,8 +114,8 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(
       `const __handleTouchStart = (entity, __event) => { __touchHandlers[entity]?.(__event); };`,
     );
-    expect(result).toContain(`if (__entitiesOverlap(runner, goalZone)) {`);
-    expect(result).toContain(`__destroyEntity(goalZone);`);
+    expect(result).toContain(`if (__entitiesOverlap(runner, targetZone)) {`);
+    expect(result).toContain(`__destroyEntity(targetZone);`);
     expect(result).toContain(`if (__runtime.time > 2) {`);
     expect(result).toContain(
       `const soundController_ambience = __createSoundController("hum", { loop: true, volume: 0.25 });`,

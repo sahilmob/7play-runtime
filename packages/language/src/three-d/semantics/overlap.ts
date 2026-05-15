@@ -1,7 +1,12 @@
-import { isModelComponent, type Entity } from "@/generated/ast";
+import type { Entity } from "@/generated/ast";
+import type { Lowered3DEntity } from "@/three-d/lowering";
+import { lower3DEntity } from "@/three-d/lowering";
 
-export function validateOverlapEntity(entity: Entity): string | undefined {
-  if (entity.components.some(isModelComponent)) {
+export function validateOverlapEntity(
+  entity: Entity,
+  lowered: Lowered3DEntity = lower3DEntity(entity),
+): string | undefined {
+  if (lowered.model) {
     return undefined;
   }
 

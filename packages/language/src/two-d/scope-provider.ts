@@ -26,6 +26,7 @@ import { findEntity } from "@/services/find-entity";
 import { findProgram } from "@/services/find-program";
 import { collectSoundControllers } from "@/services/sound-controllers";
 import type { SevenPlay2DServices } from "@/two-d/services";
+import { is2DVectorAccessProperty, lower2DEntity } from "@/two-d/lowering";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -262,46 +263,21 @@ function getAccessMemberDescriptions(
 
   if ("components" in (target as object)) {
     const entity = target as Entity;
+    const lowered = lower2DEntity(entity);
     if (prefix.length === 0) {
       if (currentIsCall) {
         return [];
       }
-      return getEntityAccessPropertyNames(entity).map(createAccessTargetDescription);
+      return lowered.accessProperties.map(createAccessTargetDescription);
     }
 
     if (prefix.length === 1) {
       const first = getAccessMemberName(prefix[0]);
-      if (!currentIsCall && (first === "pos" || first === "dir" || first === "velocity")) {
+      if (!currentIsCall && is2DVectorAccessProperty(first)) {
         return ["x", "y"].map(createAccessTargetDescription);
       }
     }
   }
 
   return [];
-}
-
-function getEntityAccessPropertyNames(entity: Entity): string[] {
-  const members: string[] = [];
-  if (entity.components.some((component) => component.$type === "RotateComponent")) {
-    members.push("angle");
-  }
-  if (entity.components.some((component) => component.$type === "SpeedComponent")) {
-    members.push("speed");
-  }
-  if (entity.components.some((component) => component.$type === "OpacityComponent")) {
-    members.push("opacity");
-  }
-  if (entity.components.some((component) => component.$type === "RectComponent")) {
-    members.push("width", "height");
-  }
-  if (entity.components.some((component) => component.$type === "PosComponent")) {
-    members.push("pos");
-  }
-  if (entity.components.some((component) => component.$type === "DirComponent")) {
-    members.push("dir");
-  }
-  if (entity.components.some((component) => component.$type === "VelocityComponent")) {
-    members.push("velocity");
-  }
-  return members;
 }

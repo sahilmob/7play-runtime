@@ -1,12 +1,7 @@
 import type { ValidationAcceptor } from "langium";
-import {
-  isAreaComponent,
-  isCircleComponent,
-  isPolygonComponent,
-  isRectComponent,
-  isSpriteComponent,
-  type Entity,
-} from "@/generated/ast";
+import { type Entity } from "@/generated/ast";
+import { lower2DEntity, lower2DProgram } from "@/two-d/lowering";
+import { findProgram } from "@/services/find-program";
 import { validateEntityStructure } from "@/two-d/validation/entity-structure-validator";
 import {
   validateComponentOptionDuplicates,
@@ -24,6 +19,8 @@ import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/valida
 
 export class EntityValidator {
   validate(entity: Entity, accept: ValidationAcceptor): void {
+    const program = findProgram(entity);
+    const loweredProgram = program ? lower2DProgram(program) : undefined;
     validateEntityStructure(entity, accept);
     forEachDuplicateBy(
       entity.states,
@@ -35,14 +32,15 @@ export class EntityValidator {
     validateStateLocals(entity.states, accept);
     validateStateBindingKinds(entity.states, accept);
     for (const state of entity.states) {
-      validateOverlapsInNode(state, accept);
+      validateOverlapsInNode(state, accept, loweredProgram);
     }
     validateAreaComponents(entity, accept);
-    validateComponentSurface(entity.components, accept);
-    validateStatementSurface(entity.systems, accept);
+    validatePointerTargetComponents(entity, accept);
+    validateComponentSurface(entity.components, accept, loweredProgram);
+    validateStatementSurface(entity.systems, accept, loweredProgram);
     validateComponentOptionDuplicates(entity.components, accept);
     validateSoundOptionDuplicates(entity.systems, accept);
-    validateEventSurface(entity.events, accept);
+    validateEventSurface(entity.events, accept, loweredProgram);
     for (const event of entity.events) {
       validateSoundOptionDuplicates(event.callbacks, accept);
     }
@@ -50,25 +48,35 @@ export class EntityValidator {
 }
 
 function validateAreaComponents(entity: Entity, accept: ValidationAcceptor): void {
-  for (const component of entity.components) {
-    if (!isAreaComponent(component)) {
-      continue;
-    }
+  const lowered = lower2DEntity(entity);
+  const area = lowered.area;
 
-    const hasShape = entity.components.some(
-      (candidate) =>
-        isSpriteComponent(candidate) ||
-        isRectComponent(candidate) ||
-        isCircleComponent(candidate) ||
-        isPolygonComponent(candidate),
-    );
-
-    if (!hasShape) {
-      accept(
-        "error",
-        `Entity '${entity.name ?? "root"}' requires a sprite, rect, circle, or polygon component for area.`,
-        { node: component },
-      );
-    }
+  if (!area || lowered.hasShape) {
+    return;
   }
+
+  for (const component of area.sources) {
+    accept(
+      "error",
+      `Entity '${entity.name ?? "root"}' requires a sprite, rect, circle, or polygon component for area.`,
+      { node: component },
+    );
+  }
+}
+
+function validatePointerTargetComponents(entity: Entity, accept: ValidationAcceptor): void {
+  const lowered = lower2DEntity(entity);
+  const needsPointerTarget = lowered.hasPointerTargetEvents && entity.name;
+
+  if (!needsPointerTarget) {
+    return;
+  }
+
+  if (lowered.area) {
+    return;
+  }
+
+  accept("error", `Entity '${entity.name}' requires an area component for touch/drag events.`, {
+    node: entity,
+  });
 }

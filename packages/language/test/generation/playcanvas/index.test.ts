@@ -131,14 +131,14 @@ describe("language/generation/playcanvas/index", () => {
           ];
           events [
             score update {
-              if !state.scored && overlaps(runner, goalZone) {
+              if !state.scored && overlaps(runner, targetZone) {
                 set state.scored true;
-                entity goalZone.destroy();
+                entity targetZone.destroy();
               };
             };
           ];
         };{
-          name goalZone;
+          name targetZone;
           components [
             model zone;
           ];
@@ -152,7 +152,7 @@ describe("language/generation/playcanvas/index", () => {
 
     expect(result).toContain("const __collectRenderMeshInstances = (entity) => {");
     expect(result).toContain("const __entitiesOverlap = (left, right) => {");
-    expect(result).toContain("__entitiesOverlap(runner, goalZone)");
-    expect(result).toContain("goalZone.destroy()");
+    expect(result).toContain("__entitiesOverlap(runner, targetZone)");
+    expect(result).toContain("targetZone.destroy()");
   });
 });

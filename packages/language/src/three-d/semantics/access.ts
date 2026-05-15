@@ -1,12 +1,6 @@
-import {
-  isPos3DComponent,
-  isPropertyAccess,
-  isRotate3DComponent,
-  isScale3DComponent,
-  type Access,
-  type Entity,
-} from "@/generated/ast";
+import { isPropertyAccess, type Access, type Entity } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
+import { lower3DEntity, type Lowered3DEntity } from "@/three-d/lowering";
 
 export type AccessValueKind = "scalar" | "vec3";
 
@@ -21,7 +15,11 @@ function getEntityDisplayName(entity: Entity): string {
   return entity.name ?? "root";
 }
 
-export function resolveEntityAccess(entity: Entity, access: readonly Access[]): AccessResolution {
+export function resolveEntityAccess(
+  entity: Entity,
+  access: readonly Access[],
+  lowered: Lowered3DEntity = lower3DEntity(entity),
+): AccessResolution {
   if (access.length === 0) {
     return {
       kind: "invalid",
@@ -41,11 +39,11 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
     const member = getAccessMemberName(first);
     switch (member) {
       case "pos":
-        return requireComponent(entity, isPos3DComponent, "pos", "vec3");
+        return requireCapability(entity, lowered.hasPos, "pos", "vec3");
       case "rotate":
-        return requireComponent(entity, isRotate3DComponent, "rotate", "vec3");
+        return requireCapability(entity, lowered.hasRotate, "rotate", "vec3");
       case "scale":
-        return requireComponent(entity, isScale3DComponent, "scale", "vec3");
+        return requireCapability(entity, lowered.hasScale, "scale", "vec3");
       default:
         return {
           kind: "invalid",
@@ -58,9 +56,9 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
     const firstMember = getAccessMemberName(first);
     const secondMember = getAccessMemberName(second);
     if (
-      (firstMember === "pos" && hasComponent(entity, isPos3DComponent)) ||
-      (firstMember === "rotate" && hasComponent(entity, isRotate3DComponent)) ||
-      (firstMember === "scale" && hasComponent(entity, isScale3DComponent))
+      (firstMember === "pos" && lowered.hasPos) ||
+      (firstMember === "rotate" && lowered.hasRotate) ||
+      (firstMember === "scale" && lowered.hasScale)
     ) {
       if (secondMember === "x" || secondMember === "y" || secondMember === "z") {
         return { kind: "scalar" };
@@ -84,20 +82,13 @@ export function resolveEntityAccess(entity: Entity, access: readonly Access[]): 
   };
 }
 
-function hasComponent<T extends Entity["components"][number]>(
+function requireCapability(
   entity: Entity,
-  predicate: (component: Entity["components"][number]) => component is T,
-): boolean {
-  return entity.components.some(predicate);
-}
-
-function requireComponent<T extends Entity["components"][number]>(
-  entity: Entity,
-  predicate: (component: Entity["components"][number]) => component is T,
+  available: boolean,
   componentName: string,
   kind: AccessValueKind,
 ): AccessResolution {
-  if (hasComponent(entity, predicate)) {
+  if (available) {
     return { kind };
   }
 

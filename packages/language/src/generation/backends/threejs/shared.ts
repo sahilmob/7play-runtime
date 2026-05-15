@@ -1,9 +1,12 @@
 import type { Entity } from "@/generated/ast";
+import type { Lowered3DEntity, Lowered3DProgram } from "@/three-d/lowering";
 
 export type ThreeJsGenerationCtx = {
   entity: Entity;
   entityBinding?: string;
   localBindings: Map<string, string>;
+  loweredEntity?: Lowered3DEntity;
+  loweredProgram?: Lowered3DProgram;
   stateBinding?: string;
   stateStringsBinding?: string;
 };
@@ -16,9 +19,14 @@ export type ThreeJsGenerationState = {
   dragEndHandlerRegistrations: string[];
 };
 
-export const createRootCtx = (entity: Entity): ThreeJsGenerationCtx => ({
+export const createRootCtx = (
+  entity: Entity,
+  loweredProgram?: Lowered3DProgram,
+): ThreeJsGenerationCtx => ({
   entity,
   localBindings: new Map(),
+  loweredEntity: loweredProgram?.entities.get(entity),
+  loweredProgram,
   stateBinding: getStateBinding(entity),
 });
 

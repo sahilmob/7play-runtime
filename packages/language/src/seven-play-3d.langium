@@ -7,6 +7,9 @@ interface Program3D extends Program {
 }
 
 interface Entity3D extends Entity {}
+interface DraggableComponent extends Component {}
+interface DroppableComponent extends Component {}
+interface GoalZoneComponent extends Component {}
 interface Vec3RefExpr extends Vec3Expr, AccessExpr {
     target: @ReferenceTarget
 }
@@ -91,11 +94,23 @@ StateBinding returns StateBinding:
     CoreStateBinding;
 
 Component returns Component:
+    DraggableComponent |
+    DroppableComponent |
+    GoalZoneComponent |
     ModelComponent |
     Pos3DComponent |
     Rotate3DComponent |
     Scale3DComponent |
     VisibleComponent;
+
+DraggableComponent returns DraggableComponent:
+    {DraggableComponent} 'draggable';
+
+DroppableComponent returns DroppableComponent:
+    {DroppableComponent} 'droppable';
+
+GoalZoneComponent returns GoalZoneComponent:
+    {GoalZoneComponent} 'goalZone';
 
 ModelComponent:
     'model' model=[ModelAsset:ID];

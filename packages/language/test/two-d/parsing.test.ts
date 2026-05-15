@@ -260,6 +260,29 @@ describe("Parsing tests", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse 2d drag-drop helper components", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            draggable;
+            sprite bean;
+          ];
+        };{
+          name slot;
+          components [
+            goalZone;
+            rect 20 20;
+          ];
+        };];
+      };
+      sprites [bean "bean.png"];
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 2d time builtin in visibility and update flow", async () => {
     document = await parse(`
       entity {

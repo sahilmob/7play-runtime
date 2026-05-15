@@ -142,13 +142,13 @@ describe("three-d/validating", () => {
           name runner;
           events [
             score update {
-              if overlaps(runner, goalZone) {
+              if overlaps(runner, targetZone) {
                 log "hit";
               };
             };
           ];
         };{
-          name goalZone;
+          name targetZone;
           components [
             model orb;
           ];
@@ -159,6 +159,25 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
         Entity 'runner' requires a model component for overlaps().
+      `),
+    );
+  });
+
+  test("reject 3d drag-drop helpers on entities without models", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            draggable;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'token' requires a model component for draggable.
       `),
     );
   });

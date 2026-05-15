@@ -6,6 +6,9 @@ interface Program2D extends Program {}
 
 interface Entity2D extends Entity {}
 interface AreaComponent extends Component {}
+interface DraggableComponent extends Component {}
+interface DroppableComponent extends Component {}
+interface GoalZoneComponent extends Component {}
 
 entry Program2D returns Program2D:
     Program2DRootFirst | Program2DConfigFirst | Program2DSpritesFirst;
@@ -73,6 +76,9 @@ StateBinding returns StateBinding:
 
 Component returns Component:
     AreaComponent |
+    DraggableComponent |
+    DroppableComponent |
+    GoalZoneComponent |
     AnchorComponent |
     CircleComponent |
     DirComponent |
@@ -92,6 +98,9 @@ Component returns Component:
     VelocityComponent;
 
 AreaComponent returns AreaComponent: {AreaComponent} 'area';
+DraggableComponent returns DraggableComponent: {DraggableComponent} 'draggable';
+DroppableComponent returns DroppableComponent: {DroppableComponent} 'droppable';
+GoalZoneComponent returns GoalZoneComponent: {GoalZoneComponent} 'goalZone';
 AnchorValue returns string:
     'center' |
     'topleft' |

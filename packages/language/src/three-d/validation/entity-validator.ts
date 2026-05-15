@@ -1,5 +1,7 @@
 import type { ValidationAcceptor } from "langium";
 import type { Entity3D } from "@/generated/ast";
+import { lower3DEntity, lower3DProgram } from "@/three-d/lowering";
+import { findProgram } from "@/services/find-program";
 import {
   validateComponentSurface,
   validateEventSurface,
@@ -13,6 +15,8 @@ import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/valida
 
 export class EntityValidator {
   validate(entity: Entity3D, accept: ValidationAcceptor): void {
+    const program = findProgram(entity);
+    const loweredProgram = program ? lower3DProgram(program) : undefined;
     for (const child of entity.children) {
       if (child.name === "root") {
         accept("error", "'root' is reserved for the implicit program root entity.", {
@@ -49,14 +53,31 @@ export class EntityValidator {
     validateStateLocals(entity.states, accept);
     validateStateBindingKinds(entity.states, accept);
     for (const state of entity.states) {
-      validateOverlapsInNode(state, accept);
+      validateOverlapsInNode(state, accept, loweredProgram);
     }
-    validateComponentSurface(entity.components, accept);
-    validateStatementSurface(entity.systems, accept);
+    validateInteractionHelpers(entity, accept);
+    validateComponentSurface(entity.components, accept, loweredProgram);
+    validateStatementSurface(entity.systems, accept, loweredProgram);
     validateSoundOptionDuplicates(entity.systems, accept);
-    validateEventSurface(entity.events, accept);
+    validateEventSurface(entity.events, accept, loweredProgram);
     for (const event of entity.events) {
       validateSoundOptionDuplicates(event.callbacks, accept);
     }
+  }
+}
+
+function validateInteractionHelpers(entity: Entity3D, accept: ValidationAcceptor): void {
+  const lowered = lower3DEntity(entity);
+
+  if (lowered.model) {
+    return;
+  }
+
+  for (const component of lowered.interactionHelperSources) {
+    accept(
+      "error",
+      `Entity '${entity.name ?? "root"}' requires a model component for ${component.$type.replace("Component", "").toLowerCase()}.`,
+      { node: component },
+    );
   }
 }

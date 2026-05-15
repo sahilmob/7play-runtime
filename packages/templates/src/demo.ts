@@ -86,9 +86,9 @@ config {
 
 entity {
   children [{
-    name goalZone;
+    name dropZone;
     components [
-      area;
+      goalZone;
       rect 120 120;
       pos vec2(420, 220);
       outline 6 color "#6b4f2a" opacity 1;
@@ -100,7 +100,7 @@ entity {
       boolean placed false;
     ];
     components [
-      area;
+      draggable;
       sprite bean;
       pos vec2(140, 220);
       anchor center;
@@ -114,9 +114,9 @@ entity {
         moveTo pointer;
       };
       drop dragEnd {
-        if overlaps(token, goalZone) {
+        if overlaps(token, dropZone) {
           set state.placed true;
-          moveTo goalZone.pos;
+          moveTo dropZone.pos;
         };
       };
     ];

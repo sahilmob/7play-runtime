@@ -134,15 +134,15 @@ entity {
     ];
     events [
       scoreCheck update {
-        if !state.scored && overlaps(runner, goalZone) {
+        if !state.scored && overlaps(runner, targetZone) {
           set state.scored true;
           playSoundOnce collect volume 1;
-          entity goalZone.destroy();
+          entity targetZone.destroy();
         };
       };
     ];
   };{
-    name goalZone;
+    name targetZone;
     components [
       model zone;
       pos vec3(1.5, 0.15, 0);
@@ -168,6 +168,7 @@ entity {
       boolean placed false;
     ];
     components [
+      draggable;
       model orb;
       pos vec3(-2.2, 0.2, 0);
       rotate vec3(0, 180, 0);
@@ -181,15 +182,16 @@ entity {
         moveTo pointer;
       };
       drop dragEnd {
-        if overlaps(token, goalZone) {
+        if overlaps(token, dropZone) {
           set state.placed true;
-          moveTo goalZone.pos;
+          moveTo dropZone.pos;
         };
       };
     ];
   };{
-    name goalZone;
+    name dropZone;
     components [
+      goalZone;
       model zone;
       pos vec3(2.1, 0.15, 0);
       scale vec3(1.8, 1.8, 1.8);

@@ -16,8 +16,8 @@ import {
 } from "./expressions";
 import type { ThreeJsGenerationCtx } from "./shared";
 
-export function buildEntityObject(entity: Entity): string {
-  const model = entity.components.find(isModelComponent);
+export function buildEntityObject(_entity: Entity, ctx: ThreeJsGenerationCtx): string {
+  const model = ctx.loweredEntity?.model?.sources[0];
   if (!model) {
     return `new Group()`;
   }

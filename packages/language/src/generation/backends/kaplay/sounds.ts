@@ -1,12 +1,10 @@
 import {
-  isDetuneSoundOption,
-  isLoopSoundOption,
-  isPausedSoundOption,
-  isSpeedSoundOption,
-  isVolumeSoundOption,
+  type DetuneSoundOption,
+  type SpeedSoundOption,
   type PlaySoundOnceSystem,
   type SoundControllerSystem,
   type Sounds,
+  type VolumeSoundOption,
 } from "@/generated/ast";
 import {
   buildScalarExpression,
@@ -29,28 +27,37 @@ export const buildSoundOptions = (
 ): string => {
   return withGenerationBindings(ctx.localBindings, ctx.stateBinding, () => {
     const options: string[] = [];
-    const sourceOptions = source.options ?? [];
-    const loop = sourceOptions.find(isLoopSoundOption);
-    const detune = sourceOptions.find(isDetuneSoundOption);
-    const paused = sourceOptions.find(isPausedSoundOption);
-    const volume = sourceOptions.find(isVolumeSoundOption);
-    const speed = sourceOptions.find(isSpeedSoundOption);
+    let loop = false;
+    let detune: string | undefined;
+    let paused = false;
+    let volume: string | undefined;
+    let speed: string | undefined;
 
-    if (loop) {
-      options.push("loop: true");
+    for (const option of source.options ?? []) {
+      switch (option.$type) {
+        case "LoopSoundOption":
+          loop = true;
+          break;
+        case "DetuneSoundOption":
+          detune = buildScalarExpression((option as DetuneSoundOption).detune);
+          break;
+        case "PausedSoundOption":
+          paused = true;
+          break;
+        case "VolumeSoundOption":
+          volume = buildScalarExpression((option as VolumeSoundOption).volume);
+          break;
+        case "SpeedSoundOption":
+          speed = buildScalarExpression((option as SpeedSoundOption).speed);
+          break;
+      }
     }
-    if (detune !== undefined) {
-      options.push(`detune: ${buildScalarExpression(detune.detune)}`);
-    }
-    if (paused) {
-      options.push("paused: true");
-    }
-    if (volume !== undefined) {
-      options.push(`volume: ${buildScalarExpression(volume.volume)}`);
-    }
-    if (speed !== undefined) {
-      options.push(`speed: ${buildScalarExpression(speed.speed)}`);
-    }
+
+    if (loop) options.push("loop: true");
+    if (detune !== undefined) options.push(`detune: ${detune}`);
+    if (paused) options.push("paused: true");
+    if (volume !== undefined) options.push(`volume: ${volume}`);
+    if (speed !== undefined) options.push(`speed: ${speed}`);
 
     return options.length > 0 ? `{ ${options.join(", ")} }` : "";
   });

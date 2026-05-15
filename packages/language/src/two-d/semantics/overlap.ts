@@ -1,26 +1,16 @@
-import {
-  isAreaComponent,
-  isCircleComponent,
-  isPolygonComponent,
-  isRectComponent,
-  isSpriteComponent,
-  type Entity,
-} from "@/generated/ast";
+import type { Entity } from "@/generated/ast";
+import type { Lowered2DEntity } from "@/two-d/lowering";
+import { lower2DEntity } from "@/two-d/lowering";
 
-export function validateOverlapEntity(entity: Entity): string | undefined {
-  if (!entity.components.some(isAreaComponent)) {
+export function validateOverlapEntity(
+  entity: Entity,
+  lowered: Lowered2DEntity = lower2DEntity(entity),
+): string | undefined {
+  if (!lowered.area) {
     return `Entity '${entity.name ?? "root"}' requires an area component for overlaps().`;
   }
 
-  if (
-    entity.components.some(
-      (component) =>
-        isSpriteComponent(component) ||
-        isRectComponent(component) ||
-        isCircleComponent(component) ||
-        isPolygonComponent(component),
-    )
-  ) {
+  if (lowered.hasShape) {
     return undefined;
   }
 

@@ -136,11 +136,7 @@ function generateCallbacks(callbacks: Statement[], ctx: KaplayGenerationCtx) {
 }
 
 function hasDragEvents(ctx: KaplayGenerationCtx): boolean {
-  return (
-    ctx.entity.events?.some(
-      (event) => isDragStartEvent(event) || isDragMoveEvent(event) || isDragEndEvent(event),
-    ) ?? false
-  );
+  return ctx.loweredEntity?.hasDragEvents ?? false;
 }
 
 function getDragStateBinding(ctx: KaplayGenerationCtx): string {

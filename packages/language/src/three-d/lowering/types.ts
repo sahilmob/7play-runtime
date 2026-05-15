@@ -50,8 +50,28 @@ export type Lowered3DStatement =
   | { kind: "assignLocal"; local: string; value: AssignmentValue }
   | { kind: "assignStateMember"; entity?: string; member: string; value: AssignmentValue }
   | { kind: "callEntity"; args: CallArg[]; entity: string; method: string }
+  | {
+      kind: "collectInto";
+      capacityBinding: string;
+      carriedBinding: string;
+      stockBinding: string;
+      worker: string;
+    }
+  | {
+      kind: "completeBuild";
+      completeBinding: string;
+      goalBinding: string;
+      progressBinding: string;
+    }
   | { kind: "createSoundController"; name: string; options: Lowered3DSoundOptions; sound: string }
   | { kind: "debugLog"; args: (StringExpr | string)[] }
+  | {
+      kind: "depositInto";
+      carriedBinding: string;
+      goalBinding: string;
+      progressBinding: string;
+      worker: string;
+    }
   | {
       kind: "if";
       condition: BooleanExpr;

@@ -202,6 +202,82 @@ describe("three-d/parsing", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
+  test("parse 3d collectFor and receiveFrom helper statements", async () => {
+    document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar stock 2;
+          ];
+          components [
+            sourceZone stock stock;
+            model crate;
+          ];
+          events [
+            collect enter carrier {
+              collectFor carrier using carried limit capacity;
+            };
+          ];
+        };{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          events [
+            deposit enter carrier {
+              receiveFrom carrier using carried;
+            };
+          ];
+        };{
+          name carrier;
+          state [
+            scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            draggable;
+            model worker;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d completeBuild helper statement", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
   test("parse 3d time builtin in visibility and update flow", async () => {
     document = await parse(`
       entity {

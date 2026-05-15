@@ -69,9 +69,9 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
   }
 
   return {
-    declarationSystems: lower3DStatementsByPhase(entity.systems, "declaration"),
+    declarationSystems: lower3DStatementsByPhase(entity.systems, "declaration", entity),
     entity,
-    executionSystems: lower3DStatementsByPhase(entity.systems, "execution"),
+    executionSystems: lower3DStatementsByPhase(entity.systems, "execution", entity),
     interactions: {
       buildZone:
         interactionComponents.buildZone.length > 0

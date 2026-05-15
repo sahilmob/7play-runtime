@@ -50,6 +50,27 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
     }
     const { program } = analysis;
 
+    if (
+      context.property === "worker" &&
+      (context.container.$type === "CollectIntoSystem" ||
+        context.container.$type === "DepositIntoSystem")
+    ) {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
+    }
+
+    if (
+      ((context.property === "carried" || context.property === "capacity") &&
+        context.container.$type === "CollectIntoSystem") ||
+      (context.property === "carried" && context.container.$type === "DepositIntoSystem")
+    ) {
+      const worker = (
+        context.container as unknown as {
+          worker: { ref?: Entity | undefined };
+        }
+      ).worker.ref;
+      return this.createScopeForNodes(isEntity(worker) ? worker.states : [], baseScope);
+    }
+
     if (context.property === "model" && context.container.$type === "ModelComponent") {
       return this.createScopeForNodes(program.models?.items ?? [], baseScope);
     }

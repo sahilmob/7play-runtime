@@ -134,12 +134,17 @@ describe("compiler/templates-3d", () => {
           "const buildPad_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
         );
         expect(result.html).toContain(
-          "worker_state.carried[worker] = worker_state.carried[worker] + 1",
+          "const __collectAmount_sourcePile_worker = sourcePile_state.stock[sourcePile] > 0 && worker_state.carried[worker] < worker_state.capacity[worker] ? 1 : 0;",
         );
         expect(result.html).toContain(
-          "buildPad_state.progress[buildPad] = buildPad_state.progress[buildPad] + worker_state.carried[worker]",
+          "const __transfer_buildPad_worker = Math.min(worker_state.carried[worker], Math.max(__remaining_buildPad_worker, 0));",
         );
-        expect(result.html).toContain("worker_state.carried[worker] = 0");
+        expect(result.html).toContain(
+          "worker_state.carried[worker] -= __transfer_buildPad_worker;",
+        );
+        expect(result.html).toContain(
+          "if (!buildPad_state.complete[buildPad] && buildPad_state.progress[buildPad] >= buildPad_state.goal[buildPad]) {",
+        );
         expect(result.html).toContain("buildPad_state.complete[buildPad] = true");
       }
 
@@ -157,12 +162,17 @@ describe("compiler/templates-3d", () => {
           "const beaconSite_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
         );
         expect(result.html).toContain(
-          "carrier_state.carried[carrier] = carrier_state.carried[carrier] + 1",
+          "const __collectAmount_supplyCache_carrier = supplyCache_state.stock[supplyCache] > 0 && carrier_state.carried[carrier] < carrier_state.capacity[carrier] ? 1 : 0;",
         );
         expect(result.html).toContain(
-          "beaconSite_state.progress[beaconSite] = beaconSite_state.progress[beaconSite] + carrier_state.carried[carrier]",
+          "const __transfer_beaconSite_carrier = Math.min(carrier_state.carried[carrier], Math.max(__remaining_beaconSite_carrier, 0));",
         );
-        expect(result.html).toContain("carrier_state.carried[carrier] = 0");
+        expect(result.html).toContain(
+          "carrier_state.carried[carrier] -= __transfer_beaconSite_carrier;",
+        );
+        expect(result.html).toContain(
+          "if (!beaconSite_state.complete[beaconSite] && beaconSite_state.progress[beaconSite] >= beaconSite_state.goal[beaconSite]) {",
+        );
         expect(result.html).toContain("beaconSite_state.complete[beaconSite] = true");
       }
 
@@ -183,13 +193,42 @@ describe("compiler/templates-3d", () => {
           "const bridgeSite_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
         );
         expect(result.html).toContain(
-          "worker_state.carried[worker] = worker_state.carried[worker] + 1",
+          "const __collectAmount_northPile_worker = northPile_state.stock[northPile] > 0 && worker_state.carried[worker] < worker_state.capacity[worker] ? 1 : 0;",
         );
         expect(result.html).toContain(
-          "bridgeSite_state.progress[bridgeSite] = bridgeSite_state.progress[bridgeSite] + worker_state.carried[worker]",
+          "const __transfer_bridgeSite_worker = Math.min(worker_state.carried[worker], Math.max(__remaining_bridgeSite_worker, 0));",
         );
-        expect(result.html).toContain("worker_state.carried[worker] = 0");
+        expect(result.html).toContain(
+          "worker_state.carried[worker] -= __transfer_bridgeSite_worker;",
+        );
+        expect(result.html).toContain(
+          "if (!bridgeSite_state.complete[bridgeSite] && bridgeSite_state.progress[bridgeSite] >= bridgeSite_state.goal[bridgeSite]) {",
+        );
         expect(result.html).toContain("bridgeSite_state.complete[bridgeSite] = true");
+      }
+
+      if (templateId === "twinBuildPadsPrototype") {
+        expect(result.html).toContain(
+          `const __runtime = createCoreRuntime({ background: "#dbe8f2", view: "isometric" });`,
+        );
+        expect(result.html).toContain("const depot_state = defineComponent({ stock: Types.f32 });");
+        expect(result.html).toContain(
+          "const northSite_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
+        );
+        expect(result.html).toContain(
+          "const southSite_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
+        );
+        expect(result.html).toContain(
+          "const __collectAmount_depot_worker = depot_state.stock[depot] > 0 && worker_state.carried[worker] < worker_state.capacity[worker] ? 1 : 0;",
+        );
+        expect(result.html).toContain(
+          "const __transfer_northSite_worker = Math.min(worker_state.carried[worker], Math.max(__remaining_northSite_worker, 0));",
+        );
+        expect(result.html).toContain(
+          "const __transfer_southSite_worker = Math.min(worker_state.carried[worker], Math.max(__remaining_southSite_worker, 0));",
+        );
+        expect(result.html).toContain("northSite_state.complete[northSite] = true");
+        expect(result.html).toContain("southSite_state.complete[southSite] = true");
       }
     });
   }

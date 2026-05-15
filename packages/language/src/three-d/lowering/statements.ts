@@ -1,18 +1,24 @@
 import type {
   AssignmentValue,
   BooleanExpr,
+  BuildZoneComponent,
   CallArg,
+  Entity,
   ScalarExpr,
   Statement,
+  SourceZoneComponent,
   StringExpr,
   Vec3Expr,
 } from "@/generated/ast";
 import type { Lowered3DSoundOptions, Lowered3DStatement } from "@/three-d/lowering/types";
 
-export function lower3DStatements(systems: readonly Statement[] | undefined): Lowered3DStatement[] {
+export function lower3DStatements(
+  systems: readonly Statement[] | undefined,
+  entity?: Entity,
+): Lowered3DStatement[] {
   const lowered: Lowered3DStatement[] = [];
   for (const system of systems ?? []) {
-    lowered.push(lower3DStatement(system));
+    lowered.push(lower3DStatement(system, entity));
   }
   return lowered;
 }
@@ -20,11 +26,12 @@ export function lower3DStatements(systems: readonly Statement[] | undefined): Lo
 export function lower3DStatementsByPhase(
   systems: readonly Statement[] | undefined,
   phase: "declaration" | "execution",
+  entity?: Entity,
 ): Lowered3DStatement[] {
   const lowered: Lowered3DStatement[] = [];
   for (const system of systems ?? []) {
     if (get3DSystemPhase(system) === phase) {
-      lowered.push(lower3DStatement(system));
+      lowered.push(lower3DStatement(system, entity));
     }
   }
   return lowered;
@@ -34,13 +41,77 @@ function get3DSystemPhase(system: Statement): "declaration" | "execution" {
   return system.$type === "SoundControllerSystem" ? "declaration" : "execution";
 }
 
-function lower3DStatement(statement: Statement): Lowered3DStatement {
+function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DStatement {
   switch (statement.$type) {
+    case "CollectIntoSystem": {
+      if (!entity) {
+        return unsupported3DStatement(statement);
+      }
+      const collectInto = statement as Statement & {
+        worker: { $refText: string };
+        carried: { $refText: string };
+        capacity: { $refText: string };
+      };
+      const stockBinding = getSourceZoneStockBindingName(entity);
+      if (!stockBinding) {
+        return unsupported3DStatement(statement);
+      }
+      return {
+        kind: "collectInto",
+        capacityBinding: collectInto.capacity.$refText,
+        carriedBinding: collectInto.carried.$refText,
+        stockBinding,
+        worker: collectInto.worker.$refText,
+      };
+    }
+    case "CompleteBuildSystem": {
+      if (!entity) {
+        return unsupported3DStatement(statement);
+      }
+      const buildZone = getBuildZoneBindings(entity);
+      if (
+        !buildZone?.progressBindingName ||
+        !buildZone.goalBindingName ||
+        !buildZone.completeBindingName
+      ) {
+        return unsupported3DStatement(statement);
+      }
+      return {
+        kind: "completeBuild",
+        completeBinding: buildZone.completeBindingName,
+        goalBinding: buildZone.goalBindingName,
+        progressBinding: buildZone.progressBindingName,
+      };
+    }
     case "DebugLog3DSystem":
       return {
         kind: "debugLog",
         args: [...((statement as Statement & { args: (StringExpr | string)[] }).args ?? [])],
       };
+    case "DepositIntoSystem": {
+      if (!entity) {
+        return unsupported3DStatement(statement);
+      }
+      const depositInto = statement as Statement & {
+        worker: { $refText: string };
+        carried: { $refText: string };
+      };
+      const buildZone = getBuildZoneBindings(entity);
+      if (
+        !buildZone?.progressBindingName ||
+        !buildZone.goalBindingName ||
+        !buildZone.completeBindingName
+      ) {
+        return unsupported3DStatement(statement);
+      }
+      return {
+        kind: "depositInto",
+        carriedBinding: depositInto.carried.$refText,
+        goalBinding: buildZone.goalBindingName,
+        progressBinding: buildZone.progressBindingName,
+        worker: depositInto.worker.$refText,
+      };
+    }
     case "IfSystem": {
       const ifSystem = statement as Statement & {
         condition: BooleanExpr;
@@ -50,8 +121,8 @@ function lower3DStatement(statement: Statement): Lowered3DStatement {
       return {
         kind: "if",
         condition: ifSystem.condition,
-        thenBranch: lower3DStatements(ifSystem.thenBranch),
-        elseBranch: lower3DStatements(ifSystem.elseBranch),
+        thenBranch: lower3DStatements(ifSystem.thenBranch, entity),
+        elseBranch: lower3DStatements(ifSystem.elseBranch, entity),
       };
     }
     case "LetSystem":
@@ -221,6 +292,35 @@ function getPropertyAccessMemberName(access: unknown): string | undefined {
     typeof access.member.$refText === "string"
   ) {
     return access.member.$refText;
+  }
+  return undefined;
+}
+
+function getSourceZoneStockBindingName(entity: Entity): string | undefined {
+  for (const component of entity.components) {
+    if (component.$type === "SourceZoneComponent") {
+      return (component as SourceZoneComponent).stock.$refText;
+    }
+  }
+  return undefined;
+}
+
+function getBuildZoneBindings(entity: Entity):
+  | {
+      completeBindingName?: string;
+      goalBindingName?: string;
+      progressBindingName?: string;
+    }
+  | undefined {
+  for (const component of entity.components) {
+    if (component.$type === "BuildZoneComponent") {
+      const buildZone = component as BuildZoneComponent;
+      return {
+        completeBindingName: buildZone.complete.$refText,
+        goalBindingName: buildZone.goal.$refText,
+        progressBindingName: buildZone.progress.$refText,
+      };
+    }
   }
   return undefined;
 }

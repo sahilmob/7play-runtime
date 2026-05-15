@@ -18,6 +18,16 @@ interface BuildZoneComponent extends Component {
     goal: @StateBinding
     complete: @StateBinding
 }
+interface CollectIntoSystem extends System {
+    worker: @Entity
+    carried: @StateBinding
+    capacity: @StateBinding
+}
+interface DepositIntoSystem extends System {
+    worker: @Entity
+    carried: @StateBinding
+}
+interface CompleteBuildSystem extends System {}
 interface Vec3RefExpr extends Vec3Expr, AccessExpr {
     target: @ReferenceTarget
 }
@@ -201,7 +211,10 @@ fragment EventCallbacks3D:
 System returns System:
     SystemCore |
     CallSystem |
+    CollectIntoSystem |
+    CompleteBuildSystem |
     DebugLog3DSystem |
+    DepositIntoSystem |
     IfSystem |
     MoveBy3DSystem |
     MoveTo3DSystem |
@@ -215,6 +228,20 @@ System returns System:
 
 DebugLog3DSystem:
     'log' (args+=StringExpr)*;
+
+CollectIntoSystem returns CollectIntoSystem:
+    'collectFor'
+    worker=[Entity:Identifier]
+    'using' carried=[StateBinding:Identifier]
+    'limit' capacity=[StateBinding:Identifier];
+
+DepositIntoSystem returns DepositIntoSystem:
+    'receiveFrom'
+    worker=[Entity:Identifier]
+    'using' carried=[StateBinding:Identifier];
+
+CompleteBuildSystem returns CompleteBuildSystem:
+    {CompleteBuildSystem} 'completeBuild';
 
 MoveBy3DSystem:
     'moveBy' by=Vec3Expr;

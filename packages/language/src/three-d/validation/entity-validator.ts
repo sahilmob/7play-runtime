@@ -8,6 +8,7 @@ import {
   validateEventSurface,
   validateStatementSurface,
 } from "@/three-d/validation/statement-surface-validator";
+import { validateTransferHelpers } from "@/three-d/validation/transfer-helper-validator";
 import { validateStateBindingKinds } from "@/three-d/validation/expression-kind-validator";
 import { validateStateLocals } from "@/three-d/validation/local-scope-validator";
 import { validateOverlapsInNode } from "@/three-d/validation/overlap-validator";
@@ -59,9 +60,11 @@ export class EntityValidator {
     validateOverlapLifecycleEvents(entity, accept, loweredProgram);
     validateComponentSurface(entity.components, accept, loweredProgram);
     validateStatementSurface(entity.systems, accept, loweredProgram);
+    validateTransferHelpers(entity, entity.systems, accept);
     validateSoundOptionDuplicates(entity.systems, accept);
     validateEventSurface(entity.events, accept, loweredProgram);
     for (const event of entity.events) {
+      validateTransferHelpers(entity, event.callbacks, accept);
       validateSoundOptionDuplicates(event.callbacks, accept);
     }
   }

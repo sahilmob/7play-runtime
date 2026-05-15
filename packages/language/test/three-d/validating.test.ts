@@ -343,6 +343,158 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
+  test("reject collectFor outside sourceZone in 3d", async () => {
+    document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name plain;
+          components [
+            model crate;
+          ];
+          events [
+            collect enter carrier {
+              collectFor carrier using carried limit capacity;
+            };
+          ];
+        };{
+          name carrier;
+          state [
+            scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            draggable;
+            model worker;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("collectFor can only be used on entities with sourceZone."),
+    );
+  });
+
+  test("reject receiveFrom outside buildZone in 3d", async () => {
+    document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name plain;
+          components [
+            model crate;
+          ];
+          events [
+            deposit enter carrier {
+              receiveFrom carrier using carried;
+            };
+          ];
+        };{
+          name carrier;
+          state [
+            scalar carried 0;
+          ];
+          components [
+            draggable;
+            model worker;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("receiveFrom can only be used on entities with buildZone."),
+    );
+  });
+
+  test("reject transfer helpers with non-scalar worker bindings in 3d", async () => {
+    document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar stock 2;
+          ];
+          components [
+            sourceZone stock stock;
+            model crate;
+          ];
+          events [
+            collect enter carrier {
+              collectFor carrier using carried limit capacity;
+            };
+          ];
+        };{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          events [
+            deposit enter carrier {
+              receiveFrom carrier using carried;
+            };
+          ];
+        };{
+          name carrier;
+          state [
+            boolean carried false;
+            string capacity "2";
+          ];
+          components [
+            draggable;
+            model worker;
+          ];
+        };];
+      };
+    `);
+
+    const diagnostics = checkProgramDocument(document) || formatDiagnostics(document);
+    expect(diagnostics).toEqual(
+      expect.stringContaining(
+        "Entity 'source' uses CollectInto but its carried binding must reference a scalar state.",
+      ),
+    );
+    expect(diagnostics).toEqual(
+      expect.stringContaining(
+        "Entity 'source' uses CollectInto but its capacity binding must reference a scalar state.",
+      ),
+    );
+    expect(diagnostics).toEqual(
+      expect.stringContaining(
+        "Entity 'site' uses DepositInto but its carried binding must reference a scalar state.",
+      ),
+    );
+  });
+
+  test("reject completeBuild outside buildZone in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name plain;
+          components [
+            model crate;
+          ];
+          systems [
+            completeBuild;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("completeBuild can only be used on entities with buildZone."),
+    );
+  });
+
   test("reject 3d enter and exit events on entities without models", async () => {
     document = await parse(`
       models [zone "zone.glb"];

@@ -52,6 +52,25 @@ export function generateSystem(
       return `${getTargetStateBinding(system.entity, ctx)}.${system.member}[${getTargetStateIndex(system.entity, binding)}] = ${buildAssignmentValue(system.value, ctx)};`;
     case "callEntity":
       return `__destroyEntity(${system.entity});`;
+    case "collectInto": {
+      const workerEntity = getEntityBinding({ $type: "Entity", name: system.worker } as never);
+      const workerState = getStateBinding({ $type: "Entity", name: system.worker } as never);
+      const sourceState = getTargetStateBinding(undefined, ctx);
+      const collectVar = `__collectAmount_${binding}_${workerEntity}`;
+      return `{
+  const ${collectVar} = ${sourceState}.${system.stockBinding}[${binding}] > 0 && ${workerState}.${system.carriedBinding}[${workerEntity}] < ${workerState}.${system.capacityBinding}[${workerEntity}] ? 1 : 0;
+  if (${collectVar} > 0) {
+    ${sourceState}.${system.stockBinding}[${binding}] -= ${collectVar};
+    ${workerState}.${system.carriedBinding}[${workerEntity}] += ${collectVar};
+  }
+}`;
+    }
+    case "completeBuild": {
+      const buildState = getTargetStateBinding(undefined, ctx);
+      return `if (!${buildState}.${system.completeBinding}[${binding}] && ${buildState}.${system.progressBinding}[${binding}] >= ${buildState}.${system.goalBinding}[${binding}]) {
+  ${buildState}.${system.completeBinding}[${binding}] = true;
+}`;
+    }
     case "debugLog":
       return `console.log(${system.args.map((arg) => buildStringExpression(arg, ctx)).join(", ")});`;
     case "declareLocal": {
@@ -81,6 +100,21 @@ export function generateSystem(
       return `const ${getSoundControllerBinding(system.name)} = __createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
     case "playSoundOnce":
       return `__createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
+    case "depositInto": {
+      const workerEntity = getEntityBinding({ $type: "Entity", name: system.worker } as never);
+      const workerState = getStateBinding({ $type: "Entity", name: system.worker } as never);
+      const buildState = getTargetStateBinding(undefined, ctx);
+      const remainingVar = `__remaining_${binding}_${workerEntity}`;
+      const transferVar = `__transfer_${binding}_${workerEntity}`;
+      return `{
+  const ${remainingVar} = ${buildState}.${system.goalBinding}[${binding}] - ${buildState}.${system.progressBinding}[${binding}];
+  const ${transferVar} = Math.min(${workerState}.${system.carriedBinding}[${workerEntity}], Math.max(${remainingVar}, 0));
+  if (${transferVar} > 0) {
+    ${buildState}.${system.progressBinding}[${binding}] += ${transferVar};
+    ${workerState}.${system.carriedBinding}[${workerEntity}] -= ${transferVar};
+  }
+}`;
+    }
     case "rotateBy":
       return `__object3D(${binding}).rotation.x += ${buildVec3Axis(system.by, "x", ctx)};\n__object3D(${binding}).rotation.y += ${buildVec3Axis(system.by, "y", ctx)};\n__object3D(${binding}).rotation.z += ${buildVec3Axis(system.by, "z", ctx)};`;
     case "setMasterVolume":

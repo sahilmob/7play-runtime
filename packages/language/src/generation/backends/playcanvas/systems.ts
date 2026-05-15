@@ -27,7 +27,7 @@ export function generateSystemBlock(
   systems: readonly Statement[] | undefined,
   ctx: PlayCanvasGenerationCtx,
 ): string {
-  return lower3DStatements(systems)
+  return lower3DStatements(systems, ctx.entity)
     .map((system) => generateSystem(system, ctx))
     .filter(Boolean)
     .join(";\n");
@@ -51,6 +51,25 @@ export function generateSystem(system: Lowered3DStatement, ctx: PlayCanvasGenera
       return `${getTargetStateBinding(system.entity, entityBinding)}.${system.member} = ${buildAssignmentValue(system.value, ctx)}`;
     case "callEntity":
       return `${system.entity}.destroy()`;
+    case "collectInto": {
+      const workerEntity = getEntityBinding({ $type: "Entity", name: system.worker } as never);
+      const workerState = getStateBinding({ $type: "Entity", name: system.worker } as never);
+      const sourceState = getTargetStateBinding(undefined, entityBinding);
+      const collectVar = `__collectAmount_${entityBinding}_${workerEntity}`;
+      return `{
+${indentBlock(`const ${collectVar} = ${sourceState}.${system.stockBinding} > 0 && ${workerState}.${system.carriedBinding} < ${workerState}.${system.capacityBinding} ? 1 : 0;
+if (${collectVar} > 0) {
+  ${sourceState}.${system.stockBinding} -= ${collectVar};
+  ${workerState}.${system.carriedBinding} += ${collectVar};
+}`)}
+}`;
+    }
+    case "completeBuild": {
+      const buildState = getTargetStateBinding(undefined, entityBinding);
+      return `if (!${buildState}.${system.completeBinding} && ${buildState}.${system.progressBinding} >= ${buildState}.${system.goalBinding}) {
+${indentBlock(`${buildState}.${system.completeBinding} = true`)}
+}`;
+    }
     case "debugLog":
       return `console.log(${system.args.map((arg) => buildStringExpression(arg, ctx)).join(", ")})`;
     case "declareLocal": {
@@ -87,6 +106,21 @@ export function generateSystem(system: Lowered3DStatement, ctx: PlayCanvasGenera
     case "playSoundOnce":
       ctx.helperRegistry.add("sound-runtime");
       return `__createSoundController(${stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)})`;
+    case "depositInto": {
+      const workerEntity = getEntityBinding({ $type: "Entity", name: system.worker } as never);
+      const workerState = getStateBinding({ $type: "Entity", name: system.worker } as never);
+      const buildState = getTargetStateBinding(undefined, entityBinding);
+      const remainingVar = `__remaining_${entityBinding}_${workerEntity}`;
+      const transferVar = `__transfer_${entityBinding}_${workerEntity}`;
+      return `{
+${indentBlock(`const ${remainingVar} = ${buildState}.${system.goalBinding} - ${buildState}.${system.progressBinding};
+const ${transferVar} = Math.min(${workerState}.${system.carriedBinding}, Math.max(${remainingVar}, 0));
+if (${transferVar} > 0) {
+  ${buildState}.${system.progressBinding} += ${transferVar};
+  ${workerState}.${system.carriedBinding} -= ${transferVar};
+}`)}
+}`;
+    }
     case "rotateBy":
       return `${entityBinding}.setLocalEulerAngles(__addVec3(${entityBinding}.getLocalEulerAngles(), ${buildVec3Expression(system.by, ctx)}))`;
     case "setMasterVolume":

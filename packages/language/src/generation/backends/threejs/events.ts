@@ -103,7 +103,7 @@ function generateCallbacks(
   callbacks: Statement[],
   ctx: ThreeJsGenerationCtx,
 ): string {
-  return lower3DStatements(callbacks)
+  return lower3DStatements(callbacks, ctx.entity)
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )

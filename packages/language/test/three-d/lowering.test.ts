@@ -2,6 +2,7 @@ import type { LangiumDocument } from "langium";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Program3D } from "@7play/language";
 import { lower3DEntity } from "@/three-d/lowering/analysis";
+import { lower3DStatements } from "@/three-d/lowering/statements";
 import { createThreeDLanguageTestServices } from "@test/test-utils";
 
 let parse: (input: string) => Promise<LangiumDocument<Program3D>>;
@@ -145,6 +146,115 @@ describe("three-d/lowering", () => {
       kind: "if",
       thenBranch: [{ kind: "moveTo" }, { kind: "rotateBy" }],
     });
+  });
+
+  test("lowers 3d transfer helpers before code generation", async () => {
+    const document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar stock 2;
+          ];
+          components [
+            sourceZone stock stock;
+            model crate;
+          ];
+          events [
+            collect enter carrier {
+              collectFor carrier using carried limit capacity;
+            };
+          ];
+        };{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          events [
+            deposit enter carrier {
+              receiveFrom carrier using carried;
+            };
+          ];
+        };{
+          name carrier;
+          state [
+            scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            draggable;
+            model worker;
+          ];
+        };];
+      };
+    `);
+
+    const [source, site] = document.parseResult.value.root.children;
+    const sourceLowered = lower3DEntity(source);
+    const siteLowered = lower3DEntity(site);
+
+    expect(sourceLowered.executionSystems).toEqual([]);
+    expect(siteLowered.executionSystems).toEqual([]);
+    expect(lower3DStatements(source.events[0].callbacks, source)).toMatchObject([
+      {
+        kind: "collectInto",
+        worker: "carrier",
+        carriedBinding: "carried",
+        capacityBinding: "capacity",
+        stockBinding: "stock",
+      },
+    ]);
+    expect(lower3DStatements(site.events[0].callbacks, site)).toMatchObject([
+      {
+        kind: "depositInto",
+        worker: "carrier",
+        carriedBinding: "carried",
+        progressBinding: "progress",
+        goalBinding: "goal",
+      },
+    ]);
+  });
+
+  test("lowers 3d completeBuild helper before code generation", async () => {
+    const document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+          ];
+        };];
+      };
+    `);
+
+    const [site] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(site);
+
+    expect(lowered.executionSystems).toMatchObject([
+      {
+        kind: "completeBuild",
+        progressBinding: "progress",
+        goalBinding: "goal",
+        completeBinding: "complete",
+      },
+    ]);
   });
 
   test("lowers 3d sound helpers before code generation", async () => {

@@ -376,6 +376,8 @@ CoreStateBinding returns StateBinding:
 
 Identifier returns string:
     ID |
+    'carried' |
+    'capacity' |
     'complete' |
     'goal' |
     'progress' |
@@ -429,6 +431,8 @@ CallAccessSegment returns CallAccess:
 AccessName returns string:
     ID |
     'angle' |
+    'capacity' |
+    'carried' |
     'complete' |
     'dir' |
     'duration' |

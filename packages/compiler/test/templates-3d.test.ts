@@ -165,6 +165,32 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain("carrier_state.carried[carrier] = 0");
         expect(result.html).toContain("beaconSite_state.complete[beaconSite] = true");
       }
+
+      if (templateId === "dualSourceBuildPrototype") {
+        expect(result.html).toContain(
+          `const __runtime = createCoreRuntime({ background: "#d8e7f1", view: "isometric" });`,
+        );
+        expect(result.html).toContain(
+          "const worker_state = defineComponent({ dragging: Types.ui8, carried: Types.f32, capacity: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const northPile_state = defineComponent({ stock: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const southPile_state = defineComponent({ stock: Types.f32 });",
+        );
+        expect(result.html).toContain(
+          "const bridgeSite_state = defineComponent({ progress: Types.f32, goal: Types.f32, complete: Types.ui8, hovered: Types.ui8 });",
+        );
+        expect(result.html).toContain(
+          "worker_state.carried[worker] = worker_state.carried[worker] + 1",
+        );
+        expect(result.html).toContain(
+          "bridgeSite_state.progress[bridgeSite] = bridgeSite_state.progress[bridgeSite] + worker_state.carried[worker]",
+        );
+        expect(result.html).toContain("worker_state.carried[worker] = 0");
+        expect(result.html).toContain("bridgeSite_state.complete[bridgeSite] = true");
+      }
     });
   }
 });

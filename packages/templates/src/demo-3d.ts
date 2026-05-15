@@ -326,37 +326,39 @@ entity {
       pos vec3(-3.2, 0, -1.4);
       scale vec3(1.6, 1.2, 1.6);
     ];
+    children [{
+      name sourcePileStackA;
+      components [
+        model crate;
+        visible sourcePile.state.stock >= 1;
+        pos vec3(0, 0.7, 0);
+        scale vec3(0.45, 0.45, 0.45);
+      ];
+    };{
+      name sourcePileStackB;
+      components [
+        model crate;
+        visible sourcePile.state.stock >= 2;
+        pos vec3(0.5, 1.05, 0);
+        scale vec3(0.35, 0.35, 0.35);
+      ];
+    };{
+      name sourcePileStackC;
+      components [
+        model crate;
+        visible sourcePile.state.stock >= 3;
+        pos vec3(-0.45, 1.05, 0);
+        scale vec3(0.35, 0.35, 0.35);
+      ];
+    };];
     events [
       collect enter worker {
         if worker.state.dragging && state.stock > 0 && worker.state.carried < worker.state.capacity {
           set state.stock (state.stock - 1);
           set worker.state.carried (worker.state.carried + 1);
+          log concat ["collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
-    ];
-  };{
-    name sourcePileStackA;
-    components [
-      model crate;
-      visible sourcePile.state.stock >= 1;
-      pos vec3(-3.2, 0.7, -1.4);
-      scale vec3(0.45, 0.45, 0.45);
-    ];
-  };{
-    name sourcePileStackB;
-    components [
-      model crate;
-      visible sourcePile.state.stock >= 2;
-      pos vec3(-2.7, 1.05, -1.4);
-      scale vec3(0.35, 0.35, 0.35);
-    ];
-  };{
-    name sourcePileStackC;
-    components [
-      model crate;
-      visible sourcePile.state.stock >= 3;
-      pos vec3(-3.65, 1.05, -1.4);
-      scale vec3(0.35, 0.35, 0.35);
     ];
   };{
     name buildPad;
@@ -372,6 +374,39 @@ entity {
       pos vec3(2.8, 0, 1.4);
       scale vec3(1.9, 0.7, 1.9);
     ];
+    children [{
+      name buildPadGlow;
+      components [
+        model crate;
+        visible buildPad.state.hovered && !buildPad.state.complete;
+        pos vec3(0, 0.1, 0);
+        scale vec3(2.15, 0.8, 2.15);
+      ];
+    };{
+      name progressCrateA;
+      components [
+        model crate;
+        visible buildPad.state.progress >= 1;
+        pos vec3(-0.45, 0.7, 0);
+        scale vec3(0.35, 0.35, 0.35);
+      ];
+    };{
+      name progressCrateB;
+      components [
+        model crate;
+        visible buildPad.state.progress >= 2;
+        pos vec3(0, 1.05, 0);
+        scale vec3(0.35, 0.35, 0.35);
+      ];
+    };{
+      name progressCrateC;
+      components [
+        model crate;
+        visible buildPad.state.progress >= 3;
+        pos vec3(0.45, 0.7, 0);
+        scale vec3(0.35, 0.35, 0.35);
+      ];
+    };];
     events [
       workerEnter enter worker {
         if worker.state.dragging {
@@ -380,6 +415,7 @@ entity {
         if worker.state.dragging && worker.state.carried > 0 && !state.complete {
           set state.progress (state.progress + worker.state.carried);
           set worker.state.carried 0;
+          log concat ["deposit progress=", fixed (state.progress) 0, " carried=", fixed (worker.state.carried) 0];
         };
       };
       workerExit exit worker {
@@ -390,38 +426,6 @@ entity {
           set state.complete true;
         };
       };
-    ];
-  };{
-    name buildPadGlow;
-    components [
-      model crate;
-      visible buildPad.state.hovered && !buildPad.state.complete;
-      pos vec3(2.8, 0.1, 1.4);
-      scale vec3(2.15, 0.8, 2.15);
-    ];
-  };{
-    name progressCrateA;
-    components [
-      model crate;
-      visible buildPad.state.progress >= 1;
-      pos vec3(2.35, 0.7, 1.4);
-      scale vec3(0.35, 0.35, 0.35);
-    ];
-  };{
-    name progressCrateB;
-    components [
-      model crate;
-      visible buildPad.state.progress >= 2;
-      pos vec3(2.8, 1.05, 1.4);
-      scale vec3(0.35, 0.35, 0.35);
-    ];
-  };{
-    name progressCrateC;
-    components [
-      model crate;
-      visible buildPad.state.progress >= 3;
-      pos vec3(3.25, 0.7, 1.4);
-      scale vec3(0.35, 0.35, 0.35);
     ];
   };{
     name unlockedStation;
@@ -468,24 +472,24 @@ entity {
     components [
       model crate;
       visible worker.state.carried >= 1;
-      pos vec3(-0.4, 1.0, 0);
-      scale vec3(0.22, 0.22, 0.22);
+      pos vec3((-0.05 + worker.pos.x), (1.1 + worker.pos.y), (0.25 + worker.pos.z));
+      scale vec3(0.26, 0.26, 0.26);
     ];
   };{
     name workerCarryB;
     components [
       model crate;
       visible worker.state.carried >= 2;
-      pos vec3(-0.1, 1.3, 0);
-      scale vec3(0.2, 0.2, 0.2);
+      pos vec3((-0.32 + worker.pos.x), (1.34 + worker.pos.y), (0.08 + worker.pos.z));
+      scale vec3(0.22, 0.22, 0.22);
     ];
   };{
     name workerCarryC;
     components [
       model crate;
       visible worker.state.carried >= 3;
-      pos vec3(-0.7, 1.3, 0);
-      scale vec3(0.2, 0.2, 0.2);
+      pos vec3((0.18 + worker.pos.x), (1.32 + worker.pos.y), (-0.02 + worker.pos.z));
+      scale vec3(0.22, 0.22, 0.22);
     ];
   };];
 };
@@ -512,29 +516,31 @@ entity {
       pos vec3(-2.9, 0, 1.8);
       scale vec3(1.7, 1.1, 1.7);
     ];
+    children [{
+      name supplyCacheTopA;
+      components [
+        model crate;
+        visible supplyCache.state.stock >= 1;
+        pos vec3(0, 0.65, 0);
+        scale vec3(0.42, 0.42, 0.42);
+      ];
+    };{
+      name supplyCacheTopB;
+      components [
+        model crate;
+        visible supplyCache.state.stock >= 2;
+        pos vec3(0.45, 0.95, 0);
+        scale vec3(0.32, 0.32, 0.32);
+      ];
+    };];
     events [
       collect enter carrier {
         if carrier.state.dragging && state.stock > 0 && carrier.state.carried < carrier.state.capacity {
           set state.stock (state.stock - 1);
           set carrier.state.carried (carrier.state.carried + 1);
+          log concat ["collect carried=", fixed (carrier.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
-    ];
-  };{
-    name supplyCacheTopA;
-    components [
-      model crate;
-      visible supplyCache.state.stock >= 1;
-      pos vec3(-2.9, 0.65, 1.8);
-      scale vec3(0.42, 0.42, 0.42);
-    ];
-  };{
-    name supplyCacheTopB;
-    components [
-      model crate;
-      visible supplyCache.state.stock >= 2;
-      pos vec3(-2.45, 0.95, 1.8);
-      scale vec3(0.32, 0.32, 0.32);
     ];
   };{
     name beaconSite;
@@ -550,6 +556,31 @@ entity {
       pos vec3(2.5, 0, -1.7);
       scale vec3(2.0, 0.55, 2.0);
     ];
+    children [{
+      name beaconSiteGlow;
+      components [
+        model crate;
+        visible beaconSite.state.hovered && !beaconSite.state.complete;
+        pos vec3(0, 0.1, 0);
+        scale vec3(2.25, 0.7, 2.25);
+      ];
+    };{
+      name beaconStackA;
+      components [
+        model crate;
+        visible beaconSite.state.progress >= 1;
+        pos vec3(-0.4, 0.65, 0);
+        scale vec3(0.34, 0.34, 0.34);
+      ];
+    };{
+      name beaconStackB;
+      components [
+        model crate;
+        visible beaconSite.state.progress >= 2;
+        pos vec3(0.05, 0.95, 0);
+        scale vec3(0.34, 0.34, 0.34);
+      ];
+    };];
     events [
       carrierEnter enter carrier {
         if carrier.state.dragging {
@@ -558,6 +589,7 @@ entity {
         if carrier.state.dragging && carrier.state.carried > 0 && !state.complete {
           set state.progress (state.progress + carrier.state.carried);
           set carrier.state.carried 0;
+          log concat ["deposit progress=", fixed (state.progress) 0, " carried=", fixed (carrier.state.carried) 0];
         };
       };
       carrierExit exit carrier {
@@ -568,30 +600,6 @@ entity {
           set state.complete true;
         };
       };
-    ];
-  };{
-    name beaconSiteGlow;
-    components [
-      model crate;
-      visible beaconSite.state.hovered && !beaconSite.state.complete;
-      pos vec3(2.5, 0.1, -1.7);
-      scale vec3(2.25, 0.7, 2.25);
-    ];
-  };{
-    name beaconStackA;
-    components [
-      model crate;
-      visible beaconSite.state.progress >= 1;
-      pos vec3(2.1, 0.65, -1.7);
-      scale vec3(0.34, 0.34, 0.34);
-    ];
-  };{
-    name beaconStackB;
-    components [
-      model crate;
-      visible beaconSite.state.progress >= 2;
-      pos vec3(2.55, 0.95, -1.7);
-      scale vec3(0.34, 0.34, 0.34);
     ];
   };{
     name finishedBeacon;
@@ -638,15 +646,233 @@ entity {
     components [
       model crate;
       visible carrier.state.carried >= 1;
-      pos vec3(-0.3, 1.0, -0.2);
-      scale vec3(0.22, 0.22, 0.22);
+      pos vec3((0.02 + carrier.pos.x), (1.08 + carrier.pos.y), (0.22 + carrier.pos.z));
+      scale vec3(0.26, 0.26, 0.26);
     ];
   };{
     name carrierCrateB;
     components [
       model crate;
       visible carrier.state.carried >= 2;
-      pos vec3(0.0, 1.25, -0.2);
+      pos vec3((-0.24 + carrier.pos.x), (1.3 + carrier.pos.y), (0.08 + carrier.pos.z));
+      scale vec3(0.22, 0.22, 0.22);
+    ];
+  };];
+};
+`.trim(),
+  },
+  dualSourceBuildPrototype: {
+    title: "Dual source build prototype",
+    src: `
+config {
+  background "#d8e7f1";
+  view isometric;
+};
+
+models [worker "./orb.glb", crate "./pedestal.glb"];
+
+entity {
+  children [{
+    name northPile;
+    state [
+      scalar stock 2;
+    ];
+    components [
+      model crate;
+      pos vec3(-2.2, 0, -1.2);
+      scale vec3(1.35, 1.0, 1.35);
+    ];
+    children [{
+      name northPileTopA;
+      components [
+        model crate;
+        visible northPile.state.stock >= 1;
+        pos vec3(0, 0.58, 0);
+        scale vec3(0.34, 0.34, 0.34);
+      ];
+    };{
+      name northPileTopB;
+      components [
+        model crate;
+        visible northPile.state.stock >= 2;
+        pos vec3(0.4, 0.86, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };];
+    events [
+      collect enter worker {
+        if worker.state.dragging && state.stock > 0 && worker.state.carried < worker.state.capacity {
+          set state.stock (state.stock - 1);
+          set worker.state.carried (worker.state.carried + 1);
+          log concat ["north collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
+        };
+      };
+    ];
+  };{
+    name southPile;
+    state [
+      scalar stock 2;
+    ];
+    components [
+      model crate;
+      pos vec3(-2.2, 0, 1.2);
+      scale vec3(1.35, 1.0, 1.35);
+    ];
+    children [{
+      name southPileTopA;
+      components [
+        model crate;
+        visible southPile.state.stock >= 1;
+        pos vec3(0, 0.58, 0);
+        scale vec3(0.34, 0.34, 0.34);
+      ];
+    };{
+      name southPileTopB;
+      components [
+        model crate;
+        visible southPile.state.stock >= 2;
+        pos vec3(0.4, 0.86, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };];
+    events [
+      collect enter worker {
+        if worker.state.dragging && state.stock > 0 && worker.state.carried < worker.state.capacity {
+          set state.stock (state.stock - 1);
+          set worker.state.carried (worker.state.carried + 1);
+          log concat ["south collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
+        };
+      };
+    ];
+  };{
+    name bridgeSite;
+    state [
+      scalar progress 0;
+      scalar goal 4;
+      boolean complete false;
+      boolean hovered false;
+    ];
+    components [
+      goalZone;
+      model crate;
+      pos vec3(2.0, 0, 0);
+      scale vec3(1.85, 0.55, 1.85);
+    ];
+    children [{
+      name bridgeSiteGlow;
+      components [
+        model crate;
+        visible bridgeSite.state.hovered && !bridgeSite.state.complete;
+        pos vec3(0, 0.08, 0);
+        scale vec3(2.1, 0.68, 2.1);
+      ];
+    };{
+      name bridgeProgressA;
+      components [
+        model crate;
+        visible bridgeSite.state.progress >= 1;
+        pos vec3(-0.45, 0.58, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };{
+      name bridgeProgressB;
+      components [
+        model crate;
+        visible bridgeSite.state.progress >= 2;
+        pos vec3(-0.15, 0.86, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };{
+      name bridgeProgressC;
+      components [
+        model crate;
+        visible bridgeSite.state.progress >= 3;
+        pos vec3(0.15, 0.86, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };{
+      name bridgeProgressD;
+      components [
+        model crate;
+        visible bridgeSite.state.progress >= 4;
+        pos vec3(0.45, 0.58, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };];
+    events [
+      workerEnter enter worker {
+        if worker.state.dragging {
+          set state.hovered true;
+        };
+        if worker.state.dragging && worker.state.carried > 0 && !state.complete {
+          set state.progress (state.progress + worker.state.carried);
+          set worker.state.carried 0;
+          log concat ["bridge progress=", fixed (state.progress) 0, " carried=", fixed (worker.state.carried) 0];
+        };
+      };
+      workerExit exit worker {
+        set state.hovered false;
+      };
+      finish update {
+        if !state.complete && state.progress >= state.goal {
+          set state.complete true;
+        };
+      };
+    ];
+  };{
+    name finishedBridge;
+    components [
+      model crate;
+      visible bridgeSite.state.complete;
+      pos vec3(3.5, 0.4, 0);
+      scale vec3(1.2, 1.35, 1.2);
+    ];
+    systems [
+      if bridgeSite.state.complete {
+        rotateBy vec3(0, 24, 0);
+      };
+    ];
+  };{
+    name worker;
+    state [
+      boolean dragging false;
+      scalar carried 0;
+      scalar capacity 2;
+    ];
+    components [
+      draggable;
+      model worker;
+      pos vec3(-0.15, 0.25, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.62, 0.62, 0.62);
+    ];
+    events [
+      pick dragStart {
+        set state.dragging true;
+        set bridgeSite.state.hovered false;
+      };
+      follow dragMove {
+        moveTo pointer;
+      };
+      drop dragEnd {
+        set state.dragging false;
+        set bridgeSite.state.hovered false;
+      };
+    ];
+  };{
+    name workerCarryA;
+    components [
+      model crate;
+      visible worker.state.carried >= 1;
+      pos vec3((0.02 + worker.pos.x), (1.02 + worker.pos.y), (0.2 + worker.pos.z));
+      scale vec3(0.24, 0.24, 0.24);
+    ];
+  };{
+    name workerCarryB;
+    components [
+      model crate;
+      visible worker.state.carried >= 2;
+      pos vec3((-0.22 + worker.pos.x), (1.22 + worker.pos.y), (0.08 + worker.pos.z));
       scale vec3(0.2, 0.2, 0.2);
     ];
   };];

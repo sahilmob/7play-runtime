@@ -42,7 +42,13 @@ export function attachDrag(runtime: ThreeRuntime): void {
     if (!object) return false;
     object.updateWorldMatrix(true, true);
     object.getWorldPosition(dragPlanePoint);
-    runtime.camera.getWorldDirection(dragPlaneNormal);
+
+    if (runtime.view === "isometric") {
+      dragPlaneNormal.set(0, 1, 0);
+    } else {
+      runtime.camera.getWorldDirection(dragPlaneNormal);
+    }
+
     dragPlane.setFromNormalAndCoplanarPoint(dragPlaneNormal, dragPlanePoint);
     return true;
   };

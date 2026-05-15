@@ -1,7 +1,7 @@
 import { type Entity } from "@/generated/ast";
 import {
   buildEntityObject,
-  buildVisibleComponentUpdateBody,
+  buildDynamicComponentUpdateBody,
   generateComponent,
 } from "./components";
 import {
@@ -66,7 +66,7 @@ export function generateEntity(
 
   const updateBodies = [...generateExecutableSystems(binding, entity.systems, localCtx)];
   for (const component of entity.components ?? []) {
-    const generated = buildVisibleComponentUpdateBody(binding, component, localCtx);
+    const generated = buildDynamicComponentUpdateBody(binding, component, localCtx);
     if (generated) {
       updateBodies.push(generated);
     }

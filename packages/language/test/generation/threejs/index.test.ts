@@ -333,6 +333,36 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`token_state.placed[token] = true;`);
   });
 
+  it("should live-update dynamic position components", async () => {
+    const document = await parse(`
+      models [orb "./orb.glb"];
+      entity {
+        children [{
+          name worker;
+          components [
+            model orb;
+            pos vec3(0, 0, 0);
+          ];
+        };{
+          name cargo;
+          components [
+            model orb;
+            pos vec3((worker.pos.x + 1), (worker.pos.y + 2), (worker.pos.z + 3));
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`addComponent(world, Updatable, cargo);`);
+    expect(result).toContain(
+      `__object3D(cargo).position.copy(new Vector3(__object3D(worker).position.x + 1, __object3D(worker).position.y + 2, __object3D(worker).position.z + 3));`,
+    );
+  });
+
   it("should generate 3d enter and exit lifecycle events", async () => {
     const document = await parse(`
       models [orb "./orb.glb", zone "./zone.glb"];

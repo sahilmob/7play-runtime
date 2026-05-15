@@ -20,6 +20,7 @@ import {
 import type { ThreeRuntime, ThreeRuntimeOptions, ThreeRuntimeViewPreset } from "./types";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
+  const view = options.view ?? "default";
   const world = createWorld();
   const Transform = defineComponent();
   const RuntimeFlags = defineComponent({ alive: Types.ui8, visible: Types.ui8 });
@@ -46,7 +47,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   scene.add(fillLight);
 
   const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-  applyCameraPreset(camera, options.view);
+  applyCameraPreset(camera, view);
 
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -91,6 +92,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
 
   const runtime: ThreeRuntime = {
     world,
+    view,
     Transform,
     RuntimeFlags,
     Updatable,

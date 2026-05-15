@@ -46,6 +46,7 @@ export type RuntimeRegistry = {
 
 export type ThreeRuntime = {
   world: object;
+  view: ThreeRuntimeViewPreset;
   Transform: IComponent;
   RuntimeFlags: IComponent & { alive: Uint8Array; visible: Uint8Array };
   Updatable: IComponent;

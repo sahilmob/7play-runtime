@@ -9,6 +9,7 @@ import {
   isModelComponent,
   isOverlapExpr,
   isProgram3D,
+  isPointerTarget,
   isPropertyAccess,
   isStateTarget,
   isSoundControllerSystem,
@@ -18,6 +19,7 @@ import {
   type BuiltinScalar,
   type CallMethodTarget,
   type Entity,
+  type PointerTarget,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
 import { collectNamedEntities } from "@/services/collect-entities";
@@ -81,6 +83,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
           createBuiltinScalarDescription("time"),
           createBuiltinScalarDescription("width"),
           createBuiltinScalarDescription("height"),
+          createPointerTargetDescription(),
           createRootEntityDescription(program.root),
           createStateTargetDescription(),
         ],
@@ -135,6 +138,20 @@ function createBuiltinScalarDescription(name: string): AstNodeDescription {
     type: "BuiltinScalar",
     documentUri: URI.parse("builtin:///seven-play/std.seven-play"),
     path: name,
+  };
+}
+
+function createPointerTargetDescription(): AstNodeDescription {
+  const node: PointerTarget = {
+    $type: "PointerTarget",
+  };
+
+  return {
+    node,
+    name: "pointer",
+    type: "PointerTarget",
+    documentUri: URI.parse("builtin:///seven-play/pointer-target.seven-play"),
+    path: "pointer",
   };
 }
 
@@ -195,6 +212,14 @@ function getAccessMemberDescriptions(
 
   if (isBuiltinScalar(target)) {
     return [];
+  }
+
+  if (isPointerTarget(target)) {
+    if (currentIsCall || prefix.length > 0) {
+      return [];
+    }
+
+    return ["x", "y", "z"].map(createAccessTargetDescription);
   }
 
   if (isStateTarget(target)) {

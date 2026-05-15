@@ -1,14 +1,14 @@
 import type { Plugin } from "esbuild";
 
 import { threeRuntimeModuleSources } from "../generated/three-runtime-sources";
-import { threeRuntimeSource } from "../generated/runtime-source";
+import { threeRuntimeTsSources } from "../generated/runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
   THREE_ADDITIONS_PREFIX,
   THREE_MESH_BVH_MODULE_ID,
   THREE_MESH_BVH_ROOT_MODULE,
-  THREE_RUNTIME_MODULE_ID,
+  THREE_RUNTIME_PREFIX,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
 } from "./three-module";
@@ -49,13 +49,13 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
       };
     });
 
-    build.onResolve({ filter: /^@7play\/three-runtime\/runtime$/ }, (args) => {
-      if (args.path !== THREE_RUNTIME_MODULE_ID) {
+    build.onResolve({ filter: /^@7play\/three-runtime\/runtime(?:\/.+)?$/ }, (args) => {
+      if (!args.path.startsWith(THREE_RUNTIME_PREFIX)) {
         return;
       }
 
       return {
-        path: THREE_RUNTIME_MODULE_ID,
+        path: args.path,
         namespace: THREE_MODULE_NAMESPACE,
       };
     });
@@ -66,9 +66,9 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
     }));
 
     build.onLoad({ filter: /.*/, namespace: THREE_MODULE_NAMESPACE }, (args) => {
-      if (args.path === THREE_RUNTIME_MODULE_ID) {
+      if (args.path.startsWith(THREE_RUNTIME_PREFIX)) {
         return {
-          contents: threeRuntimeSource,
+          contents: threeRuntimeTsSources[args.path],
           loader: "ts",
         };
       }

@@ -6,6 +6,7 @@ import {
   isGenericRefExpr,
   isEventCallTarget,
   isOverlapExpr,
+  isPointerTarget,
   isPropertyAccess,
   isStateTarget,
   isSoundControllerCallTarget,
@@ -17,6 +18,7 @@ import {
   type AccessTarget,
   type Event,
   type Entity,
+  type PointerTarget,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
 import { collectNamedEntities } from "@/services/collect-entities";
@@ -58,6 +60,7 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createScope(
         [
           ...this.builtinScalarDescriptions,
+          createPointerTargetDescription(),
           createRootEntityDescription(program.root),
           createStateTargetDescription(),
         ],
@@ -173,6 +176,20 @@ function createCallMethodDescription(name: string): AstNodeDescription {
   };
 }
 
+function createPointerTargetDescription(): AstNodeDescription {
+  const node: PointerTarget = {
+    $type: "PointerTarget",
+  };
+
+  return {
+    node,
+    name: "pointer",
+    type: "PointerTarget",
+    documentUri: URI.parse("builtin:///seven-play/pointer-target.seven-play"),
+    path: "pointer",
+  };
+}
+
 function createAccessTargetDescription(name: string): AstNodeDescription {
   const node: AccessTarget = {
     $type: "AccessTarget",
@@ -226,6 +243,14 @@ function getAccessMemberDescriptions(
     return (currentIsCall ? ["time", "duration"] : ["paused", "volume", "speed"]).map(
       createAccessTargetDescription,
     );
+  }
+
+  if (isPointerTarget(target)) {
+    if (currentIsCall || prefix.length > 0) {
+      return [];
+    }
+
+    return ["x", "y"].map(createAccessTargetDescription);
   }
 
   if (isStateTarget(target)) {

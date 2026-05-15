@@ -3,6 +3,7 @@ import {
   isBuiltinScalar,
   isEntity,
   isGenericRefExpr,
+  isPointerTarget,
   isSetSystem,
   isSoundControllerSystem,
   isVec3RefExpr,
@@ -10,6 +11,7 @@ import {
 import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
 import { resolveStateAccess } from "@/services/state";
 import { resolveEntityAccess } from "@/three-d/semantics/access";
+import { resolvePointerAccess } from "@/three-d/semantics/pointer-access";
 import { walkAst } from "@/validation/validation-utils";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
@@ -48,6 +50,24 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
 
       if (isSetSystem(current.$container) && current.$container.target === current) {
         accept("error", "3D entity properties are not valid assignment targets yet.", {
+          node: current,
+          property: "target",
+        });
+      }
+      return;
+    }
+
+    if (isPointerTarget(target)) {
+      const resolution = resolvePointerAccess(current.access);
+      if (resolution.kind === "invalid") {
+        accept("error", resolution.message, {
+          node: current,
+          property: "access",
+        });
+      }
+
+      if (isSetSystem(current.$container) && current.$container.target === current) {
+        accept("error", "Pointer values are read-only and cannot be assignment targets.", {
           node: current,
           property: "target",
         });

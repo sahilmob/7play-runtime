@@ -132,12 +132,15 @@ Vec2LiteralExpr:
     'vec2' '(' x=ScalarExpr ',' y=ScalarExpr ')';
 
 Event returns Event:
-    KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DrawEvent | UpdateEvent;
+    KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DragStartEvent | DragMoveEvent | DragEndEvent | DrawEvent | UpdateEvent;
 
 KeyPressEvent: name=ID 'keyPress' key=InputKey EventCallbacks;
 KeyDownEvent: name=ID 'keyDown' key=InputKey EventCallbacks;
 KeyPressRepeatEvent: name=ID 'keyPressRepeat' key=InputKey EventCallbacks;
 TouchStartEvent: name=ID 'touchStart' EventCallbacks;
+DragStartEvent: name=ID 'dragStart' EventCallbacks;
+DragMoveEvent: name=ID 'dragMove' EventCallbacks;
+DragEndEvent: name=ID 'dragEnd' EventCallbacks;
 DrawEvent: name=ID 'draw' EventCallbacks;
 UpdateEvent: name=ID 'update' EventCallbacks;
 

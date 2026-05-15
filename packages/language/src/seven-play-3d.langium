@@ -128,10 +128,22 @@ Vec3RefExpr returns Vec3RefExpr:
 
 Event returns Event:
     TouchStart3DEvent |
+    DragStart3DEvent |
+    DragMove3DEvent |
+    DragEnd3DEvent |
     Update3DEvent;
 
 TouchStart3DEvent:
     name=ID 'touchStart' EventCallbacks3D;
+
+DragStart3DEvent:
+    name=ID 'dragStart' EventCallbacks3D;
+
+DragMove3DEvent:
+    name=ID 'dragMove' EventCallbacks3D;
+
+DragEnd3DEvent:
+    name=ID 'dragEnd' EventCallbacks3D;
 
 Update3DEvent:
     name=ID 'update' EventCallbacks3D;

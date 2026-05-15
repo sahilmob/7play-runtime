@@ -175,6 +175,52 @@ entity {
 };
 `.trim(),
   },
+  dragToZonePrototype: {
+    title: "Drag to zone prototype",
+    src: `
+config {
+  background "#121a2a";
+};
+
+models [orb "${ORB_MODEL_URL}", zone "${PEDESTAL_MODEL_URL}"];
+
+entity {
+  children [{
+    name token;
+    state [
+      boolean placed false;
+    ];
+    components [
+      model orb;
+      pos vec3(-2.2, 0.2, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.7, 0.7, 0.7);
+    ];
+    events [
+      pick dragStart {
+        set state.placed false;
+      };
+      follow dragMove {
+        moveTo pointer;
+      };
+      drop dragEnd {
+        if overlaps(token, goalZone) {
+          set state.placed true;
+          moveTo goalZone.pos;
+        };
+      };
+    ];
+  };{
+    name goalZone;
+    components [
+      model zone;
+      pos vec3(2.1, 0.15, 0);
+      scale vec3(1.8, 1.8, 1.8);
+    ];
+  };];
+};
+`.trim(),
+  },
 } as const satisfies Record<string, DemoTemplate>;
 
 export const demoTemplateGroups: Record<DemoMode, DemoTemplateGroup> = {

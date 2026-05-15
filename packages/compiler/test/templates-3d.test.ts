@@ -34,13 +34,22 @@ describe("compiler/templates-3d", () => {
       expect(result.html).toContain(`"three":"https://esm.sh/three@0.184.0"`);
       expect(result.html).toContain('<script type="module">');
       expect(result.html).toContain(
-        `import { createThreeRuntime } from "@7play/three-runtime/runtime";`,
+        `import { createCoreRuntime } from "@7play/three-runtime/runtime/core";`,
       );
-      expect(result.html).toContain("const __runtime = createThreeRuntime({ background:");
+      expect(result.html).toContain("const __runtime = createCoreRuntime({ background:");
       expect(result.html).toContain("__start();");
 
       if (templateId === "tapCollectPrototype") {
-        expect(result.html).toContain("const __runtime = createThreeRuntime({ background:");
+        expect(result.html).toContain("const __runtime = createCoreRuntime({ background:");
+        expect(result.html).toContain(
+          `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
+        );
+        expect(result.html).toContain(
+          `import { attachSound } from "@7play/three-runtime/runtime/sound";`,
+        );
+        expect(result.html).toContain(
+          `import { attachTouch } from "@7play/three-runtime/runtime/touch";`,
+        );
         expect(result.html).toContain("touchHandlers: __touchHandlers,");
         expect(result.html).toContain("__touchHandlers[collectible] = (__event) => {");
         expect(result.html).toContain(
@@ -87,6 +96,28 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain("__entitiesOverlap(runner, goalZone)");
         expect(result.html).toContain("__destroyEntity(goalZone)");
         expect(result.html).toContain('__createSoundController("collect", { volume: 1 })');
+      }
+
+      if (templateId === "dragToZonePrototype") {
+        expect(result.html).toContain(
+          `import { attachDrag } from "@7play/three-runtime/runtime/drag";`,
+        );
+        expect(result.html).toContain(
+          "const token_state = defineComponent({ placed: Types.ui8 });",
+        );
+        expect(result.html).toContain("token_state.placed[token] = false;");
+        expect(result.html).toContain("addComponent(world, Draggable, token);");
+        expect(result.html).toContain("__dragStartHandlers[token] = (__event) => {");
+        expect(result.html).toContain("__dragMoveHandlers[token] = (__event) => {");
+        expect(result.html).toContain("__dragEndHandlers[token] = (__event) => {");
+        expect(result.html).toContain(
+          "__object3D(token).position.copy(__runtime.pointerPosition.clone())",
+        );
+        expect(result.html).toContain("if (__entitiesOverlap(token, goalZone)) {");
+        expect(result.html).toContain("token_state.placed[token] = true");
+        expect(result.html).toContain(
+          "__object3D(token).position.copy(__object3D(goalZone).position.clone())",
+        );
       }
     });
   }

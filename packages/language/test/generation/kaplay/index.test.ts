@@ -108,4 +108,42 @@ if (root.time() > 2) {
     expect(result).toContain("root.add([root.area(), root.rect(20, 20)])");
     expect(result).toContain("root.add([root.area(), root.circle(12)])");
   });
+
+  it("should generate drag lifecycle handlers with pointer access", async () => {
+    document = await parse(`
+        entity {
+          children [
+            {
+              name token;
+              components [
+                area;
+                sprite bean;
+                pos vec2(10, 10);
+              ];
+              events [
+                pick dragStart {
+                  log "pick";
+                };
+                follow dragMove {
+                  moveTo pointer;
+                };
+                drop dragEnd {
+                  if pointer.x > 20 {
+                    moveBy vec2(1, 0);
+                  };
+                };
+              ];
+            };
+          ];
+        };
+        sprites [bean "bean.png"];
+    `);
+    const result = generate(document.parseResult.value, "", "");
+    expect(result).toContain("const dragState_token = { active: false };");
+    expect(result).toContain("token.onTouchStart(() => {");
+    expect(result).toContain("root.onTouchMove(() => {");
+    expect(result).toContain("root.onTouchEnd(() => {");
+    expect(result).toContain("token.pos = root.toWorld(root.mousePos())");
+    expect(result).toContain("root.toWorld(root.mousePos()).x > 20");
+  });
 });

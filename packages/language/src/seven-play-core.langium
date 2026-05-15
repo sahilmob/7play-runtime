@@ -264,6 +264,7 @@ interface OverlapExpr extends BooleanExpr {
 interface BuiltinScalar extends ScalarTarget {
     name: string
 }
+interface PointerTarget extends ReferenceTarget {}
 
 interface ControllerTarget extends ReferenceTarget {}
 

@@ -204,4 +204,34 @@ describe("three-d/parsing", () => {
 
     expect(checkProgramDocument(document)).toBeUndefined();
   });
+
+  test("parse 3d drag lifecycle with pointer access", async () => {
+    document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+            pos vec3(0, 0, 0);
+          ];
+          events [
+            pick dragStart {
+              log "pick";
+            };
+            follow dragMove {
+              moveTo pointer;
+            };
+            drop dragEnd {
+              if pointer.x > 1 {
+                moveBy vec3(0, 0.1, 0);
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
 });

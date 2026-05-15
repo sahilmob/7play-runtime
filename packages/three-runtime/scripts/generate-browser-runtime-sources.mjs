@@ -1,9 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
-const runtimeSourcePath = path.join(projectRoot, "src/runtime.ts");
+const runtimeDirPath = path.join(projectRoot, "src/runtime");
 
 const threeRoot = path.resolve(path.dirname(requireResolveFromProject("three")), "..");
 const bitecsRoot = path.resolve(path.dirname(requireResolveFromProject("bitecs")), "..");
@@ -59,7 +59,7 @@ while (queue.length > 0) {
 }
 
 const moduleOutputPath = path.join(projectRoot, "src/generated/three-runtime-sources.ts");
-const runtimeOutputPath = path.join(projectRoot, "src/generated/runtime-source.ts");
+const runtimeSourcesOutputPath = path.join(projectRoot, "src/generated/runtime-sources.ts");
 mkdirSync(path.dirname(moduleOutputPath), { recursive: true });
 
 const sortedEntries = [...modules.entries()].sort(([left], [right]) => left.localeCompare(right));
@@ -70,8 +70,10 @@ const moduleOutput = `export const threeRuntimeModuleSources: Record<string, str
 
 writeFileSync(moduleOutputPath, moduleOutput, "utf8");
 writeFileSync(
-  runtimeOutputPath,
-  `export const threeRuntimeSource = ${JSON.stringify(readFileSync(runtimeSourcePath, "utf8"))};\n`,
+  runtimeSourcesOutputPath,
+  `export const threeRuntimeTsSources: Record<string, string> = ${JSON.stringify(
+    collectRuntimeSources(),
+  )};\n`,
   "utf8",
 );
 
@@ -90,4 +92,32 @@ function collectRelativeSpecifiers(source) {
   }
 
   return [...specifiers];
+}
+
+function collectRuntimeSources() {
+  const sources = {};
+
+  for (const filePath of collectFiles(runtimeDirPath)) {
+    if (!filePath.endsWith(".ts")) continue;
+
+    const relativePath = path.relative(runtimeDirPath, filePath).replaceAll(path.sep, "/");
+    const moduleId = `@7play/three-runtime/runtime/${relativePath.replace(/\.ts$/, "")}`;
+    sources[moduleId] = readFileSync(filePath, "utf8");
+  }
+
+  return sources;
+}
+
+function collectFiles(dirPath) {
+  const files = [];
+  for (const entry of readdirSync(dirPath)) {
+    const fullPath = path.join(dirPath, entry);
+    const stats = statSync(fullPath);
+    if (stats.isDirectory()) {
+      files.push(...collectFiles(fullPath));
+    } else {
+      files.push(fullPath);
+    }
+  }
+  return files;
 }

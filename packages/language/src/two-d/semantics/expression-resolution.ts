@@ -1,6 +1,7 @@
 import {
   isBuiltinScalar,
   isEntity,
+  isPointerTarget,
   isSoundControllerSystem,
   isVec2LiteralExpr,
   type GenericRefExpr,
@@ -13,6 +14,7 @@ import { resolveSharedExprType, type SharedExprValueKind } from "@/services/expr
 import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
 import { resolveStateAccess } from "@/services/state";
 import { resolveEntityAccess } from "@/two-d/semantics/access";
+import { resolvePointerAccess } from "@/two-d/semantics/pointer-access";
 
 export type ExprValueKind = SharedExprValueKind | "vec2";
 
@@ -36,6 +38,10 @@ function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
     ) {
       return "scalar";
     }
+    if (fallbackTarget === "pointer") {
+      const resolution = resolvePointerAccess(expr.access);
+      return resolution.kind === "invalid" ? "unknown" : resolution.kind;
+    }
     return "unknown";
   }
 
@@ -45,6 +51,11 @@ function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
 
   if (isEntity(target)) {
     const resolution = resolveEntityAccess(target, expr.access);
+    return resolution.kind === "invalid" ? "unknown" : resolution.kind;
+  }
+
+  if (isPointerTarget(target)) {
+    const resolution = resolvePointerAccess(expr.access);
     return resolution.kind === "invalid" ? "unknown" : resolution.kind;
   }
 

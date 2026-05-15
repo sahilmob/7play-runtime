@@ -2,79 +2,67 @@
 
 ## Goal
 
-Choose the next language step **after** `visible`, `time`, and `destroy()`.
-
-At this point, the decision is no longer only:
-
-- "which primitive next?"
-
-It is also:
-
-- "are we ready for the first real helper layer?"
-
-This document makes that choice explicit.
-
-## Current Checkpoint
-
-The current primitive base now includes:
+Choose the next language step after the current 3D/runtime cleanup and after landing:
 
 - `visible`
 - `time`
 - `destroy()`
+- `overlaps(...)`
 
-Together, these already cover:
+The next gap is no longer lifecycle or spatial query. It is **direct manipulation**.
+
+## Current Checkpoint
+
+The current primitive base now covers:
 
 - reversible presence
-- temporal gating
-- irreversible lifecycle completion
+- timing
+- irreversible lifecycle
+- boolean spatial resolution
 
-This is enough to support believable authored flows, but it is still not enough for many high-value interaction families. The main missing area is **interaction resolution between entities and targets**.
+That is enough for:
+
+- tap / collect
+- reveal / replace
+- move-into-zone
+- overlap-triggered beats
+
+But it is still not enough for one of the highest-value playable-ad families:
+
+- drag / place
 
 ## Recommendation
 
-The next primitive should be:
+The next primitive slice should be:
 
-- **overlap / zone triggers**
+- **drag lifecycle primitives**
 
 This should come before:
 
-- drag / drop primitives
-- the first high-level helper
+- `draggable` / `droppable` helpers
+- more pattern-specific target helpers
 
 ## Why This Is Next
 
-Drag/drop looks attractive, but it is not the right next foundation.
+Now that `overlaps(...)` exists, drag/drop no longer needs to smuggle spatial resolution inside a helper.
 
-A drag system without a reusable target/zone interaction model tends to become:
+That means we can introduce drag as a real primitive layer:
 
-- pointer handling first
-- semantics later
-- helper design too early
+- pointer capture / ownership
+- target following
+- release
 
-That is backwards.
+And then compose it with:
 
-Overlap / zone triggers are a better next primitive because they unlock:
+- `overlaps(...)`
+- `state`
+- `if`
+- `destroy()`
+- `visible`
 
-- drag / place
-- runner / avoid
-- collect on contact
-- target zone reveals
-- branch / path triggers
-- timed crossing events
+to form actual drop behavior.
 
-They are also a better foundation for later helpers like:
-
-- `droppable`
-- `snapTarget`
-- `collectible`
-- `hazard`
-- `goalZone`
-
-So the correct order should be:
-
-1. overlap / zone triggers
-2. drag / drop primitives
-3. first helper layer built on the proven primitive base
+That is the right composition order.
 
 ## Classification
 
@@ -82,83 +70,87 @@ So the correct order should be:
 
 Why:
 
-- overlap / zone detection is a reusable interaction capability
-- it is not tied to one ad family
-- it composes with the current primitive base
-- many higher-level helpers depend on it
+- drag lifecycle is reusable across many playable-ad families
+- it is not just a convenience wrapper for one template
+- helpers like `draggable` should lower into it later
 
 ## Composition
 
-Overlap / zone triggers should compose directly with:
+Drag primitives should compose directly with:
 
 - `state`
 - `if`
-- `time`
+- `touchStart`
+- `touchMove` or equivalent move-phase input
+- `touchEnd` or equivalent release-phase input
+- `overlaps(...)`
 - `visible`
 - `destroy()`
-- movement systems
-- touch / drag later
 
-Typical composition shapes:
+Typical composition shape:
 
 ```txt
 events [
-  tick update {
-    if entity coin overlaps entity goal {
-      set state.collected true;
-      entity coin.destroy();
+  dragStart {
+    set state.dragging true;
+  };
+  dragMove {
+    if state.dragging {
+      moveTo pointer.world;
+    };
+  };
+  dragEnd {
+    if overlaps(piece, slot) {
+      set state.placed true;
     };
   };
 ];
 ```
 
-```txt
-events [
-  tick update {
-    if entity player enters zone finish {
-      set state.done true;
-    };
-  };
-];
-```
+This matters because:
 
-This is important because:
-
-- it proves the primitive belongs in gameplay resolution, not only rendering or timing
-- it enables both direct authored logic and future helpers
+- drag alone is not the value
+- drag + overlap + state is the reusable interaction family
 
 ## Lowering
 
-Overlap / zone triggers should be introduced as a primitive, not a helper first.
+The first slice should be primitive, not helper-first.
 
-The first surface should lower directly to backend/runtime detection:
+Recommended first authored surface:
+
+- `dragStart`
+- `dragMove`
+- `dragEnd`
+
+These should lower to backend/runtime input handling:
 
 - 2D / Kaplay:
-  - area / overlap / collision-style checks
+  - pointer ownership
+  - screen/world movement updates
 - 3D / Three.js + bitECS:
-  - simplified bounding-volume or target-zone checks for the first slice
+  - picked entity ownership
+  - projected movement plane or constrained world movement
+  - release dispatch
 
-The important rule is:
+Important rule:
 
-- backend mappings may differ internally
-- authored semantics should stay shared
-
-We do **not** need a full physics engine abstraction in the first slice.
+- the authored semantics should stay shared
+- the runtime projection details may differ by backend
 
 ## Modifiers
 
 First slice:
 
-- no dedicated modifier surface
+- no dedicated modifier syntax yet
 
-Likely later modifier directions:
+Likely later directions:
 
-- `overlaps once`
-- `enters zone`
-- `while overlapping`
-- `overlap when expr`
+- `dragMove when expr`
+- `dragEnd once`
+- `dragStart if expr`
+- constrained drag helpers later
 
-But those should come later, after the base overlap model proves itself.
+But those should come after the base lifecycle proves itself.
 
 ## Template Impact
 
@@ -170,186 +162,142 @@ This primitive is justified because it improves multiple realistic playable-ad f
 
 Expected use:
 
-- detect when the dragged item is over the correct slot or zone
+- pick an item
+- move it with the pointer
+- release over the correct zone
 
 Why this matters:
 
-- this is one of the highest-value playable-ad families
-- it cannot be expressed cleanly from the current primitive base alone
+- this is one of the most common playable-ad families
+- it cannot be honestly represented with tap-only primitives
 
 ### Secondary impacted template
 
-- future `2d / lane-runner beat`
+- future `2d / sort-into-slot`
 
 Expected use:
 
-- detect contact with collectibles, hazards, or finish zones
+- drag one of several items
+- check correct target on release
 
 Why this matters:
 
-- proves the primitive is not drag-specific
-- validates it for motion-driven ads too
+- proves the primitive supports multi-target interactions
+- validates reuse beyond one-piece placement
 
 ### Tertiary impacted template
 
-- future `3d / target-reveal` or `3d / move-into-zone`
+- future `3d / drag-to-zone`
 
 Expected use:
 
-- detect when a 3D object enters a goal volume or reveal trigger
+- drag a 3D object toward a target volume
+- resolve success through `overlaps(...)` on release
 
 Why this matters:
 
-- proves the primitive is cross-dimensional
-- keeps the interaction model aligned between 2D and 3D
+- proves the primitive is not 2D-only
+- keeps the language aligned across dimensions
 
 ## Non-Redundancy
 
-Overlap / zone triggers deserve to exist because they are not just:
+Drag lifecycle primitives are not:
 
-- a drag helper
-- a runner helper
-- a collision-engine exposure
+- a helper alias
+- a target-zone alias
+- a one-off ad gimmick
 
-They are a reusable interaction-resolution primitive.
+They answer a foundational interaction question:
 
-They answer:
+- "is the user currently manipulating this object directly?"
 
-- "did these objects meaningfully meet?"
-- "did this object reach this target area?"
+That is a distinct primitive from:
 
-That is a foundational gameplay question across many ad families.
+- `touchStart`
+- `overlaps(...)`
+- movement systems
 
 ## Why Not a Helper Yet
 
-A helper layer is close, but not yet justified as the very next step.
+A helper like `draggable` is close, but not yet the right first step.
 
 Reason:
 
-- helpers should be composed from a stable primitive base
-- we now have lifecycle and timing primitives
-- but we still lack a reusable spatial interaction primitive
+- we should first prove the lifecycle shape
+- we should first see how it composes with overlap and release logic
+- then a helper can lower into the stable primitive form
 
-If we introduced helpers now, they would either:
+If we introduced `draggable` first, it would force hidden policy too early:
 
-- hardcode spatial logic internally
-- or invent helper-specific targeting behavior
+- how movement is constrained
+- when capture starts
+- what release means
+- how drop success is resolved
 
-That would violate the composability model.
-
-So the right path is:
-
-- one more foundational primitive first
-- then the first true helper layer
-
-## Why Not Drag First
-
-Drag is a strong candidate, but it should come after overlap / zone triggers because:
-
-- drag needs target semantics to feel product-complete
-- overlap primitives can help many families even before drag arrives
-- overlap is easier to keep generic
-- drag is more input-policy heavy and more modifier-heavy
-
-So:
-
-- overlap is the better primitive
-- drag is the better next feature after that
+That is better learned from the primitive slice first.
 
 ## Proposed First Surface
 
-The first overlap slice should stay small.
+First authored surface:
 
-Recommended direction:
+- `dragStart`
+- `dragMove`
+- `dragEnd`
 
-- overlap checks between named entities
-- possibly target-zone checks as a specialized entity or component form
+These should be event-family primitives, not statements.
 
-Avoid in the first slice:
+That keeps them aligned with:
 
-- full physics modeling
-- forces
-- restitution
-- mass
-- arbitrary collision layers
+- `touchStart`
+- `update`
 
-Keep the first contract at the playable-ad level:
+and makes them easy to compose with state and overlap checks.
 
-- detect meaningful contact / zone entry
+## Recommended Follow-On Order
 
-## Validation Scope
+After drag lifecycle primitives:
 
-First-pass validation should ensure:
+1. drop resolution patterns using `overlaps(...)`
+2. first helper layer:
+   - `draggable`
+   - `droppable`
+   - `goalZone`
+3. then modifier-system work if repeated gating patterns justify it
 
-- referenced entities/zones exist
-- overlap/zone checks are used in valid contexts
-- unsupported dimensional combinations are rejected cleanly
+## Implementation Boundary
 
-No advanced physics validation should be added in the first slice.
+Do not do all of drag/drop at once.
 
-## Test Scope
+Phase 1 should only prove:
 
-### 2D tests
+- entity drag start
+- entity drag follow
+- entity drag end
 
-- parse overlap / zone expressions
-- validate basic target existence
-- generate correct runtime checks
+Do not include yet:
 
-### 3D tests
+- snapping
+- inertia
+- easing
+- auto-return
+- constrained axes helpers
+- drop correctness helpers
 
-- parse overlap / zone expressions
-- validate basic target existence
-- generate correct runtime checks or target-volume checks
+Those belong in later helpers or modifiers.
 
-### Acceptance/template checks
+## Acceptance Criteria
 
-Add at least one realistic template proving:
+The primitive is successful when:
 
-- drag / place target resolution
-  or
-- collect / reach zone flow
+1. a realistic `2d / drag-place` template becomes runnable
+2. the primitive composes cleanly with `overlaps(...)`
+3. the authored form stays primitive-first and readable
+4. the runtime policy remains backend-specific without leaking into the DSL
 
-## Implementation Phases
+## Next Step
 
-### Phase 1. Decide the narrow authored surface
+Implement the first drag lifecycle slice:
 
-Define the smallest shared way to express:
-
-- overlap
-  or
-- zone entry
-
-without overcommitting to physics syntax.
-
-### Phase 2. Shared semantic contract
-
-Make the contract explicit:
-
-- overlap as boolean condition?
-- event trigger?
-- both later?
-
-Recommendation:
-
-- start as a boolean condition first
-
-### Phase 3. Backend lowering
-
-- Kaplay:
-  - area/overlap-style runtime checks
-- Three.js + bitECS:
-  - simplified bounding/zone checks
-
-### Phase 4. Template proof
-
-- add/update at least one realistic acceptance template
-- show the primitive is the missing foundation for drag/place or contact-driven interactions
-
-## Success Criteria
-
-Overlap / zone triggers should be considered successful only if they:
-
-1. improve at least one realistic acceptance template
-2. clearly generalize to multiple playable-ad families
-3. compose cleanly with `state`, `time`, `visible`, and `destroy()`
-4. make the first true helper layer possible without hidden engine-specific logic
+- define the event surface
+- lower it in 2D and 3D
+- prove it in one real drag-place acceptance template

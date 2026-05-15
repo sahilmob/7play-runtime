@@ -64,11 +64,25 @@ describe("language/generation/threejs", () => {
 
     expect(result).toContain(`import { addComponent, defineComponent, Types } from "bitecs";`);
     expect(result).toContain(`import { Euler, Group, Vector3 } from "three";`);
-    expect(result).toContain(`import { createThreeRuntime } from "@7play/three-runtime/runtime";`);
+    expect(result).toContain(
+      `import { createCoreRuntime } from "@7play/three-runtime/runtime/core";`,
+    );
+    expect(result).toContain(
+      `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
+    );
+    expect(result).toContain(`import { attachSound } from "@7play/three-runtime/runtime/sound";`);
+    expect(result).toContain(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
+    expect(result).toContain(
+      `import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`,
+    );
     expect(result).toContain(`const __modelUrls = {`);
     expect(result).toContain(`orb: "./orb.glb"`);
     expect(result).toContain(`collect: "./collect.mp3"`);
-    expect(result).toContain(`const __runtime = createThreeRuntime();`);
+    expect(result).toContain(`const __runtime = createCoreRuntime({ background: "black" });`);
+    expect(result).toContain(`attachModelAssets(__runtime);`);
+    expect(result).toContain(`attachSound(__runtime);`);
+    expect(result).toContain(`attachTouch(__runtime);`);
+    expect(result).toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(`const {`);
     expect(result).toContain(`  world,`);
     expect(result).toContain(`  RuntimeFlags,`);
@@ -107,5 +121,131 @@ describe("language/generation/threejs", () => {
       `const soundController_ambience = __createSoundController("hum", { loop: true, volume: 0.25 });`,
     );
     expect(result).toContain(`__start();`);
+  });
+
+  it("should generate drag lifecycle handlers with pointer access", async () => {
+    const document = await parse(`
+      models [orb "./orb.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+            pos vec3(0, 0, 0);
+          ];
+          events [
+            pick dragStart {
+              log "pick";
+            };
+            follow dragMove {
+              moveTo pointer;
+            };
+            drop dragEnd {
+              if pointer.x > 1 {
+                moveBy vec3(0, 0.1, 0);
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`import { attachDrag } from "@7play/three-runtime/runtime/drag";`);
+    expect(result).toContain(`attachDrag(__runtime);`);
+    expect(result).toContain(`  Draggable,`);
+    expect(result).toContain(`  pointerPosition: __pointerPosition,`);
+    expect(result).toContain(`addComponent(world, Draggable, token);`);
+    expect(result).toContain(`__dragStartHandlers[token] = (__event) => {`);
+    expect(result).toContain(`__dragMoveHandlers[token] = (__event) => {`);
+    expect(result).toContain(`__dragEndHandlers[token] = (__event) => {`);
+    expect(result).toContain(`__object3D(token).position.copy(__runtime.pointerPosition.clone());`);
+    expect(result).toContain(`if (__runtime.pointerPosition.x > 1) {`);
+  });
+
+  it("should prune optional runtime modules for a minimal 3d program", async () => {
+    const document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            pos vec3(0, 0, 0);
+            rotate vec3(0, 0, 0);
+          ];
+          systems [
+            moveBy vec3(0, 0.1, 0);
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { createCoreRuntime } from "@7play/three-runtime/runtime/core";`,
+    );
+    expect(result).not.toContain(`@7play/three-runtime/runtime/assets`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/sound`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/touch`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/drag`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/overlap`);
+    expect(result).not.toContain(`attachModelAssets(__runtime);`);
+    expect(result).not.toContain(`attachSound(__runtime);`);
+    expect(result).not.toContain(`attachTouch(__runtime);`);
+    expect(result).not.toContain(`attachDrag(__runtime);`);
+    expect(result).not.toContain(`attachOverlap(__runtime);`);
+    expect(result).not.toContain(`const __modelUrls = {`);
+    expect(result).not.toContain(`const __soundUrls = {`);
+    expect(result).not.toContain(`await __loadModelAssets(__modelUrls);`);
+    expect(result).not.toContain(`await __loadSoundAssets(__soundUrls);`);
+    expect(result).not.toContain(`  Touchable,`);
+    expect(result).not.toContain(`  Draggable,`);
+    expect(result).not.toContain(`  audioListener,`);
+    expect(result).not.toContain(`  modelAssets: __modelAssets,`);
+    expect(result).not.toContain(`  soundBuffers: __soundBuffers,`);
+  });
+
+  it("should import touch without dragging in a touch-only program", async () => {
+    const document = await parse(`
+      models [orb "./orb.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+            pos vec3(0, 0, 0);
+          ];
+          events [
+            tap touchStart {
+              log "tap";
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
+    );
+    expect(result).toContain(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/sound`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/drag`);
+    expect(result).not.toContain(`@7play/three-runtime/runtime/overlap`);
+    expect(result).toContain(`attachModelAssets(__runtime);`);
+    expect(result).toContain(`attachTouch(__runtime);`);
+    expect(result).not.toContain(`attachSound(__runtime);`);
+    expect(result).not.toContain(`attachDrag(__runtime);`);
+    expect(result).not.toContain(`attachOverlap(__runtime);`);
+    expect(result).toContain(`  Touchable,`);
+    expect(result).not.toContain(`  Draggable,`);
   });
 });

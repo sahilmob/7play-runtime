@@ -23,6 +23,7 @@ import {
   isNumberLiteralExpr,
   isOverlapExpr,
   isOrBooleanExpr,
+  isPointerTarget,
   isSoundControllerSystem,
   isStringLiteralExpr,
   isSubScalarExpr,
@@ -430,6 +431,16 @@ function buildGenericRefAccess(
     );
   }
 
+  if (isPointerTarget(target)) {
+    if (expected === "vec2" && expr.access.length === 0) {
+      return buildPointerVector();
+    }
+    if (expected === "scalar" && expr.access.length === 1) {
+      return `${buildPointerVector()}${buildAccessSuffix(expr.access)}`;
+    }
+    throw new Error(`Pointer cannot be used as ${expected}.`);
+  }
+
   if (isSoundControllerSystem(target)) {
     const resolution = resolveSoundControllerAccess(
       expr.access as Parameters<typeof resolveSoundControllerAccess>[0],
@@ -546,6 +557,14 @@ function resolveRefKind(expr: {
     return resolveEntityAccess(target, expr.access).kind;
   }
 
+  if (isPointerTarget(target)) {
+    if (expr.access.length === 0) {
+      return "vec2";
+    }
+
+    return expr.access.length === 1 ? "scalar" : "invalid";
+  }
+
   if (isSoundControllerSystem(target)) {
     return resolveSoundControllerAccess(expr.access).kind;
   }
@@ -556,6 +575,10 @@ function resolveRefKind(expr: {
   }
 
   return "invalid";
+}
+
+function buildPointerVector(): string {
+  return "root.toWorld(root.mousePos())";
 }
 
 function getOverlapEntityBinding(refText: string | undefined): string {

@@ -11,7 +11,13 @@ export function generateDispatchers(state: ThreeJsGenerationState): string {
 }
 
 function generateHandlerRegistrations(state: ThreeJsGenerationState): string {
-  return [...state.updateHandlerRegistrations, ...state.touchHandlerRegistrations]
+  return [
+    ...state.updateHandlerRegistrations,
+    ...state.touchHandlerRegistrations,
+    ...state.dragStartHandlerRegistrations,
+    ...state.dragMoveHandlerRegistrations,
+    ...state.dragEndHandlerRegistrations,
+  ]
     .filter(Boolean)
     .join("\n");
 }

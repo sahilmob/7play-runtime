@@ -282,4 +282,35 @@ describe("Parsing tests", () => {
 
     expect(checkProgramDocument(document)).toBeUndefined();
   });
+
+  test("parse 2d drag lifecycle with pointer access", async () => {
+    document = await parse(`
+      entity {
+        children [{
+          name token;
+          components [
+            area;
+            sprite bean;
+            pos vec2(0, 0);
+          ];
+          events [
+            pick dragStart {
+              log "pick";
+            };
+            follow dragMove {
+              moveTo pointer;
+            };
+            drop dragEnd {
+              if pointer.x > 10 {
+                moveBy vec2(1, 0);
+              };
+            };
+          ];
+        };];
+      };
+      sprites [bean "bean.png"];
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
 });

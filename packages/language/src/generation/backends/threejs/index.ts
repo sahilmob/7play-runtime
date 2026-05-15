@@ -3,7 +3,8 @@ import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { generateModelManifest, generateSoundManifest, generateAssetLoading } from "./assets";
 import { generateDispatchers } from "./dispatch";
 import { generateEntity } from "./entities";
-import { generateRuntimeBinding } from "./runtime";
+import { collectThreeJsRuntimeFeatures } from "./features";
+import { generateRuntimeBinding, generateRuntimeImports } from "./runtime";
 import { createGenerationState, createRootCtx } from "./shared";
 
 export const threejsBackend: GenerationBackend = {
@@ -13,15 +14,16 @@ export const threejsBackend: GenerationBackend = {
       throw new Error("The threejs backend only supports Program3D.");
     }
     const generationState = createGenerationState();
+    const features = collectThreeJsRuntimeFeatures(program);
 
     return [
       `import { addComponent, defineComponent, Types } from "bitecs";`,
       `import { Euler, Group, Vector3 } from "three";`,
-      `import { createThreeRuntime } from "@7play/three-runtime/runtime";`,
-      generateModelManifest(program),
-      generateSoundManifest(program),
-      generateRuntimeBinding(program.config),
-      generateAssetLoading(program),
+      ...generateRuntimeImports(features),
+      features.models ? generateModelManifest(program) : "",
+      features.sound ? generateSoundManifest(program) : "",
+      generateRuntimeBinding(program.config, features),
+      generateAssetLoading(program, features),
       generateEntity(program.root, createRootCtx(program.root), generationState, "root"),
       generateDispatchers(generationState),
       `__start();`,

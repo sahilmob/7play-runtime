@@ -11,6 +11,9 @@ export type ThreeJsGenerationCtx = {
 export type ThreeJsGenerationState = {
   updateHandlerRegistrations: string[];
   touchHandlerRegistrations: string[];
+  dragStartHandlerRegistrations: string[];
+  dragMoveHandlerRegistrations: string[];
+  dragEndHandlerRegistrations: string[];
 };
 
 export const createRootCtx = (entity: Entity): ThreeJsGenerationCtx => ({
@@ -22,6 +25,9 @@ export const createRootCtx = (entity: Entity): ThreeJsGenerationCtx => ({
 export const createGenerationState = (): ThreeJsGenerationState => ({
   updateHandlerRegistrations: [],
   touchHandlerRegistrations: [],
+  dragStartHandlerRegistrations: [],
+  dragMoveHandlerRegistrations: [],
+  dragEndHandlerRegistrations: [],
 });
 
 export const getEntityBinding = (entity: Entity): string => entity.name ?? "root";

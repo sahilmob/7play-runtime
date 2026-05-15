@@ -10,7 +10,7 @@
       "@test/*": ["test/*"],
       "@7play/three-runtime": ["src/index.ts"],
       "@7play/three-runtime/esbuild-plugin": ["src/esbuild-plugin.ts"],
-      "@7play/three-runtime/runtime": ["src/runtime.ts"]
+      "@7play/three-runtime/runtime/*": ["src/runtime/*"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

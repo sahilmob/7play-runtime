@@ -77,6 +77,55 @@ entity {
 sprites [bean "/src/assets/sprites/bean.png"];
 `.trim(),
   },
+  dragPlacePrototype: {
+    title: "Drag and place prototype",
+    src: `
+config {
+  background "#efe5c9";
+};
+
+entity {
+  children [{
+    name goalZone;
+    components [
+      area;
+      rect 120 120;
+      pos vec2(420, 220);
+      outline 6 color "#6b4f2a" opacity 1;
+      rgbColor 226 209 164;
+    ];
+  };{
+    name token;
+    state [
+      boolean placed false;
+    ];
+    components [
+      area;
+      sprite bean;
+      pos vec2(140, 220);
+      anchor center;
+      scale 2;
+    ];
+    events [
+      pick dragStart {
+        set state.placed false;
+      };
+      follow dragMove {
+        moveTo pointer;
+      };
+      drop dragEnd {
+        if overlaps(token, goalZone) {
+          set state.placed true;
+          moveTo goalZone.pos;
+        };
+      };
+    ];
+  };];
+};
+
+sprites [bean "/src/assets/sprites/bean.png"];
+`.trim(),
+  },
   components: {
     title: "Components",
     src: `

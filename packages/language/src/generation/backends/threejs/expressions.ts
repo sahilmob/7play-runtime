@@ -21,6 +21,7 @@ import {
   isNumberLiteralExpr,
   isOrBooleanExpr,
   isOverlapExpr,
+  isPointerTarget,
   isPropertyAccess,
   isStringLiteralExpr,
   isSubScalarExpr,
@@ -161,6 +162,9 @@ export function buildGenericRef(
   if (isEntity(target)) {
     return buildEntityAccess(getEntityBinding(target), access);
   }
+  if (isPointerTarget(target)) {
+    return buildPointerAccess(access);
+  }
   if (
     target &&
     typeof target === "object" &&
@@ -178,6 +182,20 @@ export function buildGenericRef(
   if (stateAccess) {
     return stateAccess;
   }
+  return "";
+}
+
+function buildPointerAccess(access: readonly Access[]): string {
+  if (access.length === 0) {
+    return "__runtime.pointerPosition.clone()";
+  }
+
+  const [first] = access;
+  const member = first && isPropertyAccess(first) ? getAccessMemberName(first) : undefined;
+  if (member === "x" || member === "y" || member === "z") {
+    return `__runtime.pointerPosition.${member}`;
+  }
+
   return "";
 }
 

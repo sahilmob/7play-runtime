@@ -3,6 +3,7 @@ import {
   isBuiltinScalar,
   isEntity,
   isGenericRefExpr,
+  isPointerTarget,
   isPropertyAccess,
   isSetSystem,
   isSoundControllerSystem,
@@ -10,6 +11,7 @@ import {
 import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
 import { resolveStateAccess } from "@/services/state";
 import { resolveEntityAccess } from "@/two-d/semantics/access";
+import { resolvePointerAccess } from "@/two-d/semantics/pointer-access";
 import { walkAst } from "@/validation/validation-utils";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
@@ -39,6 +41,17 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
 
     if (isEntity(target)) {
       const resolution = resolveEntityAccess(target, current.access);
+      if (resolution.kind === "invalid") {
+        accept("error", resolution.message, {
+          node: current,
+          property: "access",
+        });
+      }
+      return;
+    }
+
+    if (isPointerTarget(target)) {
+      const resolution = resolvePointerAccess(current.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
           node: current,

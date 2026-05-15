@@ -4,7 +4,13 @@ import {
   buildVisibleComponentUpdateBody,
   generateComponent,
 } from "./components";
-import { generateTouchStartEventBody, generateUpdateEventBody } from "./events";
+import {
+  generateDragEndEventBody,
+  generateDragMoveEventBody,
+  generateDragStartEventBody,
+  generateTouchStartEventBody,
+  generateUpdateEventBody,
+} from "./events";
 import {
   createRootCtx,
   getEntityBinding,
@@ -70,6 +76,34 @@ export function generateEntity(
     lines.push(`addComponent(world, Touchable, ${binding});`);
     state.touchHandlerRegistrations.push(
       `__touchHandlers[${binding}] = (__event) => {\n${indentBlock(touchBodies.join("\n"))}\n};`,
+    );
+  }
+
+  const dragStartBodies = (entity.events ?? [])
+    .map((event) => generateDragStartEventBody(binding, event, localCtx))
+    .filter((value): value is string => Boolean(value));
+  const dragMoveBodies = (entity.events ?? [])
+    .map((event) => generateDragMoveEventBody(binding, event, localCtx))
+    .filter((value): value is string => Boolean(value));
+  const dragEndBodies = (entity.events ?? [])
+    .map((event) => generateDragEndEventBody(binding, event, localCtx))
+    .filter((value): value is string => Boolean(value));
+  if (dragStartBodies.length > 0 || dragMoveBodies.length > 0 || dragEndBodies.length > 0) {
+    lines.push(`addComponent(world, Draggable, ${binding});`);
+  }
+  if (dragStartBodies.length > 0) {
+    state.dragStartHandlerRegistrations.push(
+      `__dragStartHandlers[${binding}] = (__event) => {\n${indentBlock(dragStartBodies.join("\n"))}\n};`,
+    );
+  }
+  if (dragMoveBodies.length > 0) {
+    state.dragMoveHandlerRegistrations.push(
+      `__dragMoveHandlers[${binding}] = (__event) => {\n${indentBlock(dragMoveBodies.join("\n"))}\n};`,
+    );
+  }
+  if (dragEndBodies.length > 0) {
+    state.dragEndHandlerRegistrations.push(
+      `__dragEndHandlers[${binding}] = (__event) => {\n${indentBlock(dragEndBodies.join("\n"))}\n};`,
     );
   }
 

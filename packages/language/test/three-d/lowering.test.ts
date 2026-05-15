@@ -71,4 +71,110 @@ describe("three-d/lowering", () => {
 
     expect(lowered.hasPointerTargetEvents).toBe(true);
   });
+
+  test("lowers 3d movement helpers before code generation", async () => {
+    const document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+          ];
+          systems [
+            moveBy vec3(1, 2, 3);
+            if true {
+              moveTo vec3(4, 5, 6);
+              rotateBy vec3(7, 8, 9);
+            };
+          ];
+        };];
+      };
+    `);
+
+    const [token] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(token);
+
+    expect(lowered.declarationSystems).toHaveLength(0);
+    expect(lowered.executionSystems.map((statement) => statement.kind)).toEqual(["moveBy", "if"]);
+    expect(lowered.executionSystems[1]).toMatchObject({
+      kind: "if",
+      thenBranch: [{ kind: "moveTo" }, { kind: "rotateBy" }],
+    });
+  });
+
+  test("lowers 3d sound helpers before code generation", async () => {
+    const document = await parse(`
+      models [orb "orb.glb"];
+      sounds [collect "collect.mp3", hum "hum.mp3"];
+      entity {
+        children [{
+          name token;
+          components [
+            model orb;
+          ];
+          systems [
+            ambience soundController hum loop volume 0.25;
+            playSoundOnce collect paused speed 1.5;
+            pauseSound ambience;
+            resumeSound ambience;
+            toggleSound ambience;
+            setVolume 0.75;
+          ];
+        };];
+      };
+    `);
+
+    const [token] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(token);
+
+    expect(lowered.declarationSystems).toMatchObject([
+      {
+        kind: "createSoundController",
+        name: "ambience",
+        sound: "hum",
+        options: { loop: true, volume: expect.anything() },
+      },
+    ]);
+    expect(lowered.executionSystems.map((statement) => statement.kind)).toEqual([
+      "playSoundOnce",
+      "setSoundPaused",
+      "setSoundPaused",
+      "toggleSoundPaused",
+      "setMasterVolume",
+    ]);
+  });
+
+  test("lowers 3d call and set helpers before code generation", async () => {
+    const document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            scalar score 0;
+          ];
+          components [
+            model orb;
+          ];
+          systems [
+            let counter 10;
+            set local counter (local counter + 1);
+            set state.score 5;
+            entity token.destroy();
+          ];
+        };];
+      };
+    `);
+
+    const [token] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(token);
+
+    expect(lowered.executionSystems.map((statement) => statement.kind)).toEqual([
+      "declareLocal",
+      "assignLocal",
+      "assignStateMember",
+      "callEntity",
+    ]);
+  });
 });

@@ -1,19 +1,11 @@
-import {
-  isDetuneSoundOption,
-  isLoopSoundOption,
-  isPausedSoundOption,
-  isSpeedSoundOption,
-  isVolumeSoundOption,
-  type PlaySoundOnceSystem,
-  type SoundControllerSystem,
-  type Sounds,
-} from "@/generated/ast";
+import { type Sounds } from "@/generated/ast";
 import {
   SOUND_ASSET_BINDING,
   type PlayCanvasGenerationCtx,
 } from "@/generation/backends/playcanvas/shared";
 import { buildScalarExpression } from "@/generation/backends/playcanvas/expressions";
 import { stringify } from "@/lib/helpers";
+import type { Lowered3DSoundOptions } from "@/three-d/lowering";
 
 export function generateSounds(sounds: Sounds | undefined): string {
   const lines: string[] = [];
@@ -26,32 +18,21 @@ export function generateSounds(sounds: Sounds | undefined): string {
 }
 
 export function buildSoundOptions(
-  source: Pick<PlaySoundOnceSystem, "options"> | Pick<SoundControllerSystem, "options">,
+  options: Lowered3DSoundOptions,
   ctx: PlayCanvasGenerationCtx,
 ): string {
-  const options: string[] = [];
-  const sourceOptions = source.options ?? [];
-  const loop = sourceOptions.find(isLoopSoundOption);
-  const detune = sourceOptions.find(isDetuneSoundOption);
-  const paused = sourceOptions.find(isPausedSoundOption);
-  const volume = sourceOptions.find(isVolumeSoundOption);
-  const speed = sourceOptions.find(isSpeedSoundOption);
-
-  if (loop) {
-    options.push("loop: true");
+  const serialized: string[] = [];
+  if (options.loop) serialized.push("loop: true");
+  if (options.detune !== undefined) {
+    serialized.push(`detune: ${buildScalarExpression(options.detune, ctx)}`);
   }
-  if (detune !== undefined) {
-    options.push(`detune: ${buildScalarExpression(detune.detune, ctx)}`);
+  if (options.paused) serialized.push("paused: true");
+  if (options.volume !== undefined) {
+    serialized.push(`volume: ${buildScalarExpression(options.volume, ctx)}`);
   }
-  if (paused) {
-    options.push("paused: true");
-  }
-  if (volume !== undefined) {
-    options.push(`volume: ${buildScalarExpression(volume.volume, ctx)}`);
-  }
-  if (speed !== undefined) {
-    options.push(`speed: ${buildScalarExpression(speed.speed, ctx)}`);
+  if (options.speed !== undefined) {
+    serialized.push(`speed: ${buildScalarExpression(options.speed, ctx)}`);
   }
 
-  return options.length > 0 ? `{ ${options.join(", ")} }` : "{}";
+  return serialized.length > 0 ? `{ ${serialized.join(", ")} }` : "{}";
 }

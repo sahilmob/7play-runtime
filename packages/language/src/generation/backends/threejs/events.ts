@@ -6,6 +6,7 @@ import {
   isUpdate3DEvent,
   type Entity,
 } from "@/generated/ast";
+import { lower3DStatements } from "@/three-d/lowering";
 import { generateSystem } from "./systems";
 import type { ThreeJsGenerationCtx } from "./shared";
 
@@ -18,7 +19,7 @@ export function generateUpdateEventBody(
     return undefined;
   }
 
-  return (event.callbacks ?? [])
+  return lower3DStatements(event.callbacks ?? [])
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )
@@ -35,7 +36,7 @@ export function generateTouchStartEventBody(
     return undefined;
   }
 
-  return (event.callbacks ?? [])
+  return lower3DStatements(event.callbacks ?? [])
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )
@@ -52,7 +53,7 @@ export function generateDragStartEventBody(
     return undefined;
   }
 
-  return (event.callbacks ?? [])
+  return lower3DStatements(event.callbacks ?? [])
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )
@@ -69,7 +70,7 @@ export function generateDragMoveEventBody(
     return undefined;
   }
 
-  return (event.callbacks ?? [])
+  return lower3DStatements(event.callbacks ?? [])
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )
@@ -86,7 +87,7 @@ export function generateDragEndEventBody(
     return undefined;
   }
 
-  return (event.callbacks ?? [])
+  return lower3DStatements(event.callbacks ?? [])
     .map((statement) =>
       generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
     )

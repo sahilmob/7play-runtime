@@ -14,6 +14,7 @@ import {
 } from "@/generated/ast";
 import { indentBlock } from "@/generation/utils";
 import { stringify, toIdentifier } from "@/lib/helpers";
+import { lower2DStatements } from "@/two-d/lowering";
 
 export function generateEvents(ctx: KaplayGenerationCtx) {
   const dragState = hasDragEvents(ctx)
@@ -157,7 +158,9 @@ ${indentBlock("return;")}
 }
 
 function generateCallbacks(callbacks: Statement[], ctx: KaplayGenerationCtx) {
-  return callbacks.map((callback) => generateSystem(callback, ctx)).join("\n");
+  return lower2DStatements(callbacks)
+    .map((callback) => generateSystem(callback, ctx))
+    .join("\n");
 }
 
 function hasDragEvents(ctx: KaplayGenerationCtx): boolean {

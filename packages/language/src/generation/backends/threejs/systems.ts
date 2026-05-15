@@ -1,24 +1,6 @@
-import { isExecutionPhaseSystem, isDeclarationPhaseSystem } from "@/generation/phases";
-import {
-  isCallSystem,
-  isDebugLog3DSystem,
-  isIfSystem,
-  isLetSystem,
-  isMoveBy3DSystem,
-  isMoveTo3DSystem,
-  isPauseSoundSystem,
-  isPlaySoundOnceSystem,
-  isResumeSoundSystem,
-  isRotateBy3DSystem,
-  isSetSystem,
-  isSetVolumeSystem,
-  isSoundControllerSystem,
-  isToggleSoundSystem,
-  type SetSystem,
-  type Statement,
-} from "@/generated/ast";
+import type { Statement } from "@/generated/ast";
 import { indentBlock } from "@/generation/utils";
-import { resolveCallTarget } from "@/three-d/semantics/calls";
+import { lower3DEntity, type Lowered3DStatement } from "@/three-d/lowering";
 import {
   buildAssignmentValue,
   buildBooleanExpression,
@@ -27,125 +9,98 @@ import {
   buildVec3Axis,
   buildVec3Expression,
 } from "./expressions";
-import { generatePlaySoundOnceSystem, generateSoundControllerSystem } from "./sounds";
+import { buildSoundOptions } from "./sounds";
 import { getLocalName, getSoundControllerBinding, type ThreeJsGenerationCtx } from "./shared";
-import { buildStateAssignment } from "./state";
 
 export function generateDeclarationSystems(
   binding: string,
-  systems: Statement[] | undefined,
+  _systems: Statement[] | undefined,
   ctx: ThreeJsGenerationCtx,
 ): string[] {
-  return (systems ?? [])
-    .filter(isDeclarationPhaseSystem)
-    .map((system) =>
-      generateSystem(binding, system, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-    )
-    .filter(Boolean);
+  const loweredEntity = ctx.loweredEntity ?? lower3DEntity(ctx.entity);
+  return generateSystemList(binding, loweredEntity.declarationSystems, ctx);
 }
 
 export function generateExecutableSystems(
   binding: string,
-  systems: Statement[] | undefined,
+  _systems: Statement[] | undefined,
   ctx: ThreeJsGenerationCtx,
 ): string[] {
-  return (systems ?? [])
-    .filter(isExecutionPhaseSystem)
-    .map((system) =>
-      generateSystem(binding, system, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-    )
-    .filter(Boolean);
+  const loweredEntity = ctx.loweredEntity ?? lower3DEntity(ctx.entity);
+  return generateSystemList(binding, loweredEntity.executionSystems, ctx);
 }
 
 export function generateSystem(
   binding: string,
-  system: Statement,
+  system: Lowered3DStatement,
   ctx: ThreeJsGenerationCtx,
 ): string {
-  if (isDebugLog3DSystem(system)) {
-    return `console.log(${system.args.map((arg) => buildStringExpression(arg, ctx)).join(", ")});`;
-  }
-  if (isLetSystem(system)) {
-    const local = getLocalName(system.name);
-    ctx.localBindings.set(system.name, local);
-    return `let ${local} = ${buildScalarExpression(system.value, ctx)};`;
-  }
-  if (isMoveBy3DSystem(system)) {
-    return `__object3D(${binding}).position.add(${buildVec3Expression(system.by, ctx)});`;
-  }
-  if (isMoveTo3DSystem(system)) {
-    return `__object3D(${binding}).position.copy(${buildVec3Expression(system.position, ctx)});`;
-  }
-  if (isRotateBy3DSystem(system)) {
-    return `__object3D(${binding}).rotation.x += ${buildVec3Axis(system.by, "x", ctx)};\n__object3D(${binding}).rotation.y += ${buildVec3Axis(system.by, "y", ctx)};\n__object3D(${binding}).rotation.z += ${buildVec3Axis(system.by, "z", ctx)};`;
-  }
-  if (isIfSystem(system)) {
-    const thenBlock = (system.thenBranch ?? [])
-      .map((statement) =>
-        generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-      )
-      .filter(Boolean)
-      .join("\n");
-    const elseBlock = (system.elseBranch ?? [])
-      .map((statement) =>
-        generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
-      )
-      .filter(Boolean)
-      .join("\n");
-    const condition = buildBooleanExpression(system.condition, ctx);
-    return elseBlock
-      ? `if (${condition}) {\n${indentBlock(thenBlock)}\n} else {\n${indentBlock(elseBlock)}\n}`
-      : `if (${condition}) {\n${indentBlock(thenBlock)}\n}`;
-  }
-  if (isSoundControllerSystem(system)) {
-    return generateSoundControllerSystem(system, ctx);
-  }
-  if (isPlaySoundOnceSystem(system)) {
-    return generatePlaySoundOnceSystem(system, ctx);
-  }
-  if (isPauseSoundSystem(system)) {
-    return `${getSoundControllerBinding(system.controller.$refText)}.paused = true;`;
-  }
-  if (isResumeSoundSystem(system)) {
-    return `${getSoundControllerBinding(system.controller.$refText)}.paused = false;`;
-  }
-  if (isToggleSoundSystem(system)) {
-    const controller = getSoundControllerBinding(system.controller.$refText);
-    return `${controller}.paused = !${controller}.paused;`;
-  }
-  if (isSetVolumeSystem(system)) {
-    return `audioListener.setMasterVolume?.(${buildScalarExpression(system.value, ctx)});`;
-  }
-  if (isSetSystem(system)) {
-    return buildSetSystem(system, ctx);
-  }
-  if (isCallSystem(system)) {
-    const target = resolveCallTarget(system.target);
-    if (target.kind === "invalid") {
-      throw new Error(target.message);
+  switch (system.kind) {
+    case "assignLocal": {
+      const local = ctx.localBindings.get(system.local);
+      if (!local) throw new Error(`Unknown local: ${system.local}`);
+      return `${local} = ${buildAssignmentValue(system.value, ctx)};`;
     }
-    return `__destroyEntity(${target.receiverRefText});`;
+    case "assignStateMember":
+      if (!ctx.stateBinding) {
+        throw new Error("State binding is not available in the current generation context.");
+      }
+      return `${ctx.stateBinding}.${system.member}[${binding}] = ${buildAssignmentValue(system.value, ctx)};`;
+    case "callEntity":
+      return `__destroyEntity(${system.entity});`;
+    case "debugLog":
+      return `console.log(${system.args.map((arg) => buildStringExpression(arg, ctx)).join(", ")});`;
+    case "declareLocal": {
+      const local = getLocalName(system.local);
+      ctx.localBindings.set(system.local, local);
+      return `let ${local} = ${buildScalarExpression(system.value, ctx)};`;
+    }
+    case "if": {
+      const thenBlock = generateSystemList(binding, system.thenBranch, {
+        ...ctx,
+        localBindings: new Map(ctx.localBindings),
+      }).join("\n");
+      const elseBlock = generateSystemList(binding, system.elseBranch, {
+        ...ctx,
+        localBindings: new Map(ctx.localBindings),
+      }).join("\n");
+      const condition = buildBooleanExpression(system.condition, ctx);
+      return elseBlock
+        ? `if (${condition}) {\n${indentBlock(thenBlock)}\n} else {\n${indentBlock(elseBlock)}\n}`
+        : `if (${condition}) {\n${indentBlock(thenBlock)}\n}`;
+    }
+    case "moveBy":
+      return `__object3D(${binding}).position.add(${buildVec3Expression(system.by, ctx)});`;
+    case "moveTo":
+      return `__object3D(${binding}).position.copy(${buildVec3Expression(system.position, ctx)});`;
+    case "createSoundController":
+      return `const ${getSoundControllerBinding(system.name)} = __createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
+    case "playSoundOnce":
+      return `__createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
+    case "rotateBy":
+      return `__object3D(${binding}).rotation.x += ${buildVec3Axis(system.by, "x", ctx)};\n__object3D(${binding}).rotation.y += ${buildVec3Axis(system.by, "y", ctx)};\n__object3D(${binding}).rotation.z += ${buildVec3Axis(system.by, "z", ctx)};`;
+    case "setMasterVolume":
+      return `audioListener.setMasterVolume?.(${buildScalarExpression(system.value, ctx)});`;
+    case "setSoundPaused":
+      return `${getSoundControllerBinding(system.controller)}.paused = ${String(system.paused)};`;
+    case "toggleSoundPaused": {
+      const controller = getSoundControllerBinding(system.controller);
+      return `${controller}.paused = !${controller}.paused;`;
+    }
   }
-  return "";
 }
 
-function buildSetSystem(system: SetSystem, ctx: ThreeJsGenerationCtx): string {
-  if (system.target.$type === "LocalAssignmentTarget") {
-    const local = ctx.localBindings.get(system.target.local.local);
-    if (!local) throw new Error(`Unknown local: ${system.target.local.local}`);
-    return `${local} = ${buildAssignmentValue(system.value, ctx)};`;
-  }
-
-  if (system.target.$type === "GenericRefExpr") {
-    const assignment = buildStateAssignment(
-      system.target.target.ref,
-      system.target.access,
-      buildAssignmentValue(system.value, ctx),
-      ctx,
-    );
-    if (assignment) {
-      return assignment;
+function generateSystemList(
+  binding: string,
+  systems: readonly Lowered3DStatement[] | undefined,
+  ctx: ThreeJsGenerationCtx,
+): string[] {
+  const lines: string[] = [];
+  for (const system of systems ?? []) {
+    const generated = generateSystem(binding, system, ctx);
+    if (generated) {
+      lines.push(generated);
     }
   }
-  return "";
+  return lines;
 }

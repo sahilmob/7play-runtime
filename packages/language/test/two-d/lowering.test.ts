@@ -91,4 +91,133 @@ describe("two-d/lowering", () => {
     expect(lowered.hasDragEvents).toBe(true);
     expect(lowered.hasPointerTargetEvents).toBe(true);
   });
+
+  test("lowers movement helpers before code generation", async () => {
+    const document = await parse(`
+      entity {
+        children [{
+          name player;
+          systems [
+            arrowKeysMovement 120;
+            constantVelocity vec2(1, 2);
+            moveBy vec2(3, 4);
+            moveTo vec2(5, 6);
+            rotateBy 7;
+            spin 8;
+          ];
+        };];
+      };
+    `);
+
+    const [player] = document.parseResult.value.root.children;
+    const lowered = lower2DEntity(player);
+
+    expect(lowered.declarationSystems).toHaveLength(0);
+    expect(lowered.executionSystems.map((statement) => statement.kind)).toEqual([
+      "onUpdate",
+      "onUpdate",
+      "moveBy",
+      "moveTo",
+      "rotateBy",
+      "onUpdate",
+    ]);
+    expect(lowered.executionSystems[0]).toMatchObject({
+      kind: "onUpdate",
+      body: [
+        { kind: "declareLocalVec2" },
+        { kind: "setVec2AxisOnKeyDown" },
+        { kind: "setVec2AxisOnKeyDown" },
+        { kind: "setVec2AxisOnKeyDown" },
+        { kind: "setVec2AxisOnKeyDown" },
+        { kind: "moveByNormalizedVec2IfNonZero" },
+      ],
+    });
+    expect(lowered.executionSystems[1]).toMatchObject({
+      kind: "onUpdate",
+      body: [{ kind: "moveBy" }],
+    });
+    expect(lowered.executionSystems[5]).toMatchObject({
+      kind: "onUpdate",
+      body: [{ kind: "rotateByDelta" }],
+    });
+  });
+
+  test("lowers sound helpers before code generation", async () => {
+    const document = await parse(`
+      entity {
+        children [{
+          name player;
+          systems [
+            ambience soundController hum loop volume 0.25;
+            playSoundOnce collect paused speed 1.25;
+            pauseSound ambience;
+            resumeSound ambience;
+            toggleSound ambience;
+            setVolume 0.5;
+          ];
+        };];
+      };
+      sounds [collect "collect.mp3", hum "hum.mp3"];
+    `);
+
+    const [player] = document.parseResult.value.root.children;
+    const lowered = lower2DEntity(player);
+
+    expect(lowered.declarationSystems).toMatchObject([
+      {
+        kind: "createSoundController",
+        name: "ambience",
+        sound: "hum",
+        options: { loop: true, volume: expect.anything() },
+      },
+    ]);
+    expect(lowered.executionSystems.map((statement) => statement.kind)).toEqual([
+      "playSoundOnce",
+      "setSoundPaused",
+      "setSoundPaused",
+      "toggleSoundPaused",
+      "setMasterVolume",
+    ]);
+  });
+
+  test("lowers call and set helpers before code generation", async () => {
+    const document = await parse(`
+      entity {
+        state [
+          scalar score 0;
+        ];
+        events [
+          pulse update {
+            log "tick";
+          };
+        ];
+        systems [
+          bgm soundController theme loop;
+          let counter 10;
+          set local counter (local counter + 1);
+          set state.score 5;
+          set bgm.paused true;
+          entity root.destroy();
+          event pulse.cancel();
+          controller bgm.seek(2);
+        ];
+      };
+      sounds [theme "theme.mp3"];
+    `);
+
+    const lowered = lower2DEntity(document.parseResult.value.root);
+
+    expect(lowered.declarationSystems.map((statement) => statement.kind)).toEqual([
+      "createSoundController",
+    ]);
+    expect(lowered.executionSystems.map((statement) => statement.kind)).toEqual([
+      "declareLocal",
+      "assignLocal",
+      "assignStateMember",
+      "assignSoundControllerMember",
+      "callEntity",
+      "callEvent",
+      "callController",
+    ]);
+  });
 });

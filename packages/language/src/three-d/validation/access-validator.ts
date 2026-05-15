@@ -2,11 +2,11 @@ import type { AstNode, ValidationAcceptor } from "langium";
 import {
   isBuiltinScalar,
   isEntity,
-  isGenericRefExpr,
+  type GenericRefExpr,
   isPointerTarget,
   isSetSystem,
   isSoundControllerSystem,
-  isVec3RefExpr,
+  type Vec3RefExpr,
 } from "@/generated/ast";
 import { resolveSoundControllerAccess } from "@/services/sound-controller-access";
 import { resolveStateAccess } from "@/services/state";
@@ -16,22 +16,23 @@ import { walkAst } from "@/validation/validation-utils";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
   walkAst(node, (current) => {
-    if (!isGenericRefExpr(current) && !isVec3RefExpr(current)) {
+    if (current.$type !== "GenericRefExpr" && current.$type !== "Vec3RefExpr") {
       return;
     }
 
-    const target = current.target.ref;
+    const expr = current as GenericRefExpr | Vec3RefExpr;
+    const target = expr.target.ref;
     if (!target) {
       return;
     }
 
     if (isBuiltinScalar(target)) {
-      if (current.access.length > 0) {
+      if (expr.access.length > 0) {
         accept(
           "error",
           `Builtin scalar '${target.name}' does not support property or call access.`,
           {
-            node: current,
+            node: expr,
             property: "access",
           },
         );
@@ -40,17 +41,17 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isEntity(target)) {
-      const resolution = resolveEntityAccess(target, current.access);
+      const resolution = resolveEntityAccess(target, expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
 
-      if (isSetSystem(current.$container) && current.$container.target === current) {
+      if (isSetSystem(expr.$container) && expr.$container.target === expr) {
         accept("error", "3D entity properties are not valid assignment targets yet.", {
-          node: current,
+          node: expr,
           property: "target",
         });
       }
@@ -58,17 +59,17 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isPointerTarget(target)) {
-      const resolution = resolvePointerAccess(current.access);
+      const resolution = resolvePointerAccess(expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
 
-      if (isSetSystem(current.$container) && current.$container.target === current) {
+      if (isSetSystem(expr.$container) && expr.$container.target === expr) {
         accept("error", "Pointer values are read-only and cannot be assignment targets.", {
-          node: current,
+          node: expr,
           property: "target",
         });
       }
@@ -76,28 +77,28 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isSoundControllerSystem(target)) {
-      const resolution = resolveSoundControllerAccess(current.access);
+      const resolution = resolveSoundControllerAccess(expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
 
-      if (isSetSystem(current.$container) && current.$container.target === current) {
+      if (isSetSystem(expr.$container) && expr.$container.target === expr) {
         accept("error", "Only local assignment targets are supported in 3D for now.", {
-          node: current,
+          node: expr,
           property: "target",
         });
       }
       return;
     }
 
-    const stateResolution = resolveStateAccess(target, current.access);
+    const stateResolution = resolveStateAccess(target, expr.access);
     if (stateResolution) {
       if (stateResolution.kind === "invalid") {
         accept("error", stateResolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
         return;
@@ -106,9 +107,9 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
       return;
     }
 
-    if (isSetSystem(current.$container) && current.$container.target === current) {
+    if (isSetSystem(expr.$container) && expr.$container.target === expr) {
       accept("error", "Only local or state assignment targets are supported in 3D for now.", {
-        node: current,
+        node: expr,
         property: "target",
       });
     }

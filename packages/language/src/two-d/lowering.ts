@@ -1,5 +1,14 @@
-import { type Component, type Entity, type Program } from "@/generated/ast";
+import type { AstNode } from "langium";
+import {
+  type Component,
+  type Entity,
+  type Event,
+  type Program,
+  type SoundControllerSystem,
+} from "@/generated/ast";
 import { findProgram } from "@/services/find-program";
+
+export type NamedEntity = Entity & { name: string };
 
 export type Lowered2DPrimitive = {
   sources: Component[];
@@ -21,35 +30,53 @@ export type Lowered2DEntity = {
   hasVelocity: boolean;
 };
 
-export type Lowered2DProgram = {
+export type ProgramAnalysis2D = {
+  events: Event[];
   entities: WeakMap<Entity, Lowered2DEntity>;
+  namedEntities: NamedEntity[];
   program: Program;
+  soundControllers: SoundControllerSystem[];
 };
+
+export type Lowered2DProgram = ProgramAnalysis2D;
 
 const TWO_D_VEC2_PROPERTIES = ["pos", "dir", "velocity"] as const;
 
-const lowered2DPrograms = new WeakMap<Program, Lowered2DProgram>();
+const analyzed2DPrograms = new WeakMap<Program, ProgramAnalysis2D>();
+const analyzed2DEntities = new WeakMap<Entity, ProgramAnalysis2D>();
 
 export function lower2DEntity(entity: Entity): Lowered2DEntity {
-  const program = findProgram(entity);
-  if (!program) {
-    return lower2DEntityStandalone(entity);
+  const analysis = analyzed2DEntities.get(entity);
+  if (analysis) {
+    return analysis.entities.get(entity)!;
   }
-
-  return getLowered2DProgram(entity).entities.get(entity)!;
+  return lower2DEntityStandalone(entity);
 }
 
 export function getLowered2DProgram(node: Entity): Lowered2DProgram {
-  return lower2DProgram(requireProgram(node));
+  return analyzed2DEntities.get(node) ?? analyze2DProgram(requireProgram(node));
 }
 
 export function lower2DProgram(program: Program): Lowered2DProgram {
-  let lowered = lowered2DPrograms.get(program);
-  if (!lowered) {
-    lowered = buildLowered2DProgram(program);
-    lowered2DPrograms.set(program, lowered);
+  return analyze2DProgram(program);
+}
+
+export function analyze2DProgram(program: Program): ProgramAnalysis2D {
+  let analysis = analyzed2DPrograms.get(program);
+  if (!analysis) {
+    analysis = build2DProgramAnalysis(program);
+    analyzed2DPrograms.set(program, analysis);
   }
-  return lowered;
+  return analysis;
+}
+
+export function analyze2DNode(node: Entity): ProgramAnalysis2D {
+  return analyze2DProgram(requireProgram(node));
+}
+
+export function analyze2DAstNode(node: AstNode): ProgramAnalysis2D | undefined {
+  const program = findProgram(node);
+  return program ? analyze2DProgram(program) : undefined;
 }
 
 function requireProgram(node: Entity): Program {
@@ -60,11 +87,23 @@ function requireProgram(node: Entity): Program {
   return program;
 }
 
-function buildLowered2DProgram(program: Program): Lowered2DProgram {
+function build2DProgramAnalysis(program: Program): ProgramAnalysis2D {
   const entities = new WeakMap<Entity, Lowered2DEntity>();
+  const namedEntities: NamedEntity[] = [];
+  const soundControllers: SoundControllerSystem[] = [];
+  const events: Event[] = [];
 
   const visit = (entity: Entity) => {
     entities.set(entity, lower2DEntityStandalone(entity));
+    if (entity.name) {
+      namedEntities.push(entity as NamedEntity);
+    }
+    events.push(...entity.events);
+    for (const system of entity.systems) {
+      if (system.$type === "SoundControllerSystem") {
+        soundControllers.push(system as SoundControllerSystem);
+      }
+    }
 
     for (const child of entity.children) {
       visit(child);
@@ -72,8 +111,15 @@ function buildLowered2DProgram(program: Program): Lowered2DProgram {
   };
 
   visit(program.root);
-
-  return { program, entities };
+  const analysis = { entities, events, namedEntities, program, soundControllers };
+  const register = (entity: Entity) => {
+    analyzed2DEntities.set(entity, analysis);
+    for (const child of entity.children) {
+      register(child);
+    }
+  };
+  register(program.root);
+  return analysis;
 }
 
 function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {

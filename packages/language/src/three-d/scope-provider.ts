@@ -6,11 +6,8 @@ import {
   isEntityCallTarget,
   isEntity,
   isGenericRefExpr,
-  isModelComponent,
-  isOverlapExpr,
   isProgram3D,
   isPointerTarget,
-  isPropertyAccess,
   isStateTarget,
   isSoundControllerSystem,
   isVec3RefExpr,
@@ -22,12 +19,9 @@ import {
   type PointerTarget,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
-import { collectNamedEntities } from "@/services/collect-entities";
 import { findEntity } from "@/services/find-entity";
-import { findProgram } from "@/services/find-program";
-import { collectSoundControllers } from "@/services/sound-controllers";
 import type { SevenPlay3DServices } from "@/three-d/services";
-import { is3DVectorAccessProperty, lower3DEntity } from "@/three-d/lowering";
+import { analyze3DAstNode, is3DVectorAccessProperty, lower3DEntity } from "@/three-d/lowering";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -38,12 +32,13 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
   override getScope(context: ReferenceInfo) {
     const baseScope = super.getScope(context);
-    const program = findProgram(context.container, isProgram3D);
-    if (!program) {
+    const analysis = analyze3DAstNode(context.container);
+    if (!analysis || !isProgram3D(analysis.program)) {
       return baseScope;
     }
+    const { program } = analysis;
 
-    if (context.property === "model" && isModelComponent(context.container)) {
+    if (context.property === "model" && context.container.$type === "ModelComponent") {
       return this.createScopeForNodes(program.models?.items ?? [], baseScope);
     }
 
@@ -61,23 +56,20 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
     if (
       (context.property === "left" || context.property === "right") &&
-      isOverlapExpr(context.container)
+      context.container.$type === "OverlapExpr"
     ) {
-      return this.createNamedNodeScope(collectNamedEntities(program.root), baseScope);
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
     if (context.property === "controller") {
-      return this.createNamedNodeScope(collectSoundControllers(program.root), baseScope);
+      return this.createNamedNodeScope(analysis.soundControllers, baseScope);
     }
 
     if (
       context.property === "target" &&
-      (isGenericRefExpr(context.container) || isVec3RefExpr(context.container))
+      (context.container.$type === "GenericRefExpr" || context.container.$type === "Vec3RefExpr")
     ) {
-      const controllerScope = this.createScopeForNodes(
-        collectSoundControllers(program.root),
-        baseScope,
-      );
+      const controllerScope = this.createScopeForNodes(analysis.soundControllers, baseScope);
       return this.createScope(
         [
           createBuiltinScalarDescription("dt"),
@@ -94,14 +86,17 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
     if (
       context.property === "member" &&
-      (isPropertyAccess(context.container) || isCallAccess(context.container))
+      (context.container.$type === "PropertyAccess" || context.container.$type === "CallAccess")
     ) {
       const owner = context.container.$container;
       if (isGenericRefExpr(owner) || isVec3RefExpr(owner)) {
         if (isStateTarget(owner.target.ref)) {
           return this.createScopeForNodes(findEntity(owner)?.states ?? [], baseScope);
         }
-        return this.createScope(getAccessMemberDescriptions(owner, context.container), baseScope);
+        return this.createScope(
+          getAccessMemberDescriptions(owner, context.container as Access),
+          baseScope,
+        );
       }
     }
 

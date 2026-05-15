@@ -2,7 +2,7 @@ import type { AstNode, ValidationAcceptor } from "langium";
 import {
   isBuiltinScalar,
   isEntity,
-  isGenericRefExpr,
+  type GenericRefExpr,
   isPointerTarget,
   isPropertyAccess,
   isSetSystem,
@@ -16,22 +16,23 @@ import { walkAst } from "@/validation/validation-utils";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
   walkAst(node, (current) => {
-    if (!isGenericRefExpr(current)) {
+    if (current.$type !== "GenericRefExpr") {
       return;
     }
 
-    const target = current.target.ref;
+    const expr = current as GenericRefExpr;
+    const target = expr.target.ref;
     if (!target) {
       return;
     }
 
     if (isBuiltinScalar(target)) {
-      if (current.access.length > 0) {
+      if (expr.access.length > 0) {
         accept(
           "error",
           `Builtin scalar '${target.name}' does not support property or call access.`,
           {
-            node: current,
+            node: expr,
             property: "access",
           },
         );
@@ -40,10 +41,10 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isEntity(target)) {
-      const resolution = resolveEntityAccess(target, current.access);
+      const resolution = resolveEntityAccess(target, expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
@@ -51,10 +52,10 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isPointerTarget(target)) {
-      const resolution = resolvePointerAccess(current.access);
+      const resolution = resolvePointerAccess(expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
@@ -62,54 +63,54 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isSoundControllerSystem(target)) {
-      const resolution = resolveSoundControllerAccess(current.access);
+      const resolution = resolveSoundControllerAccess(expr.access);
       if (resolution.kind === "invalid") {
         accept("error", resolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
         return;
       }
 
       if (
-        isSetSystem(current.$container) &&
-        current.$container.target === current &&
-        !(current.access.length === 1 && isPropertyAccess(current.access[0]))
+        isSetSystem(expr.$container) &&
+        expr.$container.target === expr &&
+        !(expr.access.length === 1 && isPropertyAccess(expr.access[0]))
       ) {
         accept("error", "Only sound controller properties can be assignment targets.", {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
       return;
     }
 
-    const stateResolution = resolveStateAccess(target, current.access);
+    const stateResolution = resolveStateAccess(target, expr.access);
     if (stateResolution) {
       if (stateResolution.kind === "invalid") {
         accept("error", stateResolution.message, {
-          node: current,
+          node: expr,
           property: "access",
         });
         return;
       }
 
       if (
-        isSetSystem(current.$container) &&
-        current.$container.target === current &&
-        !(current.access.length === 1 && isPropertyAccess(current.access[0]))
+        isSetSystem(expr.$container) &&
+        expr.$container.target === expr &&
+        !(expr.access.length === 1 && isPropertyAccess(expr.access[0]))
       ) {
         accept("error", "Only state properties can be assignment targets.", {
-          node: current,
+          node: expr,
           property: "access",
         });
       }
       return;
     }
 
-    if (isSetSystem(current.$container) && current.$container.target === current) {
+    if (isSetSystem(expr.$container) && expr.$container.target === expr) {
       accept("error", "Only sound controller or state properties can be assignment targets.", {
-        node: current,
+        node: expr,
         property: "target",
       });
     }

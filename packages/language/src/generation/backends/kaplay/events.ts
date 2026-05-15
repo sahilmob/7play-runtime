@@ -1,15 +1,15 @@
 import { generateSystem } from "@/generation/backends/kaplay/systems";
 import type { KaplayGenerationCtx } from "@/generation/backends/kaplay/shared";
 import {
-  isDragEndEvent,
-  isDragMoveEvent,
-  isDragStartEvent,
-  isDrawEvent,
-  isKeyDownEvent,
-  isKeyPressEvent,
-  isKeyPressRepeatEvent,
-  isTouchStartEvent,
-  isUpdateEvent,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
+  type DrawEvent,
+  type KeyDownEvent,
+  type KeyPressEvent,
+  type KeyPressRepeatEvent,
+  type TouchStartEvent,
+  type UpdateEvent,
   type Statement,
 } from "@/generated/ast";
 import { indentBlock } from "@/generation/utils";
@@ -23,42 +23,67 @@ export function generateEvents(ctx: KaplayGenerationCtx) {
   const handlers =
     ctx.entity.events
       ?.map((event) => {
-        if (isKeyPressEvent(event)) {
-          return buildEventHandler(
-            ctx,
-            event.name,
-            "onKeyPress",
-            [stringify(event.key)],
-            event.callbacks,
-          );
-        } else if (isKeyDownEvent(event)) {
-          return buildEventHandler(
-            ctx,
-            event.name,
-            "onKeyDown",
-            [stringify(event.key)],
-            event.callbacks,
-          );
-        } else if (isKeyPressRepeatEvent(event)) {
-          return buildEventHandler(
-            ctx,
-            event.name,
-            "onKeyPressRepeat",
-            [stringify(event.key)],
-            event.callbacks,
-          );
-        } else if (isTouchStartEvent(event)) {
-          return buildEventHandler(ctx, event.name, "onTouchStart", [], event.callbacks);
-        } else if (isDragStartEvent(event)) {
-          return buildDragStartEventHandler(ctx, event.name, event.callbacks);
-        } else if (isDragMoveEvent(event)) {
-          return buildDragMoveEventHandler(ctx, event.name, event.callbacks);
-        } else if (isDragEndEvent(event)) {
-          return buildDragEndEventHandler(ctx, event.name, event.callbacks);
-        } else if (isDrawEvent(event)) {
-          return buildEventHandler(ctx, event.name, "onDraw", [], event.callbacks);
-        } else if (isUpdateEvent(event)) {
-          return buildEventHandler(ctx, event.name, "onUpdate", [], event.callbacks);
+        switch (event.$type) {
+          case "KeyPressEvent": {
+            const keyPressEvent = event as KeyPressEvent;
+            return buildEventHandler(
+              ctx,
+              keyPressEvent.name,
+              "onKeyPress",
+              [stringify(keyPressEvent.key)],
+              keyPressEvent.callbacks,
+            );
+          }
+          case "KeyDownEvent": {
+            const keyDownEvent = event as KeyDownEvent;
+            return buildEventHandler(
+              ctx,
+              keyDownEvent.name,
+              "onKeyDown",
+              [stringify(keyDownEvent.key)],
+              keyDownEvent.callbacks,
+            );
+          }
+          case "KeyPressRepeatEvent": {
+            const keyPressRepeatEvent = event as KeyPressRepeatEvent;
+            return buildEventHandler(
+              ctx,
+              keyPressRepeatEvent.name,
+              "onKeyPressRepeat",
+              [stringify(keyPressRepeatEvent.key)],
+              keyPressRepeatEvent.callbacks,
+            );
+          }
+          case "TouchStartEvent": {
+            const touchStartEvent = event as TouchStartEvent;
+            return buildEventHandler(
+              ctx,
+              touchStartEvent.name,
+              "onTouchStart",
+              [],
+              touchStartEvent.callbacks,
+            );
+          }
+          case "DragStartEvent": {
+            const dragStartEvent = event as DragStartEvent;
+            return buildDragStartEventHandler(ctx, dragStartEvent.name, dragStartEvent.callbacks);
+          }
+          case "DragMoveEvent": {
+            const dragMoveEvent = event as DragMoveEvent;
+            return buildDragMoveEventHandler(ctx, dragMoveEvent.name, dragMoveEvent.callbacks);
+          }
+          case "DragEndEvent": {
+            const dragEndEvent = event as DragEndEvent;
+            return buildDragEndEventHandler(ctx, dragEndEvent.name, dragEndEvent.callbacks);
+          }
+          case "DrawEvent": {
+            const drawEvent = event as DrawEvent;
+            return buildEventHandler(ctx, drawEvent.name, "onDraw", [], drawEvent.callbacks);
+          }
+          case "UpdateEvent": {
+            const updateEvent = event as UpdateEvent;
+            return buildEventHandler(ctx, updateEvent.name, "onUpdate", [], updateEvent.callbacks);
+          }
         }
       })
       .join("\n") ?? "";

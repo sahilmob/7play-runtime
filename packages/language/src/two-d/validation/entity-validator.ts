@@ -1,7 +1,6 @@
 import type { ValidationAcceptor } from "langium";
 import { type Entity } from "@/generated/ast";
-import { lower2DEntity, lower2DProgram } from "@/two-d/lowering";
-import { findProgram } from "@/services/find-program";
+import { analyze2DNode, lower2DEntity } from "@/two-d/lowering";
 import { validateEntityStructure } from "@/two-d/validation/entity-structure-validator";
 import {
   validateComponentOptionDuplicates,
@@ -19,8 +18,7 @@ import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/valida
 
 export class EntityValidator {
   validate(entity: Entity, accept: ValidationAcceptor): void {
-    const program = findProgram(entity);
-    const loweredProgram = program ? lower2DProgram(program) : undefined;
+    const loweredProgram = analyze2DNode(entity);
     validateEntityStructure(entity, accept);
     forEachDuplicateBy(
       entity.states,

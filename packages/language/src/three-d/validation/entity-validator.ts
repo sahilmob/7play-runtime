@@ -1,7 +1,6 @@
 import type { ValidationAcceptor } from "langium";
 import type { Entity3D } from "@/generated/ast";
-import { lower3DEntity, lower3DProgram } from "@/three-d/lowering";
-import { findProgram } from "@/services/find-program";
+import { analyze3DNode, lower3DEntity } from "@/three-d/lowering";
 import {
   validateComponentSurface,
   validateEventSurface,
@@ -15,8 +14,7 @@ import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/valida
 
 export class EntityValidator {
   validate(entity: Entity3D, accept: ValidationAcceptor): void {
-    const program = findProgram(entity);
-    const loweredProgram = program ? lower3DProgram(program) : undefined;
+    const loweredProgram = analyze3DNode(entity);
     for (const child of entity.children) {
       if (child.name === "root") {
         accept("error", "'root' is reserved for the implicit program root entity.", {

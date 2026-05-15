@@ -3,30 +3,23 @@ import { DefaultScopeProvider, URI } from "langium";
 import {
   isCallAccess,
   isEntityCallTarget,
-  isGenericRefExpr,
   isEventCallTarget,
-  isOverlapExpr,
+  isGenericRefExpr,
   isPointerTarget,
-  isPropertyAccess,
   isStateTarget,
   isSoundControllerCallTarget,
   isSoundControllerSystem,
-  isSpriteComponent,
   type Access,
   type BuiltinScalar,
   type CallMethodTarget,
   type AccessTarget,
-  type Event,
   type Entity,
   type PointerTarget,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
-import { collectNamedEntities } from "@/services/collect-entities";
 import { findEntity } from "@/services/find-entity";
-import { findProgram } from "@/services/find-program";
-import { collectSoundControllers } from "@/services/sound-controllers";
 import type { SevenPlay2DServices } from "@/two-d/services";
-import { is2DVectorAccessProperty, lower2DEntity } from "@/two-d/lowering";
+import { analyze2DAstNode, is2DVectorAccessProperty, lower2DEntity } from "@/two-d/lowering";
 
 const ROOT_ENTITY_NAME = "root";
 
@@ -44,20 +37,18 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
 
   override getScope(context: ReferenceInfo) {
     const baseScope = super.getScope(context);
-    const program = findProgram(context.container);
-    if (!program) {
+    const analysis = analyze2DAstNode(context.container);
+    if (!analysis) {
       return baseScope;
     }
+    const { program } = analysis;
 
-    if (context.property === "spriteRef" && isSpriteComponent(context.container)) {
+    if (context.property === "spriteRef" && context.container.$type === "SpriteComponent") {
       return this.createNamedNodeScope(program.sprites?.items ?? [], baseScope);
     }
 
-    if (context.property === "target" && isGenericRefExpr(context.container)) {
-      const controllerScope = this.createScopeForNodes(
-        collectSoundControllers(program.root),
-        baseScope,
-      );
+    if (context.property === "target" && context.container.$type === "GenericRefExpr") {
+      const controllerScope = this.createScopeForNodes(analysis.soundControllers, baseScope);
       return this.createScope(
         [
           ...this.builtinScalarDescriptions,
@@ -74,7 +65,7 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
     }
 
     if (context.property === "controller") {
-      return this.createNamedNodeScope(collectSoundControllers(program.root), baseScope);
+      return this.createNamedNodeScope(analysis.soundControllers, baseScope);
     }
 
     if (context.property === "entity") {
@@ -83,13 +74,13 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
 
     if (
       (context.property === "left" || context.property === "right") &&
-      isOverlapExpr(context.container)
+      context.container.$type === "OverlapExpr"
     ) {
-      return this.createNamedNodeScope(collectNamedEntities(program.root), baseScope);
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
     if (context.property === "event" && isEventCallTarget(context.container)) {
-      return this.createNamedNodeScope(collectEvents(program.root), baseScope);
+      return this.createNamedNodeScope(analysis.events, baseScope);
     }
 
     if (context.property === "method") {
@@ -114,14 +105,17 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
 
     if (
       context.property === "member" &&
-      (isPropertyAccess(context.container) || isCallAccess(context.container))
+      (context.container.$type === "PropertyAccess" || context.container.$type === "CallAccess")
     ) {
       const owner = context.container.$container;
       if (isGenericRefExpr(owner)) {
         if (isStateTarget(owner.target.ref)) {
           return this.createScopeForNodes(findEntity(owner)?.states ?? [], baseScope);
         }
-        return this.createScope(getAccessMemberDescriptions(owner, context.container), baseScope);
+        return this.createScope(
+          getAccessMemberDescriptions(owner, context.container as Access),
+          baseScope,
+        );
       }
     }
 
@@ -216,12 +210,6 @@ function createStateTargetDescription(): AstNodeDescription {
     documentUri: URI.parse("builtin:///seven-play/state-target.seven-play"),
     path: "state",
   };
-}
-
-function collectEvents(root: Entity): Event[] {
-  const events = root.events ?? [];
-  const children = root.children?.flatMap(collectEvents) ?? [];
-  return [...events, ...children];
 }
 
 function getAccessMemberDescriptions(

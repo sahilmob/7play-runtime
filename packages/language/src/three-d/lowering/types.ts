@@ -8,6 +8,7 @@ import type {
   Component,
   DraggableComponent,
   Entity,
+  JoystickComponent,
   ModelComponent,
   Program,
   ScalarExpr,
@@ -31,6 +32,13 @@ export type Lowered3DDragRole = {
   component: DraggableComponent;
   draggingBindingName?: string;
   sources: DraggableComponent[];
+};
+
+export type Lowered3DJoystickRole = {
+  component: JoystickComponent;
+  movingBindingName?: string;
+  speed: ScalarExpr;
+  sources: JoystickComponent[];
 };
 
 export type Lowered3DCarrierRole = {
@@ -126,6 +134,7 @@ export type Lowered3DInteractionSurface = {
   dropTarget?: Lowered3DHelperRole;
   goalTarget?: Lowered3DHelperRole;
   hasPointerTargetEvents: boolean;
+  joystick?: Lowered3DJoystickRole;
   revealable?: Lowered3DHelperRole;
   sourceZone?: Lowered3DSourceZoneRole;
 };
@@ -146,6 +155,7 @@ export type Lowered3DEntity = {
 
 export type ThreeJsRuntimeFeatures = {
   drag: boolean;
+  joystick: boolean;
   models: boolean;
   overlap: boolean;
   sound: boolean;

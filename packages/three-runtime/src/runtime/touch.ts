@@ -14,6 +14,9 @@ export function attachTouch(runtime: ThreeRuntime): void {
 
   const handlePointerDown = (event: PointerEvent) => {
     pendingPointerDownEvent = event;
+    const rect = runtime.renderer.domElement.getBoundingClientRect();
+    runtime.world.input.pointerScreenX = event.clientX - rect.left;
+    runtime.world.input.pointerScreenY = event.clientY - rect.top;
     runtime.world.input.pointerDown = true;
     runtime.world.input.pointerPressed = true;
   };

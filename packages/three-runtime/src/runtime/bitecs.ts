@@ -2,6 +2,7 @@ import {
   addComponent,
   addEntity,
   getRelationTargets,
+  hasComponent,
   observe,
   onAdd,
   onRemove,
@@ -20,6 +21,14 @@ export function addRuntimeEntity(world: World): EntityId {
 
 export function removeRuntimeEntity(world: World, entity: EntityId): void {
   removeEntity(world, entity);
+}
+
+export function hasRuntimeComponent(
+  world: World,
+  entity: EntityId,
+  component: ComponentRef,
+): boolean {
+  return hasComponent(world, entity, component);
 }
 
 export function queryRuntime(components: ComponentRef[]) {

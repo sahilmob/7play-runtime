@@ -1,7 +1,9 @@
 import { Box3, Raycaster, Vector2, type Intersection } from "three";
 import { RuntimeFlags } from "./components/core";
+import { ScreenRect, ScreenSpace } from "./components/screen";
 import { getRuntimeObject3D } from "./core";
 import type { ThreeRuntime } from "./types";
+import { hasRuntimeComponent } from "./bitecs";
 
 export type PointerRaycastHelpers = {
   pointer: Vector2;
@@ -30,6 +32,17 @@ export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRayca
   };
 
   const eventHitsEntity = (event: PointerEvent, entity: number) => {
+    if (hasRuntimeComponent(runtime.world, entity, ScreenSpace)) {
+      if (RuntimeFlags.visible[entity] !== 1) return false;
+      const rect = runtime.renderer.domElement.getBoundingClientRect();
+      const localX = event.clientX - rect.left;
+      const localY = event.clientY - rect.top;
+      const width = ScreenRect.width[entity];
+      const height = ScreenRect.height[entity];
+      const left = ScreenRect.x[entity] - width * ScreenRect.anchorX[entity];
+      const top = ScreenRect.y[entity] - height * ScreenRect.anchorY[entity];
+      return localX >= left && localX <= left + width && localY >= top && localY <= top + height;
+    }
     const object = getRuntimeObject3D(runtime, entity);
     if (!object || RuntimeFlags.visible[entity] !== 1) return false;
     setRayFromEvent(event);

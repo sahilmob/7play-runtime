@@ -154,6 +154,9 @@ export function resolveCanonicalNumericStateStorage(
   if (lowered.interactions.dragSource?.draggingBindingName === member) {
     return { component: "DragState", store: "DragState.active" };
   }
+  if (lowered.interactions.joystick?.movingBindingName === member) {
+    return { component: "JoystickState", store: "JoystickState.active" };
+  }
   if (lowered.interactions.carrier?.carriedBindingName === member) {
     return { component: "CarrierState", store: "CarrierState.carried" };
   }

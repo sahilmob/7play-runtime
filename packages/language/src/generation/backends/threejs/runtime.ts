@@ -5,7 +5,7 @@ import { getEntityBinding } from "@/generation/backends/threejs/shared";
 
 export function generateRuntimeImports(
   features: ThreeJsRuntimeFeatures,
-  options?: { motion?: boolean; transfer?: boolean },
+  options?: { motion?: boolean; transfer?: boolean; screenSpace?: boolean },
 ): string[] {
   const imports = [
     `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
@@ -15,19 +15,25 @@ export function generateRuntimeImports(
     `import { attachRenderSync } from "@7play/three-runtime/runtime/render-sync";`,
   ];
 
-  if (features.touch || features.drag) {
+  if (features.touch || features.drag || features.joystick) {
     imports.push(
       `import { ${[
         features.touch
           ? "Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper"
           : "",
-        features.drag
+        features.drag || features.joystick
           ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper"
           : "",
       ]
         .filter(Boolean)
         .join(", ")} } from "@7play/three-runtime/runtime/components/interaction";`,
     );
+  }
+  if (features.joystick) {
+    imports.push(
+      `import { JoystickControl, JoystickState } from "@7play/three-runtime/runtime/components/controller";`,
+    );
+    imports.push(`import { attachController } from "@7play/three-runtime/runtime/controller";`);
   }
   if (features.overlap) {
     imports.push(
@@ -61,7 +67,7 @@ export function generateRuntimeImports(
   if (features.touch) {
     imports.push(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
   }
-  if (features.drag) {
+  if (features.drag || features.joystick) {
     imports.push(`import { attachDrag } from "@7play/three-runtime/runtime/drag";`);
   }
   if (features.overlap) {
@@ -70,6 +76,15 @@ export function generateRuntimeImports(
   if (options?.transfer) {
     imports.push(`import { attachTransfer } from "@7play/three-runtime/runtime/transfer";`);
   }
+  if (options?.screenSpace) {
+    imports.push(
+      `import { ScreenRect, ScreenSpace, ScreenSprite, screenSpriteSources } from "@7play/three-runtime/runtime/components/screen";`,
+    );
+    imports.push(`import { attachScreenSpace } from "@7play/three-runtime/runtime/screen-space";`);
+    imports.push(
+      `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
+    );
+  }
 
   return imports;
 }
@@ -77,11 +92,16 @@ export function generateRuntimeImports(
 export function generateRuntimeBinding(
   config: Config | undefined,
   features: ThreeJsRuntimeFeatures,
-  options?: { motion?: boolean; transfer?: boolean },
+  options?: { motion?: boolean; transfer?: boolean; screenSpace?: boolean },
 ): string {
-  const lines = [
-    `const __runtime = createCoreRuntime({ background: ${stringify(config?.background ?? "black")}, view: ${stringify(config?.view ?? "default")} });`,
-  ];
+  const runtimeOptions = [
+    `background: ${stringify(config?.background ?? "black")}`,
+    `view: ${stringify(config?.view ?? "default")}`,
+    generateHudRuntimeOption(config),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const lines = [`const __runtime = createCoreRuntime({ ${runtimeOptions} });`];
   lines.push(`attachRenderSync(__runtime);`);
 
   if (features.models) {
@@ -96,14 +116,20 @@ export function generateRuntimeBinding(
   if (features.touch) {
     lines.push(`attachTouch(__runtime);`);
   }
-  if (features.drag) {
+  if (features.drag || features.joystick) {
     lines.push(`attachDrag(__runtime);`);
+  }
+  if (features.joystick) {
+    lines.push(`attachController(__runtime);`);
   }
   if (features.overlap) {
     lines.push(`attachOverlap(__runtime);`);
   }
   if (options?.transfer) {
     lines.push(`attachTransfer(__runtime);`);
+  }
+  if (options?.screenSpace) {
+    lines.push(`attachScreenSpace(__runtime);`);
   }
 
   const destructured = [
@@ -153,7 +179,7 @@ export function generateRuntimeBinding(
       `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
     );
   }
-  if (features.drag) {
+  if (features.drag || features.joystick) {
     lines.push(
       `const __registerDragHandlers = (entity, handlers) => __registerDragHandlersHelper(world, entity, handlers);`,
     );
@@ -175,8 +201,61 @@ export function generateRuntimeBinding(
       `const __registerOverlapQueue = (entity, target, queueStore, queueIndex, options) => __registerOverlapQueueHelper(world, entity, target, queueStore, queueIndex, options);`,
     );
   }
-
   return lines.join("\n");
+}
+
+function generateHudRuntimeOption(config: Config | undefined): string {
+  if (!config) {
+    return "";
+  }
+  const hud = (
+    config as Config & {
+      hud?: {
+        joystick?: { base?: string; thumb?: string; size?: number };
+        tutorial?: {
+          sprite?: string;
+          frameWidth?: number;
+          frameHeight?: number;
+          speed?: number;
+          initialDelay?: number;
+          repeatDelay?: number;
+          delay?: number;
+        };
+      };
+    }
+  ).hud;
+  if (!hud?.joystick && !hud?.tutorial) {
+    return "";
+  }
+
+  const sections: string[] = [];
+  if (hud.joystick) {
+    sections.push(
+      `joystick: { ${[
+        `baseSrc: ${stringify(hud.joystick.base)}`,
+        `thumbSrc: ${stringify(hud.joystick.thumb)}`,
+        hud.joystick.size !== undefined ? `size: ${hud.joystick.size}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} }`,
+    );
+  }
+  if (hud.tutorial) {
+    sections.push(
+      `tutorial: { ${[
+        `spriteSrc: ${stringify(hud.tutorial.sprite)}`,
+        `frameWidth: ${hud.tutorial.frameWidth}`,
+        `frameHeight: ${hud.tutorial.frameHeight}`,
+        hud.tutorial.speed !== undefined ? `speed: ${hud.tutorial.speed}` : "",
+        hud.tutorial.initialDelay !== undefined ? `initialDelay: ${hud.tutorial.initialDelay}` : "",
+        hud.tutorial.repeatDelay !== undefined ? `repeatDelay: ${hud.tutorial.repeatDelay}` : "",
+        hud.tutorial.delay !== undefined ? `delay: ${hud.tutorial.delay}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} }`,
+    );
+  }
+  return `hud: { ${sections.join(", ")} }`;
 }
 
 export function generateCameraSetup(config: Config | undefined): string {

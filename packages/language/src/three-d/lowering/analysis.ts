@@ -67,6 +67,7 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
   const soundControllers: SoundControllerSystem[] = [];
   const features: ThreeJsRuntimeFeatures = {
     drag: false,
+    joystick: false,
     models: isProgram3D(program) && (program.models?.items.length ?? 0) > 0,
     overlap: false,
     sound: false,
@@ -76,6 +77,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
   const visit = (entity: Entity) => {
     entities.set(entity, lower3DEntityStandalone(entity));
     if (entity.name) namedEntities.push(entity as NamedEntity);
+    if (entities.get(entity)?.interactions.joystick) {
+      features.joystick = true;
+    }
 
     for (const system of entity.systems) {
       switch (system.$type) {

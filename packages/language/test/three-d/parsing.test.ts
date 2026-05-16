@@ -97,6 +97,45 @@ describe("three-d/parsing", () => {
     expect(document.parseResult.value.config?.camera?.maxX).toBe(6);
   });
 
+  test("parse 3d program with hud asset config", async () => {
+    document = await parse(`
+      config {
+        hud {
+          joystick base "./joy-base.png" thumb "./joy-thumb.png" size 128;
+          tutorial sprite "./swipe-sheet.png" frame 220 180 speed 6 delay 1.5;
+        };
+      };
+      entity {};
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(
+      (document.parseResult.value.config as Program3D["config"] & { hud?: unknown })?.hud,
+    ).toBeTruthy();
+    const hud = (
+      document.parseResult.value.config as Program3D["config"] & {
+        hud?: {
+          joystick?: { base: string; thumb: string; size?: number };
+          tutorial?: {
+            sprite: string;
+            frameWidth: number;
+            frameHeight: number;
+            speed?: number;
+            delay?: number;
+          };
+        };
+      }
+    ).hud;
+    expect(hud?.joystick?.base).toBe("./joy-base.png");
+    expect(hud?.joystick?.thumb).toBe("./joy-thumb.png");
+    expect(hud?.joystick?.size).toBe(128);
+    expect(hud?.tutorial?.sprite).toBe("./swipe-sheet.png");
+    expect(hud?.tutorial?.frameWidth).toBe(220);
+    expect(hud?.tutorial?.frameHeight).toBe(180);
+    expect(hud?.tutorial?.speed).toBe(6);
+    expect(hud?.tutorial?.delay).toBe(1.5);
+  });
+
   test("parse 3d entity access in vec3 and scalar positions", async () => {
     document = await parse(`
       entity {

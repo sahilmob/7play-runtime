@@ -4,11 +4,53 @@ import 'seven-play-core';
 
 interface Program3D extends Program {
     models?: Models3D
+    tutorials?: Tutorials3D
+}
+interface Config3D extends Config {
+    hud?: HudConfig3D
+}
+interface HudConfig3D {
+    joystick?: HudJoystickConfig3D
+    tutorial?: HudTutorialConfig3D
+}
+interface HudJoystickConfig3D {
+    base: string
+    thumb: string
+    size?: number
+}
+interface HudTutorialConfig3D {
+    sprite: string
+    frameWidth: number
+    frameHeight: number
+    speed?: number
+    initialDelay?: number
+    repeatDelay?: number
+    delay?: number
+}
+interface Tutorials3D {
+    items: Tutorial3D[]
+}
+interface Tutorial3D {
+    name: string
+    sprite?: string
+    frameWidth?: number
+    frameHeight?: number
+    speed?: number
+    initialDelay?: number
+    repeatDelay?: number
+    delay?: number
+    target?: @Entity
+    visible?: BooleanExpr
+    anchorJoystick?: boolean
 }
 
 interface Entity3D extends Entity {}
 interface DraggableComponent extends Component {
     dragging?: @StateBinding
+}
+interface JoystickComponent extends Component {
+    speed: ScalarExpr
+    moving?: @StateBinding
 }
 interface CarrierComponent extends Component {
     carried: @StateBinding
@@ -64,9 +106,9 @@ interface Vec3LiteralExpr extends Vec3Expr {
 }
 
 entry Program3D returns Program3D:
-    config=Config? models=Models3D? sounds=Sounds? root=RootEntity3D;
+    config=Config? models=Models3D? sounds=Sounds? tutorials=Tutorials3D? root=RootEntity3D;
 
-Config returns Config:
+Config returns Config3D:
     'config' '{'
         ConfigSections3D
     '}' ';';
@@ -74,7 +116,8 @@ Config returns Config:
 fragment ConfigSections3D:
     ('background' background=STRING ';')?
     ('view' view=ViewPreset3D ';')?
-    ('camera' camera=CameraFollowConfig3D ';')?;
+    ('camera' camera=CameraFollowConfig3D ';')?
+    ('hud' hud=HudConfig3D ';')?;
 
 ViewPreset3D returns string:
     'default' |
@@ -84,8 +127,36 @@ CameraFollowConfig3D returns CameraFollowConfig:
     'follow' target=[Entity:Identifier]
     ('bounds' 'x' minX=NUMBER maxX=NUMBER 'z' minZ=NUMBER maxZ=NUMBER)?;
 
+HudConfig3D returns HudConfig3D:
+    '{'
+        ('joystick' joystick=HudJoystickConfig3D ';')?
+        ('tutorial' tutorial=HudTutorialConfig3D ';')?
+    '}';
+
+HudJoystickConfig3D returns HudJoystickConfig3D:
+    'base' base=STRING 'thumb' thumb=STRING ('size' size=NUMBER)?;
+
+HudTutorialConfig3D returns HudTutorialConfig3D:
+    'sprite' sprite=STRING 'frame' frameWidth=NUMBER frameHeight=NUMBER ('speed' speed=NUMBER)? ('initialDelay' initialDelay=NUMBER)? ('repeatDelay' repeatDelay=NUMBER)? ('delay' delay=NUMBER)?;
+
 Models3D returns Models3D:
     'models' '[' (items+=ModelAsset (',' items+=ModelAsset)*)? ']' ';';
+
+Tutorials3D returns Tutorials3D:
+    'tutorials' '[' (items+=Tutorial3D)* ']' ';';
+
+Tutorial3D returns Tutorial3D:
+    '{'
+        'name' name=Identifier ';'
+        ('sprite' sprite=STRING ';')?
+        ('frame' frameWidth=NUMBER frameHeight=NUMBER ';')?
+        ('speed' speed=NUMBER ';')?
+        ('initialDelay' initialDelay=NUMBER ';')?
+        ('repeatDelay' repeatDelay=NUMBER ';')?
+        ('delay' delay=NUMBER ';')?
+        ('anchor' (anchorJoystick?='joystick' | target=[Entity:Identifier]) ';')?
+        ('visible' visible=BooleanExpr ';')?
+    '}';
 
 ModelAsset returns ModelAsset:
     name=Identifier src=STRING;
@@ -137,6 +208,7 @@ StateBinding returns StateBinding:
 
 Component returns Component:
     DraggableComponent |
+    JoystickComponent |
     CarrierComponent |
     ActivatableComponent |
     RevealableComponent |
@@ -152,6 +224,9 @@ Component returns Component:
 
 DraggableComponent returns DraggableComponent:
     {DraggableComponent} 'draggable' ('dragging' dragging=[StateBinding:Identifier])?;
+
+JoystickComponent returns JoystickComponent:
+    'joystick' 'speed' speed=ScalarExpr ('moving' moving=[StateBinding:Identifier])?;
 
 CarrierComponent returns CarrierComponent:
     'carrier' 'carried' carried=[StateBinding:Identifier] 'capacity' capacity=[StateBinding:Identifier];

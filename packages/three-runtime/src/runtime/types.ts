@@ -2,6 +2,7 @@ import type { World } from "bitecs";
 import type {
   Audio,
   AudioListener,
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   Vector3,
@@ -32,7 +33,29 @@ export type CameraFollowOptions = {
 
 export type ThreeRuntimeOptions = {
   background?: string;
+  hud?: RuntimeHudOptions;
   view?: ThreeRuntimeViewPreset;
+};
+
+export type RuntimeHudJoystickOptions = {
+  baseSrc?: string;
+  size?: number;
+  thumbSrc?: string;
+};
+
+export type RuntimeHudTutorialOptions = {
+  delay?: number;
+  frameHeight?: number;
+  frameWidth?: number;
+  initialDelay?: number;
+  repeatDelay?: number;
+  speed?: number;
+  spriteSrc?: string;
+};
+
+export type RuntimeHudOptions = {
+  joystick?: RuntimeHudJoystickOptions;
+  tutorial?: RuntimeHudTutorialOptions;
 };
 
 export type SoundController = {
@@ -61,6 +84,7 @@ export type RuntimeSpatial = {
 
 export type RuntimeAssets = {
   audioListener?: AudioListener;
+  hud?: RuntimeHudOptions;
   soundBuffers?: Record<string, AudioBuffer>;
   createSoundController?(soundName: string, options?: SoundControllerOptions): SoundController;
   loadSoundAssets?(urls: Record<string, string>): Promise<void>;
@@ -119,9 +143,14 @@ export type ThreeRuntimeWorld = World<{
   time: RuntimeClock;
   input: {
     pointerPosition: Vector3;
+    pointerScreenX: number;
+    pointerScreenY: number;
     pointerDown: boolean;
     pointerPressed: boolean;
     pointerReleased: boolean;
+    moveX: number;
+    moveZ: number;
+    moveActive: boolean;
   };
   interaction: RuntimeInteractionRegistry;
 }>;
@@ -130,7 +159,9 @@ export type ThreeRuntime = {
   world: ThreeRuntimeWorld;
   view: ThreeRuntimeViewPreset;
   scene: Scene;
+  overlayScene: Scene;
   camera: PerspectiveCamera;
+  overlayCamera: OrthographicCamera;
   renderer: WebGLRenderer;
   registry: RuntimeRegistry;
   spatial: RuntimeSpatial;

@@ -3,6 +3,7 @@ import {
   isBuiltinScalar,
   isDivScalarExpr,
   isGenericRefExpr,
+  isJoystickComponent,
   isLocalScalarRefExpr,
   isModelComponent,
   isMulScalarExpr,
@@ -46,6 +47,16 @@ export function generateComponent(
       : `Scale.x[${binding}] = ${buildVec3Axis(component.vec3!, "x", ctx)};\nScale.y[${binding}] = ${buildVec3Axis(component.vec3!, "y", ctx)};\nScale.z[${binding}] = ${buildVec3Axis(component.vec3!, "z", ctx)};`;
   }
   if (isVisibleComponent(component)) return "";
+  if (isJoystickComponent(component)) {
+    const lines = [
+      `addComponent(world, JoystickControl, ${binding});`,
+      `addComponent(world, JoystickState, ${binding});`,
+    ];
+    lines.push(
+      `JoystickControl.speed[${binding}] = ${buildScalarExpression(component.speed, ctx)};`,
+    );
+    return lines.join("\n");
+  }
   return "";
 }
 

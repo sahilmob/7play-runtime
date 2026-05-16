@@ -5,6 +5,7 @@ import type {
   CarrierComponent,
   DraggableComponent,
   Entity3D,
+  JoystickComponent,
   SourceZoneComponent,
 } from "@/generated/ast";
 import { type Lowered3DEntity } from "@/three-d/lowering/types";
@@ -19,6 +20,11 @@ export function validateHelperRoles(entity: Entity3D, accept: ValidationAcceptor
   if (!entity.name) {
     for (const component of interactions.dragSource?.sources ?? []) {
       accept("error", "Helper-backed drag targets must be named entities.", { node: component });
+    }
+    for (const component of interactions.joystick?.sources ?? []) {
+      accept("error", "Helper-backed joystick targets must be named entities.", {
+        node: component,
+      });
     }
     for (const component of interactions.dropTarget?.sources ?? []) {
       accept("error", "Helper-backed drop targets must be named entities.", { node: component });
@@ -62,6 +68,7 @@ export function validateHelperRoles(entity: Entity3D, accept: ValidationAcceptor
     ...(interactions.carrier?.sources ?? []),
     ...(interactions.dragSource?.sources ?? []),
     ...(interactions.dropTarget?.sources ?? []),
+    ...(interactions.joystick?.sources ?? []),
     ...(interactions.revealable?.sources ?? []),
     ...(interactions.sourceZone?.sources ?? []),
     ...(interactions.buildZone?.sources ?? []),
@@ -98,6 +105,17 @@ function validateResourceZoneStateShape(
       interactions.dragSource.component,
       "dragging",
       interactions.dragSource.draggingBindingName,
+      "boolean",
+      accept,
+    );
+  }
+
+  if (interactions.joystick?.movingBindingName) {
+    validateRequiredStateBinding(
+      entity,
+      interactions.joystick.component,
+      "moving",
+      interactions.joystick.movingBindingName,
       "boolean",
       accept,
     );
@@ -177,6 +195,7 @@ function validateRequiredStateBinding(
     | SourceZoneComponent
     | BuildZoneComponent
     | DraggableComponent
+    | JoystickComponent
     | CarrierComponent
     | ActivatableComponent,
   field:
@@ -186,6 +205,7 @@ function validateRequiredStateBinding(
     | "complete"
     | "hovered"
     | "dragging"
+    | "moving"
     | "carried"
     | "capacity"
     | "unlocked",

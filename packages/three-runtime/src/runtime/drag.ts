@@ -3,11 +3,12 @@ import type { ThreeRuntime } from "./types";
 import { Draggable, DragFollowPointer, DragState } from "./components/interaction";
 import { Position } from "./components/core";
 import { RuntimeFlags } from "./components/core";
+import { ScreenSpace } from "./components/screen";
 import { createPointerRaycastHelpers } from "./spatial";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import { addRuntimeCleanup } from "./cleanup";
-import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
+import { hasRuntimeComponent, observeRuntimeOnRemove, queryRuntime } from "./bitecs";
 
 export function attachDrag(runtime: ThreeRuntime): void {
   const draggableQuery = queryRuntime([Draggable, DragState, RuntimeFlags]);
@@ -45,6 +46,13 @@ export function attachDrag(runtime: ThreeRuntime): void {
   };
 
   const updatePointerPosition = (event: PointerEvent, dragEntity?: number) => {
+    const rect = runtime.renderer.domElement.getBoundingClientRect();
+    runtime.world.input.pointerScreenX = event.clientX - rect.left;
+    runtime.world.input.pointerScreenY = event.clientY - rect.top;
+
+    if (dragEntity !== undefined && hasRuntimeComponent(runtime.world, dragEntity, ScreenSpace)) {
+      return true;
+    }
     setRayFromEvent(event);
 
     if (dragEntity !== undefined && !updateDragPlane(dragEntity)) {
@@ -85,6 +93,9 @@ export function attachDrag(runtime: ThreeRuntime): void {
   });
   const handlePointerDown = (event: PointerEvent) => {
     pendingPointerDownEvent = event;
+    const rect = runtime.renderer.domElement.getBoundingClientRect();
+    runtime.world.input.pointerScreenX = event.clientX - rect.left;
+    runtime.world.input.pointerScreenY = event.clientY - rect.top;
     runtime.world.input.pointerDown = true;
     runtime.world.input.pointerPressed = true;
   };
@@ -92,11 +103,17 @@ export function attachDrag(runtime: ThreeRuntime): void {
 
   const handlePointerMove = (event: PointerEvent) => {
     pendingPointerMoveEvent = event;
+    const rect = runtime.renderer.domElement.getBoundingClientRect();
+    runtime.world.input.pointerScreenX = event.clientX - rect.left;
+    runtime.world.input.pointerScreenY = event.clientY - rect.top;
   };
   window.addEventListener("pointermove", handlePointerMove);
 
   const finishDrag = (event: PointerEvent) => {
     pendingPointerReleaseEvent = event;
+    const rect = runtime.renderer.domElement.getBoundingClientRect();
+    runtime.world.input.pointerScreenX = event.clientX - rect.left;
+    runtime.world.input.pointerScreenY = event.clientY - rect.top;
     runtime.world.input.pointerDown = false;
     runtime.world.input.pointerReleased = true;
   };
@@ -148,7 +165,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
       RuntimeFlags.alive[draggedEntity] === 1 &&
       pendingPointerMoveEvent
     ) {
-      if (updatePointerPosition(pendingPointerMoveEvent)) {
+      if (updatePointerPosition(pendingPointerMoveEvent, draggedEntity)) {
         DragState.queuedMove[draggedEntity] = 1;
         queuedDragMoveEvents[draggedEntity] = pendingPointerMoveEvent;
       }
@@ -161,7 +178,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
     if (runtime.world.input.pointerReleased && pendingPointerReleaseEvent) {
       if (draggedEntity !== undefined) {
         const entity = draggedEntity;
-        updatePointerPosition(pendingPointerReleaseEvent);
+        updatePointerPosition(pendingPointerReleaseEvent, entity);
         draggedEntity = undefined;
         dragOffset.set(0, 0, 0);
         DragState.active[entity] = 0;

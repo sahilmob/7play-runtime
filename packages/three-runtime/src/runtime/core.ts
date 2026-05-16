@@ -3,6 +3,7 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   Timer,
@@ -40,9 +41,14 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     time: { delta: number; elapsed: number };
     input: {
       pointerPosition: Vector3;
+      pointerScreenX: number;
+      pointerScreenY: number;
       pointerDown: boolean;
       pointerPressed: boolean;
       pointerReleased: boolean;
+      moveX: number;
+      moveZ: number;
+      moveActive: boolean;
     };
     interaction: {
       touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
@@ -92,9 +98,14 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     },
     input: {
       pointerPosition: new Vector3(),
+      pointerScreenX: 0,
+      pointerScreenY: 0,
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
+      moveX: 0,
+      moveZ: 0,
+      moveActive: false,
     },
     interaction: {
       touchStartHandlers: [],
@@ -112,12 +123,16 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
 
   const container = document.createElement("div");
+  container.style.position = "fixed";
+  container.style.inset = "0";
+  container.style.overflow = "hidden";
   const previousBodyMargin = document.body.style.margin;
   document.body.style.margin = "0";
   document.body.appendChild(container);
 
   const scene = new Scene();
   scene.background = new Color(options.background ?? "black");
+  const overlayScene = new Scene();
 
   const ambientLight = new AmbientLight(0xffffff, 1.8);
   scene.add(ambientLight);
@@ -131,10 +146,20 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   scene.add(fillLight);
 
   const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const overlayCamera = new OrthographicCamera(
+    0,
+    window.innerWidth,
+    window.innerHeight,
+    0,
+    0.1,
+    1000,
+  );
+  overlayCamera.position.z = 10;
   const cameraOffset = new Vector3();
   applyCameraPreset(camera, view, cameraOffset);
 
   const renderer = new WebGLRenderer({ antialias: true });
+  renderer.autoClear = false;
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(window.devicePixelRatio || 1);
   container.appendChild(renderer.domElement);
@@ -142,6 +167,11 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   const handleResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    overlayCamera.left = 0;
+    overlayCamera.right = window.innerWidth;
+    overlayCamera.top = window.innerHeight;
+    overlayCamera.bottom = 0;
+    overlayCamera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener("resize", handleResize);
@@ -219,11 +249,15 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     world,
     view,
     scene,
+    overlayScene,
     camera,
+    overlayCamera,
     renderer,
     registry,
     spatial: {},
-    assets: {},
+    assets: {
+      hud: options.hud,
+    },
     start() {
       if (isRuntimeDisposed(runtime)) {
         return;
@@ -242,7 +276,10 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         runRuntimeFrameSystems(runtime);
         world.input.pointerPressed = false;
         world.input.pointerReleased = false;
+        renderer.clear();
         renderer.render(scene, camera);
+        renderer.clearDepth();
+        renderer.render(overlayScene, overlayCamera);
       });
     },
     dispose() {
@@ -263,6 +300,9 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     world.input.pointerDown = false;
     world.input.pointerPressed = false;
     world.input.pointerReleased = false;
+    world.input.moveX = 0;
+    world.input.moveZ = 0;
+    world.input.moveActive = false;
     world.interaction.touchStartHandlers.length = 0;
     world.interaction.touchBlockRules.length = 0;
     world.interaction.dragStartHandlers.length = 0;
@@ -277,6 +317,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       registry.unregisterObject3D(entity);
     }
     scene.clear();
+    overlayScene.clear();
     renderer.dispose();
     renderer.forceContextLoss?.();
     container.remove();

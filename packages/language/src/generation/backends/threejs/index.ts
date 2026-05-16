@@ -9,6 +9,7 @@ import { createGenerationState, createRootCtx } from "./shared";
 import { generateTransferDeclarations, generateTransferDispatcher } from "./transfer";
 import { analyze3DProgram } from "@/three-d/lowering/analysis";
 import { isQueryManagedMotionStatement } from "./systems";
+import { generateHudEntities } from "./hud";
 
 export const threejsBackend: GenerationBackend = {
   kind: "threejs",
@@ -28,6 +29,7 @@ export const threejsBackend: GenerationBackend = {
     const hasTransferSystems =
       generationState.collectRules.length > 0 || generationState.depositRules.length > 0;
     const hasMotionSystems = hasQueryManagedMotionSystems(program.root, analysis);
+    const hasScreenSpace = features.joystick || (program.tutorials?.items.length ?? 0) > 0;
     const needsQuery = generationState.progressionRules.length > 0;
     const needsCarrierState = hasTransferSystems;
     const needsSourceStockState = generationState.collectRules.length > 0;
@@ -78,6 +80,7 @@ export const threejsBackend: GenerationBackend = {
       ...generateRuntimeImports(features, {
         motion: hasMotionSystems,
         transfer: hasTransferSystems,
+        screenSpace: hasScreenSpace,
       }),
       ...(progressionComponentImports.length > 0
         ? [
@@ -89,12 +92,14 @@ export const threejsBackend: GenerationBackend = {
       generateRuntimeBinding(program.config, features, {
         motion: hasMotionSystems,
         transfer: hasTransferSystems,
+        screenSpace: hasScreenSpace,
       }),
       generateProgressionDeclarations(generationState),
       generateTransferDeclarations(generationState),
       generateAssetLoading(program, features),
       entitySource,
       generateCameraSetup(program.config),
+      hasScreenSpace ? generateHudEntities(program, createRootCtx(program.root, analysis)) : "",
       generateDispatchers(generationState),
       generateProgressionDispatcher(generationState),
       generateTransferDispatcher(generationState),

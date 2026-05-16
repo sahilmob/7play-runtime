@@ -123,6 +123,13 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
           createPointerTargetDescription(),
           createRootEntityDescription(program.root),
           createStateTargetDescription(),
+          ...analysis.namedEntities.map((entity) => ({
+            node: entity,
+            name: entity.name,
+            type: entity.$type,
+            documentUri: entity.$document?.uri ?? URI.parse("memory:///seven-play-named-entity"),
+            path: entity.name,
+          })),
         ],
         controllerScope,
       );

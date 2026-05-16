@@ -5,6 +5,7 @@ import type {
   Component,
   DraggableComponent,
   Entity,
+  JoystickComponent,
   ModelComponent,
   SourceZoneComponent,
 } from "@/generated/ast";
@@ -23,6 +24,7 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
     dragSource: [] as DraggableComponent[],
     dropTarget: [] as Component[],
     goalTarget: [] as Component[],
+    joystick: [] as JoystickComponent[],
     revealable: [] as Component[],
     sourceZone: [] as SourceZoneComponent[],
   };
@@ -37,6 +39,9 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
         break;
       case "CarrierComponent":
         interactionComponents.carrier.push(component as CarrierComponent);
+        break;
+      case "JoystickComponent":
+        interactionComponents.joystick.push(component as JoystickComponent);
         break;
       case "ActivatableComponent":
         interactionComponents.activatable.push(component as ActivatableComponent);
@@ -131,6 +136,15 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
       goalTarget:
         interactionComponents.goalTarget.length > 0
           ? { sources: interactionComponents.goalTarget }
+          : undefined,
+      joystick:
+        interactionComponents.joystick.length > 0
+          ? {
+              component: interactionComponents.joystick[0],
+              movingBindingName: interactionComponents.joystick[0].moving?.$refText,
+              speed: interactionComponents.joystick[0].speed,
+              sources: interactionComponents.joystick,
+            }
           : undefined,
       revealable:
         interactionComponents.revealable.length > 0

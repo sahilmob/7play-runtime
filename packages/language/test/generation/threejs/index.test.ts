@@ -386,6 +386,26 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`CameraBounds.maxZ[__cameraEntity] = 3;`);
   });
 
+  it("should generate hud asset config in 3d runtime options", async () => {
+    const document = await parse(`
+      config {
+        hud {
+          joystick base "./joy-base.png" thumb "./joy-thumb.png" size 128;
+          tutorial sprite "./swipe-sheet.png" frame 220 180 speed 6 delay 1.5;
+        };
+      };
+      entity {};
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "default", hud: { joystick: { baseSrc: "./joy-base.png", thumbSrc: "./joy-thumb.png", size: 128 }, tutorial: { spriteSrc: "./swipe-sheet.png", frameWidth: 220, frameHeight: 180, speed: 6, delay: 1.5 } } });`,
+    );
+  });
+
   it("should generate cross-entity state reads", async () => {
     const document = await parse(`
       models [orb "./orb.glb"];

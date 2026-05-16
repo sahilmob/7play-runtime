@@ -1166,6 +1166,13 @@ config {
 };
 
 models [worker "${ORB_MODEL_URL}", crate "${PEDESTAL_MODEL_URL}"];
+tutorials [{
+  name swipePrompt;
+  initialDelay 0;
+  repeatDelay 2.4;
+  anchor joystick;
+  visible !worker.state.dragging;
+}];
 
 entity {
   children [{
@@ -1583,29 +1590,12 @@ entity {
       scalar capacity 2;
     ];
     components [
-      draggable dragging dragging;
+      joystick speed 3.8 moving dragging;
       carrier carried carried capacity capacity;
       model worker;
       pos vec3(-3.2, 0.25, 0);
       rotate vec3(0, 180, 0);
       scale vec3(0.62, 0.62, 0.62);
-    ];
-    events [
-      pick dragStart {
-        set lumberCamp.state.hovered false;
-        set sawmillSite.state.hovered false;
-        set furnaceSite.state.hovered false;
-        set radioTowerSite.state.hovered false;
-      };
-      follow dragMove {
-        moveTo pointer;
-      };
-      drop dragEnd {
-        set lumberCamp.state.hovered false;
-        set sawmillSite.state.hovered false;
-        set furnaceSite.state.hovered false;
-        set radioTowerSite.state.hovered false;
-      };
     ];
   };{
     name workerCarryA;

@@ -32,7 +32,7 @@ export function generateComponent(
   ctx: ThreeJsGenerationCtx,
 ): string {
   if (isModelComponent(component)) {
-    return `addComponent(world, ModelRef, ${binding});\nmodelRefLabels[${binding}] = ${stringify(toIdentifier(component.model.$refText))};`;
+    return `modelRefLabels[${binding}] = ${stringify(toIdentifier(component.model.$refText))};\naddComponent(world, ModelRef, ${binding});`;
   }
   if (isPos3DComponent(component)) {
     return `Position.x[${binding}] = ${buildVec3Axis(component.pos, "x", ctx)};\nPosition.y[${binding}] = ${buildVec3Axis(component.pos, "y", ctx)};\nPosition.z[${binding}] = ${buildVec3Axis(component.pos, "z", ctx)};`;

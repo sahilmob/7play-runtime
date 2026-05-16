@@ -1,4 +1,6 @@
 import twoDTemplates from "@7play/templates/demo";
+import orbModelUrl from "./assets/models/orb.glb?url";
+import pedestalModelUrl from "./assets/models/pedestal.glb?url";
 import burpSoundUrl from "./assets/sound/burp.mp3";
 import humSoundUrl from "./assets/sound/OtherworldlyFoe.mp3";
 
@@ -16,10 +18,8 @@ type DemoTemplateGroup = {
   templates: Record<string, DemoTemplate>;
 };
 
-const ORB_MODEL_URL =
-  "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb";
-const PEDESTAL_MODEL_URL =
-  "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/BoxTextured/glTF-Binary/BoxTextured.glb";
+const ORB_MODEL_URL = orbModelUrl;
+const PEDESTAL_MODEL_URL = pedestalModelUrl;
 
 const threeDTemplates = {
   tapCollectPrototype: {

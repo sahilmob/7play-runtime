@@ -1,17 +1,14 @@
 import {
   addComponent,
   addEntity,
-  ComponentRef,
-  EntityId,
   getRelationTargets,
   observe,
   onAdd,
   onRemove,
   query,
-  Relation,
   removeEntity,
-  World,
 } from "bitecs";
+import type { ComponentRef, EntityId, Relation, World } from "bitecs";
 
 export function addRuntimeComponent(world: World, component: ComponentRef, entity: EntityId): void {
   addComponent(world, entity, component);

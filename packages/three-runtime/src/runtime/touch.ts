@@ -12,17 +12,31 @@ export function attachTouch(runtime: ThreeRuntime): void {
   const touchableQuery = defineQuery([Touchable, TouchState, RuntimeFlags]);
   const { eventHitsEntity } = createPointerRaycastHelpers(runtime);
   const queuedTouchEvents: Array<PointerEvent | undefined> = [];
+  let pendingPointerDownEvent: PointerEvent | undefined;
 
   runtime.renderer.domElement.addEventListener("pointerdown", (event: PointerEvent) => {
-    for (const entity of touchableQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) continue;
-      if (!eventHitsEntity(event, entity)) continue;
-      TouchState.queuedStart[entity] = 1;
-      queuedTouchEvents[entity] = event;
-    }
+    pendingPointerDownEvent = event;
+    runtime.world.input.pointerDown = true;
+    runtime.world.input.pointerPressed = true;
   });
+  const clearPointerDown = () => {
+    runtime.world.input.pointerDown = false;
+    runtime.world.input.pointerReleased = true;
+  };
+  window.addEventListener("pointerup", clearPointerDown);
+  window.addEventListener("pointercancel", clearPointerDown);
 
   addFrameSystem(runtime, () => {
+    if (runtime.world.input.pointerPressed && pendingPointerDownEvent) {
+      for (const entity of touchableQuery(runtime.world)) {
+        if (RuntimeFlags.alive[entity] !== 1) continue;
+        if (!eventHitsEntity(pendingPointerDownEvent, entity)) continue;
+        TouchState.queuedStart[entity] = 1;
+        queuedTouchEvents[entity] = pendingPointerDownEvent;
+      }
+      pendingPointerDownEvent = undefined;
+    }
+
     for (const entity of touchableQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1 || TouchState.queuedStart[entity] !== 1) continue;
       TouchState.queuedStart[entity] = 0;

@@ -151,7 +151,7 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`const __handleTouchStart =`);
     expect(result).toContain(`if (__entitiesOverlap(runner, targetZone)) {`);
     expect(result).toContain(`__destroyEntity(targetZone);`);
-    expect(result).toContain(`if (__runtime.time > 2) {`);
+    expect(result).toContain(`if (__runtime.world.time.elapsed > 2) {`);
     expect(result).toContain(
       `const soundController_ambience = __createSoundController("hum", { loop: true, volume: 0.25 });`,
     );
@@ -194,7 +194,6 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(
       `import { Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlag, registerDragHandlers as __registerDragHandlers } from "@7play/three-runtime/runtime/components/interaction";`,
     );
-    expect(result).toContain(`  input: { pointerPosition: __pointerPosition },`);
     expect(result).toContain(`addComponent(world, Draggable, token);`);
     expect(result).toContain(`addComponent(world, DragFollowPointer, token);`);
     expect(result).toContain(`addComponent(world, DragState, token);`);
@@ -202,10 +201,10 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`start: (__event) => {`);
     expect(result).toContain(`end: (__event) => {`);
     expect(result).not.toContain(`move: (__event) => {`);
-    expect(result).not.toContain(`Position.x[token] = __runtime.input.pointerPosition.x;`);
-    expect(result).not.toContain(`Position.y[token] = __runtime.input.pointerPosition.y;`);
-    expect(result).not.toContain(`Position.z[token] = __runtime.input.pointerPosition.z;`);
-    expect(result).toContain(`if (__runtime.input.pointerPosition.x > 1) {`);
+    expect(result).not.toContain(`Position.x[token] = __runtime.world.input.pointerPosition.x;`);
+    expect(result).not.toContain(`Position.y[token] = __runtime.world.input.pointerPosition.y;`);
+    expect(result).not.toContain(`Position.z[token] = __runtime.world.input.pointerPosition.z;`);
+    expect(result).toContain(`if (__runtime.world.input.pointerPosition.x > 1) {`);
   });
 
   it("should prune optional runtime modules for a minimal 3d program", async () => {
@@ -236,6 +235,11 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`@7play/three-runtime/runtime/touch`);
     expect(result).not.toContain(`@7play/three-runtime/runtime/drag`);
     expect(result).not.toContain(`@7play/three-runtime/runtime/overlap`);
+    expect(result).toContain(`@7play/three-runtime/runtime/motion`);
+    expect(result).toContain(
+      `import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "@7play/three-runtime/runtime/components/motion";`,
+    );
+    expect(result).toContain(`attachMotion(__runtime);`);
     expect(result).not.toContain(`attachModelAssets(__runtime);`);
     expect(result).not.toContain(`attachSound(__runtime);`);
     expect(result).not.toContain(`attachTouch(__runtime);`);
@@ -254,6 +258,41 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`  audioListener,`);
     expect(result).not.toContain(`  modelAssets: __modelAssets,`);
     expect(result).not.toContain(`  soundBuffers: __soundBuffers,`);
+    expect(result).toContain(`addComponent(world, LinearMotion, token);`);
+    expect(result).toContain(`LinearMotion.y[token] = (0.1);`);
+    expect(result).not.toContain(`addComponent(world, Updatable, token);`);
+    expect(result).not.toContain(`__setEntityUpdate(token, () => {`);
+  });
+
+  it("should query-manage dt-scaled motion systems", async () => {
+    const document = await parse(`
+      entity {
+        children [{
+          name runner;
+          components [
+            pos vec3(0, 0, 0);
+          ];
+          systems [
+            moveBy vec3((dt * 1.25), 0, 0);
+            rotateBy vec3(0, (dt * 50), 0);
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`attachMotion(__runtime);`);
+    expect(result).toContain(
+      `import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "@7play/three-runtime/runtime/components/motion";`,
+    );
+    expect(result).toContain(`addComponent(world, LinearVelocity, runner);`);
+    expect(result).toContain(`LinearVelocity.x[runner] = (1.25);`);
+    expect(result).toContain(`addComponent(world, AngularVelocity, runner);`);
+    expect(result).toContain(`AngularVelocity.y[runner] = (50);`);
+    expect(result).not.toContain(`__setEntityUpdate(runner, () => {`);
   });
 
   it("should import touch without dragging in a touch-only program", async () => {

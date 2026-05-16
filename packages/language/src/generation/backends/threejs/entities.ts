@@ -27,6 +27,7 @@ import {
 import {
   generateDeclarationSystems,
   generateExecutableSystems,
+  isQueryManagedMotionStatement,
   isQueryManagedProgressionStatement,
   isQueryManagedTransferStatement,
 } from "./systems";
@@ -37,6 +38,7 @@ import {
   resolveCanonicalNumericStateStorageByName,
 } from "./state";
 import { lower3DStatements } from "@/three-d/lowering/statements";
+import { buildVec3Axis } from "./expressions";
 import type { Lowered3DStatement } from "@/three-d/lowering/types";
 
 export function generateEntity(
@@ -172,6 +174,8 @@ export function generateEntity(
   }
 
   const transferSystems = collectEntityTransferSystems(entity);
+  const motionSystems = collectEntityMotionSystems(localCtx);
+  emitQueryManagedMotionComponents(lines, binding, motionSystems, localCtx);
   const collectRule = transferSystems.find((system) => system.kind === "collectInto");
   if (collectRule) {
     lines.push(`addComponent(world, __CollectSource, ${binding});`);
@@ -222,6 +226,7 @@ export function generateEntity(
 
   const updateBodies = [
     ...generateExecutableSystems(binding, entity.systems, localCtx, {
+      excludeQueryManagedMotion: true,
       excludeQueryManagedProgression: true,
       excludeQueryManagedTransfer: false,
     }),
@@ -377,4 +382,104 @@ function collectEntityTransferSystems(
     visit(lower3DStatements(event.callbacks ?? [], entity));
   }
   return matches;
+}
+
+function collectEntityMotionSystems(
+  ctx: ThreeJsGenerationCtx,
+): Extract<Lowered3DStatement, { kind: "moveBy" | "rotateBy" }>[] {
+  const lowered = ctx.loweredEntity;
+  if (!lowered) {
+    return [];
+  }
+
+  return [...lowered.executionSystems, ...lowered.declarationSystems].filter(
+    isQueryManagedMotionStatement,
+  );
+}
+
+function emitQueryManagedMotionComponents(
+  lines: string[],
+  binding: string,
+  systems: Extract<Lowered3DStatement, { kind: "moveBy" | "rotateBy" }>[],
+  ctx: ThreeJsGenerationCtx,
+): void {
+  const moveSystems = systems
+    .filter((system) => system.kind === "moveBy")
+    .map((system) => ({
+      mode: getMotionMode(system.by, ctx),
+      system,
+    }));
+  const perFrameMoveSystems = moveSystems.filter(({ mode }) => mode === "perFrame");
+  if (perFrameMoveSystems.length > 0) {
+    lines.push(`addComponent(world, LinearMotion, ${binding});`);
+    lines.push(
+      `LinearMotion.x[${binding}] = ${perFrameMoveSystems.map(({ system }) => `(${buildVec3Axis(system.by, "x", ctx)})`).join(" + ")};`,
+    );
+    lines.push(
+      `LinearMotion.y[${binding}] = ${perFrameMoveSystems.map(({ system }) => `(${buildVec3Axis(system.by, "y", ctx)})`).join(" + ")};`,
+    );
+    lines.push(
+      `LinearMotion.z[${binding}] = ${perFrameMoveSystems.map(({ system }) => `(${buildVec3Axis(system.by, "z", ctx)})`).join(" + ")};`,
+    );
+  }
+  const deltaMoveSystems = moveSystems.filter(({ mode }) => mode === "delta");
+  if (deltaMoveSystems.length > 0) {
+    lines.push(`addComponent(world, LinearVelocity, ${binding});`);
+    lines.push(
+      `LinearVelocity.x[${binding}] = ${deltaMoveSystems.map(({ system }) => `(${stripDtFactor(buildVec3Axis(system.by, "x", ctx))})`).join(" + ")};`,
+    );
+    lines.push(
+      `LinearVelocity.y[${binding}] = ${deltaMoveSystems.map(({ system }) => `(${stripDtFactor(buildVec3Axis(system.by, "y", ctx))})`).join(" + ")};`,
+    );
+    lines.push(
+      `LinearVelocity.z[${binding}] = ${deltaMoveSystems.map(({ system }) => `(${stripDtFactor(buildVec3Axis(system.by, "z", ctx))})`).join(" + ")};`,
+    );
+  }
+
+  const rotateSystems = systems
+    .filter((system) => system.kind === "rotateBy")
+    .map((system) => ({
+      mode: getMotionMode(system.by, ctx),
+      system,
+    }));
+  const perFrameRotateSystems = rotateSystems.filter(({ mode }) => mode === "perFrame");
+  if (perFrameRotateSystems.length > 0) {
+    lines.push(`addComponent(world, AngularMotion, ${binding});`);
+    lines.push(
+      `AngularMotion.x[${binding}] = ${perFrameRotateSystems.map(({ system }) => `(${buildVec3Axis(system.by, "x", ctx)})`).join(" + ")};`,
+    );
+    lines.push(
+      `AngularMotion.y[${binding}] = ${perFrameRotateSystems.map(({ system }) => `(${buildVec3Axis(system.by, "y", ctx)})`).join(" + ")};`,
+    );
+    lines.push(
+      `AngularMotion.z[${binding}] = ${perFrameRotateSystems.map(({ system }) => `(${buildVec3Axis(system.by, "z", ctx)})`).join(" + ")};`,
+    );
+  }
+  const deltaRotateSystems = rotateSystems.filter(({ mode }) => mode === "delta");
+  if (deltaRotateSystems.length > 0) {
+    lines.push(`addComponent(world, AngularVelocity, ${binding});`);
+    lines.push(
+      `AngularVelocity.x[${binding}] = ${deltaRotateSystems.map(({ system }) => `(${stripDtFactor(buildVec3Axis(system.by, "x", ctx))})`).join(" + ")};`,
+    );
+    lines.push(
+      `AngularVelocity.y[${binding}] = ${deltaRotateSystems.map(({ system }) => `(${stripDtFactor(buildVec3Axis(system.by, "y", ctx))})`).join(" + ")};`,
+    );
+    lines.push(
+      `AngularVelocity.z[${binding}] = ${deltaRotateSystems.map(({ system }) => `(${stripDtFactor(buildVec3Axis(system.by, "z", ctx))})`).join(" + ")};`,
+    );
+  }
+}
+
+function stripDtFactor(expression: string): string {
+  return expression
+    .replace(/__runtime\.world\.time\.delta\s*\*\s*/g, "")
+    .replace(/\s*\*\s*__runtime\.world\.time\.delta/g, "");
+}
+
+function getMotionMode(
+  by: Extract<Lowered3DStatement, { kind: "moveBy" | "rotateBy" }>["by"],
+  ctx: ThreeJsGenerationCtx,
+): "delta" | "perFrame" {
+  const axes = ["x", "y", "z"].map((axis) => buildVec3Axis(by, axis as "x" | "y" | "z", ctx));
+  return axes.some((axis) => axis.includes("__runtime.world.time.delta")) ? "delta" : "perFrame";
 }

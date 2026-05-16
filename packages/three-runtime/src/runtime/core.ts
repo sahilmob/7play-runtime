@@ -22,10 +22,11 @@ import {
 } from "three";
 import type { ThreeRuntime, ThreeRuntimeOptions, ThreeRuntimeViewPreset } from "./types";
 import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "./components/core";
-import { CameraBounds, CameraFollow, PrimaryCamera } from "./components/camera";
+import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./components/camera";
 import { ChildOf } from "./relations";
 import { attachSystemRegistry, runRuntimeEntityUpdate, runRuntimeFrameSystems } from "./systems";
 import { attachCameraSync } from "./camera-sync";
+import { attachCameraProjection } from "./camera-projection";
 
 const addComponent = (world: object, component: object, entity: number) =>
   addComponentV4(world as never, entity, component as never);
@@ -34,7 +35,21 @@ const defineQuery = (components: object[]) => (world: object) =>
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const view = options.view ?? "default";
-  const world = createWorld();
+  const world = createWorld<{
+    time: { delta: number; elapsed: number };
+    input: { pointerPosition: Vector3 };
+  }>({
+    time: {
+      delta: 0,
+      elapsed: 0,
+    },
+    input: {
+      pointerPosition: new Vector3(),
+      pointerDown: false,
+      pointerPressed: false,
+      pointerReleased: false,
+    },
+  });
   const updatableQuery = defineQuery([Updatable, RuntimeFlags]);
 
   const container = document.createElement("div");
@@ -72,8 +87,6 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
 
   const timer = new Timer();
   timer.connect(document);
-  let dt = 0;
-  let time = 0;
 
   const registry = {
     objects: new Map<number, Object3D>(),
@@ -122,10 +135,14 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   const cameraEntity = addEntity(world);
   addComponent(world, PrimaryCamera, cameraEntity);
   addComponent(world, CameraFollow, cameraEntity);
+  addComponent(world, CameraLookTarget, cameraEntity);
   addComponent(world, CameraBounds, cameraEntity);
   addComponent(world, Position, cameraEntity);
   addComponent(world, RuntimeFlags, cameraEntity);
   CameraFollow.target[cameraEntity] = 0;
+  CameraLookTarget.x[cameraEntity] = 0;
+  CameraLookTarget.y[cameraEntity] = 0;
+  CameraLookTarget.z[cameraEntity] = 0;
   CameraBounds.enabled[cameraEntity] = 0;
   CameraBounds.minX[cameraEntity] = 0;
   CameraBounds.maxX[cameraEntity] = 0;
@@ -144,32 +161,28 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     camera,
     renderer,
     registry,
-    input: {},
     spatial: {},
     assets: {},
     start() {
       renderer.setAnimationLoop(() => {
         timer.update();
-        dt = timer.getDelta();
-        time = timer.getElapsed();
+        world.time.delta = timer.getDelta();
+        world.time.elapsed = timer.getElapsed();
         for (const entity of updatableQuery(world)) {
           if (RuntimeFlags.alive[entity] !== 1) continue;
           runRuntimeEntityUpdate(runtime, entity);
         }
         runRuntimeFrameSystems(runtime);
+        world.input.pointerPressed = false;
+        world.input.pointerReleased = false;
         renderer.render(scene, camera);
       });
-    },
-    get dt() {
-      return dt;
-    },
-    get time() {
-      return time;
     },
   };
 
   attachSystemRegistry(runtime);
   attachCameraSync(runtime);
+  attachCameraProjection(runtime);
 
   return runtime;
 }

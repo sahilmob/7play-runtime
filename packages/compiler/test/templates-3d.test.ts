@@ -82,13 +82,13 @@ describe("compiler/templates-3d", () => {
         );
         expect(result.html).toContain("coverObject_state.removed[coverObject] = false;");
         expect(result.html).toContain(
-          "if (!(coverObject_state.removed[coverObject]) && __runtime.time > 1.5)",
+          "if (!(coverObject_state.removed[coverObject]) && __runtime.world.time.elapsed > 1.5)",
         );
         expect(result.html).toContain("__destroyEntity(coverObject)");
         expect(result.html).toContain(
-          "RuntimeFlags.visible[rewardObject] = __runtime.time >= 1.5 ? 1 : 0",
+          "RuntimeFlags.visible[rewardObject] = __runtime.world.time.elapsed >= 1.5 ? 1 : 0",
         );
-        expect(result.html).toContain("if (__runtime.time > 2.5)");
+        expect(result.html).toContain("if (__runtime.world.time.elapsed > 2.5)");
       }
 
       if (templateId === "overlapZonePrototype") {

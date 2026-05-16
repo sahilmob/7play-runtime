@@ -8,6 +8,7 @@ import { generateCameraSetup, generateRuntimeBinding, generateRuntimeImports } f
 import { createGenerationState, createRootCtx } from "./shared";
 import { generateTransferDeclarations, generateTransferDispatcher } from "./transfer";
 import { analyze3DProgram } from "@/three-d/lowering/analysis";
+import { isQueryManagedMotionStatement } from "./systems";
 
 export const threejsBackend: GenerationBackend = {
   kind: "threejs",
@@ -26,6 +27,7 @@ export const threejsBackend: GenerationBackend = {
     );
     const hasTransferSystems =
       generationState.collectRules.length > 0 || generationState.depositRules.length > 0;
+    const hasMotionSystems = hasQueryManagedMotionSystems(program.root, analysis);
     const needsQuery = generationState.progressionRules.length > 0;
     const needsCarrierState = hasTransferSystems;
     const needsSourceStockState = generationState.collectRules.length > 0;
@@ -80,7 +82,10 @@ export const threejsBackend: GenerationBackend = {
       bitecsImports,
       bitecsCompat,
       `import { Euler, Group, Vector3 } from "three";`,
-      ...generateRuntimeImports(features, { transfer: hasTransferSystems }),
+      ...generateRuntimeImports(features, {
+        motion: hasMotionSystems,
+        transfer: hasTransferSystems,
+      }),
       ...(progressionComponentImports.length > 0
         ? [
             `import { ${progressionComponentImports.join(", ")} } from "@7play/three-runtime/runtime/components/progression";`,
@@ -88,7 +93,10 @@ export const threejsBackend: GenerationBackend = {
         : []),
       features.models ? generateModelManifest(program) : "",
       features.sound ? generateSoundManifest(program) : "",
-      generateRuntimeBinding(program.config, features, { transfer: hasTransferSystems }),
+      generateRuntimeBinding(program.config, features, {
+        motion: hasMotionSystems,
+        transfer: hasTransferSystems,
+      }),
       generateProgressionDeclarations(generationState),
       generateTransferDeclarations(generationState),
       generateAssetLoading(program, features),
@@ -103,3 +111,17 @@ export const threejsBackend: GenerationBackend = {
       .join("\n\n");
   },
 };
+
+function hasQueryManagedMotionSystems(
+  entity: Program["root"],
+  analysis: ReturnType<typeof analyze3DProgram>,
+): boolean {
+  const lowered = analysis.entities.get(entity);
+  if (
+    lowered &&
+    [...lowered.executionSystems, ...lowered.declarationSystems].some(isQueryManagedMotionStatement)
+  ) {
+    return true;
+  }
+  return entity.children.some((child) => hasQueryManagedMotionSystems(child, analysis));
+}

@@ -1,3 +1,4 @@
+import type { World } from "bitecs";
 import type {
   Audio,
   AudioListener,
@@ -54,10 +55,6 @@ export type RuntimeRegistry = {
   unregisterObject3D(entity: number): Object3D | undefined;
 };
 
-export type RuntimeInput = {
-  pointerPosition?: Vector3;
-};
-
 export type RuntimeSpatial = {
   entitiesOverlap?(left: number, right: number): boolean;
 };
@@ -71,17 +68,29 @@ export type RuntimeAssets = {
   loadModelAssets?(urls: Record<string, string>): Promise<void>;
 };
 
+export type RuntimeClock = {
+  delta: number;
+  elapsed: number;
+};
+
+export type ThreeRuntimeWorld = World<{
+  time: RuntimeClock;
+  input: {
+    pointerPosition: Vector3;
+    pointerDown: boolean;
+    pointerPressed: boolean;
+    pointerReleased: boolean;
+  };
+}>;
+
 export type ThreeRuntime = {
-  world: object;
+  world: ThreeRuntimeWorld;
   view: ThreeRuntimeViewPreset;
   scene: Scene;
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
   registry: RuntimeRegistry;
-  input: RuntimeInput;
   spatial: RuntimeSpatial;
   assets: RuntimeAssets;
   start(): void;
-  readonly dt: number;
-  readonly time: number;
 };

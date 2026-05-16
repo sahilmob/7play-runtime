@@ -152,9 +152,9 @@ export function buildGenericRef(
   if (isBuiltinScalar(target)) {
     switch (target.name) {
       case "dt":
-        return "__runtime.dt";
+        return "__runtime.world.time.delta";
       case "time":
-        return "__runtime.time";
+        return "__runtime.world.time.elapsed";
       default:
         return "";
     }
@@ -191,13 +191,13 @@ export function buildGenericRef(
 
 function buildPointerAccess(access: readonly Access[]): string {
   if (access.length === 0) {
-    return "__runtime.input.pointerPosition.clone()";
+    return "__runtime.world.input.pointerPosition.clone()";
   }
 
   const [first] = access;
   const member = first && isPropertyAccess(first) ? getAccessMemberName(first) : undefined;
   if (member === "x" || member === "y" || member === "z") {
-    return `__runtime.input.pointerPosition.${member}`;
+    return `__runtime.world.input.pointerPosition.${member}`;
   }
 
   return "";

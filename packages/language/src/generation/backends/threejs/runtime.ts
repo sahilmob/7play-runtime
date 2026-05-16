@@ -5,7 +5,7 @@ import { getEntityBinding } from "@/generation/backends/threejs/shared";
 
 export function generateRuntimeImports(
   features: ThreeJsRuntimeFeatures,
-  options?: { transfer?: boolean },
+  options?: { motion?: boolean; transfer?: boolean },
 ): string[] {
   const imports = [
     `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
@@ -46,6 +46,12 @@ export function generateRuntimeImports(
   if (features.models) {
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
+  if (options?.motion) {
+    imports.push(
+      `import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "@7play/three-runtime/runtime/components/motion";`,
+    );
+    imports.push(`import { attachMotion } from "@7play/three-runtime/runtime/motion";`);
+  }
   if (features.sound) {
     imports.push(`import { attachSound } from "@7play/three-runtime/runtime/sound";`);
   }
@@ -68,7 +74,7 @@ export function generateRuntimeImports(
 export function generateRuntimeBinding(
   config: Config | undefined,
   features: ThreeJsRuntimeFeatures,
-  options?: { transfer?: boolean },
+  options?: { motion?: boolean; transfer?: boolean },
 ): string {
   const lines = [
     `const __runtime = createCoreRuntime({ background: ${stringify(config?.background ?? "black")}, view: ${stringify(config?.view ?? "default")} });`,
@@ -77,6 +83,9 @@ export function generateRuntimeBinding(
 
   if (features.models) {
     lines.push(`attachModelAssets(__runtime);`);
+  }
+  if (options?.motion) {
+    lines.push(`attachMotion(__runtime);`);
   }
   if (features.sound) {
     lines.push(`attachSound(__runtime);`);
@@ -97,7 +106,6 @@ export function generateRuntimeBinding(
   const destructured = [
     `  world,`,
     `  renderer,`,
-    ...(features.drag ? [`  input: { pointerPosition: __pointerPosition },`] : []),
     ...(features.overlap ? [`  spatial: { entitiesOverlap: __entitiesOverlap },`] : []),
     ...(features.sound || features.models
       ? [

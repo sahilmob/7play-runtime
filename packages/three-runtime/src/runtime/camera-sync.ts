@@ -1,7 +1,7 @@
 import { query as queryV4 } from "bitecs";
 import { Vector3 } from "three";
 import { Position, RuntimeFlags } from "./components/core";
-import { CameraBounds, CameraFollow, PrimaryCamera } from "./components/camera";
+import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./components/camera";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import type { ThreeRuntime, ThreeRuntimeViewPreset } from "./types";
@@ -39,9 +39,9 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
       Position.x[entity] = cameraTarget.x + cameraOffset.x;
       Position.y[entity] = cameraTarget.y + cameraOffset.y;
       Position.z[entity] = cameraTarget.z + cameraOffset.z;
-
-      runtime.camera.position.set(Position.x[entity], Position.y[entity], Position.z[entity]);
-      runtime.camera.lookAt(cameraTarget);
+      CameraLookTarget.x[entity] = cameraTarget.x;
+      CameraLookTarget.y[entity] = cameraTarget.y;
+      CameraLookTarget.z[entity] = cameraTarget.z;
     }
   });
 }

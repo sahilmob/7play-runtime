@@ -1,0 +1,45 @@
+import { defineQuery } from "bitecs";
+import { RuntimeFlags } from "./components/core";
+import { CollectSource, collectRules, DepositBuild, depositRules } from "./components/progression";
+import type { ThreeRuntime } from "./types";
+
+const collectSourceQuery = defineQuery([CollectSource, RuntimeFlags]);
+const depositBuildQuery = defineQuery([DepositBuild, RuntimeFlags]);
+
+export function attachTransfer(runtime: ThreeRuntime): void {
+  runtime.systems.addFrame(() => {
+    for (const entity of collectSourceQuery(runtime.world)) {
+      if (RuntimeFlags.alive[entity] !== 1 || CollectSource.queued[entity] !== 1) continue;
+      CollectSource.queued[entity] = 0;
+      for (const rule of collectRules[entity] ?? []) {
+        const collectAmount =
+          rule.stockStore[rule.stockIndex] > 0 &&
+          rule.carriedStore[rule.carriedIndex] < rule.capacityStore[rule.capacityIndex]
+            ? 1
+            : 0;
+        if (collectAmount > 0) {
+          rule.stockStore[rule.stockIndex] -= collectAmount;
+          rule.carriedStore[rule.carriedIndex] += collectAmount;
+        }
+      }
+    }
+  });
+
+  runtime.systems.addFrame(() => {
+    for (const entity of depositBuildQuery(runtime.world)) {
+      if (RuntimeFlags.alive[entity] !== 1 || DepositBuild.queued[entity] !== 1) continue;
+      DepositBuild.queued[entity] = 0;
+      for (const rule of depositRules[entity] ?? []) {
+        const remaining = rule.goalStore[rule.goalIndex] - rule.progressStore[rule.progressIndex];
+        const transferAmount = Math.min(
+          rule.carriedStore[rule.carriedIndex],
+          Math.max(remaining, 0),
+        );
+        if (transferAmount > 0) {
+          rule.progressStore[rule.progressIndex] += transferAmount;
+          rule.carriedStore[rule.carriedIndex] -= transferAmount;
+        }
+      }
+    }
+  });
+}

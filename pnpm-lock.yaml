@@ -121,8 +121,8 @@ importers:
         specifier: workspace:*
         version: link:../three-runtime
       bitecs:
-        specifier: ^0.3.40
-        version: 0.3.40
+        specifier: ^0.4.0
+        version: 0.4.0
       kaplay:
         specifier: ^3001.0.19
         version: 3001.0.19
@@ -212,8 +212,8 @@ importers:
   packages/three-runtime:
     dependencies:
       bitecs:
-        specifier: ^0.3.40
-        version: 0.3.40
+        specifier: ^0.4.0
+        version: 0.4.0
       three:
         specifier: ^0.184.0
         version: 0.184.0
@@ -1520,8 +1520,8 @@ packages:
   birpc@4.0.0:
     resolution: {integrity: sha512-LShSxJP0KTmd101b6DRyGBj57LZxSDYWKitQNW/mi8GRMvZb078Uf9+pveax1DrVL89vm7mWe+TovdI/UDOuPw==}
 
-  bitecs@0.3.40:
-    resolution: {integrity: sha512-wAylY4pNfX8IeIH5phtwt1lUNtHKrkoSNrArI7Ris2Y4nEQWFIVvXdgAuqprEg9bq8Wolmlj0gVfeG6MFmtI2Q==}
+  bitecs@0.4.0:
+    resolution: {integrity: sha512-ho6Zop/L79DRTnBAfakPpGPuX7y0+lAjX06CpaAW+5tnAc7BH3L3RlSrWAXAqwnQGDZ10GsoxaxyTTsddlun3g==}
 
   brace-expansion@2.1.0:
     resolution: {integrity: sha512-TN1kCZAgdgweJhWWpgKYrQaMNHcDULHkWwQIspdtjV4Y5aurRdZpjAqn6yX3FPqTA9ngHCc4hJxMAMgGfve85w==}
@@ -3474,7 +3474,7 @@ snapshots:
 
   birpc@4.0.0: {}
 
-  bitecs@0.3.40: {}
+  bitecs@0.4.0: {}
 
   brace-expansion@2.1.0:
     dependencies:

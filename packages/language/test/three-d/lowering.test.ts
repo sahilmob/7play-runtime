@@ -18,8 +18,11 @@ describe("three-d/lowering", () => {
       entity {
         children [{
           name token;
+          state [
+            boolean dragging false;
+          ];
           components [
-            draggable;
+            draggable dragging dragging;
             model orb;
             pos vec3(1, 2, 3);
           ];
@@ -45,6 +48,7 @@ describe("three-d/lowering", () => {
     expect(tokenLowered.transforms.available.pos).toBe(true);
     expect(slotLowered.transforms.available.scale).toBe(true);
     expect(tokenLowered.interactions.dragSource?.sources).toHaveLength(1);
+    expect(tokenLowered.interactions.dragSource?.draggingBindingName).toBe("dragging");
     expect(tokenLowered.interactions.dropTarget).toBeUndefined();
     expect(slotLowered.interactions.dropTarget?.sources).toHaveLength(1);
     expect(slotLowered.interactions.goalTarget?.sources).toHaveLength(1);
@@ -69,9 +73,10 @@ describe("three-d/lowering", () => {
             scalar fillAmount 0;
             scalar requiredFill 2;
             boolean unlocked false;
+            boolean hovered false;
           ];
           components [
-            buildZone progress fillAmount goal requiredFill complete unlocked;
+            buildZone progress fillAmount goal requiredFill complete unlocked hovered hovered;
             model crate;
           ];
         };];
@@ -89,6 +94,7 @@ describe("three-d/lowering", () => {
     expect(siteLowered.interactions.buildZone?.progressBindingName).toBe("fillAmount");
     expect(siteLowered.interactions.buildZone?.goalBindingName).toBe("requiredFill");
     expect(siteLowered.interactions.buildZone?.completeBindingName).toBe("unlocked");
+    expect(siteLowered.interactions.buildZone?.hoveredBindingName).toBe("hovered");
     expect(siteLowered.interactions.sourceZone).toBeUndefined();
   });
 
@@ -163,7 +169,7 @@ describe("three-d/lowering", () => {
           ];
           events [
             collect enter carrier {
-              collectFor carrier using carried limit capacity;
+              collectFor carrier;
             };
           ];
         };{
@@ -179,7 +185,7 @@ describe("three-d/lowering", () => {
           ];
           events [
             deposit enter carrier {
-              receiveFrom carrier using carried;
+              receiveFrom carrier;
             };
           ];
         };{
@@ -190,15 +196,17 @@ describe("three-d/lowering", () => {
           ];
           components [
             draggable;
+            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
       };
     `);
 
-    const [source, site] = document.parseResult.value.root.children;
+    const [source, site, carrier] = document.parseResult.value.root.children;
     const sourceLowered = lower3DEntity(source);
     const siteLowered = lower3DEntity(site);
+    const carrierLowered = lower3DEntity(carrier);
 
     expect(sourceLowered.executionSystems).toEqual([]);
     expect(siteLowered.executionSystems).toEqual([]);
@@ -220,6 +228,8 @@ describe("three-d/lowering", () => {
         goalBinding: "goal",
       },
     ]);
+    expect(carrierLowered.interactions.carrier?.carriedBindingName).toBe("carried");
+    expect(carrierLowered.interactions.carrier?.capacityBindingName).toBe("capacity");
   });
 
   test("lowers 3d completeBuild helper before code generation", async () => {
@@ -253,6 +263,105 @@ describe("three-d/lowering", () => {
         progressBinding: "progress",
         goalBinding: "goal",
         completeBinding: "complete",
+      },
+    ]);
+  });
+
+  test("lowers 3d unlockOnComplete helper before code generation", async () => {
+    const document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+            unlockOnComplete nextSite;
+          ];
+        };{
+          name nextSite;
+          state [
+            boolean unlocked false;
+          ];
+          components [
+            activatable unlocked unlocked;
+            model crate;
+            visible state.unlocked;
+          ];
+        };];
+      };
+    `);
+
+    const [site] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(site);
+
+    expect(lowered.executionSystems).toMatchObject([
+      {
+        kind: "completeBuild",
+        progressBinding: "progress",
+        goalBinding: "goal",
+        completeBinding: "complete",
+      },
+      {
+        kind: "unlockOnComplete",
+        completeBinding: "complete",
+        target: "nextSite",
+        targetBinding: "unlocked",
+      },
+    ]);
+  });
+
+  test("lowers 3d revealOnComplete helper before code generation", async () => {
+    const document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+            revealOnComplete reward;
+          ];
+        };{
+          name reward;
+          components [
+            revealable;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const [site] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(site);
+
+    expect(lowered.executionSystems).toMatchObject([
+      {
+        kind: "completeBuild",
+        progressBinding: "progress",
+        goalBinding: "goal",
+        completeBinding: "complete",
+      },
+      {
+        kind: "revealOnComplete",
+        completeBinding: "complete",
+        target: "reward",
       },
     ]);
   });

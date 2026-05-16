@@ -105,9 +105,18 @@ interface Event {
     name: string
 }
 
+interface CameraFollowConfig {
+    target: @Entity
+    minX?: number
+    maxX?: number
+    minZ?: number
+    maxZ?: number
+}
+
 interface Config {
     background?: string
     view?: string
+    camera?: CameraFollowConfig
 }
 
 interface Sprite {
@@ -376,12 +385,19 @@ CoreStateBinding returns StateBinding:
 
 Identifier returns string:
     ID |
+    'activatable' |
+    'carrier' |
     'carried' |
     'capacity' |
     'complete' |
+    'dragging' |
+    'follow' |
     'goal' |
+    'hovered' |
     'progress' |
-    'stock';
+    'revealable' |
+    'stock' |
+    'unlocked';
 
 ScalarStateBinding returns ScalarStateBinding:
     'scalar' name=Identifier value=ScalarExpr;
@@ -414,11 +430,15 @@ AssignmentValue:
 
 ReferenceTargetName returns string:
     ID |
+    'activatable' |
+    'carrier' |
+    'revealable' |
     'state' |
     'dt' |
     'time' |
     'height' |
-    'width';
+    'width' |
+    'unlocked';
 
 PropertyAccessSegment returns PropertyAccess:
     '.' member=[AccessTarget:AccessName];
@@ -435,9 +455,11 @@ AccessName returns string:
     'carried' |
     'complete' |
     'dir' |
+    'dragging' |
     'duration' |
     'goal' |
     'height' |
+    'hovered' |
     'opacity' |
     'paused' |
     'pos' |
@@ -449,6 +471,7 @@ AccessName returns string:
     'stock' |
     'state' |
     'time' |
+    'unlocked' |
     'velocity' |
     'volume' |
     'width' |

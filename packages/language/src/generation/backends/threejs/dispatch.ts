@@ -15,8 +15,11 @@ function generateHandlerRegistrations(state: ThreeJsGenerationState): string {
     ...state.updateHandlerRegistrations,
     ...state.touchHandlerRegistrations,
     ...state.dragStartHandlerRegistrations,
+    ...state.dragBooleanFlagRegistrations,
     ...state.dragMoveHandlerRegistrations,
     ...state.dragEndHandlerRegistrations,
+    ...state.overlapBooleanFlagRegistrations,
+    ...state.overlapLifecycleRegistrations,
   ]
     .filter(Boolean)
     .join("\n");
@@ -27,13 +30,13 @@ function generateUpdateDispatcher(state: ThreeJsGenerationState): string {
     return `const __runEntityUpdate = (_entity) => {};`;
   }
 
-  return `const __runEntityUpdate = (entity) => { __updateHandlers[entity]?.(); };`;
+  return `const __runEntityUpdate = (entity) => { __runEntityUpdateSystem(entity); };`;
 }
 
 function generateTouchDispatcher(state: ThreeJsGenerationState): string {
   if (state.touchHandlerRegistrations.length === 0) {
-    return `const __handleTouchStart = (_entity, _event) => {};`;
+    return "";
   }
 
-  return `const __handleTouchStart = (entity, __event) => { __touchHandlers[entity]?.(__event); };`;
+  return "";
 }

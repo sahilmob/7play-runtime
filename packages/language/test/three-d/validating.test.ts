@@ -182,6 +182,30 @@ describe("three-d/validating", () => {
     );
   });
 
+  test("reject draggable with non-boolean dragging binding in 3d", async () => {
+    document = await parse(`
+      models [orb "orb.glb"];
+      entity {
+        children [{
+          name token;
+          state [
+            scalar dragging 0;
+          ];
+          components [
+            draggable dragging dragging;
+            model orb;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(
+        "Entity 'token' uses Draggable but its dragging binding must reference a boolean state.",
+      ),
+    );
+  });
+
   test("reject unnamed 3d helper-backed entities", async () => {
     document = await parse(`
       models [orb "orb.glb", zone "zone.glb"];
@@ -331,9 +355,10 @@ describe("three-d/validating", () => {
             scalar fillAmount 0;
             scalar requiredFill 2;
             boolean unlocked false;
+            boolean hovered false;
           ];
           components [
-            buildZone progress fillAmount goal requiredFill complete unlocked;
+            buildZone progress fillAmount goal requiredFill complete unlocked hovered hovered;
             model crate;
           ];
         };];
@@ -350,11 +375,12 @@ describe("three-d/validating", () => {
         children [{
           name plain;
           components [
+            revealable;
             model crate;
           ];
           events [
             collect enter carrier {
-              collectFor carrier using carried limit capacity;
+              collectFor carrier;
             };
           ];
         };{
@@ -365,6 +391,7 @@ describe("three-d/validating", () => {
           ];
           components [
             draggable;
+            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
@@ -383,17 +410,57 @@ describe("three-d/validating", () => {
         children [{
           name plain;
           components [
+            revealable;
             model crate;
           ];
           events [
             deposit enter carrier {
-              receiveFrom carrier using carried;
+              receiveFrom carrier;
             };
           ];
         };{
           name carrier;
           state [
             scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            draggable;
+            carrier carried carried capacity capacity;
+            model worker;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("receiveFrom can only be used on entities with buildZone."),
+    );
+  });
+
+  test("reject transfer helpers targeting non-carrier entities in 3d", async () => {
+    document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar stock 2;
+          ];
+          components [
+            sourceZone stock stock;
+            model crate;
+          ];
+          events [
+            collect enter worker {
+              collectFor worker;
+            };
+          ];
+        };{
+          name worker;
+          state [
+            scalar carried 0;
+            scalar capacity 2;
           ];
           components [
             draggable;
@@ -404,7 +471,7 @@ describe("three-d/validating", () => {
     `);
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("receiveFrom can only be used on entities with buildZone."),
+      expect.stringContaining("transfer helper target 'worker' must use carrier."),
     );
   });
 
@@ -423,7 +490,7 @@ describe("three-d/validating", () => {
           ];
           events [
             collect enter carrier {
-              collectFor carrier using carried limit capacity;
+              collectFor carrier;
             };
           ];
         };{
@@ -439,7 +506,7 @@ describe("three-d/validating", () => {
           ];
           events [
             deposit enter carrier {
-              receiveFrom carrier using carried;
+              receiveFrom carrier;
             };
           ];
         };{
@@ -450,6 +517,7 @@ describe("three-d/validating", () => {
           ];
           components [
             draggable;
+            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
@@ -459,17 +527,12 @@ describe("three-d/validating", () => {
     const diagnostics = checkProgramDocument(document) || formatDiagnostics(document);
     expect(diagnostics).toEqual(
       expect.stringContaining(
-        "Entity 'source' uses CollectInto but its carried binding must reference a scalar state.",
+        "Entity 'carrier' uses Carrier but its carried binding must reference a scalar state.",
       ),
     );
     expect(diagnostics).toEqual(
       expect.stringContaining(
-        "Entity 'source' uses CollectInto but its capacity binding must reference a scalar state.",
-      ),
-    );
-    expect(diagnostics).toEqual(
-      expect.stringContaining(
-        "Entity 'site' uses DepositInto but its carried binding must reference a scalar state.",
+        "Entity 'carrier' uses Carrier but its capacity binding must reference a scalar state.",
       ),
     );
   });
@@ -481,6 +544,7 @@ describe("three-d/validating", () => {
         children [{
           name plain;
           components [
+            revealable;
             model crate;
           ];
           systems [
@@ -492,6 +556,139 @@ describe("three-d/validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining("completeBuild can only be used on entities with buildZone."),
+    );
+  });
+
+  test("reject unlockOnComplete outside buildZone in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name plain;
+          components [
+            revealable;
+            model crate;
+          ];
+          systems [
+            unlockOnComplete nextSite;
+          ];
+        };{
+          name nextSite;
+          state [
+            boolean unlocked false;
+          ];
+          components [
+            activatable unlocked unlocked;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("unlockOnComplete can only be used on entities with buildZone."),
+    );
+  });
+
+  test("reject unlockOnComplete with non-boolean target binding in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            unlockOnComplete nextSite;
+          ];
+        };{
+          name nextSite;
+          state [
+            scalar unlocked 0;
+          ];
+          components [
+            activatable unlocked unlocked;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(
+        "Entity 'nextSite' uses Activatable but its unlocked binding must reference a boolean state.",
+      ),
+    );
+  });
+
+  test("reject revealOnComplete outside buildZone in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name plain;
+          components [
+            revealable;
+            model crate;
+          ];
+          systems [
+            revealOnComplete reward;
+          ];
+        };{
+          name reward;
+          components [
+            revealable;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("revealOnComplete can only be used on entities with buildZone."),
+    );
+  });
+
+  test("reject revealOnComplete on targets with visible components in 3d", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            revealOnComplete reward;
+          ];
+        };{
+          name reward;
+          components [
+            revealable;
+            model crate;
+            visible true;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(
+        "revealOnComplete target 'reward' must not declare its own visible component.",
+      ),
     );
   });
 

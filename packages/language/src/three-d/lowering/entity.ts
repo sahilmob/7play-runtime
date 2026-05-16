@@ -1,6 +1,9 @@
 import type {
+  ActivatableComponent,
   BuildZoneComponent,
+  CarrierComponent,
   Component,
+  DraggableComponent,
   Entity,
   ModelComponent,
   SourceZoneComponent,
@@ -14,10 +17,13 @@ import { lower3DStatementsByPhase } from "@/three-d/lowering/statements";
 
 export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
   const interactionComponents = {
+    activatable: [] as ActivatableComponent[],
     buildZone: [] as BuildZoneComponent[],
-    dragSource: [] as Component[],
+    carrier: [] as CarrierComponent[],
+    dragSource: [] as DraggableComponent[],
     dropTarget: [] as Component[],
     goalTarget: [] as Component[],
+    revealable: [] as Component[],
     sourceZone: [] as SourceZoneComponent[],
   };
   const modelSources: ModelComponent[] = [];
@@ -27,7 +33,16 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
   for (const component of entity.components) {
     switch (component.$type) {
       case "DraggableComponent":
-        interactionComponents.dragSource.push(component);
+        interactionComponents.dragSource.push(component as DraggableComponent);
+        break;
+      case "CarrierComponent":
+        interactionComponents.carrier.push(component as CarrierComponent);
+        break;
+      case "ActivatableComponent":
+        interactionComponents.activatable.push(component as ActivatableComponent);
+        break;
+      case "RevealableComponent":
+        interactionComponents.revealable.push(component);
         break;
       case "DroppableComponent":
         interactionComponents.dropTarget.push(component);
@@ -73,19 +88,41 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
     entity,
     executionSystems: lower3DStatementsByPhase(entity.systems, "execution", entity),
     interactions: {
+      activatable:
+        interactionComponents.activatable.length > 0
+          ? {
+              component: interactionComponents.activatable[0],
+              sources: interactionComponents.activatable,
+              unlockedBindingName: interactionComponents.activatable[0].unlocked.$refText,
+            }
+          : undefined,
       buildZone:
         interactionComponents.buildZone.length > 0
           ? {
               component: interactionComponents.buildZone[0],
               completeBindingName: interactionComponents.buildZone[0].complete.$refText,
               goalBindingName: interactionComponents.buildZone[0].goal.$refText,
+              hoveredBindingName: interactionComponents.buildZone[0].hovered?.$refText,
               progressBindingName: interactionComponents.buildZone[0].progress.$refText,
               sources: interactionComponents.buildZone,
             }
           : undefined,
+      carrier:
+        interactionComponents.carrier.length > 0
+          ? {
+              capacityBindingName: interactionComponents.carrier[0].capacity.$refText,
+              carriedBindingName: interactionComponents.carrier[0].carried.$refText,
+              component: interactionComponents.carrier[0],
+              sources: interactionComponents.carrier,
+            }
+          : undefined,
       dragSource:
         interactionComponents.dragSource.length > 0
-          ? { sources: interactionComponents.dragSource }
+          ? {
+              component: interactionComponents.dragSource[0],
+              draggingBindingName: interactionComponents.dragSource[0].dragging?.$refText,
+              sources: interactionComponents.dragSource,
+            }
           : undefined,
       dropTarget:
         interactionComponents.dropTarget.length > 0
@@ -94,6 +131,10 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
       goalTarget:
         interactionComponents.goalTarget.length > 0
           ? { sources: interactionComponents.goalTarget }
+          : undefined,
+      revealable:
+        interactionComponents.revealable.length > 0
+          ? { sources: interactionComponents.revealable }
           : undefined,
       hasPointerTargetEvents,
       sourceZone:

@@ -8,10 +8,20 @@
     ".": "./dist/index.mjs",
     "./esbuild-plugin": "./dist/esbuild-plugin.mjs",
     "./runtime/assets": "./dist/runtime/assets.mjs",
+    "./runtime/camera-sync": "./dist/runtime/camera-sync.mjs",
+    "./runtime/components/camera": "./dist/runtime/components/camera.mjs",
+    "./runtime/components/core": "./dist/runtime/components/core.mjs",
+    "./runtime/components/interaction": "./dist/runtime/components/interaction.mjs",
+    "./runtime/components/progression": "./dist/runtime/components/progression.mjs",
+    "./runtime/components/render": "./dist/runtime/components/render.mjs",
     "./runtime/core": "./dist/runtime/core.mjs",
     "./runtime/drag": "./dist/runtime/drag.mjs",
     "./runtime/overlap": "./dist/runtime/overlap.mjs",
+    "./runtime/render-sync": "./dist/runtime/render-sync.mjs",
+    "./runtime/relations": "./dist/runtime/relations.mjs",
     "./runtime/sound": "./dist/runtime/sound.mjs",
+    "./runtime/systems": "./dist/runtime/systems.mjs",
+    "./runtime/transfer": "./dist/runtime/transfer.mjs",
     "./runtime/touch": "./dist/runtime/touch.mjs",
     "./runtime/types": "./dist/runtime/types.mjs",
     "./package.json": "./package.json"
@@ -26,7 +36,7 @@
     "typecheck": "tsc -b tsconfig.json"
   },
   "dependencies": {
-    "bitecs": "^0.3.40",
+    "bitecs": "^0.4.0",
     "three": "^0.184.0",
     "three-mesh-bvh": "^0.9.10"
   },

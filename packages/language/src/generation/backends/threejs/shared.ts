@@ -1,5 +1,9 @@
 import type { Entity } from "@/generated/ast";
-import type { Lowered3DEntity, Lowered3DProgram } from "@/three-d/lowering/types";
+import type {
+  Lowered3DEntity,
+  Lowered3DProgram,
+  Lowered3DStatement,
+} from "@/three-d/lowering/types";
 
 export type ThreeJsGenerationCtx = {
   entity: Entity;
@@ -15,8 +19,40 @@ export type ThreeJsGenerationState = {
   updateHandlerRegistrations: string[];
   touchHandlerRegistrations: string[];
   dragStartHandlerRegistrations: string[];
+  dragBooleanFlagRegistrations: string[];
   dragMoveHandlerRegistrations: string[];
   dragEndHandlerRegistrations: string[];
+  overlapBooleanFlagRegistrations: string[];
+  overlapBooleanGovernedFlags: Set<string>;
+  overlapLifecycleRegistrations: string[];
+  progressionRules: Array<{
+    completeStore: string;
+    entityBinding: string;
+    goalStore: string;
+    progressStore: string;
+    stateBinding: string;
+    unlockTargetStores: Record<string, string>;
+    systems: Extract<
+      Lowered3DStatement,
+      { kind: "completeBuild" | "revealOnComplete" | "unlockOnComplete" }
+    >[];
+  }>;
+  collectRules: Array<{
+    capacityStore: string;
+    carriedStore: string;
+    entityBinding: string;
+    stateBinding: string;
+    stockStore: string;
+    system: Extract<Lowered3DStatement, { kind: "collectInto" }>;
+  }>;
+  depositRules: Array<{
+    carriedStore: string;
+    entityBinding: string;
+    goalStore: string;
+    progressStore: string;
+    stateBinding: string;
+    system: Extract<Lowered3DStatement, { kind: "depositInto" }>;
+  }>;
 };
 
 export const createRootCtx = (
@@ -34,8 +70,15 @@ export const createGenerationState = (): ThreeJsGenerationState => ({
   updateHandlerRegistrations: [],
   touchHandlerRegistrations: [],
   dragStartHandlerRegistrations: [],
+  dragBooleanFlagRegistrations: [],
   dragMoveHandlerRegistrations: [],
   dragEndHandlerRegistrations: [],
+  overlapBooleanFlagRegistrations: [],
+  overlapBooleanGovernedFlags: new Set(),
+  overlapLifecycleRegistrations: [],
+  progressionRules: [],
+  collectRules: [],
+  depositRules: [],
 });
 
 export const getEntityBinding = (entity: Entity): string => entity.name ?? "root";

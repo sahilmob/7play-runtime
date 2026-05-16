@@ -1,16 +1,27 @@
-import { defineComponent, defineQuery } from "bitecs";
-import { Plane, Raycaster, Vector2, Vector3, type Intersection } from "three";
+import { observe, onRemove, query as queryV4 } from "bitecs";
+import { Plane, Vector3 } from "three";
 import type { ThreeRuntime } from "./types";
+import {
+  dragBooleanFlagRules,
+  Draggable,
+  DragFollowPointer,
+  DragState,
+  dragEndHandlers,
+  dragMoveHandlers,
+  dragStartHandlers,
+} from "./components/interaction";
+import { Position } from "./components/core";
+import { RuntimeFlags } from "./components/core";
+import { createPointerRaycastHelpers } from "./spatial";
+import { getRuntimeObject3D } from "./core";
+
+const defineQuery = (components: object[]) => (world: object) =>
+  queryV4(world as never, components as never);
 
 export function attachDrag(runtime: ThreeRuntime): void {
-  const Draggable = defineComponent();
-  const draggableQuery = defineQuery([Draggable, runtime.RuntimeFlags]);
-  const dragStartHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-  const dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-  const dragEndHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-  const raycaster = new Raycaster();
-  raycaster.firstHitOnly = true;
-  const pointer = new Vector2();
+  const draggableQuery = defineQuery([Draggable, DragState, RuntimeFlags]);
+  const dragFollowQuery = defineQuery([Draggable, DragFollowPointer, DragState, RuntimeFlags]);
+  const { eventHitsEntity, setRayFromEvent, raycaster } = createPointerRaycastHelpers(runtime);
   const pointerPosition = new Vector3();
   const pointerWorldHit = new Vector3();
   const dragPlane = new Plane();
@@ -18,27 +29,13 @@ export function attachDrag(runtime: ThreeRuntime): void {
   const dragPlanePoint = new Vector3();
   const dragOffset = new Vector3();
   const dragObjectWorldPosition = new Vector3();
+  const queuedDragStartEvents: Array<PointerEvent | undefined> = [];
+  const queuedDragMoveEvents: Array<PointerEvent | undefined> = [];
+  const queuedDragEndEvents: Array<PointerEvent | undefined> = [];
   let draggedEntity: number | undefined;
 
-  const screenToNdc = (event: PointerEvent) => {
-    const rect = runtime.renderer.domElement.getBoundingClientRect();
-    return new Vector2(
-      ((event.clientX - rect.left) / rect.width) * 2 - 1,
-      -((event.clientY - rect.top) / rect.height) * 2 + 1,
-    );
-  };
-
-  const eventHitsEntity = (event: PointerEvent, entity: number) => {
-    const object = runtime.object3D(entity);
-    if (!object || runtime.RuntimeFlags.visible[entity] !== 1) return false;
-    pointer.copy(screenToNdc(event));
-    raycaster.setFromCamera(pointer, runtime.camera);
-    const hits: Intersection[] = raycaster.intersectObject(object, true);
-    return hits.length > 0;
-  };
-
   const updateDragPlane = (entity: number) => {
-    const object = runtime.object3D(entity);
+    const object = getRuntimeObject3D(runtime, entity);
     if (!object) return false;
     object.updateWorldMatrix(true, true);
     object.getWorldPosition(dragPlanePoint);
@@ -54,8 +51,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
   };
 
   const updatePointerPosition = (event: PointerEvent, dragEntity?: number) => {
-    pointer.copy(screenToNdc(event));
-    raycaster.setFromCamera(pointer, runtime.camera);
+    setRayFromEvent(event);
 
     if (dragEntity !== undefined && !updateDragPlane(dragEntity)) {
       return false;
@@ -75,7 +71,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
 
   const getDragCandidate = (event: PointerEvent): number | undefined => {
     for (const entity of draggableQuery(runtime.world)) {
-      if (runtime.RuntimeFlags.alive[entity] !== 1) continue;
+      if (RuntimeFlags.alive[entity] !== 1) continue;
       if (!eventHitsEntity(event, entity)) continue;
       return entity;
     }
@@ -83,20 +79,18 @@ export function attachDrag(runtime: ThreeRuntime): void {
     return undefined;
   };
 
-  const previousDestroyEntity = runtime.destroyEntity.bind(runtime);
-  runtime.destroyEntity = (entity: number) => {
+  observe(runtime.world as never, onRemove(DragState as never), (entity: number) => {
     if (draggedEntity === entity) {
       draggedEntity = undefined;
       dragOffset.set(0, 0, 0);
     }
-    previousDestroyEntity(entity);
-  };
+    DragState.active[entity] = 0;
+    for (const rule of dragBooleanFlagRules[entity] ?? []) {
+      rule.flagStore[rule.flagIndex] = 0;
+    }
+  });
 
-  runtime.Draggable = Draggable;
-  runtime.pointerPosition = pointerPosition;
-  runtime.dragStartHandlers = dragStartHandlers;
-  runtime.dragMoveHandlers = dragMoveHandlers;
-  runtime.dragEndHandlers = dragEndHandlers;
+  runtime.input.pointerPosition = pointerPosition;
 
   runtime.renderer.domElement.addEventListener("pointerdown", (event: PointerEvent) => {
     const dragEntity = getDragCandidate(event);
@@ -109,7 +103,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
     }
 
     draggedEntity = dragEntity;
-    const object = runtime.object3D(dragEntity);
+    const object = getRuntimeObject3D(runtime, dragEntity);
     if (object) {
       object.updateWorldMatrix(true, true);
       object.getWorldPosition(dragObjectWorldPosition);
@@ -118,11 +112,16 @@ export function attachDrag(runtime: ThreeRuntime): void {
     } else {
       dragOffset.set(0, 0, 0);
     }
-    dragStartHandlers[dragEntity]?.(event);
+    DragState.active[dragEntity] = 1;
+    for (const rule of dragBooleanFlagRules[dragEntity] ?? []) {
+      rule.flagStore[rule.flagIndex] = 1;
+    }
+    DragState.queuedStart[dragEntity] = 1;
+    queuedDragStartEvents[dragEntity] = event;
   });
 
   window.addEventListener("pointermove", (event: PointerEvent) => {
-    if (draggedEntity === undefined || runtime.RuntimeFlags.alive[draggedEntity] !== 1) {
+    if (draggedEntity === undefined || RuntimeFlags.alive[draggedEntity] !== 1) {
       return;
     }
 
@@ -130,7 +129,8 @@ export function attachDrag(runtime: ThreeRuntime): void {
       return;
     }
 
-    dragMoveHandlers[draggedEntity]?.(event);
+    DragState.queuedMove[draggedEntity] = 1;
+    queuedDragMoveEvents[draggedEntity] = event;
   });
 
   const finishDrag = (event: PointerEvent) => {
@@ -142,9 +142,50 @@ export function attachDrag(runtime: ThreeRuntime): void {
     updatePointerPosition(event);
     draggedEntity = undefined;
     dragOffset.set(0, 0, 0);
-    dragEndHandlers[entity]?.(event);
+    DragState.active[entity] = 0;
+    for (const rule of dragBooleanFlagRules[entity] ?? []) {
+      rule.flagStore[rule.flagIndex] = 0;
+    }
+    DragState.queuedEnd[entity] = 1;
+    queuedDragEndEvents[entity] = event;
   };
 
   window.addEventListener("pointerup", finishDrag);
   window.addEventListener("pointercancel", finishDrag);
+
+  runtime.systems.addFrame(() => {
+    for (const entity of dragFollowQuery(runtime.world)) {
+      if (RuntimeFlags.alive[entity] !== 1 || DragState.active[entity] !== 1) continue;
+      Position.x[entity] = pointerPosition.x;
+      Position.y[entity] = pointerPosition.y;
+      Position.z[entity] = pointerPosition.z;
+    }
+    for (const entity of draggableQuery(runtime.world)) {
+      if (RuntimeFlags.alive[entity] !== 1) continue;
+      if (DragState.queuedStart[entity] === 1) {
+        DragState.queuedStart[entity] = 0;
+        const event = queuedDragStartEvents[entity];
+        queuedDragStartEvents[entity] = undefined;
+        if (event) {
+          dragStartHandlers[entity]?.(event);
+        }
+      }
+      if (DragState.queuedMove[entity] === 1) {
+        DragState.queuedMove[entity] = 0;
+        const event = queuedDragMoveEvents[entity];
+        queuedDragMoveEvents[entity] = undefined;
+        if (event) {
+          dragMoveHandlers[entity]?.(event);
+        }
+      }
+      if (DragState.queuedEnd[entity] === 1) {
+        DragState.queuedEnd[entity] = 0;
+        const event = queuedDragEndEvents[entity];
+        queuedDragEndEvents[entity] = undefined;
+        if (event) {
+          dragEndHandlers[entity]?.(event);
+        }
+      }
+    }
+  });
 }

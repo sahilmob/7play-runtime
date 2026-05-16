@@ -30,9 +30,9 @@ export function attachSound(runtime: ThreeRuntime): void {
 
   runtime.renderer.domElement.addEventListener("pointerdown", unlockAudioContext);
 
-  runtime.audioListener = audioListener;
-  runtime.soundBuffers = soundBuffers;
-  runtime.loadSoundAssets = async (urls: Record<string, string>) => {
+  runtime.assets.audioListener = audioListener;
+  runtime.assets.soundBuffers = soundBuffers;
+  runtime.assets.loadSoundAssets = async (urls: Record<string, string>) => {
     await Promise.all(
       Object.entries(urls).map(async ([name, url]) => {
         soundBuffers[name] = await audioLoader.loadAsync(url);
@@ -40,7 +40,7 @@ export function attachSound(runtime: ThreeRuntime): void {
     );
   };
 
-  runtime.createSoundController = (
+  runtime.assets.createSoundController = (
     soundName: string,
     options: SoundControllerOptions = {},
   ): SoundController => {

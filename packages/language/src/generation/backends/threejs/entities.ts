@@ -8,9 +8,13 @@ import {
   generateDragEndEventBody,
   generateDragMoveEventBody,
   generateDragStartEventBody,
-  generateOverlapLifecycleEventDeclaration,
+  generateOverlapLifecycleRegistration,
   generateTouchStartEventBody,
   generateUpdateEventBody,
+  isPointerFollowDragMoveEvent,
+  matchSelfDragBooleanStateEvent,
+  matchOverlapBooleanFlagEnterEvent,
+  matchOverlapBooleanFlagExitEvent,
 } from "./events";
 import {
   createRootCtx,
@@ -20,9 +24,20 @@ import {
   type ThreeJsGenerationCtx,
   type ThreeJsGenerationState,
 } from "./shared";
-import { generateDeclarationSystems, generateExecutableSystems } from "./systems";
+import {
+  generateDeclarationSystems,
+  generateExecutableSystems,
+  isQueryManagedProgressionStatement,
+  isQueryManagedTransferStatement,
+} from "./systems";
 import { indentBlock } from "@/generation/utils";
 import { generateStateStorage } from "./state";
+import {
+  resolveCanonicalNumericStateStorage,
+  resolveCanonicalNumericStateStorageByName,
+} from "./state";
+import { lower3DStatements } from "@/three-d/lowering/statements";
+import type { Lowered3DStatement } from "@/three-d/lowering/types";
 
 export function generateEntity(
   entity: Entity,
@@ -57,14 +72,160 @@ export function generateEntity(
     }
   }
 
+  let hasOverlapLifecycle = false;
+  const consumedOverlapLifecycleEvents = new Set<number>();
+  const overlapLifecycleOmittedStatements = new Map<number, Set<number>>();
+  for (let index = 0; index < (entity.events?.length ?? 0); index += 1) {
+    const event = entity.events[index];
+    const enterMatch = matchOverlapBooleanFlagEnterEvent(event, localCtx);
+    if (!enterMatch) continue;
+
+    const exitIndex = (entity.events ?? []).findIndex((candidate, candidateIndex) => {
+      if (candidateIndex === index) return false;
+      const exitMatch = matchOverlapBooleanFlagExitEvent(candidate, localCtx);
+      return (
+        exitMatch?.target === enterMatch.target && exitMatch.flagMember === enterMatch.flagMember
+      );
+    });
+    if (exitIndex < 0) continue;
+
+    const exitMatch = matchOverlapBooleanFlagExitEvent(entity.events?.[exitIndex], localCtx);
+    if (!exitMatch) continue;
+
+    hasOverlapLifecycle = true;
+    state.overlapBooleanGovernedFlags.add(`${binding}.${enterMatch.flagMember}`);
+    const flagStore =
+      resolveCanonicalNumericStateStorage(entity, enterMatch.flagMember, localCtx)?.store ??
+      `${stateBinding}.${enterMatch.flagMember}`;
+    const gateStore =
+      resolveCanonicalNumericStateStorageByName(
+        enterMatch.gateEntity,
+        enterMatch.gateMember,
+        localCtx,
+      )?.store ?? `${enterMatch.gateEntity}_state.${enterMatch.gateMember}`;
+    state.overlapBooleanFlagRegistrations.push(
+      `__registerOverlapBooleanFlag(${binding}, ${enterMatch.target}, ${flagStore}, ${binding}, { gateStore: ${gateStore}, gateIndex: ${enterMatch.gateEntity} });`,
+    );
+    overlapLifecycleOmittedStatements.set(index, new Set([enterMatch.statementIndex]));
+    overlapLifecycleOmittedStatements.set(exitIndex, new Set([exitMatch.statementIndex]));
+  }
   for (const event of entity.events ?? []) {
-    const declaration = generateOverlapLifecycleEventDeclaration(binding, event);
-    if (declaration) {
-      lines.push(declaration);
+    const eventIndex = entity.events.indexOf(event);
+    if (consumedOverlapLifecycleEvents.has(eventIndex)) {
+      continue;
+    }
+    const omittedStatements = overlapLifecycleOmittedStatements.get(eventIndex);
+    const registration = generateOverlapLifecycleRegistration(binding, event, localCtx, {
+      omitStatementIndexes: omittedStatements,
+    });
+    if (registration) {
+      hasOverlapLifecycle = true;
+      state.overlapLifecycleRegistrations.push(registration);
+    } else if (omittedStatements?.size) {
+      consumedOverlapLifecycleEvents.add(eventIndex);
     }
   }
+  if (hasOverlapLifecycle) {
+    lines.push(`addComponent(world, OverlapLifecycle, ${binding});`);
+  }
 
-  const updateBodies = [...generateExecutableSystems(binding, entity.systems, localCtx)];
+  const progressionSystems = (localCtx.loweredEntity?.executionSystems ?? []).filter(
+    isQueryManagedProgressionStatement,
+  );
+  if (progressionSystems.length > 0) {
+    const buildZoneBindings = localCtx.loweredEntity?.interactions.buildZone;
+    lines.push(`addComponent(world, __ProgressionBuildZone, ${binding});`);
+    const unlockTargetStores = Object.fromEntries(
+      progressionSystems
+        .filter((system) => system.kind === "unlockOnComplete")
+        .map((system) => {
+          const store =
+            resolveCanonicalNumericStateStorageByName(system.target, system.targetBinding, localCtx)
+              ?.store ?? `${system.target}_state.${system.targetBinding}`;
+          return [system.target, store];
+        }),
+    );
+    state.progressionRules.push({
+      completeStore: buildZoneBindings?.completeBindingName
+        ? (resolveCanonicalNumericStateStorage(
+            entity,
+            buildZoneBindings.completeBindingName,
+            localCtx,
+          )?.store ?? `${stateBinding}.${buildZoneBindings.completeBindingName}`)
+        : `${stateBinding}.complete`,
+      entityBinding: binding,
+      goalStore: buildZoneBindings?.goalBindingName
+        ? (resolveCanonicalNumericStateStorage(entity, buildZoneBindings.goalBindingName, localCtx)
+            ?.store ?? `${stateBinding}.${buildZoneBindings.goalBindingName}`)
+        : `${stateBinding}.goal`,
+      progressStore: buildZoneBindings?.progressBindingName
+        ? (resolveCanonicalNumericStateStorage(
+            entity,
+            buildZoneBindings.progressBindingName,
+            localCtx,
+          )?.store ?? `${stateBinding}.${buildZoneBindings.progressBindingName}`)
+        : `${stateBinding}.progress`,
+      stateBinding,
+      unlockTargetStores,
+      systems: progressionSystems,
+    });
+  }
+
+  const transferSystems = collectEntityTransferSystems(entity);
+  const collectRule = transferSystems.find((system) => system.kind === "collectInto");
+  if (collectRule) {
+    lines.push(`addComponent(world, __CollectSource, ${binding});`);
+    lines.push(`__CollectSource.queued[${binding}] = 0;`);
+    state.collectRules.push({
+      capacityStore:
+        resolveCanonicalNumericStateStorageByName(
+          collectRule.worker,
+          collectRule.capacityBinding,
+          localCtx,
+        )?.store ?? `${collectRule.worker}_state.${collectRule.capacityBinding}`,
+      carriedStore:
+        resolveCanonicalNumericStateStorageByName(
+          collectRule.worker,
+          collectRule.carriedBinding,
+          localCtx,
+        )?.store ?? `${collectRule.worker}_state.${collectRule.carriedBinding}`,
+      entityBinding: binding,
+      stateBinding,
+      stockStore:
+        resolveCanonicalNumericStateStorage(entity, collectRule.stockBinding, localCtx)?.store ??
+        `${stateBinding}.${collectRule.stockBinding}`,
+      system: collectRule,
+    });
+  }
+  const depositRule = transferSystems.find((system) => system.kind === "depositInto");
+  if (depositRule) {
+    lines.push(`addComponent(world, __DepositBuild, ${binding});`);
+    lines.push(`__DepositBuild.queued[${binding}] = 0;`);
+    state.depositRules.push({
+      carriedStore:
+        resolveCanonicalNumericStateStorageByName(
+          depositRule.worker,
+          depositRule.carriedBinding,
+          localCtx,
+        )?.store ?? `${depositRule.worker}_state.${depositRule.carriedBinding}`,
+      entityBinding: binding,
+      goalStore:
+        resolveCanonicalNumericStateStorage(entity, depositRule.goalBinding, localCtx)?.store ??
+        `${stateBinding}.${depositRule.goalBinding}`,
+      progressStore:
+        resolveCanonicalNumericStateStorage(entity, depositRule.progressBinding, localCtx)?.store ??
+        `${stateBinding}.${depositRule.progressBinding}`,
+      stateBinding,
+      system: depositRule,
+    });
+  }
+
+  const updateBodies = [
+    ...generateExecutableSystems(binding, entity.systems, localCtx, {
+      excludeQueryManagedProgression: true,
+      excludeQueryManagedTransfer: false,
+    }),
+  ];
   for (const component of entity.components ?? []) {
     const generated = buildDynamicComponentUpdateBody(binding, component, localCtx);
     if (generated) {
@@ -80,7 +241,7 @@ export function generateEntity(
   if (updateBodies.length > 0) {
     lines.push(`addComponent(world, Updatable, ${binding});`);
     state.updateHandlerRegistrations.push(
-      `__updateHandlers[${binding}] = () => {\n${indentBlock(updateBodies.join("\n"))}\n};`,
+      `__setEntityUpdate(${binding}, () => {\n${indentBlock(updateBodies.join("\n"))}\n});`,
     );
   }
 
@@ -88,46 +249,93 @@ export function generateEntity(
   const dragStartBodies: string[] = [];
   const dragMoveBodies: string[] = [];
   const dragEndBodies: string[] = [];
+  let hasPointerFollowDragMove = false;
+  const explicitDragBinding = localCtx.loweredEntity?.interactions.dragSource?.draggingBindingName;
+  const dragActiveMember = (() => {
+    if (explicitDragBinding) {
+      return explicitDragBinding;
+    }
+    const startMember = (entity.events ?? [])
+      .map((event) => matchSelfDragBooleanStateEvent(event, localCtx, true))
+      .find(Boolean);
+    const endMember = (entity.events ?? [])
+      .map((event) => matchSelfDragBooleanStateEvent(event, localCtx, false))
+      .find(Boolean);
+    return startMember && endMember && startMember === endMember ? startMember : undefined;
+  })();
   for (const event of entity.events ?? []) {
     const touchBody = generateTouchStartEventBody(binding, event, localCtx);
     if (touchBody) {
       touchBodies.push(touchBody);
     }
-    const dragStartBody = generateDragStartEventBody(binding, event, localCtx);
+    const dragStartBody = generateDragStartEventBody(
+      binding,
+      event,
+      localCtx,
+      dragActiveMember,
+      state.overlapBooleanGovernedFlags,
+    );
     if (dragStartBody) {
       dragStartBodies.push(dragStartBody);
     }
     const dragMoveBody = generateDragMoveEventBody(binding, event, localCtx);
-    if (dragMoveBody) {
+    if (isPointerFollowDragMoveEvent(event, localCtx)) {
+      hasPointerFollowDragMove = true;
+    } else if (dragMoveBody) {
       dragMoveBodies.push(dragMoveBody);
     }
-    const dragEndBody = generateDragEndEventBody(binding, event, localCtx);
+    const dragEndBody = generateDragEndEventBody(
+      binding,
+      event,
+      localCtx,
+      dragActiveMember,
+      state.overlapBooleanGovernedFlags,
+    );
     if (dragEndBody) {
       dragEndBodies.push(dragEndBody);
     }
   }
   if (touchBodies.length > 0) {
     lines.push(`addComponent(world, Touchable, ${binding});`);
+    lines.push(`addComponent(world, TouchState, ${binding});`);
     state.touchHandlerRegistrations.push(
-      `__touchHandlers[${binding}] = (__event) => {\n${indentBlock(touchBodies.join("\n"))}\n};`,
+      `__registerTouchStartHandler(${binding}, (__event) => {\n${indentBlock(touchBodies.join("\n"))}\n});`,
     );
+  }
+  if (
+    dragStartBodies.length > 0 ||
+    hasPointerFollowDragMove ||
+    dragMoveBodies.length > 0 ||
+    dragEndBodies.length > 0
+  ) {
+    lines.push(`addComponent(world, Draggable, ${binding});`);
+    lines.push(`addComponent(world, DragState, ${binding});`);
+    if (hasPointerFollowDragMove) {
+      lines.push(`addComponent(world, DragFollowPointer, ${binding});`);
+    }
+    if (dragActiveMember && !explicitDragBinding) {
+      state.dragBooleanFlagRegistrations.push(
+        `__registerDragBooleanFlag(${binding}, ${stateBinding}.${dragActiveMember}, ${binding});`,
+      );
+    }
   }
   if (dragStartBodies.length > 0 || dragMoveBodies.length > 0 || dragEndBodies.length > 0) {
-    lines.push(`addComponent(world, Draggable, ${binding});`);
-  }
-  if (dragStartBodies.length > 0) {
     state.dragStartHandlerRegistrations.push(
-      `__dragStartHandlers[${binding}] = (__event) => {\n${indentBlock(dragStartBodies.join("\n"))}\n};`,
-    );
-  }
-  if (dragMoveBodies.length > 0) {
-    state.dragMoveHandlerRegistrations.push(
-      `__dragMoveHandlers[${binding}] = (__event) => {\n${indentBlock(dragMoveBodies.join("\n"))}\n};`,
-    );
-  }
-  if (dragEndBodies.length > 0) {
-    state.dragEndHandlerRegistrations.push(
-      `__dragEndHandlers[${binding}] = (__event) => {\n${indentBlock(dragEndBodies.join("\n"))}\n};`,
+      `__registerDragHandlers(${binding}, {\n${indentBlock(
+        [
+          dragStartBodies.length > 0
+            ? `start: (__event) => {\n${indentBlock(indentBlock(dragStartBodies.join("\n")))}\n  },`
+            : "",
+          dragMoveBodies.length > 0
+            ? `move: (__event) => {\n${indentBlock(indentBlock(dragMoveBodies.join("\n")))}\n  },`
+            : "",
+          dragEndBodies.length > 0
+            ? `end: (__event) => {\n${indentBlock(indentBlock(dragEndBodies.join("\n")))}\n  },`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )}\n});`,
     );
   }
 
@@ -146,4 +354,27 @@ export function generateEntity(
   }
 
   return lines.filter(Boolean).join("\n");
+}
+
+function collectEntityTransferSystems(
+  entity: Entity,
+): Extract<Lowered3DStatement, { kind: "collectInto" | "depositInto" }>[] {
+  const matches: Extract<Lowered3DStatement, { kind: "collectInto" | "depositInto" }>[] = [];
+  const visit = (systems: readonly Lowered3DStatement[]) => {
+    for (const system of systems) {
+      if (isQueryManagedTransferStatement(system)) {
+        matches.push(system);
+      }
+      if (system.kind === "if") {
+        visit(system.thenBranch);
+        visit(system.elseBranch);
+      }
+    }
+  };
+
+  visit(lower3DStatements(entity.systems, entity));
+  for (const event of entity.events ?? []) {
+    visit(lower3DStatements(event.callbacks ?? [], entity));
+  }
+  return matches;
 }

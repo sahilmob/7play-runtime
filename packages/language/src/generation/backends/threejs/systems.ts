@@ -8,7 +8,6 @@ import {
   buildScalarExpression,
   buildStringExpression,
   buildVec3Axis,
-  buildVec3Expression,
 } from "./expressions";
 import { buildSoundOptions } from "./sounds";
 import {
@@ -32,9 +31,32 @@ export function generateExecutableSystems(
   binding: string,
   _systems: Statement[] | undefined,
   ctx: ThreeJsGenerationCtx,
+  options?: {
+    excludeQueryManagedProgression?: boolean;
+    excludeQueryManagedTransfer?: boolean;
+  },
 ): string[] {
   const loweredEntity = ctx.loweredEntity ?? lower3DEntity(ctx.entity);
-  return generateSystemList(binding, loweredEntity.executionSystems, ctx);
+  return generateSystemList(binding, loweredEntity.executionSystems, ctx, options);
+}
+
+export function isQueryManagedProgressionStatement(
+  system: Lowered3DStatement,
+): system is Extract<
+  Lowered3DStatement,
+  { kind: "completeBuild" | "revealOnComplete" | "unlockOnComplete" }
+> {
+  return (
+    system.kind === "completeBuild" ||
+    system.kind === "revealOnComplete" ||
+    system.kind === "unlockOnComplete"
+  );
+}
+
+export function isQueryManagedTransferStatement(
+  system: Lowered3DStatement,
+): system is Extract<Lowered3DStatement, { kind: "collectInto" | "depositInto" }> {
+  return system.kind === "collectInto" || system.kind === "depositInto";
 }
 
 export function generateSystem(
@@ -53,17 +75,7 @@ export function generateSystem(
     case "callEntity":
       return `__destroyEntity(${system.entity});`;
     case "collectInto": {
-      const workerEntity = getEntityBinding({ $type: "Entity", name: system.worker } as never);
-      const workerState = getStateBinding({ $type: "Entity", name: system.worker } as never);
-      const sourceState = getTargetStateBinding(undefined, ctx);
-      const collectVar = `__collectAmount_${binding}_${workerEntity}`;
-      return `{
-  const ${collectVar} = ${sourceState}.${system.stockBinding}[${binding}] > 0 && ${workerState}.${system.carriedBinding}[${workerEntity}] < ${workerState}.${system.capacityBinding}[${workerEntity}] ? 1 : 0;
-  if (${collectVar} > 0) {
-    ${sourceState}.${system.stockBinding}[${binding}] -= ${collectVar};
-    ${workerState}.${system.carriedBinding}[${workerEntity}] += ${collectVar};
-  }
-}`;
+      return `__CollectSource.queued[${binding}] = 1;`;
     }
     case "completeBuild": {
       const buildState = getTargetStateBinding(undefined, ctx);
@@ -93,34 +105,35 @@ export function generateSystem(
         : `if (${condition}) {\n${indentBlock(thenBlock)}\n}`;
     }
     case "moveBy":
-      return `__object3D(${binding}).position.add(${buildVec3Expression(system.by, ctx)});`;
+      return `Position.x[${binding}] += ${buildVec3Axis(system.by, "x", ctx)};\nPosition.y[${binding}] += ${buildVec3Axis(system.by, "y", ctx)};\nPosition.z[${binding}] += ${buildVec3Axis(system.by, "z", ctx)};`;
     case "moveTo":
-      return `__object3D(${binding}).position.copy(${buildVec3Expression(system.position, ctx)});`;
+      return `Position.x[${binding}] = ${buildVec3Axis(system.position, "x", ctx)};\nPosition.y[${binding}] = ${buildVec3Axis(system.position, "y", ctx)};\nPosition.z[${binding}] = ${buildVec3Axis(system.position, "z", ctx)};`;
     case "createSoundController":
       return `const ${getSoundControllerBinding(system.name)} = __createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
     case "playSoundOnce":
       return `__createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
-    case "depositInto": {
-      const workerEntity = getEntityBinding({ $type: "Entity", name: system.worker } as never);
-      const workerState = getStateBinding({ $type: "Entity", name: system.worker } as never);
+    case "revealOnComplete": {
       const buildState = getTargetStateBinding(undefined, ctx);
-      const remainingVar = `__remaining_${binding}_${workerEntity}`;
-      const transferVar = `__transfer_${binding}_${workerEntity}`;
-      return `{
-  const ${remainingVar} = ${buildState}.${system.goalBinding}[${binding}] - ${buildState}.${system.progressBinding}[${binding}];
-  const ${transferVar} = Math.min(${workerState}.${system.carriedBinding}[${workerEntity}], Math.max(${remainingVar}, 0));
-  if (${transferVar} > 0) {
-    ${buildState}.${system.progressBinding}[${binding}] += ${transferVar};
-    ${workerState}.${system.carriedBinding}[${workerEntity}] -= ${transferVar};
-  }
-}`;
+      const targetEntity = getTargetStateIndex(system.target, binding);
+      return `RuntimeFlags.visible[${targetEntity}] = ${buildState}.${system.completeBinding}[${binding}] ? 1 : 0;`;
+    }
+    case "depositInto": {
+      return `__DepositBuild.queued[${binding}] = 1;`;
     }
     case "rotateBy":
-      return `__object3D(${binding}).rotation.x += ${buildVec3Axis(system.by, "x", ctx)};\n__object3D(${binding}).rotation.y += ${buildVec3Axis(system.by, "y", ctx)};\n__object3D(${binding}).rotation.z += ${buildVec3Axis(system.by, "z", ctx)};`;
+      return `Rotation.x[${binding}] += ${buildVec3Axis(system.by, "x", ctx)};\nRotation.y[${binding}] += ${buildVec3Axis(system.by, "y", ctx)};\nRotation.z[${binding}] += ${buildVec3Axis(system.by, "z", ctx)};`;
     case "setMasterVolume":
       return `audioListener.setMasterVolume?.(${buildScalarExpression(system.value, ctx)});`;
     case "setSoundPaused":
       return `${getSoundControllerBinding(system.controller)}.paused = ${String(system.paused)};`;
+    case "unlockOnComplete": {
+      const buildState = getTargetStateBinding(undefined, ctx);
+      const targetState = getTargetStateBinding(system.target, ctx);
+      const targetEntity = getTargetStateIndex(system.target, binding);
+      return `if (${buildState}.${system.completeBinding}[${binding}]) {
+  ${targetState}.${system.targetBinding}[${targetEntity}] = true;
+}`;
+    }
     case "toggleSoundPaused": {
       const controller = getSoundControllerBinding(system.controller);
       return `${controller}.paused = !${controller}.paused;`;
@@ -149,9 +162,19 @@ function generateSystemList(
   binding: string,
   systems: readonly Lowered3DStatement[] | undefined,
   ctx: ThreeJsGenerationCtx,
+  options?: {
+    excludeQueryManagedProgression?: boolean;
+    excludeQueryManagedTransfer?: boolean;
+  },
 ): string[] {
   const lines: string[] = [];
   for (const system of systems ?? []) {
+    if (options?.excludeQueryManagedProgression && isQueryManagedProgressionStatement(system)) {
+      continue;
+    }
+    if (options?.excludeQueryManagedTransfer && isQueryManagedTransferStatement(system)) {
+      continue;
+    }
     const generated = generateSystem(binding, system, ctx);
     if (generated) {
       lines.push(generated);

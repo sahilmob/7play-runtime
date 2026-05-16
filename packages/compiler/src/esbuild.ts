@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { compile, getBundledJs, injectScriptIntoHtml, prepareHtmlForBackend } from "@/index";
-import { createVirtualPlayCanvasPlugin } from "@/playcanvas-esbuild-plugin";
 
 const COMPILER_PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 import type { Program } from "@7play/language";
@@ -21,7 +20,7 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
       loader: "ts",
       resolveDir: COMPILER_PACKAGE_DIR,
     },
-    plugins: [createVirtualPlayCanvasPlugin()],
+    plugins: [],
     bundle: true,
     write: false,
     platform: "browser",
@@ -30,8 +29,7 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
     treeShaking: true,
   });
 
-  const htmlWithRuntime =
-    backend === "playcanvas" ? prepareHtmlForBackend(htmlTemplate, backend) : htmlTemplate;
+  const htmlWithRuntime = prepareHtmlForBackend(htmlTemplate, backend);
 
   return injectScriptIntoHtml(htmlWithRuntime, getBundledJs(result));
 };

@@ -1,10 +1,47 @@
 import type { Config } from "@/generated/ast";
 import type { ThreeJsRuntimeFeatures } from "@/three-d/lowering/types";
 import { stringify } from "@/lib/helpers";
+import { getEntityBinding } from "@/generation/backends/threejs/shared";
 
-export function generateRuntimeImports(features: ThreeJsRuntimeFeatures): string[] {
-  const imports = [`import { createCoreRuntime } from "@7play/three-runtime/runtime/core";`];
+export function generateRuntimeImports(
+  features: ThreeJsRuntimeFeatures,
+  options?: { transfer?: boolean },
+): string[] {
+  const imports = [
+    `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    `import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
+    `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
+    `import { attachRenderSync } from "@7play/three-runtime/runtime/render-sync";`,
+  ];
 
+  if (features.touch || features.drag) {
+    imports.push(
+      `import { ${[
+        features.touch
+          ? "Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler"
+          : "",
+        features.drag
+          ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlag, registerDragHandlers as __registerDragHandlers"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+  }
+  if (features.overlap) {
+    imports.push(
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlag, registerOverlapEnter as __registerOverlapEnter, registerOverlapExit as __registerOverlapExit } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+  }
+  if (features.overlap || features.drag || features.touch) {
+    // no-op grouping point; imports above keep generated code on shared runtime registries
+  }
+
+  if (features.models) {
+    imports.push(
+      `import { ModelRef, modelRefLabels } from "@7play/three-runtime/runtime/components/render";`,
+    );
+  }
   if (features.models) {
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
@@ -20,6 +57,9 @@ export function generateRuntimeImports(features: ThreeJsRuntimeFeatures): string
   if (features.overlap) {
     imports.push(`import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`);
   }
+  if (options?.transfer) {
+    imports.push(`import { attachTransfer } from "@7play/three-runtime/runtime/transfer";`);
+  }
 
   return imports;
 }
@@ -27,10 +67,12 @@ export function generateRuntimeImports(features: ThreeJsRuntimeFeatures): string
 export function generateRuntimeBinding(
   config: Config | undefined,
   features: ThreeJsRuntimeFeatures,
+  options?: { transfer?: boolean },
 ): string {
   const lines = [
     `const __runtime = createCoreRuntime({ background: ${stringify(config?.background ?? "black")}, view: ${stringify(config?.view ?? "default")} });`,
   ];
+  lines.push(`attachRenderSync(__runtime);`);
 
   if (features.models) {
     lines.push(`attachModelAssets(__runtime);`);
@@ -47,41 +89,69 @@ export function generateRuntimeBinding(
   if (features.overlap) {
     lines.push(`attachOverlap(__runtime);`);
   }
+  if (options?.transfer) {
+    lines.push(`attachTransfer(__runtime);`);
+  }
 
   const destructured = [
     `  world,`,
-    `  Transform,`,
-    `  RuntimeFlags,`,
-    `  Updatable,`,
-    ...(features.touch ? [`  Touchable,`] : []),
-    ...(features.drag ? [`  Draggable,`] : []),
     `  renderer,`,
-    ...(features.sound ? [`  audioListener,`] : []),
-    ...(features.models ? [`  modelAssets: __modelAssets,`] : []),
-    ...(features.sound ? [`  soundBuffers: __soundBuffers,`] : []),
-    ...(features.drag ? [`  pointerPosition: __pointerPosition,`] : []),
-    `  updateHandlers: __updateHandlers,`,
-    ...(features.touch ? [`  touchHandlers: __touchHandlers,`] : []),
-    ...(features.drag
+    `  systems: { addFrame: __addFrameSystem, setEntityUpdate: __setEntityUpdate, runEntityUpdate: __runEntityUpdateSystem },`,
+    `  cameraRig: { entity: __cameraEntity },`,
+    ...(features.drag ? [`  input: { pointerPosition: __pointerPosition },`] : []),
+    ...(features.overlap ? [`  spatial: { entitiesOverlap: __entitiesOverlap },`] : []),
+    ...(features.sound || features.models
       ? [
-          `  dragStartHandlers: __dragStartHandlers,`,
-          `  dragMoveHandlers: __dragMoveHandlers,`,
-          `  dragEndHandlers: __dragEndHandlers,`,
+          `  assets: {`,
+          ...(features.sound
+            ? [
+                `    audioListener,`,
+                `    soundBuffers: __soundBuffers,`,
+                `    createSoundController: __createSoundController,`,
+                `    loadSoundAssets: __loadSoundAssets,`,
+              ]
+            : []),
+          ...(features.models ? [`    loadModelAssets: __loadModelAssets,`] : []),
+          `  },`,
         ]
       : []),
-    `  createRuntimeEntity: __createRuntimeEntity,`,
-    `  destroyEntity: __destroyEntity,`,
-    `  object3D: __object3D,`,
-    ...(features.overlap ? [`  entitiesOverlap: __entitiesOverlap,`] : []),
-    ...(features.sound ? [`  createSoundController: __createSoundController,`] : []),
-    ...(features.models ? [`  loadModelAssets: __loadModelAssets,`] : []),
-    ...(features.sound ? [`  loadSoundAssets: __loadSoundAssets,`] : []),
     `  start: __start,`,
   ];
 
   lines.push(`const {`);
   lines.push(...destructured);
   lines.push(`} = __runtime;`);
+  lines.push(
+    `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
+  );
+  lines.push(
+    `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
+  );
 
+  return lines.join("\n");
+}
+
+export function generateCameraSetup(config: Config | undefined): string {
+  const target = config?.camera?.target?.ref;
+  if (!target) {
+    return "";
+  }
+
+  const bounds = config.camera;
+  const lines = [`CameraFollow.target[__cameraEntity] = ${getEntityBinding(target)};`];
+  if (
+    bounds?.minX !== undefined &&
+    bounds.maxX !== undefined &&
+    bounds.minZ !== undefined &&
+    bounds.maxZ !== undefined
+  ) {
+    lines.push(
+      `CameraBounds.enabled[__cameraEntity] = 1;`,
+      `CameraBounds.minX[__cameraEntity] = ${bounds.minX};`,
+      `CameraBounds.maxX[__cameraEntity] = ${bounds.maxX};`,
+      `CameraBounds.minZ[__cameraEntity] = ${bounds.minZ};`,
+      `CameraBounds.maxZ[__cameraEntity] = ${bounds.maxZ};`,
+    );
+  }
   return lines.join("\n");
 }

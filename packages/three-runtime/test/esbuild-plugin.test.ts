@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OnLoadOptions, OnResolveOptions } from "esbuild";
 import { createVirtualThreeJsPlugin } from "@/esbuild-plugin";
 import { threeRuntimeModuleSources } from "@/generated/three-runtime-sources";
+import { threeRuntimeTsSources } from "@/generated/runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
@@ -102,7 +103,14 @@ describe("three-runtime/esbuild-plugin", () => {
   it("ships a non-empty generated three runtime module graph", () => {
     expect(Object.keys(threeRuntimeModuleSources).length).toBeGreaterThan(5);
     expect(threeRuntimeModuleSources[THREE_ROOT_MODULE]).toContain("Vector3");
-    expect(threeRuntimeModuleSources[BITECS_ROOT_MODULE]).toContain("defineComponent");
+    expect(threeRuntimeModuleSources[BITECS_ROOT_MODULE]).toContain("addComponent");
     expect(threeRuntimeModuleSources[THREE_MESH_BVH_ROOT_MODULE]).toContain("ExtensionUtilities");
+    expect(threeRuntimeTsSources["@7play/three-runtime/runtime/core"]).toContain(
+      `import { ChildOf } from "./relations";`,
+    );
+    expect(threeRuntimeTsSources["@7play/three-runtime/runtime/relations"]).toContain(
+      "createRelation",
+    );
+    expect(threeRuntimeTsSources["@7play/three-runtime/runtime/relations"]).toContain("ChildOf");
   });
 });

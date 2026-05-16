@@ -30,9 +30,9 @@ Config returns Config:
 fragment ConfigSections:
     ('background' background=STRING';')?;
 
-Sprite returns Sprite: name=ID src=STRING;
+Sprite returns Sprite: name=Identifier src=STRING;
 Sprites returns Sprites: 'sprites' '[' (items+=Sprite (',' items+=Sprite)*)? ']' ';';
-Sound returns Sound: name=ID src=STRING;
+Sound returns Sound: name=Identifier src=STRING;
 Sounds returns Sounds: 'sounds' '[' (items+=Sound (',' items+=Sound)*)? ']' ';';
 
 RootEntity2D returns Entity2D:
@@ -143,17 +143,17 @@ Vec2LiteralExpr:
 Event returns Event:
     KeyPressEvent | KeyDownEvent | KeyPressRepeatEvent | TouchStartEvent | DragStartEvent | DragMoveEvent | DragEndEvent | EnterEvent | ExitEvent | DrawEvent | UpdateEvent;
 
-KeyPressEvent: name=ID 'keyPress' key=InputKey EventCallbacks;
-KeyDownEvent: name=ID 'keyDown' key=InputKey EventCallbacks;
-KeyPressRepeatEvent: name=ID 'keyPressRepeat' key=InputKey EventCallbacks;
-TouchStartEvent: name=ID 'touchStart' EventCallbacks;
-DragStartEvent: name=ID 'dragStart' EventCallbacks;
-DragMoveEvent: name=ID 'dragMove' EventCallbacks;
-DragEndEvent: name=ID 'dragEnd' EventCallbacks;
-EnterEvent: name=ID 'enter' target=[Entity:Identifier] EventCallbacks;
-ExitEvent: name=ID 'exit' target=[Entity:Identifier] EventCallbacks;
-DrawEvent: name=ID 'draw' EventCallbacks;
-UpdateEvent: name=ID 'update' EventCallbacks;
+KeyPressEvent: name=Identifier 'keyPress' key=InputKey EventCallbacks;
+KeyDownEvent: name=Identifier 'keyDown' key=InputKey EventCallbacks;
+KeyPressRepeatEvent: name=Identifier 'keyPressRepeat' key=InputKey EventCallbacks;
+TouchStartEvent: name=Identifier 'touchStart' EventCallbacks;
+DragStartEvent: name=Identifier 'dragStart' EventCallbacks;
+DragMoveEvent: name=Identifier 'dragMove' EventCallbacks;
+DragEndEvent: name=Identifier 'dragEnd' EventCallbacks;
+EnterEvent: name=Identifier 'enter' target=[Entity:Identifier] EventCallbacks;
+ExitEvent: name=Identifier 'exit' target=[Entity:Identifier] EventCallbacks;
+DrawEvent: name=Identifier 'draw' EventCallbacks;
+UpdateEvent: name=Identifier 'update' EventCallbacks;
 
 fragment EventCallbacks:
     '{' (callbacks+=System';')* '}' ';';
@@ -211,7 +211,7 @@ VolumeSoundOption returns VolumeSoundOption: 'volume' volume=ScalarExpr;
 SpeedSoundOption returns SpeedSoundOption: 'speed' speed=ScalarExpr;
 
 SoundControllerSystem returns SoundControllerSystem:
-    name=ID 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
+    name=Identifier 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
 
 PauseSoundSystem returns PauseSoundSystem: 'pauseSound' controller=[SoundControllerSystem:ID];
 ResumeSoundSystem returns ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];

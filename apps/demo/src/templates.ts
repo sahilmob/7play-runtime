@@ -10,7 +10,7 @@ type DemoTemplate = {
 };
 
 type DemoTemplateGroup = {
-  backend: "kaplay" | "playcanvas" | "threejs";
+  backend: "kaplay" | "threejs";
   documentUri: string;
   languageId: "seven-play-2d" | "seven-play-3d";
   templates: Record<string, DemoTemplate>;
@@ -298,7 +298,7 @@ entity {
       boolean placed false;
     ];
     components [
-      draggable;
+      draggable dragging dragging;
       model orb;
       pos vec3(-2.2, 0.2, 0);
       rotate vec3(0, 180, 0);
@@ -306,7 +306,6 @@ entity {
     ];
     events [
       pick dragStart {
-        set state.dragging true;
         set state.placed false;
         set previewSlot.state.hovered false;
         set goalSlot.state.hovered false;
@@ -315,7 +314,6 @@ entity {
         moveTo pointer;
       };
       drop dragEnd {
-        set state.dragging false;
         if overlaps(token, goalSlot) {
           set state.placed true;
           moveTo goalSlot.pos;
@@ -378,7 +376,7 @@ entity {
     events [
       collect enter worker {
         if worker.state.dragging {
-          collectFor worker using carried limit capacity;
+          collectFor worker;
           log concat ["collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
@@ -392,7 +390,7 @@ entity {
       boolean hovered false;
     ];
     components [
-      buildZone progress progress goal goal complete complete;
+      buildZone progress progress goal goal complete complete hovered hovered;
       goalZone;
       model crate;
       pos vec3(2.8, 0, 1.4);
@@ -400,6 +398,7 @@ entity {
     ];
     systems [
       completeBuild;
+      revealOnComplete unlockedStation;
     ];
     children [{
       name buildPadGlow;
@@ -440,7 +439,7 @@ entity {
           set state.hovered true;
         };
         if worker.state.dragging && !state.complete {
-          receiveFrom worker using carried;
+          receiveFrom worker;
           log concat ["deposit progress=", fixed (state.progress) 0, " carried=", fixed (worker.state.carried) 0];
         };
       };
@@ -451,15 +450,13 @@ entity {
   };{
     name unlockedStation;
     components [
+      revealable;
       model crate;
-      visible buildPad.state.complete;
       pos vec3(4.4, 0.35, 2.25);
       scale vec3(1.5, 1.4, 1.5);
     ];
     systems [
-      if buildPad.state.complete {
-        rotateBy vec3(0, 20, 0);
-      };
+      rotateBy vec3(0, 20, 0);
     ];
   };{
     name worker;
@@ -469,7 +466,8 @@ entity {
       scalar capacity 3;
     ];
     components [
-      draggable;
+      draggable dragging dragging;
+      carrier carried carried capacity capacity;
       model worker;
       pos vec3(-0.4, 0.25, 0);
       rotate vec3(0, 180, 0);
@@ -477,14 +475,12 @@ entity {
     ];
     events [
       pick dragStart {
-        set state.dragging true;
         set buildPad.state.hovered false;
       };
       follow dragMove {
         moveTo pointer;
       };
       drop dragEnd {
-        set state.dragging false;
         set buildPad.state.hovered false;
       };
     ];
@@ -558,7 +554,7 @@ entity {
     events [
       collect enter carrier {
         if carrier.state.dragging {
-          collectFor carrier using carried limit capacity;
+          collectFor carrier;
           log concat ["collect carried=", fixed (carrier.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
@@ -572,7 +568,7 @@ entity {
       boolean hovered false;
     ];
     components [
-      buildZone progress progress goal goal complete complete;
+      buildZone progress progress goal goal complete complete hovered hovered;
       goalZone;
       model crate;
       pos vec3(2.5, 0, -1.7);
@@ -580,6 +576,7 @@ entity {
     ];
     systems [
       completeBuild;
+      revealOnComplete finishedBeacon;
     ];
     children [{
       name beaconSiteGlow;
@@ -612,7 +609,7 @@ entity {
           set state.hovered true;
         };
         if carrier.state.dragging && !state.complete {
-          receiveFrom carrier using carried;
+          receiveFrom carrier;
           log concat ["deposit progress=", fixed (state.progress) 0, " carried=", fixed (carrier.state.carried) 0];
         };
       };
@@ -623,15 +620,13 @@ entity {
   };{
     name finishedBeacon;
     components [
+      revealable;
       model crate;
-      visible beaconSite.state.complete;
       pos vec3(4.0, 0.45, -2.6);
       scale vec3(1.35, 1.8, 1.35);
     ];
     systems [
-      if beaconSite.state.complete {
-        rotateBy vec3(0, 28, 0);
-      };
+      rotateBy vec3(0, 28, 0);
     ];
   };{
     name carrier;
@@ -641,7 +636,8 @@ entity {
       scalar capacity 2;
     ];
     components [
-      draggable;
+      draggable dragging dragging;
+      carrier carried carried capacity capacity;
       model worker;
       pos vec3(-0.3, 0.25, -0.2);
       rotate vec3(0, 180, 0);
@@ -649,14 +645,12 @@ entity {
     ];
     events [
       pick dragStart {
-        set state.dragging true;
         set beaconSite.state.hovered false;
       };
       follow dragMove {
         moveTo pointer;
       };
       drop dragEnd {
-        set state.dragging false;
         set beaconSite.state.hovered false;
       };
     ];
@@ -722,7 +716,7 @@ entity {
     events [
       collect enter worker {
         if worker.state.dragging {
-          collectFor worker using carried limit capacity;
+          collectFor worker;
           log concat ["north collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
@@ -758,7 +752,7 @@ entity {
     events [
       collect enter worker {
         if worker.state.dragging {
-          collectFor worker using carried limit capacity;
+          collectFor worker;
           log concat ["south collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
@@ -772,7 +766,7 @@ entity {
       boolean hovered false;
     ];
     components [
-      buildZone progress progress goal goal complete complete;
+      buildZone progress progress goal goal complete complete hovered hovered;
       goalZone;
       model crate;
       pos vec3(2.0, 0, 0);
@@ -780,6 +774,7 @@ entity {
     ];
     systems [
       completeBuild;
+      revealOnComplete finishedBridge;
     ];
     children [{
       name bridgeSiteGlow;
@@ -828,7 +823,7 @@ entity {
           set state.hovered true;
         };
         if worker.state.dragging && !state.complete {
-          receiveFrom worker using carried;
+          receiveFrom worker;
           log concat ["bridge progress=", fixed (state.progress) 0, " carried=", fixed (worker.state.carried) 0];
         };
       };
@@ -839,15 +834,13 @@ entity {
   };{
     name finishedBridge;
     components [
+      revealable;
       model crate;
-      visible bridgeSite.state.complete;
       pos vec3(3.5, 0.4, 0);
       scale vec3(1.2, 1.35, 1.2);
     ];
     systems [
-      if bridgeSite.state.complete {
-        rotateBy vec3(0, 24, 0);
-      };
+      rotateBy vec3(0, 24, 0);
     ];
   };{
     name worker;
@@ -857,7 +850,8 @@ entity {
       scalar capacity 2;
     ];
     components [
-      draggable;
+      draggable dragging dragging;
+      carrier carried carried capacity capacity;
       model worker;
       pos vec3(-0.15, 0.25, 0);
       rotate vec3(0, 180, 0);
@@ -865,14 +859,12 @@ entity {
     ];
     events [
       pick dragStart {
-        set state.dragging true;
         set bridgeSite.state.hovered false;
       };
       follow dragMove {
         moveTo pointer;
       };
       drop dragEnd {
-        set state.dragging false;
         set bridgeSite.state.hovered false;
       };
     ];
@@ -902,6 +894,7 @@ entity {
 config {
   background "#dbe8f2";
   view isometric;
+  camera follow worker bounds x -4.5 5.5 z -3.5 3.5;
 };
 
 models [worker "${ORB_MODEL_URL}", crate "${PEDESTAL_MODEL_URL}"];
@@ -915,7 +908,7 @@ entity {
     components [
       sourceZone stock stock;
       model crate;
-      pos vec3(-3.0, 0, 0);
+      pos vec3(-5.4, 0, 0);
       scale vec3(1.7, 1.15, 1.7);
     ];
     children [{
@@ -962,7 +955,7 @@ entity {
     events [
       collect enter worker {
         if worker.state.dragging {
-          collectFor worker using carried limit capacity;
+          collectFor worker;
           log concat ["depot collect carried=", fixed (worker.state.carried) 0, " stock=", fixed (state.stock) 0];
         };
       };
@@ -976,14 +969,16 @@ entity {
       boolean hovered false;
     ];
     components [
-      buildZone progress progress goal goal complete complete;
+      buildZone progress progress goal goal complete complete hovered hovered;
       goalZone;
       model crate;
-      pos vec3(2.3, 0, -1.35);
+      pos vec3(3.6, 0, -2.1);
       scale vec3(1.65, 0.5, 1.65);
     ];
     systems [
       completeBuild;
+      revealOnComplete northReward;
+      revealOnComplete southSite;
     ];
     children [{
       name northGlow;
@@ -1016,7 +1011,7 @@ entity {
           set state.hovered true;
         };
         if worker.state.dragging && !state.complete {
-          receiveFrom worker using carried;
+          receiveFrom worker;
           log concat ["north progress=", fixed (state.progress) 0, " carried=", fixed (worker.state.carried) 0];
         };
       };
@@ -1033,14 +1028,16 @@ entity {
       boolean hovered false;
     ];
     components [
-      buildZone progress progress goal goal complete complete;
+      revealable;
+      buildZone progress progress goal goal complete complete hovered hovered;
       goalZone;
       model crate;
-      pos vec3(2.3, 0, 1.35);
+      pos vec3(4.2, 0, 2.2);
       scale vec3(1.75, 0.52, 1.75);
     ];
     systems [
       completeBuild;
+      revealOnComplete southReward;
     ];
     children [{
       name southGlow;
@@ -1081,7 +1078,7 @@ entity {
           set state.hovered true;
         };
         if worker.state.dragging && !state.complete {
-          receiveFrom worker using carried;
+          receiveFrom worker;
           log concat ["south progress=", fixed (state.progress) 0, " carried=", fixed (worker.state.carried) 0];
         };
       };
@@ -1092,28 +1089,24 @@ entity {
   };{
     name northReward;
     components [
+      revealable;
       model crate;
-      visible northSite.state.complete;
-      pos vec3(3.8, 0.35, -2.05);
+      pos vec3(6.2, 0.35, -2.9);
       scale vec3(1.05, 1.2, 1.05);
     ];
     systems [
-      if northSite.state.complete {
-        rotateBy vec3(0, 20, 0);
-      };
+      rotateBy vec3(0, 20, 0);
     ];
   };{
     name southReward;
     components [
+      revealable;
       model crate;
-      visible southSite.state.complete;
-      pos vec3(3.95, 0.35, 2.0);
+      pos vec3(6.45, 0.35, 3.0);
       scale vec3(1.1, 1.28, 1.1);
     ];
     systems [
-      if southSite.state.complete {
-        rotateBy vec3(0, 24, 0);
-      };
+      rotateBy vec3(0, 24, 0);
     ];
   };{
     name worker;
@@ -1123,15 +1116,15 @@ entity {
       scalar capacity 2;
     ];
     components [
-      draggable;
+      draggable dragging dragging;
+      carrier carried carried capacity capacity;
       model worker;
-      pos vec3(-0.35, 0.25, 0);
+      pos vec3(-3.4, 0.25, 0);
       rotate vec3(0, 180, 0);
       scale vec3(0.62, 0.62, 0.62);
     ];
     events [
       pick dragStart {
-        set state.dragging true;
         set northSite.state.hovered false;
         set southSite.state.hovered false;
       };
@@ -1139,9 +1132,350 @@ entity {
         moveTo pointer;
       };
       drop dragEnd {
-        set state.dragging false;
         set northSite.state.hovered false;
         set southSite.state.hovered false;
+      };
+    ];
+  };{
+    name workerCarryA;
+    components [
+      model crate;
+      visible worker.state.carried >= 1;
+      pos vec3((-0.02 + worker.pos.x), (1.04 + worker.pos.y), (0.22 + worker.pos.z));
+      scale vec3(0.24, 0.24, 0.24);
+    ];
+  };{
+    name workerCarryB;
+    components [
+      model crate;
+      visible worker.state.carried >= 2;
+      pos vec3((-0.25 + worker.pos.x), (1.24 + worker.pos.y), (0.06 + worker.pos.z));
+      scale vec3(0.2, 0.2, 0.2);
+    ];
+  };];
+};
+`.trim(),
+  },
+  campExpansionPrototype: {
+    title: "Camp expansion prototype",
+    src: `
+config {
+  background "#d7e6f1";
+  view isometric;
+  camera follow worker bounds x -5.8 8.2 z -3.8 3.8;
+};
+
+models [worker "./orb.glb", crate "./pedestal.glb"];
+
+entity {
+  children [{
+    name supplyDepot;
+    state [
+      scalar stock 6;
+    ];
+    components [
+      sourceZone stock stock;
+      model crate;
+      pos vec3(-5.2, 0, 0);
+      scale vec3(1.8, 1.2, 1.8);
+    ];
+    children [{
+      name supplyStackA;
+      components [
+        model crate;
+        visible supplyDepot.state.stock >= 1;
+        pos vec3(-0.2, 0.62, 0);
+        scale vec3(0.38, 0.38, 0.38);
+      ];
+    };{
+      name supplyStackB;
+      components [
+        model crate;
+        visible supplyDepot.state.stock >= 2;
+        pos vec3(0.28, 0.9, 0);
+        scale vec3(0.32, 0.32, 0.32);
+      ];
+    };{
+      name supplyStackC;
+      components [
+        model crate;
+        visible supplyDepot.state.stock >= 3;
+        pos vec3(-0.42, 0.94, 0);
+        scale vec3(0.32, 0.32, 0.32);
+      ];
+    };{
+      name supplyStackD;
+      components [
+        model crate;
+        visible supplyDepot.state.stock >= 4;
+        pos vec3(0.12, 1.18, 0);
+        scale vec3(0.26, 0.26, 0.26);
+      ];
+    };{
+      name supplyStackE;
+      components [
+        model crate;
+        visible supplyDepot.state.stock >= 5;
+        pos vec3(-0.18, 1.2, 0.3);
+        scale vec3(0.24, 0.24, 0.24);
+      ];
+    };{
+      name supplyStackF;
+      components [
+        model crate;
+        visible supplyDepot.state.stock >= 6;
+        pos vec3(0.18, 1.34, -0.2);
+        scale vec3(0.22, 0.22, 0.22);
+      ];
+    };];
+    events [
+      collect enter worker {
+        if worker.state.dragging {
+          collectFor worker;
+        };
+      };
+    ];
+  };{
+    name lumberCamp;
+    state [
+      boolean unlocked true;
+      scalar progress 0;
+      scalar goal 2;
+      boolean complete false;
+      boolean hovered false;
+    ];
+    components [
+      buildZone progress progress goal goal complete complete hovered hovered;
+      goalZone;
+      model crate;
+      pos vec3(-0.8, 0, -2.1);
+      scale vec3(1.7, 0.52, 1.7);
+    ];
+    systems [
+      completeBuild;
+      revealOnComplete lumberReward;
+      unlockOnComplete sawmillSite;
+    ];
+    children [{
+      name lumberGlow;
+      components [
+        model crate;
+        visible lumberCamp.state.hovered && !lumberCamp.state.complete;
+        pos vec3(0, 0.08, 0);
+        scale vec3(1.95, 0.64, 1.95);
+      ];
+    };{
+      name lumberProgressA;
+      components [
+        model crate;
+        visible lumberCamp.state.progress >= 1;
+        pos vec3(-0.28, 0.58, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };{
+      name lumberProgressB;
+      components [
+        model crate;
+        visible lumberCamp.state.progress >= 2;
+        pos vec3(0.18, 0.84, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };];
+    events [
+      workerEnter enter worker {
+        if worker.state.dragging {
+          set state.hovered true;
+        };
+        if worker.state.dragging && !state.complete {
+          receiveFrom worker;
+        };
+      };
+      workerExit exit worker {
+        set state.hovered false;
+      };
+    ];
+  };{
+    name sawmillSite;
+    state [
+      boolean unlocked false;
+      scalar progress 0;
+      scalar goal 2;
+      boolean complete false;
+      boolean hovered false;
+    ];
+    components [
+      activatable unlocked unlocked;
+      buildZone progress progress goal goal complete complete hovered hovered;
+      goalZone;
+      model crate;
+      visible state.unlocked;
+      pos vec3(3.1, 0, 0);
+      scale vec3(1.8, 0.54, 1.8);
+    ];
+    systems [
+      completeBuild;
+      revealOnComplete sawmillReward;
+      unlockOnComplete furnaceSite;
+    ];
+    children [{
+      name sawmillGlow;
+      components [
+        model crate;
+        visible sawmillSite.state.unlocked && sawmillSite.state.hovered && !sawmillSite.state.complete;
+        pos vec3(0, 0.08, 0);
+        scale vec3(2.02, 0.66, 2.02);
+      ];
+    };{
+      name sawmillProgressA;
+      components [
+        model crate;
+        visible sawmillSite.state.progress >= 1;
+        pos vec3(-0.3, 0.56, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };{
+      name sawmillProgressB;
+      components [
+        model crate;
+        visible sawmillSite.state.progress >= 2;
+        pos vec3(0.22, 0.84, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };];
+    events [
+      workerEnter enter worker {
+        if worker.state.dragging && state.unlocked {
+          set state.hovered true;
+        };
+        if worker.state.dragging && state.unlocked && !state.complete {
+          receiveFrom worker;
+        };
+      };
+      workerExit exit worker {
+        set state.hovered false;
+      };
+    ];
+  };{
+    name furnaceSite;
+    state [
+      boolean unlocked false;
+      scalar progress 0;
+      scalar goal 2;
+      boolean complete false;
+      boolean hovered false;
+    ];
+    components [
+      activatable unlocked unlocked;
+      buildZone progress progress goal goal complete complete hovered hovered;
+      goalZone;
+      model crate;
+      visible state.unlocked;
+      pos vec3(6.4, 0, 2.1);
+      scale vec3(1.9, 0.56, 1.9);
+    ];
+    systems [
+      completeBuild;
+      revealOnComplete furnaceReward;
+    ];
+    children [{
+      name furnaceGlow;
+      components [
+        model crate;
+        visible furnaceSite.state.unlocked && furnaceSite.state.hovered && !furnaceSite.state.complete;
+        pos vec3(0, 0.08, 0);
+        scale vec3(2.15, 0.68, 2.15);
+      ];
+    };{
+      name furnaceProgressA;
+      components [
+        model crate;
+        visible furnaceSite.state.progress >= 1;
+        pos vec3(-0.35, 0.56, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };{
+      name furnaceProgressB;
+      components [
+        model crate;
+        visible furnaceSite.state.progress >= 2;
+        pos vec3(0.18, 0.86, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };];
+    events [
+      workerEnter enter worker {
+        if worker.state.dragging && state.unlocked {
+          set state.hovered true;
+        };
+        if worker.state.dragging && state.unlocked && !state.complete {
+          receiveFrom worker;
+        };
+      };
+      workerExit exit worker {
+        set state.hovered false;
+      };
+    ];
+  };{
+    name lumberReward;
+    components [
+      revealable;
+      model crate;
+      pos vec3(0.7, 0.34, -3.15);
+      scale vec3(1.02, 1.16, 1.02);
+    ];
+    systems [
+      rotateBy vec3(0, 18, 0);
+    ];
+  };{
+    name sawmillReward;
+    components [
+      revealable;
+      model crate;
+      pos vec3(4.5, 0.34, -1.05);
+      scale vec3(1.04, 1.18, 1.04);
+    ];
+    systems [
+      rotateBy vec3(0, 22, 0);
+    ];
+  };{
+    name furnaceReward;
+    components [
+      revealable;
+      model crate;
+      pos vec3(7.65, 0.34, 3.15);
+      scale vec3(1.08, 1.22, 1.08);
+    ];
+    systems [
+      rotateBy vec3(0, 26, 0);
+    ];
+  };{
+    name worker;
+    state [
+      boolean dragging false;
+      scalar carried 0;
+      scalar capacity 2;
+    ];
+    components [
+      draggable dragging dragging;
+      carrier carried carried capacity capacity;
+      model worker;
+      pos vec3(-3.2, 0.25, 0);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.62, 0.62, 0.62);
+    ];
+    events [
+      pick dragStart {
+        set lumberCamp.state.hovered false;
+        set sawmillSite.state.hovered false;
+        set furnaceSite.state.hovered false;
+      };
+      follow dragMove {
+        moveTo pointer;
+      };
+      drop dragEnd {
+        set lumberCamp.state.hovered false;
+        set sawmillSite.state.hovered false;
+        set furnaceSite.state.hovered false;
       };
     ];
   };{

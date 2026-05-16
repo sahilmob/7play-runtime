@@ -81,13 +81,20 @@ describe("three-d/parsing", () => {
       config {
         background "black";
         view isometric;
+        camera follow worker bounds x -4 6 z -3 3;
       };
       entity {
+        children [{
+          name worker;
+        };];
       };
     `);
 
     expect(checkProgramDocument(document)).toBeUndefined();
     expect(document.parseResult.value.config?.view).toBe("isometric");
+    expect(document.parseResult.value.config?.camera?.target.$refText).toBe("worker");
+    expect(document.parseResult.value.config?.camera?.minX).toBe(-4);
+    expect(document.parseResult.value.config?.camera?.maxX).toBe(6);
   });
 
   test("parse 3d entity access in vec3 and scalar positions", async () => {
@@ -217,7 +224,7 @@ describe("three-d/parsing", () => {
           ];
           events [
             collect enter carrier {
-              collectFor carrier using carried limit capacity;
+              collectFor carrier;
             };
           ];
         };{
@@ -233,7 +240,7 @@ describe("three-d/parsing", () => {
           ];
           events [
             deposit enter carrier {
-              receiveFrom carrier using carried;
+              receiveFrom carrier;
             };
           ];
         };{
@@ -244,6 +251,7 @@ describe("three-d/parsing", () => {
           ];
           components [
             draggable;
+            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
@@ -270,6 +278,74 @@ describe("three-d/parsing", () => {
           ];
           systems [
             completeBuild;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d unlockOnComplete helper statement", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+            unlockOnComplete nextSite;
+          ];
+        };{
+          name nextSite;
+          state [
+            boolean unlocked false;
+          ];
+          components [
+            activatable unlocked unlocked;
+            model crate;
+            visible state.unlocked;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+  });
+
+  test("parse 3d revealOnComplete helper statement", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+            revealOnComplete reward;
+          ];
+        };{
+          name reward;
+          components [
+            revealable;
+            model crate;
           ];
         };];
       };

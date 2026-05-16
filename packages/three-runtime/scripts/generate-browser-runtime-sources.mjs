@@ -6,7 +6,11 @@ const projectRoot = path.resolve(import.meta.dirname, "..");
 const runtimeDirPath = path.join(projectRoot, "src/runtime");
 
 const threeRoot = path.resolve(path.dirname(requireResolveFromProject("three")), "..");
-const bitecsRoot = path.resolve(path.dirname(requireResolveFromProject("bitecs")), "..");
+const bitecsEntry = requireResolveFromProject("bitecs");
+const bitecsRoot = path.resolve(
+  path.dirname(bitecsEntry),
+  bitecsEntry.includes(`${path.sep}dist${path.sep}core${path.sep}`) ? "../.." : "..",
+);
 const threeMeshBvhRoot = path.resolve(
   path.dirname(requireResolveFromProject("three-mesh-bvh")),
   "..",
@@ -22,8 +26,8 @@ const entries = [
     filePath: path.join(threeRoot, "examples/jsm/loaders/GLTFLoader.js"),
   },
   {
-    key: "bitecs/dist/index.mjs",
-    filePath: path.join(bitecsRoot, "dist/index.mjs"),
+    key: "bitecs/dist/core/index.min.mjs",
+    filePath: path.join(bitecsRoot, "dist/core/index.min.mjs"),
   },
   {
     key: "three-mesh-bvh/src/index.js",

@@ -1,9 +1,12 @@
 import type {
+  ActivatableComponent,
   AssignmentValue,
   BooleanExpr,
   BuildZoneComponent,
+  CarrierComponent,
   CallArg,
   Component,
+  DraggableComponent,
   Entity,
   ModelComponent,
   Program,
@@ -24,6 +27,25 @@ export type Lowered3DHelperRole = {
   sources: Component[];
 };
 
+export type Lowered3DDragRole = {
+  component: DraggableComponent;
+  draggingBindingName?: string;
+  sources: DraggableComponent[];
+};
+
+export type Lowered3DCarrierRole = {
+  capacityBindingName?: string;
+  carriedBindingName?: string;
+  component: CarrierComponent;
+  sources: CarrierComponent[];
+};
+
+export type Lowered3DActivatableRole = {
+  component: ActivatableComponent;
+  sources: ActivatableComponent[];
+  unlockedBindingName?: string;
+};
+
 export type Lowered3DSourceZoneRole = {
   component: SourceZoneComponent;
   sources: SourceZoneComponent[];
@@ -34,6 +56,7 @@ export type Lowered3DBuildZoneRole = {
   completeBindingName?: string;
   component: BuildZoneComponent;
   goalBindingName?: string;
+  hoveredBindingName?: string;
   progressBindingName?: string;
   sources: BuildZoneComponent[];
 };
@@ -82,9 +105,11 @@ export type Lowered3DStatement =
   | { kind: "moveBy"; by: Vec3Expr }
   | { kind: "moveTo"; position: Vec3Expr }
   | { kind: "playSoundOnce"; options: Lowered3DSoundOptions; sound: string }
+  | { kind: "revealOnComplete"; completeBinding: string; target: string }
   | { kind: "rotateBy"; by: Vec3Expr }
   | { kind: "setMasterVolume"; value: ScalarExpr }
   | { kind: "setSoundPaused"; controller: string; paused: boolean }
+  | { kind: "unlockOnComplete"; completeBinding: string; target: string; targetBinding: string }
   | { kind: "toggleSoundPaused"; controller: string };
 
 export type Lowered3DTransformName = "pos" | "rotate" | "scale";
@@ -94,11 +119,14 @@ export type Lowered3DTransformSurface = {
 };
 
 export type Lowered3DInteractionSurface = {
+  activatable?: Lowered3DActivatableRole;
   buildZone?: Lowered3DBuildZoneRole;
-  dragSource?: Lowered3DHelperRole;
+  carrier?: Lowered3DCarrierRole;
+  dragSource?: Lowered3DDragRole;
   dropTarget?: Lowered3DHelperRole;
   goalTarget?: Lowered3DHelperRole;
   hasPointerTargetEvents: boolean;
+  revealable?: Lowered3DHelperRole;
   sourceZone?: Lowered3DSourceZoneRole;
 };
 

@@ -62,13 +62,19 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
-    expect(result).toContain(`import { addComponent, defineComponent, Types } from "bitecs";`);
+    expect(result).toContain(`import { addComponent as __addComponentV4, Types } from "bitecs";`);
+    expect(result).toContain(
+      `const addComponent = (world, component, entity) => __addComponentV4(world, entity, component);`,
+    );
     expect(result).toContain(`import { Euler, Group, Vector3 } from "three";`);
     expect(result).toContain(
-      `import { createCoreRuntime } from "@7play/three-runtime/runtime/core";`,
+      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
     );
     expect(result).toContain(
       `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
+    );
+    expect(result).toContain(
+      `import { ModelRef, modelRefLabels } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result).toContain(`import { attachSound } from "@7play/three-runtime/runtime/sound";`);
     expect(result).toContain(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
@@ -87,35 +93,53 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(`const {`);
     expect(result).toContain(`  world,`);
-    expect(result).toContain(`  RuntimeFlags,`);
-    expect(result).toContain(`  createRuntimeEntity: __createRuntimeEntity,`);
+    expect(result).toContain(
+      `import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
+    );
+    expect(result).toContain(
+      `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
+    );
+    expect(result).toContain(
+      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).toContain(
+      `  systems: { addFrame: __addFrameSystem, setEntityUpdate: __setEntityUpdate, runEntityUpdate: __runEntityUpdateSystem },`,
+    );
+    expect(result).toContain(`  cameraRig: { entity: __cameraEntity },`);
+    expect(result).toContain(
+      `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
+    );
+    expect(result).toContain(
+      `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
+    );
     expect(result).toContain(`await __loadModelAssets(__modelUrls);`);
     expect(result).toContain(`await __loadSoundAssets(__soundUrls);`);
     expect(result).toContain(`const root = __createRuntimeEntity(new Group());`);
-    expect(result).toContain(
-      `const runner = __createRuntimeEntity(__modelAssets["orb"].scene.clone(), root);`,
-    );
+    expect(result).toContain(`const runner = __createRuntimeEntity(new Group(), root);`);
     expect(result).toContain(
       `const runner_state = defineComponent({ scored: Types.ui8, taps: Types.f32 });`,
     );
     expect(result).toContain(`addComponent(world, runner_state, runner);`);
     expect(result).toContain(`runner_state.scored[runner] = false;`);
     expect(result).toContain(`runner_state.taps[runner] = 0;`);
+    expect(result).toContain(`addComponent(world, ModelRef, runner);`);
+    expect(result).toContain(`modelRefLabels[runner] = "orb";`);
+    expect(result).toContain(`Position.x[runner] = 0;`);
+    expect(result).toContain(`Rotation.z[runner] = 0;`);
     expect(result).toContain(`addComponent(world, Updatable, runner);`);
     expect(result).toContain(`addComponent(world, Touchable, runner);`);
-    expect(result).toContain(`__updateHandlers[runner] = () => {`);
-    expect(result).toContain(`__touchHandlers[runner] = (__event) => {`);
+    expect(result).toContain(`addComponent(world, TouchState, runner);`);
+    expect(result).toContain(`__setEntityUpdate(runner, () => {`);
+    expect(result).toContain(`__registerTouchStartHandler(runner, (__event) => {`);
     expect(result).toContain(
       `RuntimeFlags.visible[runner] = !(runner_state.scored[runner]) ? 1 : 0;`,
     );
     expect(result).toContain(`runner_state.scored[runner] = true;`);
     expect(result).toContain(`runner_state.taps[runner] = runner_state.taps[runner] + 1;`);
     expect(result).toContain(
-      `const __runEntityUpdate = (entity) => { __updateHandlers[entity]?.(); };`,
+      `const __runEntityUpdate = (entity) => { __runEntityUpdateSystem(entity); };`,
     );
-    expect(result).toContain(
-      `const __handleTouchStart = (entity, __event) => { __touchHandlers[entity]?.(__event); };`,
-    );
+    expect(result).not.toContain(`const __handleTouchStart =`);
     expect(result).toContain(`if (__entitiesOverlap(runner, targetZone)) {`);
     expect(result).toContain(`__destroyEntity(targetZone);`);
     expect(result).toContain(`if (__runtime.time > 2) {`);
@@ -158,14 +182,21 @@ describe("language/generation/threejs", () => {
 
     expect(result).toContain(`import { attachDrag } from "@7play/three-runtime/runtime/drag";`);
     expect(result).toContain(`attachDrag(__runtime);`);
-    expect(result).toContain(`  Draggable,`);
-    expect(result).toContain(`  pointerPosition: __pointerPosition,`);
+    expect(result).toContain(
+      `import { Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlag, registerDragHandlers as __registerDragHandlers } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).toContain(`  input: { pointerPosition: __pointerPosition },`);
     expect(result).toContain(`addComponent(world, Draggable, token);`);
-    expect(result).toContain(`__dragStartHandlers[token] = (__event) => {`);
-    expect(result).toContain(`__dragMoveHandlers[token] = (__event) => {`);
-    expect(result).toContain(`__dragEndHandlers[token] = (__event) => {`);
-    expect(result).toContain(`__object3D(token).position.copy(__runtime.pointerPosition.clone());`);
-    expect(result).toContain(`if (__runtime.pointerPosition.x > 1) {`);
+    expect(result).toContain(`addComponent(world, DragFollowPointer, token);`);
+    expect(result).toContain(`addComponent(world, DragState, token);`);
+    expect(result).toContain(`__registerDragHandlers(token, {`);
+    expect(result).toContain(`start: (__event) => {`);
+    expect(result).toContain(`end: (__event) => {`);
+    expect(result).not.toContain(`move: (__event) => {`);
+    expect(result).not.toContain(`Position.x[token] = __runtime.input.pointerPosition.x;`);
+    expect(result).not.toContain(`Position.y[token] = __runtime.input.pointerPosition.y;`);
+    expect(result).not.toContain(`Position.z[token] = __runtime.input.pointerPosition.z;`);
+    expect(result).toContain(`if (__runtime.input.pointerPosition.x > 1) {`);
   });
 
   it("should prune optional runtime modules for a minimal 3d program", async () => {
@@ -189,7 +220,7 @@ describe("language/generation/threejs", () => {
     });
 
     expect(result).toContain(
-      `import { createCoreRuntime } from "@7play/three-runtime/runtime/core";`,
+      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
     );
     expect(result).not.toContain(`@7play/three-runtime/runtime/assets`);
     expect(result).not.toContain(`@7play/three-runtime/runtime/sound`);
@@ -205,8 +236,12 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`const __soundUrls = {`);
     expect(result).not.toContain(`await __loadModelAssets(__modelUrls);`);
     expect(result).not.toContain(`await __loadSoundAssets(__soundUrls);`);
-    expect(result).not.toContain(`  Touchable,`);
-    expect(result).not.toContain(`  Draggable,`);
+    expect(result).not.toContain(
+      `import { Touchable } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).not.toContain(
+      `import { Draggable } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
     expect(result).not.toContain(`  audioListener,`);
     expect(result).not.toContain(`  modelAssets: __modelAssets,`);
     expect(result).not.toContain(`  soundBuffers: __soundBuffers,`);
@@ -247,8 +282,12 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`attachSound(__runtime);`);
     expect(result).not.toContain(`attachDrag(__runtime);`);
     expect(result).not.toContain(`attachOverlap(__runtime);`);
-    expect(result).toContain(`  Touchable,`);
-    expect(result).not.toContain(`  Draggable,`);
+    expect(result).toContain(
+      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).not.toContain(
+      `import { Draggable } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
   });
 
   it("should generate isometric view in 3d runtime config", async () => {
@@ -256,8 +295,12 @@ describe("language/generation/threejs", () => {
       config {
         background "black";
         view isometric;
+        camera follow worker bounds x -4 6 z -3 3;
       };
       entity {
+        children [{
+          name worker;
+        };];
       };
     `);
 
@@ -268,6 +311,12 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(
       `const __runtime = createCoreRuntime({ background: "black", view: "isometric" });`,
     );
+    expect(result).toContain(`CameraFollow.target[__cameraEntity] = worker;`);
+    expect(result).toContain(`CameraBounds.enabled[__cameraEntity] = 1;`);
+    expect(result).toContain(`CameraBounds.minX[__cameraEntity] = -4;`);
+    expect(result).toContain(`CameraBounds.maxX[__cameraEntity] = 6;`);
+    expect(result).toContain(`CameraBounds.minZ[__cameraEntity] = -3;`);
+    expect(result).toContain(`CameraBounds.maxZ[__cameraEntity] = 3;`);
   });
 
   it("should generate cross-entity state reads", async () => {
@@ -333,6 +382,187 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`token_state.placed[token] = true;`);
   });
 
+  it("should generate unlockOnComplete progression helpers", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+            unlockOnComplete nextSite;
+          ];
+        };{
+          name nextSite;
+          state [
+            boolean unlocked false;
+          ];
+          components [
+            activatable unlocked unlocked;
+            model crate;
+            visible state.unlocked;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { addComponent as __addComponentV4, query as __queryV4, Types } from "bitecs";`,
+    );
+    expect(result).toContain(
+      `const defineQuery = (components) => (world) => __queryV4(world, components);`,
+    );
+    expect(result).toContain(
+      `import { ProgressionBuildZone as __ProgressionBuildZone, BuildProgressState, ActivationState } from "@7play/three-runtime/runtime/components/progression";`,
+    );
+    expect(result).toContain(
+      `const __progressionBuildZoneQuery = defineQuery([__ProgressionBuildZone, RuntimeFlags]);`,
+    );
+    expect(result).toContain(`addComponent(world, __ProgressionBuildZone, site);`);
+    expect(result).toContain(`for (const entity of __progressionBuildZoneQuery(world)) {`);
+    expect(result).toContain(`case site: {`);
+    expect(result).toContain(`BuildProgressState.complete[site] = true;`);
+    expect(result).toContain(`addComponent(world, ActivationState, nextSite);`);
+    expect(result).toContain(`ActivationState.unlocked[nextSite] = false;`);
+    expect(result).toContain(
+      `RuntimeFlags.visible[nextSite] = ActivationState.unlocked[nextSite] ? 1 : 0;`,
+    );
+    expect(result).toContain(`ActivationState.unlocked[nextSite] = true;`);
+  });
+
+  it("should generate revealOnComplete progression helpers", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      entity {
+        children [{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          systems [
+            completeBuild;
+            revealOnComplete reward;
+          ];
+        };{
+          name reward;
+          components [
+            revealable;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`addComponent(world, __ProgressionBuildZone, site);`);
+    expect(result).toContain(
+      `RuntimeFlags.visible[reward] = BuildProgressState.complete[site] ? 1 : 0;`,
+    );
+  });
+
+  it("should generate query-managed transfer helpers", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      entity {
+        children [{
+          name source;
+          state [
+            scalar stock 2;
+          ];
+          components [
+            sourceZone stock stock;
+            model crate;
+          ];
+          events [
+            gather enter worker {
+              collectFor worker;
+            };
+          ];
+        };{
+          name site;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete;
+            model crate;
+          ];
+          events [
+            deposit enter worker {
+              receiveFrom worker;
+            };
+          ];
+        };{
+          name worker;
+          state [
+            scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            carrier carried carried capacity capacity;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { attachTransfer } from "@7play/three-runtime/runtime/transfer";`,
+    );
+    expect(result).toContain(`attachTransfer(__runtime);`);
+    expect(result).toContain(
+      `import { CollectSource as __CollectSource, DepositBuild as __DepositBuild, CarrierState, SourceStockState, BuildProgressState, registerCollectRule as __registerCollectRule, registerDepositRule as __registerDepositRule } from "@7play/three-runtime/runtime/components/progression";`,
+    );
+    expect(result).not.toContain(
+      `const __collectSourceQuery = defineQuery([__CollectSource, RuntimeFlags]);`,
+    );
+    expect(result).not.toContain(
+      `const __depositBuildQuery = defineQuery([__DepositBuild, RuntimeFlags]);`,
+    );
+    expect(result).toContain(`addComponent(world, __CollectSource, source);`);
+    expect(result).toContain(`__CollectSource.queued[source] = 0;`);
+    expect(result).toContain(`addComponent(world, __DepositBuild, site);`);
+    expect(result).toContain(`__DepositBuild.queued[site] = 0;`);
+    expect(result).toContain(`__CollectSource.queued[source] = 1;`);
+    expect(result).toContain(`__DepositBuild.queued[site] = 1;`);
+    expect(result).toContain(`__registerCollectRule(source, {`);
+    expect(result).toContain(`stockStore: SourceStockState.stock,`);
+    expect(result).toContain(`carriedStore: CarrierState.carried,`);
+    expect(result).toContain(`capacityStore: CarrierState.capacity,`);
+    expect(result).toContain(`__registerDepositRule(site, {`);
+    expect(result).toContain(`progressStore: BuildProgressState.progress,`);
+    expect(result).toContain(`goalStore: BuildProgressState.goal,`);
+    expect(result).toContain(`carriedStore: CarrierState.carried,`);
+  });
+
   it("should live-update dynamic position components", async () => {
     const document = await parse(`
       models [orb "./orb.glb"];
@@ -358,9 +588,9 @@ describe("language/generation/threejs", () => {
     });
 
     expect(result).toContain(`addComponent(world, Updatable, cargo);`);
-    expect(result).toContain(
-      `__object3D(cargo).position.copy(new Vector3(__object3D(worker).position.x + 1, __object3D(worker).position.y + 2, __object3D(worker).position.z + 3));`,
-    );
+    expect(result).toContain(`Position.x[cargo] = Position.x[worker] + 1;`);
+    expect(result).toContain(`Position.y[cargo] = Position.y[worker] + 2;`);
+    expect(result).toContain(`Position.z[cargo] = Position.z[worker] + 3;`);
   });
 
   it("should generate 3d enter and exit lifecycle events", async () => {
@@ -397,14 +627,71 @@ describe("language/generation/threejs", () => {
       `import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`,
     );
     expect(result).toContain(`attachOverlap(__runtime);`);
-    expect(result).toContain(`const __overlapState_token_entered = { active: false };`);
-    expect(result).toContain(`const __overlapState_token_exited = { active: false };`);
     expect(result).toContain(
-      `const __isOverlapping_token_entered = __entitiesOverlap(token, targetZone);`,
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlag, registerOverlapEnter as __registerOverlapEnter, registerOverlapExit as __registerOverlapExit } from "@7play/three-runtime/runtime/components/interaction";`,
     );
+    expect(result).toContain(`addComponent(world, OverlapLifecycle, token);`);
+    expect(result).toContain(`__registerOverlapEnter(token, targetZone, () => {`);
+    expect(result).toContain(`console.log("entered");`);
+    expect(result).toContain(`__registerOverlapExit(token, targetZone, () => {`);
+    expect(result).toContain(`console.log("exited");`);
+  });
+
+  it("should split overlap hover flags from remaining enter logic", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      entity {
+        children [{
+          name buildPad;
+          state [
+            scalar progress 0;
+            scalar goal 2;
+            boolean complete false;
+            boolean hovered false;
+          ];
+          components [
+            buildZone progress progress goal goal complete complete hovered hovered;
+            model crate;
+          ];
+          events [
+            workerEnter enter worker {
+              if worker.state.dragging {
+                set state.hovered true;
+              };
+              if worker.state.dragging && !state.complete {
+                receiveFrom worker;
+              };
+            };
+            workerExit exit worker {
+              set state.hovered false;
+            };
+          ];
+        };{
+          name worker;
+          state [
+            boolean dragging false;
+            scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            draggable dragging dragging;
+            carrier carried carried capacity capacity;
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
     expect(result).toContain(
-      `if (__isOverlapping_token_entered && !__overlapState_token_entered.active) {`,
+      `__registerOverlapBooleanFlag(buildPad, worker, BuildProgressState.hovered, buildPad, { gateStore: DragState.active, gateIndex: worker });`,
     );
-    expect(result).toContain(`} else if (__overlapState_token_exited.active) {`);
+    expect(result).toContain(`__registerOverlapEnter(buildPad, worker, () => {`);
+    expect(result).not.toContain(`buildPad_state.hovered[buildPad] = true;`);
+    expect(result).toContain(`__DepositBuild.queued[buildPad] = 1;`);
+    expect(result).not.toContain(`__registerOverlapExit(buildPad, worker, () => {`);
   });
 });

@@ -35,10 +35,15 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
     const baseScope = super.getScope(context);
 
     if (
+      (context.property === "dragging" && context.container.$type === "DraggableComponent") ||
+      ((context.property === "carried" || context.property === "capacity") &&
+        context.container.$type === "CarrierComponent") ||
+      (context.property === "unlocked" && context.container.$type === "ActivatableComponent") ||
       (context.property === "stock" && context.container.$type === "SourceZoneComponent") ||
       ((context.property === "progress" ||
         context.property === "goal" ||
-        context.property === "complete") &&
+        context.property === "complete" ||
+        context.property === "hovered") &&
         context.container.$type === "BuildZoneComponent")
     ) {
       return this.createScopeForNodes(findEntity(context.container)?.states ?? [], baseScope);
@@ -58,17 +63,16 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
-    if (
-      ((context.property === "carried" || context.property === "capacity") &&
-        context.container.$type === "CollectIntoSystem") ||
-      (context.property === "carried" && context.container.$type === "DepositIntoSystem")
-    ) {
-      const worker = (
-        context.container as unknown as {
-          worker: { ref?: Entity | undefined };
-        }
-      ).worker.ref;
-      return this.createScopeForNodes(isEntity(worker) ? worker.states : [], baseScope);
+    if (context.property === "target" && context.container.$type === "UnlockOnCompleteSystem") {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
+    }
+
+    if (context.property === "target" && context.container.$type === "RevealOnCompleteSystem") {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
+    }
+
+    if (context.property === "target" && context.container.$type === "CameraFollowConfig") {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
     if (context.property === "model" && context.container.$type === "ModelComponent") {

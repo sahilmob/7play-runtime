@@ -7,7 +7,17 @@ interface Program3D extends Program {
 }
 
 interface Entity3D extends Entity {}
-interface DraggableComponent extends Component {}
+interface DraggableComponent extends Component {
+    dragging?: @StateBinding
+}
+interface CarrierComponent extends Component {
+    carried: @StateBinding
+    capacity: @StateBinding
+}
+interface ActivatableComponent extends Component {
+    unlocked: @StateBinding
+}
+interface RevealableComponent extends Component {}
 interface DroppableComponent extends Component {}
 interface GoalZoneComponent extends Component {}
 interface SourceZoneComponent extends Component {
@@ -17,17 +27,21 @@ interface BuildZoneComponent extends Component {
     progress: @StateBinding
     goal: @StateBinding
     complete: @StateBinding
+    hovered?: @StateBinding
 }
 interface CollectIntoSystem extends System {
     worker: @Entity
-    carried: @StateBinding
-    capacity: @StateBinding
 }
 interface DepositIntoSystem extends System {
     worker: @Entity
-    carried: @StateBinding
 }
 interface CompleteBuildSystem extends System {}
+interface RevealOnCompleteSystem extends System {
+    target: @Entity
+}
+interface UnlockOnCompleteSystem extends System {
+    target: @Entity
+}
 interface Vec3RefExpr extends Vec3Expr, AccessExpr {
     target: @ReferenceTarget
 }
@@ -59,20 +73,25 @@ Config returns Config:
 
 fragment ConfigSections3D:
     ('background' background=STRING ';')?
-    ('view' view=ViewPreset3D ';')?;
+    ('view' view=ViewPreset3D ';')?
+    ('camera' camera=CameraFollowConfig3D ';')?;
 
 ViewPreset3D returns string:
     'default' |
     'isometric';
 
+CameraFollowConfig3D returns CameraFollowConfig:
+    'follow' target=[Entity:Identifier]
+    ('bounds' 'x' minX=NUMBER maxX=NUMBER 'z' minZ=NUMBER maxZ=NUMBER)?;
+
 Models3D returns Models3D:
     'models' '[' (items+=ModelAsset (',' items+=ModelAsset)*)? ']' ';';
 
 ModelAsset returns ModelAsset:
-    name=ID src=STRING;
+    name=Identifier src=STRING;
 
 Sound returns Sound:
-    name=ID src=STRING;
+    name=Identifier src=STRING;
 
 Sounds returns Sounds:
     'sounds' '[' (items+=Sound (',' items+=Sound)*)? ']' ';';
@@ -118,6 +137,9 @@ StateBinding returns StateBinding:
 
 Component returns Component:
     DraggableComponent |
+    CarrierComponent |
+    ActivatableComponent |
+    RevealableComponent |
     DroppableComponent |
     GoalZoneComponent |
     SourceZoneComponent |
@@ -129,7 +151,16 @@ Component returns Component:
     VisibleComponent;
 
 DraggableComponent returns DraggableComponent:
-    {DraggableComponent} 'draggable';
+    {DraggableComponent} 'draggable' ('dragging' dragging=[StateBinding:Identifier])?;
+
+CarrierComponent returns CarrierComponent:
+    'carrier' 'carried' carried=[StateBinding:Identifier] 'capacity' capacity=[StateBinding:Identifier];
+
+ActivatableComponent returns ActivatableComponent:
+    'activatable' 'unlocked' unlocked=[StateBinding:Identifier];
+
+RevealableComponent returns RevealableComponent:
+    {RevealableComponent} 'revealable';
 
 DroppableComponent returns DroppableComponent:
     {DroppableComponent} 'droppable';
@@ -144,7 +175,8 @@ BuildZoneComponent returns BuildZoneComponent:
     'buildZone'
     'progress' progress=[StateBinding:Identifier]
     'goal' goal=[StateBinding:Identifier]
-    'complete' complete=[StateBinding:Identifier];
+    'complete' complete=[StateBinding:Identifier]
+    ('hovered' hovered=[StateBinding:Identifier])?;
 
 ModelComponent:
     'model' model=[ModelAsset:ID];
@@ -185,25 +217,25 @@ Event returns Event:
     Update3DEvent;
 
 TouchStart3DEvent:
-    name=ID 'touchStart' EventCallbacks3D;
+    name=Identifier 'touchStart' EventCallbacks3D;
 
 DragStart3DEvent:
-    name=ID 'dragStart' EventCallbacks3D;
+    name=Identifier 'dragStart' EventCallbacks3D;
 
 DragMove3DEvent:
-    name=ID 'dragMove' EventCallbacks3D;
+    name=Identifier 'dragMove' EventCallbacks3D;
 
 DragEnd3DEvent:
-    name=ID 'dragEnd' EventCallbacks3D;
+    name=Identifier 'dragEnd' EventCallbacks3D;
 
 Enter3DEvent:
-    name=ID 'enter' target=[Entity:Identifier] EventCallbacks3D;
+    name=Identifier 'enter' target=[Entity:Identifier] EventCallbacks3D;
 
 Exit3DEvent:
-    name=ID 'exit' target=[Entity:Identifier] EventCallbacks3D;
+    name=Identifier 'exit' target=[Entity:Identifier] EventCallbacks3D;
 
 Update3DEvent:
-    name=ID 'update' EventCallbacks3D;
+    name=Identifier 'update' EventCallbacks3D;
 
 fragment EventCallbacks3D:
     '{' (callbacks+=System ';')* '}' ';';
@@ -220,10 +252,12 @@ System returns System:
     MoveTo3DSystem |
     PauseSoundSystem |
     PlaySoundOnceSystem |
+    RevealOnCompleteSystem |
     RotateBy3DSystem |
     ResumeSoundSystem |
     SetVolumeSystem |
     SoundControllerSystem |
+    UnlockOnCompleteSystem |
     ToggleSoundSystem;
 
 DebugLog3DSystem:
@@ -231,17 +265,20 @@ DebugLog3DSystem:
 
 CollectIntoSystem returns CollectIntoSystem:
     'collectFor'
-    worker=[Entity:Identifier]
-    'using' carried=[StateBinding:Identifier]
-    'limit' capacity=[StateBinding:Identifier];
+    worker=[Entity:Identifier];
 
 DepositIntoSystem returns DepositIntoSystem:
     'receiveFrom'
-    worker=[Entity:Identifier]
-    'using' carried=[StateBinding:Identifier];
+    worker=[Entity:Identifier];
 
 CompleteBuildSystem returns CompleteBuildSystem:
     {CompleteBuildSystem} 'completeBuild';
+
+RevealOnCompleteSystem returns RevealOnCompleteSystem:
+    'revealOnComplete' target=[Entity:Identifier];
+
+UnlockOnCompleteSystem returns UnlockOnCompleteSystem:
+    'unlockOnComplete' target=[Entity:Identifier];
 
 MoveBy3DSystem:
     'moveBy' by=Vec3Expr;
@@ -266,7 +303,7 @@ VolumeSoundOption returns VolumeSoundOption: 'volume' volume=ScalarExpr;
 SpeedSoundOption returns SpeedSoundOption: 'speed' speed=ScalarExpr;
 
 SoundControllerSystem returns SoundControllerSystem:
-    name=ID 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
+    name=Identifier 'soundController' sound=[Sound:ID] (options+=SoundOption)*;
 
 PauseSoundSystem returns PauseSoundSystem: 'pauseSound' controller=[SoundControllerSystem:ID];
 ResumeSoundSystem returns ResumeSoundSystem: 'resumeSound' controller=[SoundControllerSystem:ID];

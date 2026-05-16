@@ -3,8 +3,10 @@ import type { GenerationBackend, GenerateArgs } from "@/generation/types";
 import { generateModelManifest, generateSoundManifest, generateAssetLoading } from "./assets";
 import { generateDispatchers } from "./dispatch";
 import { generateEntity } from "./entities";
-import { generateRuntimeBinding, generateRuntimeImports } from "./runtime";
+import { generateProgressionDeclarations, generateProgressionDispatcher } from "./progression";
+import { generateCameraSetup, generateRuntimeBinding, generateRuntimeImports } from "./runtime";
 import { createGenerationState, createRootCtx } from "./shared";
+import { generateTransferDeclarations, generateTransferDispatcher } from "./transfer";
 import { analyze3DProgram } from "@/three-d/lowering/analysis";
 
 export const threejsBackend: GenerationBackend = {
@@ -16,17 +18,85 @@ export const threejsBackend: GenerationBackend = {
     const generationState = createGenerationState();
     const analysis = analyze3DProgram(program);
     const features = analysis.features;
+    const entitySource = generateEntity(
+      program.root,
+      createRootCtx(program.root, analysis),
+      generationState,
+      "root",
+    );
+    const hasTransferSystems =
+      generationState.collectRules.length > 0 || generationState.depositRules.length > 0;
+    const needsQuery = generationState.progressionRules.length > 0;
+    const needsCarrierState = hasTransferSystems;
+    const needsSourceStockState = generationState.collectRules.length > 0;
+    const needsBuildProgressState =
+      generationState.progressionRules.length > 0 || generationState.depositRules.length > 0;
+    const needsActivationState =
+      generationState.progressionRules.some((rule) =>
+        rule.systems.some((system) => system.kind === "unlockOnComplete"),
+      ) ||
+      analysis.namedEntities.some(
+        (entity) => analysis.entities.get(entity)?.interactions.activatable,
+      );
+    const progressionImports = [
+      generationState.progressionRules.length > 0 ? "__ProgressionBuildZone" : "",
+      generationState.collectRules.length > 0 ? "__CollectSource" : "",
+      generationState.depositRules.length > 0 ? "__DepositBuild" : "",
+    ].filter(Boolean);
+    const progressionComponentImports = [
+      ...progressionImports.map((name) =>
+        name === "__ProgressionBuildZone"
+          ? "ProgressionBuildZone as __ProgressionBuildZone"
+          : name === "__CollectSource"
+            ? "CollectSource as __CollectSource"
+            : "DepositBuild as __DepositBuild",
+      ),
+      ...(needsCarrierState ? ["CarrierState"] : []),
+      ...(needsSourceStockState ? ["SourceStockState"] : []),
+      ...(needsBuildProgressState ? ["BuildProgressState"] : []),
+      ...(needsActivationState ? ["ActivationState"] : []),
+      ...(hasTransferSystems
+        ? [
+            generationState.collectRules.length > 0
+              ? "registerCollectRule as __registerCollectRule"
+              : "",
+            generationState.depositRules.length > 0
+              ? "registerDepositRule as __registerDepositRule"
+              : "",
+          ]
+        : []),
+    ].filter(Boolean);
+    const bitecsImports = needsQuery
+      ? `import { addComponent as __addComponentV4, query as __queryV4, Types } from "bitecs";`
+      : `import { addComponent as __addComponentV4, Types } from "bitecs";`;
+    const bitecsCompat = [
+      `const addComponent = (world, component, entity) => __addComponentV4(world, entity, component);`,
+      ...(needsQuery
+        ? [`const defineQuery = (components) => (world) => __queryV4(world, components);`]
+        : []),
+    ].join("\n");
 
     return [
-      `import { addComponent, defineComponent, Types } from "bitecs";`,
+      bitecsImports,
+      bitecsCompat,
       `import { Euler, Group, Vector3 } from "three";`,
-      ...generateRuntimeImports(features),
+      ...generateRuntimeImports(features, { transfer: hasTransferSystems }),
+      ...(progressionComponentImports.length > 0
+        ? [
+            `import { ${progressionComponentImports.join(", ")} } from "@7play/three-runtime/runtime/components/progression";`,
+          ]
+        : []),
       features.models ? generateModelManifest(program) : "",
       features.sound ? generateSoundManifest(program) : "",
-      generateRuntimeBinding(program.config, features),
+      generateRuntimeBinding(program.config, features, { transfer: hasTransferSystems }),
+      generateProgressionDeclarations(generationState),
+      generateTransferDeclarations(generationState),
       generateAssetLoading(program, features),
-      generateEntity(program.root, createRootCtx(program.root, analysis), generationState, "root"),
+      entitySource,
+      generateCameraSetup(program.config),
       generateDispatchers(generationState),
+      generateProgressionDispatcher(generationState),
+      generateTransferDispatcher(generationState),
       `__start();`,
     ]
       .filter(Boolean)

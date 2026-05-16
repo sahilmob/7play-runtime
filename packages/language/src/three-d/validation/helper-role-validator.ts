@@ -1,5 +1,12 @@
 import type { ValidationAcceptor } from "langium";
-import type { BuildZoneComponent, Entity3D, SourceZoneComponent } from "@/generated/ast";
+import type {
+  ActivatableComponent,
+  BuildZoneComponent,
+  CarrierComponent,
+  DraggableComponent,
+  Entity3D,
+  SourceZoneComponent,
+} from "@/generated/ast";
 import { type Lowered3DEntity } from "@/three-d/lowering/types";
 import { lower3DEntity } from "@/three-d/lowering/analysis";
 
@@ -22,6 +29,16 @@ export function validateHelperRoles(entity: Entity3D, accept: ValidationAcceptor
     for (const component of interactions.buildZone?.sources ?? []) {
       accept("error", "Helper-backed build zones must be named entities.", { node: component });
     }
+    for (const component of interactions.activatable?.sources ?? []) {
+      accept("error", "Helper-backed activatable targets must be named entities.", {
+        node: component,
+      });
+    }
+    for (const component of interactions.revealable?.sources ?? []) {
+      accept("error", "Helper-backed revealable targets must be named entities.", {
+        node: component,
+      });
+    }
   }
 
   if (interactions.goalTarget && interactions.dropTarget) {
@@ -41,8 +58,11 @@ export function validateHelperRoles(entity: Entity3D, accept: ValidationAcceptor
   }
 
   const helperSources = [
+    ...(interactions.activatable?.sources ?? []),
+    ...(interactions.carrier?.sources ?? []),
     ...(interactions.dragSource?.sources ?? []),
     ...(interactions.dropTarget?.sources ?? []),
+    ...(interactions.revealable?.sources ?? []),
     ...(interactions.sourceZone?.sources ?? []),
     ...(interactions.buildZone?.sources ?? []),
   ];
@@ -72,6 +92,47 @@ function validateResourceZoneStateShape(
     );
   }
 
+  if (interactions.dragSource?.draggingBindingName) {
+    validateRequiredStateBinding(
+      entity,
+      interactions.dragSource.component,
+      "dragging",
+      interactions.dragSource.draggingBindingName,
+      "boolean",
+      accept,
+    );
+  }
+
+  if (interactions.carrier) {
+    validateRequiredStateBinding(
+      entity,
+      interactions.carrier.component,
+      "carried",
+      interactions.carrier.carriedBindingName,
+      "scalar",
+      accept,
+    );
+    validateRequiredStateBinding(
+      entity,
+      interactions.carrier.component,
+      "capacity",
+      interactions.carrier.capacityBindingName,
+      "scalar",
+      accept,
+    );
+  }
+
+  if (interactions.activatable) {
+    validateRequiredStateBinding(
+      entity,
+      interactions.activatable.component,
+      "unlocked",
+      interactions.activatable.unlockedBindingName,
+      "boolean",
+      accept,
+    );
+  }
+
   if (interactions.buildZone) {
     validateRequiredStateBinding(
       entity,
@@ -97,13 +158,37 @@ function validateResourceZoneStateShape(
       "boolean",
       accept,
     );
+    if (interactions.buildZone.hoveredBindingName) {
+      validateRequiredStateBinding(
+        entity,
+        interactions.buildZone.component,
+        "hovered",
+        interactions.buildZone.hoveredBindingName,
+        "boolean",
+        accept,
+      );
+    }
   }
 }
 
 function validateRequiredStateBinding(
   entity: Entity3D,
-  component: SourceZoneComponent | BuildZoneComponent,
-  field: "stock" | "progress" | "goal" | "complete",
+  component:
+    | SourceZoneComponent
+    | BuildZoneComponent
+    | DraggableComponent
+    | CarrierComponent
+    | ActivatableComponent,
+  field:
+    | "stock"
+    | "progress"
+    | "goal"
+    | "complete"
+    | "hovered"
+    | "dragging"
+    | "carried"
+    | "capacity"
+    | "unlocked",
   bindingName: string | undefined,
   expectedKind: "scalar" | "boolean",
   accept: ValidationAcceptor,

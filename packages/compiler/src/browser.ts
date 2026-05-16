@@ -9,7 +9,6 @@ import {
 } from "@/index";
 import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
 import { createVirtualThreeJsPlugin } from "@7play/three-runtime/esbuild-plugin";
-import { createVirtualPlayCanvasPlugin } from "@/playcanvas-esbuild-plugin";
 import type { Program } from "@7play/language";
 import { BundleJsToHtml, BundleJsToHtmlInput, PublicCompileOptions } from "@/types";
 
@@ -40,11 +39,7 @@ export const createBrowserBundleJsToHtml = (esbuild: BrowserEsbuild): BundleJsTo
         loader: "ts",
         resolveDir: "/",
       },
-      plugins: [
-        createVirtualKaplayPlugin(),
-        createVirtualPlayCanvasPlugin(),
-        createVirtualThreeJsPlugin(),
-      ],
+      plugins: [createVirtualKaplayPlugin(), createVirtualThreeJsPlugin()],
       bundle: true,
       write: false,
       platform: "browser",
@@ -53,8 +48,7 @@ export const createBrowserBundleJsToHtml = (esbuild: BrowserEsbuild): BundleJsTo
       treeShaking: true,
     });
 
-    const htmlWithRuntime =
-      backend === "playcanvas" ? prepareHtmlForBackend(htmlTemplate, backend) : htmlTemplate;
+    const htmlWithRuntime = prepareHtmlForBackend(htmlTemplate, backend);
 
     return injectScriptIntoHtml(htmlWithRuntime, getBundledJs(result));
   };

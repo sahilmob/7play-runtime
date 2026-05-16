@@ -135,10 +135,10 @@ export function buildVec3Axis(
     return buildScalarExpression(expr[axis], ctx);
   }
   if (isVec3RefExpr(expr)) {
-    const access =
-      expr.access.length === 0
-        ? []
-        : [...expr.access, { $type: "PropertyAccess", member: { $refText: axis } } as Access];
+    const access = [
+      ...expr.access,
+      { $type: "PropertyAccess", member: { $refText: axis } } as Access,
+    ];
     return buildGenericRef(expr.target.ref, access, ctx);
   }
   return "0";
@@ -191,13 +191,13 @@ export function buildGenericRef(
 
 function buildPointerAccess(access: readonly Access[]): string {
   if (access.length === 0) {
-    return "__runtime.pointerPosition.clone()";
+    return "__runtime.input.pointerPosition.clone()";
   }
 
   const [first] = access;
   const member = first && isPropertyAccess(first) ? getAccessMemberName(first) : undefined;
   if (member === "x" || member === "y" || member === "z") {
-    return `__runtime.pointerPosition.${member}`;
+    return `__runtime.input.pointerPosition.${member}`;
   }
 
   return "";
@@ -210,16 +210,16 @@ export function buildEntityAccess(binding: string, access: readonly Access[]): s
   switch (firstMember) {
     case "pos":
       return secondMember
-        ? `__object3D(${binding}).position.${secondMember}`
-        : `__object3D(${binding}).position.clone()`;
+        ? `Position.${secondMember}[${binding}]`
+        : `new Vector3(Position.x[${binding}], Position.y[${binding}], Position.z[${binding}])`;
     case "rotate":
       return secondMember
-        ? `__object3D(${binding}).rotation.${secondMember}`
-        : `new Vector3(__object3D(${binding}).rotation.x, __object3D(${binding}).rotation.y, __object3D(${binding}).rotation.z)`;
+        ? `Rotation.${secondMember}[${binding}]`
+        : `new Vector3(Rotation.x[${binding}], Rotation.y[${binding}], Rotation.z[${binding}])`;
     case "scale":
       return secondMember
-        ? `__object3D(${binding}).scale.${secondMember}`
-        : `__object3D(${binding}).scale.clone()`;
+        ? `Scale.${secondMember}[${binding}]`
+        : `new Vector3(Scale.x[${binding}], Scale.y[${binding}], Scale.z[${binding}])`;
     default:
       return "";
   }

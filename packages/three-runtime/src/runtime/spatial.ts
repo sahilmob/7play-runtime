@@ -1,0 +1,73 @@
+import { Box3, Raycaster, Vector2, type Intersection } from "three";
+import { RuntimeFlags } from "./components/core";
+import { getRuntimeObject3D } from "./core";
+import type { ThreeRuntime } from "./types";
+
+export type PointerRaycastHelpers = {
+  pointer: Vector2;
+  raycaster: Raycaster;
+  screenToNdc(event: PointerEvent): Vector2;
+  setRayFromEvent(event: PointerEvent): void;
+  eventHitsEntity(event: PointerEvent, entity: number): boolean;
+};
+
+export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRaycastHelpers {
+  const raycaster = new Raycaster();
+  raycaster.firstHitOnly = true;
+  const pointer = new Vector2();
+
+  const screenToNdc = (event: PointerEvent) => {
+    const rect = runtime.renderer.domElement.getBoundingClientRect();
+    return new Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+  };
+
+  const setRayFromEvent = (event: PointerEvent) => {
+    pointer.copy(screenToNdc(event));
+    raycaster.setFromCamera(pointer, runtime.camera);
+  };
+
+  const eventHitsEntity = (event: PointerEvent, entity: number) => {
+    const object = getRuntimeObject3D(runtime, entity);
+    if (!object || RuntimeFlags.visible[entity] !== 1) return false;
+    setRayFromEvent(event);
+    const hits: Intersection[] = raycaster.intersectObject(object, true);
+    return hits.length > 0;
+  };
+
+  return {
+    pointer,
+    raycaster,
+    screenToNdc,
+    setRayFromEvent,
+    eventHitsEntity,
+  };
+}
+
+export function createEntityOverlapChecker(
+  runtime: ThreeRuntime,
+): (left: number, right: number) => boolean {
+  const leftOverlapBox = new Box3();
+  const rightOverlapBox = new Box3();
+
+  return (left: number, right: number) => {
+    const leftObject = getRuntimeObject3D(runtime, left);
+    const rightObject = getRuntimeObject3D(runtime, right);
+    if (
+      !leftObject ||
+      !rightObject ||
+      RuntimeFlags.visible[left] !== 1 ||
+      RuntimeFlags.visible[right] !== 1
+    ) {
+      return false;
+    }
+
+    leftObject.updateWorldMatrix(true, true);
+    rightObject.updateWorldMatrix(true, true);
+    leftOverlapBox.setFromObject(leftObject);
+    rightOverlapBox.setFromObject(rightObject);
+    return leftOverlapBox.intersectsBox(rightOverlapBox);
+  };
+}

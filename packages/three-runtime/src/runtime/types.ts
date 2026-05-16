@@ -75,6 +75,12 @@ export type RuntimeClock = {
 
 export type RuntimeInteractionRegistry = {
   touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
+  touchBlockRules: Array<
+    Array<{
+      blockIndex: number;
+      blockStore: { [index: number]: number };
+    }>
+  >;
   dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
   dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
   dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;

@@ -51,13 +51,19 @@ describe("compiler/templates-3d", () => {
           `import { attachTouch } from "@7play/three-runtime/runtime/touch";`,
         );
         expect(result.html).toContain(
-          `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+          `import { Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
         );
         expect(result.html).toContain(
           "const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);",
         );
+        expect(result.html).toContain(
+          "const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);",
+        );
         expect(result.html).toContain("addComponent(world, TouchState, collectible);");
         expect(result.html).toContain("__registerTouchStartHandler(collectible, (__event) => {");
+        expect(result.html).toContain(
+          "__registerTouchBlock(collectible, collectible_state.collected, collectible);",
+        );
         expect(result.html).toContain(
           "const collectible_state = defineComponent({ collected: Types.ui8, taps: Types.f32 });",
         );

@@ -18,6 +18,7 @@ export type ThreeJsGenerationCtx = {
 export type ThreeJsGenerationState = {
   updateHandlerRegistrations: string[];
   touchHandlerRegistrations: string[];
+  touchBlockRegistrations: string[];
   dragStartHandlerRegistrations: string[];
   dragBooleanFlagRegistrations: string[];
   dragMoveHandlerRegistrations: string[];
@@ -70,6 +71,7 @@ export const createRootCtx = (
 export const createGenerationState = (): ThreeJsGenerationState => ({
   updateHandlerRegistrations: [],
   touchHandlerRegistrations: [],
+  touchBlockRegistrations: [],
   dragStartHandlerRegistrations: [],
   dragBooleanFlagRegistrations: [],
   dragMoveHandlerRegistrations: [],

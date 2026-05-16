@@ -19,7 +19,7 @@ export function generateRuntimeImports(
     imports.push(
       `import { ${[
         features.touch
-          ? "Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper"
+          ? "Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper"
           : "",
         features.drag
           ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper"
@@ -148,6 +148,9 @@ export function generateRuntimeBinding(
   if (features.touch) {
     lines.push(
       `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
+    );
+    lines.push(
+      `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
     );
   }
   if (features.drag) {

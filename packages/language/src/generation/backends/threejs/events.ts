@@ -35,12 +35,69 @@ export function generateTouchStartEventBody(
   binding: string,
   event: Entity["events"][number],
   ctx: ThreeJsGenerationCtx,
+  options?: {
+    omitStatementIndexes?: ReadonlySet<number>;
+  },
 ): string | undefined {
   if (event.$type !== "TouchStart3DEvent") {
     return undefined;
   }
 
-  return generateCallbacks(binding, event.callbacks ?? [], ctx);
+  return generateCallbacks(binding, event.callbacks ?? [], ctx, options);
+}
+
+export function generateTouchStartGuardedBody(
+  binding: string,
+  event: Entity["events"][number],
+  ctx: ThreeJsGenerationCtx,
+): string | undefined {
+  if (event.$type !== "TouchStart3DEvent") {
+    return undefined;
+  }
+
+  const lowered = lower3DStatements(event.callbacks, ctx.entity);
+  if (lowered.length !== 1) {
+    return undefined;
+  }
+
+  const [statement] = lowered;
+  if (statement.kind !== "if" || statement.elseBranch.length > 0) {
+    return undefined;
+  }
+  if (!matchNegatedSelfStateRef(statement.condition)) {
+    return undefined;
+  }
+
+  return statement.thenBranch
+    .map((nested) =>
+      generateSystem(binding, nested, { ...ctx, localBindings: new Map(ctx.localBindings) }),
+    )
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function matchTouchBlockedBySelfBooleanEvent(
+  event: Entity["events"][number],
+  ctx: ThreeJsGenerationCtx,
+): { blockMember: string; statementIndex: number } | undefined {
+  if (event.$type !== "TouchStart3DEvent") {
+    return undefined;
+  }
+
+  const lowered = lower3DStatements(event.callbacks, ctx.entity);
+  for (let statementIndex = 0; statementIndex < lowered.length; statementIndex += 1) {
+    const statement = lowered[statementIndex];
+    if (statement.kind !== "if" || statement.elseBranch.length > 0) {
+      continue;
+    }
+    const blockMember = matchNegatedSelfStateRef(statement.condition)?.member;
+    if (!blockMember) {
+      continue;
+    }
+    return { blockMember, statementIndex };
+  }
+
+  return undefined;
 }
 
 export function generateDragStartEventBody(

@@ -51,6 +51,12 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     };
     interaction: {
       touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
+      touchBlockRules: Array<
+        Array<{
+          blockIndex: number;
+          blockStore: { [index: number]: number };
+        }>
+      >;
       dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
       dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
       dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
@@ -97,6 +103,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     },
     interaction: {
       touchStartHandlers: [],
+      touchBlockRules: [],
       dragStartHandlers: [],
       dragMoveHandlers: [],
       dragEndHandlers: [],
@@ -270,6 +277,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     world.input.pointerPressed = false;
     world.input.pointerReleased = false;
     world.interaction.touchStartHandlers.length = 0;
+    world.interaction.touchBlockRules.length = 0;
     world.interaction.dragStartHandlers.length = 0;
     world.interaction.dragMoveHandlers.length = 0;
     world.interaction.dragEndHandlers.length = 0;

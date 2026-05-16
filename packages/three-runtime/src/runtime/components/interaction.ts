@@ -21,6 +21,18 @@ export function registerTouchStartHandler(
   world.interaction.touchStartHandlers[entity] = handler;
 }
 
+export function registerTouchBlock(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  blockStore: { [index: number]: number },
+  blockIndex: number,
+): void {
+  (world.interaction.touchBlockRules[entity] ??= []).push({
+    blockStore,
+    blockIndex,
+  });
+}
+
 export function registerDragHandlers(
   world: ThreeRuntimeWorld,
   entity: number,

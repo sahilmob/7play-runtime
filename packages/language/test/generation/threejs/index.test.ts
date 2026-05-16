@@ -103,7 +103,7 @@ describe("language/generation/threejs", () => {
       `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
     );
     expect(result).toContain(
-      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
     expect(result).toContain(
       `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
@@ -124,6 +124,9 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(
       `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
     );
+    expect(result).toContain(
+      `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
+    );
     expect(result).toContain(`await __loadModelAssets(__modelUrls);`);
     expect(result).toContain(`await __loadSoundAssets(__soundUrls);`);
     expect(result).toContain(`const root = __createRuntimeEntity(new Group());`);
@@ -143,9 +146,11 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`addComponent(world, TouchState, runner);`);
     expect(result).toContain(`__setEntityUpdate(runner, () => {`);
     expect(result).toContain(`__registerTouchStartHandler(runner, (__event) => {`);
+    expect(result).toContain(`__registerTouchBlock(runner, runner_state.scored, runner);`);
     expect(result).toContain(
       `RuntimeFlags.visible[runner] = !(runner_state.scored[runner]) ? 1 : 0;`,
     );
+    expect(result).not.toContain(`if (!(runner_state.scored[runner])) {`);
     expect(result).toContain(`runner_state.scored[runner] = true;`);
     expect(result).toContain(`runner_state.taps[runner] = runner_state.taps[runner] + 1;`);
     expect(result).toContain(
@@ -337,10 +342,13 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`attachDrag(__runtime);`);
     expect(result).not.toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(
-      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
     expect(result).toContain(
       `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
+    );
+    expect(result).toContain(
+      `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
     );
     expect(result).not.toContain(
       `import { Draggable } from "@7play/three-runtime/runtime/components/interaction";`,

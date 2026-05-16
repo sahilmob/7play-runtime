@@ -40,6 +40,10 @@ export function attachTouch(runtime: ThreeRuntime): void {
       for (const entity of touchableQuery(runtime.world)) {
         if (RuntimeFlags.alive[entity] !== 1) continue;
         if (!eventHitsEntity(pendingPointerDownEvent, entity)) continue;
+        const blocked = (runtime.world.interaction.touchBlockRules[entity] ?? []).some(
+          (rule) => rule.blockStore[rule.blockIndex] === 1,
+        );
+        if (blocked) continue;
         TouchState.queuedStart[entity] = 1;
         queuedTouchEvents[entity] = pendingPointerDownEvent;
       }

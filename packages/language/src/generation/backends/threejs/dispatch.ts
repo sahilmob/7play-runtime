@@ -14,6 +14,7 @@ function generateHandlerRegistrations(state: ThreeJsGenerationState): string {
   return [
     ...state.updateHandlerRegistrations,
     ...state.touchHandlerRegistrations,
+    ...state.touchBlockRegistrations,
     ...state.dragStartHandlerRegistrations,
     ...state.dragBooleanFlagRegistrations,
     ...state.dragMoveHandlerRegistrations,

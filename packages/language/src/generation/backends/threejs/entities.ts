@@ -9,10 +9,12 @@ import {
   generateDragMoveEventBody,
   generateDragStartEventBody,
   generateOverlapLifecycleRegistration,
+  generateTouchStartGuardedBody,
   generateTouchStartEventBody,
   generateUpdateEventBody,
   isPointerFollowDragMoveEvent,
   matchSelfDragBooleanStateEvent,
+  matchTouchBlockedBySelfBooleanEvent,
   matchOverlapBooleanFlagEnterEvent,
   matchOverlapBooleanFlagExitEvent,
   matchOverlapQueuedTransferEvent,
@@ -303,7 +305,18 @@ export function generateEntity(
     return startMember && endMember && startMember === endMember ? startMember : undefined;
   })();
   for (const event of entity.events ?? []) {
-    const touchBody = generateTouchStartEventBody(binding, event, localCtx);
+    const touchGuard = matchTouchBlockedBySelfBooleanEvent(event, localCtx);
+    if (touchGuard) {
+      const blockStore =
+        resolveCanonicalNumericStateStorage(entity, touchGuard.blockMember, localCtx)?.store ??
+        `${stateBinding}.${touchGuard.blockMember}`;
+      state.touchBlockRegistrations.push(
+        `__registerTouchBlock(${binding}, ${blockStore}, ${binding});`,
+      );
+    }
+    const touchBody =
+      (touchGuard ? generateTouchStartGuardedBody(binding, event, localCtx) : undefined) ??
+      generateTouchStartEventBody(binding, event, localCtx);
     if (touchBody) {
       touchBodies.push(touchBody);
     }

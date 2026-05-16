@@ -68,19 +68,12 @@ export const threejsBackend: GenerationBackend = {
           ]
         : []),
     ].filter(Boolean);
-    const bitecsImports = needsQuery
-      ? `import { addComponent as __addComponentV4, query as __queryV4, Types } from "bitecs";`
-      : `import { addComponent as __addComponentV4, Types } from "bitecs";`;
-    const bitecsCompat = [
-      `const addComponent = (world, component, entity) => __addComponentV4(world, entity, component);`,
-      ...(needsQuery
-        ? [`const defineQuery = (components) => (world) => __queryV4(world, components);`]
-        : []),
-    ].join("\n");
+    const bitecsImports = `import { addRuntimeComponent as addComponent${needsQuery ? ", queryRuntime as defineQuery" : ""} } from "@7play/three-runtime/runtime/bitecs";`;
+    const componentStoreImports = `import { createStoreComponent } from "@7play/three-runtime/runtime/component-store";`;
 
     return [
       bitecsImports,
-      bitecsCompat,
+      componentStoreImports,
       `import { Euler, Group, Vector3 } from "three";`,
       ...generateRuntimeImports(features, {
         motion: hasMotionSystems,

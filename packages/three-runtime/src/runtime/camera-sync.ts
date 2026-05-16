@@ -1,16 +1,13 @@
-import { query as queryV4 } from "bitecs";
 import { Vector3 } from "three";
 import { Position, RuntimeFlags } from "./components/core";
 import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./components/camera";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import type { ThreeRuntime, ThreeRuntimeViewPreset } from "./types";
-
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import { queryRuntime } from "./bitecs";
 
 export function attachCameraSync(runtime: ThreeRuntime): void {
-  const cameraQuery = defineQuery([PrimaryCamera, CameraFollow, CameraBounds, RuntimeFlags]);
+  const cameraQuery = queryRuntime([PrimaryCamera, CameraFollow, CameraBounds, RuntimeFlags]);
   const cameraOffset = createCameraOffset(runtime.view);
   const cameraTarget = new Vector3();
 

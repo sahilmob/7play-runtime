@@ -1,16 +1,16 @@
-import { defineComponent, Types } from "bitecs";
+import { createStoreComponent, createTagComponent } from "../component-store";
 
-export const PrimaryCamera = defineComponent();
-export const CameraFollow = defineComponent({ target: Types.ui32 });
-export const CameraLookTarget = defineComponent({
-  x: Types.f32,
-  y: Types.f32,
-  z: Types.f32,
+export const PrimaryCamera = createTagComponent();
+export const CameraFollow = createStoreComponent({ target: "ui32" });
+export const CameraLookTarget = createStoreComponent({
+  x: "f32",
+  y: "f32",
+  z: "f32",
 });
-export const CameraBounds = defineComponent({
-  enabled: Types.ui8,
-  minX: Types.f32,
-  maxX: Types.f32,
-  minZ: Types.f32,
-  maxZ: Types.f32,
+export const CameraBounds = createStoreComponent({
+  enabled: "ui8",
+  minX: "f32",
+  maxX: "f32",
+  minZ: "f32",
+  maxZ: "f32",
 });

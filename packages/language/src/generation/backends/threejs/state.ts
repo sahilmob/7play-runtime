@@ -35,11 +35,11 @@ export function generateStateStorage(
       (state) => !resolveCanonicalNumericStateStorage(entity, state.name, ctx),
     );
     const fields = generatedBindings.map((state) =>
-      isBooleanStateBinding(state) ? `${state.name}: Types.ui8` : `${state.name}: Types.f32`,
+      isBooleanStateBinding(state) ? `${state.name}: "ui8"` : `${state.name}: "f32"`,
     );
     const stateBinding = getStateBinding(entity);
     if (fields.length > 0) {
-      lines.push(`const ${stateBinding} = defineComponent({ ${fields.join(", ")} });`);
+      lines.push(`const ${stateBinding} = createStoreComponent({ ${fields.join(", ")} });`);
       lines.push(`addComponent(world, ${stateBinding}, ${entityBinding});`);
     }
 

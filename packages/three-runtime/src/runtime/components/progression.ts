@@ -1,17 +1,17 @@
-import { defineComponent, Types } from "bitecs";
+import { createStoreComponent, createTagComponent } from "../component-store";
 
-export const ProgressionBuildZone = defineComponent();
-export const CollectSource = defineComponent({ queued: Types.ui8 });
-export const DepositBuild = defineComponent({ queued: Types.ui8 });
-export const CarrierState = defineComponent({ carried: Types.f32, capacity: Types.f32 });
-export const SourceStockState = defineComponent({ stock: Types.f32 });
-export const BuildProgressState = defineComponent({
-  progress: Types.f32,
-  goal: Types.f32,
-  complete: Types.ui8,
-  hovered: Types.ui8,
+export const ProgressionBuildZone = createTagComponent();
+export const CollectSource = createStoreComponent({ queued: "ui8" });
+export const DepositBuild = createStoreComponent({ queued: "ui8" });
+export const CarrierState = createStoreComponent({ carried: "f32", capacity: "f32" });
+export const SourceStockState = createStoreComponent({ stock: "f32" });
+export const BuildProgressState = createStoreComponent({
+  progress: "f32",
+  goal: "f32",
+  complete: "ui8",
+  hovered: "ui8",
 });
-export const ActivationState = defineComponent({ unlocked: Types.ui8 });
+export const ActivationState = createStoreComponent({ unlocked: "ui8" });
 
 export type CollectRule = {
   stockStore: { [index: number]: number };

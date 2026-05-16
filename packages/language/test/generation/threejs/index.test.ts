@@ -62,9 +62,11 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
-    expect(result).toContain(`import { addComponent as __addComponentV4, Types } from "bitecs";`);
     expect(result).toContain(
-      `const addComponent = (world, component, entity) => __addComponentV4(world, entity, component);`,
+      `import { addRuntimeComponent as addComponent } from "@7play/three-runtime/runtime/bitecs";`,
+    );
+    expect(result).toContain(
+      `import { createStoreComponent } from "@7play/three-runtime/runtime/component-store";`,
     );
     expect(result).toContain(`import { Euler, Group, Vector3 } from "three";`);
     expect(result).toContain(
@@ -132,7 +134,7 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`const root = __createRuntimeEntity(new Group());`);
     expect(result).toContain(`const runner = __createRuntimeEntity(new Group(), root);`);
     expect(result).toContain(
-      `const runner_state = defineComponent({ scored: Types.ui8, taps: Types.f32 });`,
+      `const runner_state = createStoreComponent({ scored: "ui8", taps: "f32" });`,
     );
     expect(result).toContain(`addComponent(world, runner_state, runner);`);
     expect(result).toContain(`runner_state.scored[runner] = false;`);
@@ -410,7 +412,7 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
-    expect(result).toContain(`const token_state = defineComponent({ placed: Types.ui8 });`);
+    expect(result).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
     expect(result).toContain(`token_state.placed[token] = false;`);
     expect(result).toContain(
       `RuntimeFlags.visible[indicator] = token_state.placed[token] ? 1 : 0;`,
@@ -442,7 +444,7 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
-    expect(result).toContain(`const token_state = defineComponent({ placed: Types.ui8 });`);
+    expect(result).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
     expect(result).toContain(`token_state.placed[token] = false;`);
     expect(result).toContain(`token_state.placed[token] = true;`);
   });
@@ -485,10 +487,10 @@ describe("language/generation/threejs", () => {
     });
 
     expect(result).toContain(
-      `import { addComponent as __addComponentV4, query as __queryV4, Types } from "bitecs";`,
+      `import { addRuntimeComponent as addComponent, queryRuntime as defineQuery } from "@7play/three-runtime/runtime/bitecs";`,
     );
     expect(result).toContain(
-      `const defineQuery = (components) => (world) => __queryV4(world, components);`,
+      `import { createStoreComponent } from "@7play/three-runtime/runtime/component-store";`,
     );
     expect(result).toContain(
       `import { ProgressionBuildZone as __ProgressionBuildZone, BuildProgressState, ActivationState } from "@7play/three-runtime/runtime/components/progression";`,

@@ -1,14 +1,4 @@
-import {
-  addComponent as addComponentV4,
-  addEntity,
-  createWorld,
-  getRelationTargets,
-  observe,
-  onAdd,
-  onRemove,
-  query as queryV4,
-  removeEntity,
-} from "bitecs";
+import { createWorld } from "bitecs";
 import {
   AmbientLight,
   Color,
@@ -33,11 +23,16 @@ import {
   disposeRuntime,
   isRuntimeDisposed,
 } from "./cleanup";
-
-const addComponent = (world: object, component: object, entity: number) =>
-  addComponentV4(world as never, entity, component as never);
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import {
+  addRuntimeComponent,
+  addRuntimeEntity,
+  getRuntimeQueryEntities,
+  getRuntimeRelationTargets,
+  observeRuntimeOnAdd,
+  observeRuntimeOnRemove,
+  queryRuntime,
+  removeRuntimeEntity,
+} from "./bitecs";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const view = options.view ?? "default";
@@ -114,7 +109,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       dragBooleanFlagRules: [],
     },
   });
-  const updatableQuery = defineQuery([Updatable, RuntimeFlags]);
+  const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
 
   const container = document.createElement("div");
   const previousBodyMargin = document.body.style.margin;
@@ -178,7 +173,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       return;
     }
 
-    const [parentEntity] = [...getRelationTargets(world as never, entity, ChildOf as never)];
+    const [parentEntity] = [...getRuntimeRelationTargets(world, entity, ChildOf)];
     const parentObject =
       parentEntity !== undefined ? registry.getObject3D(parentEntity) : undefined;
     const targetParent = parentObject ?? scene;
@@ -191,28 +186,20 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     }
   };
 
-  const stopAttachObserver = observe(
-    world as never,
-    onAdd(Transform as never),
-    (entity: number) => {
-      attachObject3D(entity);
-    },
-  );
-  const stopDetachObserver = observe(
-    world as never,
-    onRemove(Transform as never),
-    (entity: number) => {
-      registry.unregisterObject3D(entity);
-    },
-  );
+  const stopAttachObserver = observeRuntimeOnAdd(world, Transform, (entity: number) => {
+    attachObject3D(entity);
+  });
+  const stopDetachObserver = observeRuntimeOnRemove(world, Transform, (entity: number) => {
+    registry.unregisterObject3D(entity);
+  });
 
-  const cameraEntity = addEntity(world);
-  addComponent(world, PrimaryCamera, cameraEntity);
-  addComponent(world, CameraFollow, cameraEntity);
-  addComponent(world, CameraLookTarget, cameraEntity);
-  addComponent(world, CameraBounds, cameraEntity);
-  addComponent(world, Position, cameraEntity);
-  addComponent(world, RuntimeFlags, cameraEntity);
+  const cameraEntity = addRuntimeEntity(world);
+  addRuntimeComponent(world, PrimaryCamera, cameraEntity);
+  addRuntimeComponent(world, CameraFollow, cameraEntity);
+  addRuntimeComponent(world, CameraLookTarget, cameraEntity);
+  addRuntimeComponent(world, CameraBounds, cameraEntity);
+  addRuntimeComponent(world, Position, cameraEntity);
+  addRuntimeComponent(world, RuntimeFlags, cameraEntity);
   CameraFollow.target[cameraEntity] = 0;
   CameraLookTarget.x[cameraEntity] = 0;
   CameraLookTarget.y[cameraEntity] = 0;
@@ -304,15 +291,15 @@ export function createRuntimeEntity(
   object: Object3D,
   parentEntity?: number,
 ): number {
-  const entity = addEntity(runtime.world as never);
+  const entity = addRuntimeEntity(runtime.world);
   runtime.registry.registerObject3D(entity, object);
   if (parentEntity !== undefined) {
-    addComponent(runtime.world, ChildOf(parentEntity), entity);
+    addRuntimeComponent(runtime.world, ChildOf(parentEntity), entity);
   }
-  addComponent(runtime.world, Position, entity);
-  addComponent(runtime.world, Rotation, entity);
-  addComponent(runtime.world, Scale, entity);
-  addComponent(runtime.world, RuntimeFlags, entity);
+  addRuntimeComponent(runtime.world, Position, entity);
+  addRuntimeComponent(runtime.world, Rotation, entity);
+  addRuntimeComponent(runtime.world, Scale, entity);
+  addRuntimeComponent(runtime.world, RuntimeFlags, entity);
   Position.x[entity] = 0;
   Position.y[entity] = 0;
   Position.z[entity] = 0;
@@ -324,7 +311,7 @@ export function createRuntimeEntity(
   Scale.z[entity] = 1;
   RuntimeFlags.alive[entity] = 1;
   RuntimeFlags.visible[entity] = 1;
-  addComponent(runtime.world, Transform, entity);
+  addRuntimeComponent(runtime.world, Transform, entity);
   return entity;
 }
 
@@ -332,10 +319,10 @@ export function destroyRuntimeEntity(runtime: ThreeRuntime, entity: number): voi
   const descendants = [...collectDescendants(runtime.world, entity)];
   for (const child of descendants) {
     RuntimeFlags.alive[child] = 0;
-    removeEntity(runtime.world as never, child);
+    removeRuntimeEntity(runtime.world, child);
   }
   RuntimeFlags.alive[entity] = 0;
-  removeEntity(runtime.world as never, entity);
+  removeRuntimeEntity(runtime.world, entity);
 }
 
 export function getRuntimeObject3D(runtime: ThreeRuntime, entity: number): Object3D | undefined {
@@ -343,9 +330,7 @@ export function getRuntimeObject3D(runtime: ThreeRuntime, entity: number): Objec
 }
 
 export function getPrimaryCameraEntity(runtime: ThreeRuntime): number {
-  for (const entity of queryV4(runtime.world as never, [
-    PrimaryCamera as never,
-  ]) as readonly number[]) {
+  for (const entity of getRuntimeQueryEntities(runtime.world, [PrimaryCamera])) {
     return entity;
   }
   throw new Error("Primary camera entity is missing.");
@@ -371,7 +356,7 @@ function applyCameraPreset(
 }
 
 function collectDescendants(world: object, entity: number, descendants = new Set<number>()) {
-  for (const child of queryV4(world as never, [ChildOf(entity) as never]) as readonly number[]) {
+  for (const child of getRuntimeQueryEntities(world, [ChildOf(entity)])) {
     if (descendants.has(child)) {
       continue;
     }

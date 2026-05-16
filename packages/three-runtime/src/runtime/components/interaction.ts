@@ -1,16 +1,16 @@
-import { defineComponent, Types } from "bitecs";
+import { createStoreComponent, createTagComponent } from "../component-store";
 import type { ThreeRuntimeWorld } from "../types";
 
-export const Touchable = defineComponent();
-export const Draggable = defineComponent();
-export const DragFollowPointer = defineComponent();
-export const OverlapLifecycle = defineComponent();
-export const TouchState = defineComponent({ queuedStart: Types.ui8 });
-export const DragState = defineComponent({
-  active: Types.ui8,
-  queuedStart: Types.ui8,
-  queuedMove: Types.ui8,
-  queuedEnd: Types.ui8,
+export const Touchable = createTagComponent();
+export const Draggable = createTagComponent();
+export const DragFollowPointer = createTagComponent();
+export const OverlapLifecycle = createTagComponent();
+export const TouchState = createStoreComponent({ queuedStart: "ui8" });
+export const DragState = createStoreComponent({
+  active: "ui8",
+  queuedStart: "ui8",
+  queuedMove: "ui8",
+  queuedEnd: "ui8",
 });
 
 export function registerTouchStartHandler(

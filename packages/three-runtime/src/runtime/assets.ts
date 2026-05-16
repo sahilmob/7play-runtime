@@ -1,12 +1,12 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { BufferGeometry, Mesh, type Object3D } from "three";
-import { observe, onAdd } from "bitecs";
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import type { ThreeRuntime } from "./types";
 import { Transform } from "./components/core";
 import { ModelRef, modelRefLabels } from "./components/render";
 import { getRuntimeObject3D } from "./core";
 import { addRuntimeCleanup } from "./cleanup";
+import { observeRuntimeOnAdd } from "./bitecs";
 
 export function attachModelAssets(runtime: ThreeRuntime): void {
   BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -16,33 +16,25 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
   const gltfLoader = new GLTFLoader();
   const modelAssets: Record<string, { scene: Object3D }> = {};
 
-  const stopTransformObserver = observe(
-    runtime.world as never,
-    onAdd(Transform as never),
-    (entity: number) => {
-      const object = getRuntimeObject3D(runtime, entity);
-      if (!object) {
-        return;
-      }
-      prepareSpatialQueries(object);
-    },
-  );
-  const stopModelRefObserver = observe(
-    runtime.world as never,
-    onAdd(ModelRef as never),
-    (entity: number) => {
-      const object = getRuntimeObject3D(runtime, entity);
-      const label = modelRefLabels[entity];
-      const asset = label ? modelAssets[label] : undefined;
-      if (!object || !asset) {
-        return;
-      }
-      object.clear();
-      const model = asset.scene.clone();
-      prepareSpatialQueries(model);
-      object.add(model);
-    },
-  );
+  const stopTransformObserver = observeRuntimeOnAdd(runtime.world, Transform, (entity) => {
+    const object = getRuntimeObject3D(runtime, entity);
+    if (!object) {
+      return;
+    }
+    prepareSpatialQueries(object);
+  });
+  const stopModelRefObserver = observeRuntimeOnAdd(runtime.world, ModelRef, (entity) => {
+    const object = getRuntimeObject3D(runtime, entity);
+    const label = modelRefLabels[entity];
+    const asset = label ? modelAssets[label] : undefined;
+    if (!object || !asset) {
+      return;
+    }
+    object.clear();
+    const model = asset.scene.clone();
+    prepareSpatialQueries(model);
+    object.add(model);
+  });
 
   runtime.assets.modelAssets = modelAssets;
   runtime.assets.loadModelAssets = async (urls: Record<string, string>) => {

@@ -30,6 +30,10 @@ import {
   getStateBinding,
   type ThreeJsGenerationCtx,
 } from "./shared";
+import {
+  resolveCanonicalNumericStateStorage,
+  resolveCanonicalNumericStateStorageByName,
+} from "./state";
 import { stringify } from "@/lib/helpers";
 
 export function generateDeclarationSystems(
@@ -95,7 +99,7 @@ export function generateSystem(
       return `${local} = ${buildAssignmentValue(system.value, ctx)};`;
     }
     case "assignStateMember":
-      return `${getTargetStateBinding(system.entity, ctx)}.${system.member}[${getTargetStateIndex(system.entity, binding)}] = ${buildAssignmentValue(system.value, ctx)};`;
+      return `${getTargetStateStore(system.entity, system.member, ctx)}[${getTargetStateIndex(system.entity, binding)}] = ${buildAssignmentValue(system.value, ctx)};`;
     case "callEntity":
       return `__destroyEntity(${system.entity});`;
     case "collectInto": {
@@ -173,6 +177,24 @@ function getTargetStateBinding(entityName: string | undefined, ctx: ThreeJsGener
     return ctx.stateBinding;
   }
   return getStateBinding({ $type: "Entity", name: entityName } as never);
+}
+
+function getTargetStateStore(
+  entityName: string | undefined,
+  member: string,
+  ctx: ThreeJsGenerationCtx,
+): string {
+  if (!entityName) {
+    return (
+      resolveCanonicalNumericStateStorage(ctx.entity, member, ctx)?.store ??
+      `${getTargetStateBinding(undefined, ctx)}.${member}`
+    );
+  }
+
+  return (
+    resolveCanonicalNumericStateStorageByName(entityName, member, ctx)?.store ??
+    `${getTargetStateBinding(entityName, ctx)}.${member}`
+  );
 }
 
 function getTargetStateIndex(entityName: string | undefined, currentBinding: string): string {

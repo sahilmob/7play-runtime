@@ -1139,7 +1139,7 @@ entity {
 config {
   background "#d7e6f1";
   view isometric;
-  camera follow worker bounds x -5.8 8.2 z -3.8 3.8;
+  camera follow worker bounds x -5.8 12.8 z -4.2 4.6;
 };
 
 models [worker "./orb.glb", crate "./pedestal.glb"];
@@ -1353,6 +1353,8 @@ entity {
     systems [
       completeBuild;
       revealOnComplete furnaceReward;
+      unlockOnComplete coalDepot;
+      unlockOnComplete radioTowerSite;
     ];
     children [{
       name furnaceGlow;
@@ -1376,6 +1378,120 @@ entity {
         model crate;
         visible furnaceSite.state.progress >= 2;
         pos vec3(0.18, 0.86, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };];
+    events [
+      workerEnter enter worker {
+        if worker.state.dragging && state.unlocked {
+          set state.hovered true;
+        };
+        if worker.state.dragging && state.unlocked && !state.complete {
+          receiveFrom worker;
+        };
+      };
+      workerExit exit worker {
+        set state.hovered false;
+      };
+    ];
+  };{
+    name coalDepot;
+    state [
+      boolean unlocked false;
+      scalar stock 3;
+    ];
+    components [
+      activatable unlocked unlocked;
+      sourceZone stock stock;
+      model crate;
+      visible state.unlocked;
+      pos vec3(9.1, 0, -1.4);
+      scale vec3(1.78, 1.18, 1.78);
+    ];
+    children [{
+      name coalStackA;
+      components [
+        model crate;
+        visible coalDepot.state.unlocked && coalDepot.state.stock >= 1;
+        pos vec3(-0.18, 0.62, 0);
+        scale vec3(0.34, 0.34, 0.34);
+      ];
+    };{
+      name coalStackB;
+      components [
+        model crate;
+        visible coalDepot.state.unlocked && coalDepot.state.stock >= 2;
+        pos vec3(0.24, 0.9, 0);
+        scale vec3(0.3, 0.3, 0.3);
+      ];
+    };{
+      name coalStackC;
+      components [
+        model crate;
+        visible coalDepot.state.unlocked && coalDepot.state.stock >= 3;
+        pos vec3(-0.34, 0.96, 0.1);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };];
+    events [
+      collect enter worker {
+        if worker.state.dragging && state.unlocked {
+          collectFor worker;
+        };
+      };
+    ];
+  };{
+    name radioTowerSite;
+    state [
+      boolean unlocked false;
+      scalar progress 0;
+      scalar goal 3;
+      boolean complete false;
+      boolean hovered false;
+    ];
+    components [
+      activatable unlocked unlocked;
+      buildZone progress progress goal goal complete complete hovered hovered;
+      goalZone;
+      model crate;
+      visible state.unlocked;
+      pos vec3(11.8, 0, 1.2);
+      scale vec3(2.05, 0.58, 2.05);
+    ];
+    systems [
+      completeBuild;
+      revealOnComplete radioReward;
+    ];
+    children [{
+      name radioTowerGlow;
+      components [
+        model crate;
+        visible radioTowerSite.state.unlocked && radioTowerSite.state.hovered && !radioTowerSite.state.complete;
+        pos vec3(0, 0.08, 0);
+        scale vec3(2.32, 0.72, 2.32);
+      ];
+    };{
+      name radioProgressA;
+      components [
+        model crate;
+        visible radioTowerSite.state.progress >= 1;
+        pos vec3(-0.42, 0.58, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };{
+      name radioProgressB;
+      components [
+        model crate;
+        visible radioTowerSite.state.progress >= 2;
+        pos vec3(0, 0.86, 0);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };{
+      name radioProgressC;
+      components [
+        model crate;
+        visible radioTowerSite.state.progress >= 3;
+        pos vec3(0.38, 0.58, 0);
         scale vec3(0.28, 0.28, 0.28);
       ];
     };];
@@ -1426,6 +1542,17 @@ entity {
       rotateBy vec3(0, 26, 0);
     ];
   };{
+    name radioReward;
+    components [
+      revealable;
+      model crate;
+      pos vec3(13.35, 0.34, 2.85);
+      scale vec3(1.14, 1.28, 1.14);
+    ];
+    systems [
+      rotateBy vec3(0, 30, 0);
+    ];
+  };{
     name worker;
     state [
       boolean dragging false;
@@ -1445,6 +1572,7 @@ entity {
         set lumberCamp.state.hovered false;
         set sawmillSite.state.hovered false;
         set furnaceSite.state.hovered false;
+        set radioTowerSite.state.hovered false;
       };
       follow dragMove {
         moveTo pointer;
@@ -1453,6 +1581,7 @@ entity {
         set lumberCamp.state.hovered false;
         set sawmillSite.state.hovered false;
         set furnaceSite.state.hovered false;
+        set radioTowerSite.state.hovered false;
       };
     ];
   };{

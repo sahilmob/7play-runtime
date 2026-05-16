@@ -1,14 +1,11 @@
-import { query as queryV4 } from "bitecs";
 import { Position, Rotation, RuntimeFlags, Scale, Transform } from "./components/core";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import type { ThreeRuntime } from "./types";
-
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import { queryRuntime } from "./bitecs";
 
 export function attachRenderSync(runtime: ThreeRuntime): void {
-  const renderQuery = defineQuery([Transform, RuntimeFlags]);
+  const renderQuery = queryRuntime([Transform, RuntimeFlags]);
 
   addFrameSystem(runtime, () => {
     for (const entity of renderQuery(runtime.world)) {

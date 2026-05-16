@@ -1,11 +1,11 @@
-import { defineQuery } from "bitecs";
 import { RuntimeFlags } from "./components/core";
 import { CollectSource, collectRules, DepositBuild, depositRules } from "./components/progression";
 import { addFrameSystem } from "./systems";
 import type { ThreeRuntime } from "./types";
+import { queryRuntime } from "./bitecs";
 
-const collectSourceQuery = defineQuery([CollectSource, RuntimeFlags]);
-const depositBuildQuery = defineQuery([DepositBuild, RuntimeFlags]);
+const collectSourceQuery = queryRuntime([CollectSource, RuntimeFlags]);
+const depositBuildQuery = queryRuntime([DepositBuild, RuntimeFlags]);
 
 export function attachTransfer(runtime: ThreeRuntime): void {
   addFrameSystem(runtime, () => {

@@ -1,16 +1,13 @@
 import type { ThreeRuntime } from "./types";
 import { createEntityOverlapChecker } from "./spatial";
-import { query as queryV4 } from "bitecs";
 import { RuntimeFlags } from "./components/core";
 import { OverlapLifecycle } from "./components/interaction";
 import { addFrameSystem } from "./systems";
-
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import { queryRuntime } from "./bitecs";
 
 export function attachOverlap(runtime: ThreeRuntime): void {
   const entitiesOverlap = createEntityOverlapChecker(runtime);
-  const overlapLifecycleQuery = defineQuery([OverlapLifecycle, RuntimeFlags]);
+  const overlapLifecycleQuery = queryRuntime([OverlapLifecycle, RuntimeFlags]);
 
   runtime.spatial.entitiesOverlap = entitiesOverlap;
 

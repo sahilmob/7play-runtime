@@ -1,17 +1,14 @@
-import { query as queryV4 } from "bitecs";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
 import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "./components/motion";
 import { addFrameSystem } from "./systems";
 import type { ThreeRuntime } from "./types";
-
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import { queryRuntime } from "./bitecs";
 
 export function attachMotion(runtime: ThreeRuntime): void {
-  const linearMotionQuery = defineQuery([LinearMotion, RuntimeFlags]);
-  const angularMotionQuery = defineQuery([AngularMotion, RuntimeFlags]);
-  const linearVelocityQuery = defineQuery([LinearVelocity, RuntimeFlags]);
-  const angularVelocityQuery = defineQuery([AngularVelocity, RuntimeFlags]);
+  const linearMotionQuery = queryRuntime([LinearMotion, RuntimeFlags]);
+  const angularMotionQuery = queryRuntime([AngularMotion, RuntimeFlags]);
+  const linearVelocityQuery = queryRuntime([LinearVelocity, RuntimeFlags]);
+  const angularVelocityQuery = queryRuntime([AngularVelocity, RuntimeFlags]);
 
   addFrameSystem(runtime, () => {
     for (const entity of linearMotionQuery(runtime.world)) {

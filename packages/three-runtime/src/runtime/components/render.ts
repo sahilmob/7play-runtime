@@ -1,4 +1,4 @@
-import { defineComponent } from "bitecs";
+import { createTagComponent } from "../component-store";
 
-export const ModelRef = defineComponent();
+export const ModelRef = createTagComponent();
 export const modelRefLabels: string[] = [];

@@ -1,16 +1,13 @@
-import { query as queryV4 } from "bitecs";
 import type { ThreeRuntime } from "./types";
 import { TouchState, Touchable } from "./components/interaction";
 import { RuntimeFlags } from "./components/core";
 import { createPointerRaycastHelpers } from "./spatial";
 import { addFrameSystem } from "./systems";
 import { addRuntimeCleanup } from "./cleanup";
-
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import { queryRuntime } from "./bitecs";
 
 export function attachTouch(runtime: ThreeRuntime): void {
-  const touchableQuery = defineQuery([Touchable, TouchState, RuntimeFlags]);
+  const touchableQuery = queryRuntime([Touchable, TouchState, RuntimeFlags]);
   const { eventHitsEntity } = createPointerRaycastHelpers(runtime);
   const queuedTouchEvents: Array<PointerEvent | undefined> = [];
   let pendingPointerDownEvent: PointerEvent | undefined;

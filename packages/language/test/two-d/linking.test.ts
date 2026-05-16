@@ -1,6 +1,19 @@
 import type { LangiumDocument } from "langium";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
-import { isGenericRefExpr, type Program } from "@7play/language";
+import {
+  isBuiltinScalar,
+  isCallSystem,
+  isDrawRectSystem,
+  isEntityCallTarget,
+  isEventCallTarget,
+  isGenericRefExpr,
+  isPauseSoundSystem,
+  isPlaySoundOnceSystem,
+  isSoundControllerCallTarget,
+  isSoundControllerSystem,
+  isSpriteComponent,
+  type Program,
+} from "@7play/language";
 import {
   checkProgramDocument,
   clearLanguageDocuments,
@@ -35,7 +48,7 @@ describe("Linking tests", () => {
       checkProgramDocument(document) ||
         document.parseResult.value.root.components
           .map((component) => {
-            return "spriteRef" in component ? component.spriteRef.ref?.name : undefined;
+            return isSpriteComponent(component) ? component.spriteRef.ref?.name : undefined;
           })
           .join("\n"),
     ).toBe("hero");
@@ -60,9 +73,9 @@ describe("Linking tests", () => {
     expect(
       checkProgramDocument(document) ||
         [
-          "sound" in systems[0] ? systems[0].sound.$refText : undefined,
-          "controller" in systems[1] ? systems[1].controller.ref?.name : undefined,
-          "sound" in systems[2] ? systems[2].sound.$refText : undefined,
+          isSoundControllerSystem(systems[0]) ? systems[0].sound.$refText : undefined,
+          isPauseSoundSystem(systems[1]) ? systems[1].controller.ref?.name : undefined,
+          isPlaySoundOnceSystem(systems[2]) ? systems[2].sound.$refText : undefined,
         ].join("\n"),
     ).toBe(["theme", "bgm", "click"].join("\n"));
   });
@@ -82,24 +95,30 @@ describe("Linking tests", () => {
     expect(
       checkProgramDocument(document) ||
         [
-          "value" in systems[0] && "left" in systems[0].value
+          "value" in systems[0] &&
+          typeof systems[0].value === "object" &&
+          systems[0].value &&
+          "left" in systems[0].value
             ? isGenericRefExpr(systems[0].value.left)
-              ? systems[0].value.left.target.ref?.name
+              ? getReferenceTargetName(systems[0].value.left.target.ref)
               : undefined
             : undefined,
-          "width" in systems[1]
+          isDrawRectSystem(systems[1])
             ? isGenericRefExpr(systems[1].width)
-              ? systems[1].width.target.ref?.name
+              ? getReferenceTargetName(systems[1].width.target.ref)
               : undefined
             : undefined,
-          "height" in systems[1]
+          isDrawRectSystem(systems[1])
             ? isGenericRefExpr(systems[1].height)
-              ? systems[1].height.target.ref?.name
+              ? getReferenceTargetName(systems[1].height.target.ref)
               : undefined
             : undefined,
-          "by" in systems[2] && "left" in systems[2].by
+          "by" in systems[2] &&
+          typeof systems[2].by === "object" &&
+          systems[2].by &&
+          "left" in systems[2].by
             ? isGenericRefExpr(systems[2].by.left)
-              ? systems[2].by.left.target.ref?.name
+              ? getReferenceTargetName(systems[2].by.left.target.ref)
               : undefined
             : undefined,
         ].join("\n"),
@@ -130,16 +149,29 @@ describe("Linking tests", () => {
     expect(
       checkProgramDocument(document) ||
         [
-          "target" in systems[1] && "entity" in systems[1].target
+          isCallSystem(systems[1]) && isEntityCallTarget(systems[1].target)
             ? systems[1].target.entity.$refText
             : undefined,
-          "target" in systems[2] && "event" in systems[2].target
+          isCallSystem(systems[2]) && isEventCallTarget(systems[2].target)
             ? systems[2].target.event.ref?.name
             : undefined,
-          "target" in systems[3] && "controller" in systems[3].target
-            ? systems[3].target.controller.ref?.name
+          isCallSystem(systems[3]) && isSoundControllerCallTarget(systems[3].target)
+            ? systems[3].target.controller.$refText
             : undefined,
         ].join("\n"),
     ).toBe(["root", "pulse", "bgm"].join("\n"));
   });
 });
+
+function getReferenceTargetName(target: unknown): string | undefined {
+  if (!target) {
+    return undefined;
+  }
+  if (isBuiltinScalar(target)) {
+    return target.name;
+  }
+  if (typeof target === "object" && target && "name" in target && typeof target.name === "string") {
+    return target.name;
+  }
+  return undefined;
+}

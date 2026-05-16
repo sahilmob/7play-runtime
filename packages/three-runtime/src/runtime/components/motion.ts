@@ -1,6 +1,6 @@
-import { defineComponent, Types } from "bitecs";
+import { createStoreComponent } from "../component-store";
 
-export const LinearMotion = defineComponent({ x: Types.f32, y: Types.f32, z: Types.f32 });
-export const AngularMotion = defineComponent({ x: Types.f32, y: Types.f32, z: Types.f32 });
-export const LinearVelocity = defineComponent({ x: Types.f32, y: Types.f32, z: Types.f32 });
-export const AngularVelocity = defineComponent({ x: Types.f32, y: Types.f32, z: Types.f32 });
+export const LinearMotion = createStoreComponent({ x: "f32", y: "f32", z: "f32" });
+export const AngularMotion = createStoreComponent({ x: "f32", y: "f32", z: "f32" });
+export const LinearVelocity = createStoreComponent({ x: "f32", y: "f32", z: "f32" });
+export const AngularVelocity = createStoreComponent({ x: "f32", y: "f32", z: "f32" });

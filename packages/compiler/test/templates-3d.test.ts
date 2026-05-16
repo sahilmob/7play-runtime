@@ -65,7 +65,7 @@ describe("compiler/templates-3d", () => {
           "__registerTouchBlock(collectible, collectible_state.collected, collectible);",
         );
         expect(result.html).toContain(
-          "const collectible_state = defineComponent({ collected: Types.ui8, taps: Types.f32 });",
+          'const collectible_state = createStoreComponent({ collected: "ui8", taps: "f32" });',
         );
         expect(result.html).toContain("addComponent(world, collectible_state, collectible);");
         expect(result.html).toContain("collectible_state.collected[collectible] = false;");
@@ -87,7 +87,7 @@ describe("compiler/templates-3d", () => {
 
       if (templateId === "timedRevealPrototype") {
         expect(result.html).toContain(
-          "const coverObject_state = defineComponent({ removed: Types.ui8 });",
+          'const coverObject_state = createStoreComponent({ removed: "ui8" });',
         );
         expect(result.html).toContain("coverObject_state.removed[coverObject] = false;");
         expect(result.html).toContain(
@@ -102,7 +102,7 @@ describe("compiler/templates-3d", () => {
 
       if (templateId === "overlapZonePrototype") {
         expect(result.html).toContain(
-          "const runner_state = defineComponent({ scored: Types.ui8 });",
+          'const runner_state = createStoreComponent({ scored: "ui8" });',
         );
         expect(result.html).toContain("runner_state.scored[runner] = false;");
         expect(result.html).toContain("__entitiesOverlap(runner, targetZone)");
@@ -115,7 +115,7 @@ describe("compiler/templates-3d", () => {
           `import { attachDrag } from "@7play/three-runtime/runtime/drag";`,
         );
         expect(result.html).toContain(
-          "const token_state = defineComponent({ placed: Types.ui8 });",
+          'const token_state = createStoreComponent({ placed: "ui8" });',
         );
         expect(result.html).toContain("token_state.placed[token] = false;");
         expect(result.html).toContain("addComponent(world, Draggable, token);");
@@ -139,11 +139,11 @@ describe("compiler/templates-3d", () => {
           `const __runtime = createCoreRuntime({ background: "#dce9f2", view: "isometric" });`,
         );
         expect(result.html).not.toContain(
-          "const worker_state = defineComponent({ dragging: Types.ui8 });",
+          'const worker_state = createStoreComponent({ dragging: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, SourceStockState, sourcePile);");
         expect(result.html).not.toContain(
-          "const buildPad_state = defineComponent({ hovered: Types.ui8 });",
+          'const buildPad_state = createStoreComponent({ hovered: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, BuildProgressState, buildPad);");
         expect(result.html).toContain("addComponent(world, CarrierState, worker);");
@@ -172,11 +172,11 @@ describe("compiler/templates-3d", () => {
           `const __runtime = createCoreRuntime({ background: "#d7e4ef", view: "isometric" });`,
         );
         expect(result.html).not.toContain(
-          "const carrier_state = defineComponent({ dragging: Types.ui8 });",
+          'const carrier_state = createStoreComponent({ dragging: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, SourceStockState, supplyCache);");
         expect(result.html).not.toContain(
-          "const beaconSite_state = defineComponent({ hovered: Types.ui8 });",
+          'const beaconSite_state = createStoreComponent({ hovered: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, BuildProgressState, beaconSite);");
         expect(result.html).toContain("addComponent(world, CarrierState, carrier);");
@@ -198,12 +198,12 @@ describe("compiler/templates-3d", () => {
           `const __runtime = createCoreRuntime({ background: "#d8e7f1", view: "isometric" });`,
         );
         expect(result.html).not.toContain(
-          "const worker_state = defineComponent({ dragging: Types.ui8 });",
+          'const worker_state = createStoreComponent({ dragging: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, SourceStockState, northPile);");
         expect(result.html).toContain("addComponent(world, SourceStockState, southPile);");
         expect(result.html).not.toContain(
-          "const bridgeSite_state = defineComponent({ hovered: Types.ui8 });",
+          'const bridgeSite_state = createStoreComponent({ hovered: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, BuildProgressState, bridgeSite);");
         expect(result.html).toContain("addComponent(world, CarrierState, worker);");
@@ -232,10 +232,10 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain(`CameraBounds.maxZ[__cameraEntity] = 3.5;`);
         expect(result.html).toContain("addComponent(world, SourceStockState, depot);");
         expect(result.html).not.toContain(
-          "const northSite_state = defineComponent({ hovered: Types.ui8 });",
+          'const northSite_state = createStoreComponent({ hovered: "ui8" });',
         );
         expect(result.html).not.toContain(
-          "const southSite_state = defineComponent({ hovered: Types.ui8 });",
+          'const southSite_state = createStoreComponent({ hovered: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, BuildProgressState, northSite);");
         expect(result.html).toContain("addComponent(world, BuildProgressState, southSite);");
@@ -263,24 +263,47 @@ describe("compiler/templates-3d", () => {
         );
         expect(result.html).toContain(`CameraFollow.target[__cameraEntity] = worker;`);
         expect(result.html).toContain(`CameraBounds.minX[__cameraEntity] = -5.8;`);
-        expect(result.html).toContain(`CameraBounds.maxX[__cameraEntity] = 8.2;`);
+        expect(result.html).toContain(`CameraBounds.maxX[__cameraEntity] = 12.8;`);
         expect(result.html).not.toContain(
-          "const sawmillSite_state = defineComponent({ hovered: Types.ui8 });",
+          'const sawmillSite_state = createStoreComponent({ hovered: "ui8" });',
         );
         expect(result.html).not.toContain(
-          "const furnaceSite_state = defineComponent({ hovered: Types.ui8 });",
+          'const furnaceSite_state = createStoreComponent({ hovered: "ui8" });',
+        );
+        expect(result.html).not.toContain(
+          'const radioTowerSite_state = createStoreComponent({ hovered: "ui8" });',
+        );
+        expect(result.html).not.toContain(
+          'const sawmillSite_state = createStoreComponent({ unlocked: "ui8" });',
+        );
+        expect(result.html).not.toContain(
+          'const furnaceSite_state = createStoreComponent({ unlocked: "ui8" });',
+        );
+        expect(result.html).not.toContain(
+          'const coalDepot_state = createStoreComponent({ unlocked: "ui8" });',
+        );
+        expect(result.html).not.toContain(
+          'const radioTowerSite_state = createStoreComponent({ unlocked: "ui8" });',
         );
         expect(result.html).toContain("addComponent(world, BuildProgressState, sawmillSite);");
         expect(result.html).toContain("addComponent(world, BuildProgressState, furnaceSite);");
+        expect(result.html).toContain("addComponent(world, BuildProgressState, radioTowerSite);");
         expect(result.html).toContain("addComponent(world, ActivationState, sawmillSite);");
         expect(result.html).toContain("addComponent(world, ActivationState, furnaceSite);");
-        expect(result.html).toContain("ActivationState.unlocked[sawmillSite] = true");
-        expect(result.html).toContain("ActivationState.unlocked[furnaceSite] = true");
+        expect(result.html).toContain("addComponent(world, ActivationState, coalDepot);");
+        expect(result.html).toContain("addComponent(world, ActivationState, radioTowerSite);");
+        expect(result.html).toContain("ActivationState.unlocked[sawmillSite] = false");
+        expect(result.html).toContain("ActivationState.unlocked[furnaceSite] = false");
+        expect(result.html).toContain("ActivationState.unlocked[coalDepot] = false");
+        expect(result.html).toContain("ActivationState.unlocked[radioTowerSite] = false");
         expect(result.html).toContain(
           "RuntimeFlags.visible[lumberReward] = BuildProgressState.complete[lumberCamp] ? 1 : 0",
         );
         expect(result.html).toContain(
           "RuntimeFlags.visible[furnaceReward] = BuildProgressState.complete[furnaceSite] ? 1 : 0",
+        );
+        expect(result.html).toContain(
+          "RuntimeFlags.visible[radioReward] = BuildProgressState.complete[radioTowerSite] ? 1 : 0",
         );
       }
     });

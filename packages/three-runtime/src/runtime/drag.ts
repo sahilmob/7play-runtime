@@ -1,4 +1,3 @@
-import { observe, onRemove, query as queryV4 } from "bitecs";
 import { Plane, Vector3 } from "three";
 import type { ThreeRuntime } from "./types";
 import { Draggable, DragFollowPointer, DragState } from "./components/interaction";
@@ -8,13 +7,11 @@ import { createPointerRaycastHelpers } from "./spatial";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import { addRuntimeCleanup } from "./cleanup";
-
-const defineQuery = (components: object[]) => (world: object) =>
-  queryV4(world as never, components as never);
+import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
 
 export function attachDrag(runtime: ThreeRuntime): void {
-  const draggableQuery = defineQuery([Draggable, DragState, RuntimeFlags]);
-  const dragFollowQuery = defineQuery([Draggable, DragFollowPointer, DragState, RuntimeFlags]);
+  const draggableQuery = queryRuntime([Draggable, DragState, RuntimeFlags]);
+  const dragFollowQuery = queryRuntime([Draggable, DragFollowPointer, DragState, RuntimeFlags]);
   const { eventHitsEntity, setRayFromEvent, raycaster } = createPointerRaycastHelpers(runtime);
   const pointerPosition = runtime.world.input.pointerPosition;
   const pointerWorldHit = new Vector3();
@@ -76,20 +73,16 @@ export function attachDrag(runtime: ThreeRuntime): void {
     return undefined;
   };
 
-  const stopDragRemoveObserver = observe(
-    runtime.world as never,
-    onRemove(DragState as never),
-    (entity: number) => {
-      if (draggedEntity === entity) {
-        draggedEntity = undefined;
-        dragOffset.set(0, 0, 0);
-      }
-      DragState.active[entity] = 0;
-      for (const rule of runtime.world.interaction.dragBooleanFlagRules[entity] ?? []) {
-        rule.flagStore[rule.flagIndex] = 0;
-      }
-    },
-  );
+  const stopDragRemoveObserver = observeRuntimeOnRemove(runtime.world, DragState, (entity) => {
+    if (draggedEntity === entity) {
+      draggedEntity = undefined;
+      dragOffset.set(0, 0, 0);
+    }
+    DragState.active[entity] = 0;
+    for (const rule of runtime.world.interaction.dragBooleanFlagRules[entity] ?? []) {
+      rule.flagStore[rule.flagIndex] = 0;
+    }
+  });
   const handlePointerDown = (event: PointerEvent) => {
     pendingPointerDownEvent = event;
     runtime.world.input.pointerDown = true;

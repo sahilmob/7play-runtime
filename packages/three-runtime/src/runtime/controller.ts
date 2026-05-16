@@ -6,6 +6,11 @@ import { addRuntimeCleanup } from "./cleanup";
 import { queryRuntime } from "./bitecs";
 
 const JOYSTICK_DEADZONE = 0.18;
+const MOVE_ACCELERATION = 11;
+const MOVE_DECELERATION = 16;
+const TURN_SPEED = 5.6;
+const MIN_TURN_SPEED_FACTOR = 0.22;
+const MOVING_SPEED_EPSILON = 0.08;
 
 export function attachController(runtime: ThreeRuntime): void {
   const controlledQuery = queryRuntime([JoystickControl, RuntimeFlags]);
@@ -63,21 +68,61 @@ export function attachController(runtime: ThreeRuntime): void {
   });
 
   addFrameSystem(runtime, () => {
-    const moving = runtime.world.input.moveActive;
+    const inputX = runtime.world.input.moveX;
+    const inputZ = runtime.world.input.moveZ;
+    const inputMagnitude = Math.min(1, Math.hypot(inputX, inputZ));
+    const steering = runtime.world.input.moveActive && inputMagnitude > JOYSTICK_DEADZONE;
+    const dt = runtime.world.time.delta;
     for (const entity of controlledQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1) {
         continue;
       }
 
-      JoystickState.active[entity] = moving ? 1 : 0;
-      if (!moving) {
-        continue;
+      const maxSpeed = JoystickControl.speed[entity];
+      let currentSpeed = JoystickState.speed[entity] || 0;
+      let heading = Rotation.y[entity];
+      if (steering) {
+        const desiredHeading = Math.atan2(inputX, inputZ);
+        const headingDelta = normalizeAngle(desiredHeading - heading);
+        const nextHeadingDelta = clamp(headingDelta, -TURN_SPEED * dt, TURN_SPEED * dt);
+        heading += nextHeadingDelta;
+        Rotation.y[entity] = heading;
+
+        const turnAlignment = Math.max(
+          MIN_TURN_SPEED_FACTOR,
+          Math.cos(Math.min(Math.abs(headingDelta), Math.PI / 2)),
+        );
+        const targetSpeed = maxSpeed * inputMagnitude * turnAlignment;
+        currentSpeed = approach(currentSpeed, targetSpeed, MOVE_ACCELERATION * dt);
+      } else {
+        currentSpeed = approach(currentSpeed, 0, MOVE_DECELERATION * dt);
       }
 
-      const speed = JoystickControl.speed[entity];
-      Position.x[entity] += runtime.world.input.moveX * speed * runtime.world.time.delta;
-      Position.z[entity] += runtime.world.input.moveZ * speed * runtime.world.time.delta;
-      Rotation.y[entity] = Math.atan2(runtime.world.input.moveX, runtime.world.input.moveZ);
+      if (currentSpeed > 0) {
+        Position.x[entity] += Math.sin(heading) * currentSpeed * dt;
+        Position.z[entity] += Math.cos(heading) * currentSpeed * dt;
+      }
+
+      JoystickState.speed[entity] = currentSpeed;
+      JoystickState.active[entity] = currentSpeed > MOVING_SPEED_EPSILON ? 1 : 0;
     }
   });
+}
+
+function approach(current: number, target: number, maxDelta: number): number {
+  if (current < target) {
+    return Math.min(target, current + maxDelta);
+  }
+  return Math.max(target, current - maxDelta);
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function normalizeAngle(angle: number): number {
+  if (angle > Math.PI || angle < -Math.PI) {
+    angle = ((((angle + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+  }
+  return angle;
 }

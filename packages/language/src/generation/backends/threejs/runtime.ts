@@ -8,7 +8,8 @@ export function generateRuntimeImports(
   options?: { transfer?: boolean },
 ): string[] {
   const imports = [
-    `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
     `import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
     `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
     `import { attachRenderSync } from "@7play/three-runtime/runtime/render-sync";`,
@@ -96,8 +97,6 @@ export function generateRuntimeBinding(
   const destructured = [
     `  world,`,
     `  renderer,`,
-    `  systems: { addFrame: __addFrameSystem, setEntityUpdate: __setEntityUpdate, runEntityUpdate: __runEntityUpdateSystem },`,
-    `  cameraRig: { entity: __cameraEntity },`,
     ...(features.drag ? [`  input: { pointerPosition: __pointerPosition },`] : []),
     ...(features.overlap ? [`  spatial: { entitiesOverlap: __entitiesOverlap },`] : []),
     ...(features.sound || features.models
@@ -126,6 +125,14 @@ export function generateRuntimeBinding(
   );
   lines.push(
     `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
+  );
+  lines.push(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
+  lines.push(`const __addFrameSystem = (system) => __addFrameSystemHelper(__runtime, system);`);
+  lines.push(
+    `const __setEntityUpdate = (entity, handler) => __setRuntimeEntityUpdateHelper(__runtime, entity, handler);`,
+  );
+  lines.push(
+    `const __runEntityUpdateSystem = (entity) => __runRuntimeEntityUpdateHelper(__runtime, entity);`,
   );
 
   return lines.join("\n");

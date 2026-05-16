@@ -54,18 +54,6 @@ export type RuntimeRegistry = {
   unregisterObject3D(entity: number): Object3D | undefined;
 };
 
-export type RuntimeSystems = {
-  frame: Array<() => void>;
-  update: Array<(() => void) | undefined>;
-  addFrame(system: () => void): void;
-  setEntityUpdate(entity: number, handler: () => void): void;
-  runEntityUpdate(entity: number): void;
-};
-
-export type RuntimeCameraRig = {
-  entity: number;
-};
-
 export type RuntimeInput = {
   pointerPosition?: Vector3;
 };
@@ -90,8 +78,6 @@ export type ThreeRuntime = {
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
   registry: RuntimeRegistry;
-  systems: RuntimeSystems;
-  cameraRig: RuntimeCameraRig;
   input: RuntimeInput;
   spatial: RuntimeSpatial;
   assets: RuntimeAssets;

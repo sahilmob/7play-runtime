@@ -3,6 +3,7 @@ import type { ThreeRuntime } from "./types";
 import { TouchState, Touchable, touchStartHandlers } from "./components/interaction";
 import { RuntimeFlags } from "./components/core";
 import { createPointerRaycastHelpers } from "./spatial";
+import { addFrameSystem } from "./systems";
 
 const defineQuery = (components: object[]) => (world: object) =>
   queryV4(world as never, components as never);
@@ -21,7 +22,7 @@ export function attachTouch(runtime: ThreeRuntime): void {
     }
   });
 
-  runtime.systems.addFrame(() => {
+  addFrameSystem(runtime, () => {
     for (const entity of touchableQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1 || TouchState.queuedStart[entity] !== 1) continue;
       TouchState.queuedStart[entity] = 0;

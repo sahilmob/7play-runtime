@@ -24,7 +24,7 @@ import type { ThreeRuntime, ThreeRuntimeOptions, ThreeRuntimeViewPreset } from "
 import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "./components/core";
 import { CameraBounds, CameraFollow, PrimaryCamera } from "./components/camera";
 import { ChildOf } from "./relations";
-import { createSystemRegistry } from "./systems";
+import { attachSystemRegistry, runRuntimeEntityUpdate, runRuntimeFrameSystems } from "./systems";
 import { attachCameraSync } from "./camera-sync";
 
 const addComponent = (world: object, component: object, entity: number) =>
@@ -119,8 +119,6 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     registry.unregisterObject3D(entity);
   });
 
-  const systems = createSystemRegistry();
-
   const cameraEntity = addEntity(world);
   addComponent(world, PrimaryCamera, cameraEntity);
   addComponent(world, CameraFollow, cameraEntity);
@@ -146,8 +144,6 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     camera,
     renderer,
     registry,
-    systems,
-    cameraRig: { entity: cameraEntity },
     input: {},
     spatial: {},
     assets: {},
@@ -158,11 +154,9 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         time = timer.getElapsed();
         for (const entity of updatableQuery(world)) {
           if (RuntimeFlags.alive[entity] !== 1) continue;
-          systems.runEntityUpdate(entity);
+          runRuntimeEntityUpdate(runtime, entity);
         }
-        for (const frameSystem of systems.frame) {
-          frameSystem();
-        }
+        runRuntimeFrameSystems(runtime);
         renderer.render(scene, camera);
       });
     },
@@ -174,6 +168,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     },
   };
 
+  attachSystemRegistry(runtime);
   attachCameraSync(runtime);
 
   return runtime;
@@ -220,6 +215,15 @@ export function destroyRuntimeEntity(runtime: ThreeRuntime, entity: number): voi
 
 export function getRuntimeObject3D(runtime: ThreeRuntime, entity: number): Object3D | undefined {
   return runtime.registry.getObject3D(entity);
+}
+
+export function getPrimaryCameraEntity(runtime: ThreeRuntime): number {
+  for (const entity of queryV4(runtime.world as never, [
+    PrimaryCamera as never,
+  ]) as readonly number[]) {
+    return entity;
+  }
+  throw new Error("Primary camera entity is missing.");
 }
 
 function applyCameraPreset(

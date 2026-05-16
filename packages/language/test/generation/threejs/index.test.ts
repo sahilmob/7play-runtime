@@ -68,7 +68,10 @@ describe("language/generation/threejs", () => {
     );
     expect(result).toContain(`import { Euler, Group, Vector3 } from "three";`);
     expect(result).toContain(
-      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
+      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    );
+    expect(result).toContain(
+      `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
     );
     expect(result).toContain(
       `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
@@ -103,14 +106,20 @@ describe("language/generation/threejs", () => {
       `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler } from "@7play/three-runtime/runtime/components/interaction";`,
     );
     expect(result).toContain(
-      `  systems: { addFrame: __addFrameSystem, setEntityUpdate: __setEntityUpdate, runEntityUpdate: __runEntityUpdateSystem },`,
-    );
-    expect(result).toContain(`  cameraRig: { entity: __cameraEntity },`);
-    expect(result).toContain(
       `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
     );
     expect(result).toContain(
       `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
+    );
+    expect(result).toContain(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
+    expect(result).toContain(
+      `const __addFrameSystem = (system) => __addFrameSystemHelper(__runtime, system);`,
+    );
+    expect(result).toContain(
+      `const __setEntityUpdate = (entity, handler) => __setRuntimeEntityUpdateHelper(__runtime, entity, handler);`,
+    );
+    expect(result).toContain(
+      `const __runEntityUpdateSystem = (entity) => __runRuntimeEntityUpdateHelper(__runtime, entity);`,
     );
     expect(result).toContain(`await __loadModelAssets(__modelUrls);`);
     expect(result).toContain(`await __loadSoundAssets(__soundUrls);`);
@@ -220,7 +229,7 @@ describe("language/generation/threejs", () => {
     });
 
     expect(result).toContain(
-      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
+      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
     );
     expect(result).not.toContain(`@7play/three-runtime/runtime/assets`);
     expect(result).not.toContain(`@7play/three-runtime/runtime/sound`);

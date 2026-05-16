@@ -8,6 +8,7 @@ import {
   overlapEnterRules,
   overlapExitRules,
 } from "./components/interaction";
+import { addFrameSystem } from "./systems";
 
 const defineQuery = (components: object[]) => (world: object) =>
   queryV4(world as never, components as never);
@@ -18,7 +19,7 @@ export function attachOverlap(runtime: ThreeRuntime): void {
 
   runtime.spatial.entitiesOverlap = entitiesOverlap;
 
-  runtime.systems.addFrame(() => {
+  addFrameSystem(runtime, () => {
     for (const entity of overlapLifecycleQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1) continue;
 

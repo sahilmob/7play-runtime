@@ -14,6 +14,7 @@ import { Position } from "./components/core";
 import { RuntimeFlags } from "./components/core";
 import { createPointerRaycastHelpers } from "./spatial";
 import { getRuntimeObject3D } from "./core";
+import { addFrameSystem } from "./systems";
 
 const defineQuery = (components: object[]) => (world: object) =>
   queryV4(world as never, components as never);
@@ -153,7 +154,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
   window.addEventListener("pointerup", finishDrag);
   window.addEventListener("pointercancel", finishDrag);
 
-  runtime.systems.addFrame(() => {
+  addFrameSystem(runtime, () => {
     for (const entity of dragFollowQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1 || DragState.active[entity] !== 1) continue;
       Position.x[entity] = pointerPosition.x;

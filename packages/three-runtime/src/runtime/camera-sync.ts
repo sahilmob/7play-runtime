@@ -3,6 +3,7 @@ import { Vector3 } from "three";
 import { Position, RuntimeFlags } from "./components/core";
 import { CameraBounds, CameraFollow, PrimaryCamera } from "./components/camera";
 import { getRuntimeObject3D } from "./core";
+import { addFrameSystem } from "./systems";
 import type { ThreeRuntime, ThreeRuntimeViewPreset } from "./types";
 
 const defineQuery = (components: object[]) => (world: object) =>
@@ -13,7 +14,7 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
   const cameraOffset = createCameraOffset(runtime.view);
   const cameraTarget = new Vector3();
 
-  runtime.systems.addFrame(() => {
+  addFrameSystem(runtime, () => {
     for (const entity of cameraQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1) continue;
       const targetEntity = CameraFollow.target[entity];

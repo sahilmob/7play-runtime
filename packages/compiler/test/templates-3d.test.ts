@@ -34,7 +34,7 @@ describe("compiler/templates-3d", () => {
       expect(result.html).toContain(`"three":"https://esm.sh/three@0.184.0"`);
       expect(result.html).toContain('<script type="module">');
       expect(result.html).toContain(
-        `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper } from "@7play/three-runtime/runtime/core";`,
+        `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
       );
       expect(result.html).toContain("const __runtime = createCoreRuntime({ background:");
       expect(result.html).toContain("__start();");

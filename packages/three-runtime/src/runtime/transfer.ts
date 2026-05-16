@@ -1,13 +1,14 @@
 import { defineQuery } from "bitecs";
 import { RuntimeFlags } from "./components/core";
 import { CollectSource, collectRules, DepositBuild, depositRules } from "./components/progression";
+import { addFrameSystem } from "./systems";
 import type { ThreeRuntime } from "./types";
 
 const collectSourceQuery = defineQuery([CollectSource, RuntimeFlags]);
 const depositBuildQuery = defineQuery([DepositBuild, RuntimeFlags]);
 
 export function attachTransfer(runtime: ThreeRuntime): void {
-  runtime.systems.addFrame(() => {
+  addFrameSystem(runtime, () => {
     for (const entity of collectSourceQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1 || CollectSource.queued[entity] !== 1) continue;
       CollectSource.queued[entity] = 0;
@@ -25,7 +26,7 @@ export function attachTransfer(runtime: ThreeRuntime): void {
     }
   });
 
-  runtime.systems.addFrame(() => {
+  addFrameSystem(runtime, () => {
     for (const entity of depositBuildQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1 || DepositBuild.queued[entity] !== 1) continue;
       DepositBuild.queued[entity] = 0;

@@ -73,6 +73,42 @@ export type RuntimeClock = {
   elapsed: number;
 };
 
+export type RuntimeInteractionRegistry = {
+  touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
+  dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
+  dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
+  dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
+  overlapQueueRules: Array<
+    Array<{
+      target: number;
+      active: boolean;
+      queueStore: { [index: number]: number };
+      queueIndex: number;
+      gateIndex?: number;
+      gateStore?: { [index: number]: number };
+      blockIndex?: number;
+      blockStore?: { [index: number]: number };
+    }>
+  >;
+  overlapEnterRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
+  overlapExitRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
+  overlapBooleanFlagRules: Array<
+    Array<{
+      target: number;
+      flagIndex: number;
+      flagStore: { [index: number]: number };
+      gateIndex?: number;
+      gateStore?: { [index: number]: number };
+    }>
+  >;
+  dragBooleanFlagRules: Array<
+    Array<{
+      flagIndex: number;
+      flagStore: { [index: number]: number };
+    }>
+  >;
+};
+
 export type ThreeRuntimeWorld = World<{
   time: RuntimeClock;
   input: {
@@ -81,6 +117,7 @@ export type ThreeRuntimeWorld = World<{
     pointerPressed: boolean;
     pointerReleased: boolean;
   };
+  interaction: RuntimeInteractionRegistry;
 }>;
 
 export type ThreeRuntime = {
@@ -93,4 +130,5 @@ export type ThreeRuntime = {
   spatial: RuntimeSpatial;
   assets: RuntimeAssets;
   start(): void;
+  dispose(): void;
 };

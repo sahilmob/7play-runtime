@@ -1,5 +1,6 @@
 import { Audio, AudioListener, AudioLoader } from "three";
 import type { SoundController, SoundControllerOptions, ThreeRuntime } from "./types";
+import { addRuntimeCleanup } from "./cleanup";
 
 export function attachSound(runtime: ThreeRuntime): void {
   const audioListener = new AudioListener();
@@ -29,6 +30,7 @@ export function attachSound(runtime: ThreeRuntime): void {
   };
 
   runtime.renderer.domElement.addEventListener("pointerdown", unlockAudioContext);
+  const liveAudio = new Set<Audio>();
 
   runtime.assets.audioListener = audioListener;
   runtime.assets.soundBuffers = soundBuffers;
@@ -50,6 +52,7 @@ export function attachSound(runtime: ThreeRuntime): void {
     }
 
     const audio = new Audio(audioListener);
+    liveAudio.add(audio);
     audio.setBuffer(buffer);
     audio.setLoop(options.loop === true);
     audio.setVolume(Math.max(0, Math.min(1, options.volume ?? 1)));
@@ -165,4 +168,19 @@ export function attachSound(runtime: ThreeRuntime): void {
 
     return controller;
   };
+
+  addRuntimeCleanup(runtime, () => {
+    runtime.renderer.domElement.removeEventListener("pointerdown", unlockAudioContext);
+    pendingAudioStarts.clear();
+    for (const audio of liveAudio) {
+      audio.stop?.();
+      audio.disconnect?.();
+    }
+    liveAudio.clear();
+    runtime.camera.remove(audioListener);
+    runtime.assets.audioListener = undefined;
+    runtime.assets.soundBuffers = undefined;
+    runtime.assets.createSoundController = undefined;
+    runtime.assets.loadSoundAssets = undefined;
+  });
 }

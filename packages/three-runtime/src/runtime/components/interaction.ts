@@ -1,4 +1,5 @@
 import { defineComponent, Types } from "bitecs";
+import type { ThreeRuntimeWorld } from "../types";
 
 export const Touchable = defineComponent();
 export const Draggable = defineComponent();
@@ -12,40 +13,16 @@ export const DragState = defineComponent({
   queuedEnd: Types.ui8,
 });
 
-export const touchStartHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-export const dragStartHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-export const dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-export const dragEndHandlers: Array<((event: PointerEvent) => void) | undefined> = [];
-export const overlapEnterRules: Array<
-  Array<{ target: number; active: boolean; callback: () => void }>
-> = [];
-export const overlapExitRules: Array<
-  Array<{ target: number; active: boolean; callback: () => void }>
-> = [];
-export const overlapBooleanFlagRules: Array<
-  Array<{
-    target: number;
-    flagIndex: number;
-    flagStore: { [index: number]: number };
-    gateIndex?: number;
-    gateStore?: { [index: number]: number };
-  }>
-> = [];
-export const dragBooleanFlagRules: Array<
-  Array<{
-    flagIndex: number;
-    flagStore: { [index: number]: number };
-  }>
-> = [];
-
 export function registerTouchStartHandler(
+  world: ThreeRuntimeWorld,
   entity: number,
   handler: (event: PointerEvent) => void,
 ): void {
-  touchStartHandlers[entity] = handler;
+  world.interaction.touchStartHandlers[entity] = handler;
 }
 
 export function registerDragHandlers(
+  world: ThreeRuntimeWorld,
   entity: number,
   handlers: {
     start?: (event: PointerEvent) => void;
@@ -54,33 +31,45 @@ export function registerDragHandlers(
   },
 ): void {
   if (handlers.start) {
-    dragStartHandlers[entity] = handlers.start;
+    world.interaction.dragStartHandlers[entity] = handlers.start;
   }
   if (handlers.move) {
-    dragMoveHandlers[entity] = handlers.move;
+    world.interaction.dragMoveHandlers[entity] = handlers.move;
   }
   if (handlers.end) {
-    dragEndHandlers[entity] = handlers.end;
+    world.interaction.dragEndHandlers[entity] = handlers.end;
   }
 }
 
 export function registerDragBooleanFlag(
+  world: ThreeRuntimeWorld,
   entity: number,
   flagStore: { [index: number]: number },
   flagIndex: number,
 ): void {
-  (dragBooleanFlagRules[entity] ??= []).push({ flagStore, flagIndex });
+  (world.interaction.dragBooleanFlagRules[entity] ??= []).push({ flagStore, flagIndex });
 }
 
-export function registerOverlapEnter(entity: number, target: number, callback: () => void): void {
-  (overlapEnterRules[entity] ??= []).push({ target, active: false, callback });
+export function registerOverlapEnter(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  target: number,
+  callback: () => void,
+): void {
+  (world.interaction.overlapEnterRules[entity] ??= []).push({ target, active: false, callback });
 }
 
-export function registerOverlapExit(entity: number, target: number, callback: () => void): void {
-  (overlapExitRules[entity] ??= []).push({ target, active: false, callback });
+export function registerOverlapExit(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  target: number,
+  callback: () => void,
+): void {
+  (world.interaction.overlapExitRules[entity] ??= []).push({ target, active: false, callback });
 }
 
 export function registerOverlapBooleanFlag(
+  world: ThreeRuntimeWorld,
   entity: number,
   target: number,
   flagStore: { [index: number]: number },
@@ -90,11 +79,36 @@ export function registerOverlapBooleanFlag(
     gateIndex?: number;
   },
 ): void {
-  (overlapBooleanFlagRules[entity] ??= []).push({
+  (world.interaction.overlapBooleanFlagRules[entity] ??= []).push({
     target,
     flagIndex,
     flagStore,
     gateIndex: options?.gateIndex,
     gateStore: options?.gateStore,
+  });
+}
+
+export function registerOverlapQueue(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  target: number,
+  queueStore: { [index: number]: number },
+  queueIndex: number,
+  options?: {
+    gateStore?: { [index: number]: number };
+    gateIndex?: number;
+    blockStore?: { [index: number]: number };
+    blockIndex?: number;
+  },
+): void {
+  (world.interaction.overlapQueueRules[entity] ??= []).push({
+    target,
+    active: false,
+    queueStore,
+    queueIndex,
+    gateIndex: options?.gateIndex,
+    gateStore: options?.gateStore,
+    blockIndex: options?.blockIndex,
+    blockStore: options?.blockStore,
   });
 }

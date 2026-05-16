@@ -15,6 +15,7 @@ import {
   matchSelfDragBooleanStateEvent,
   matchOverlapBooleanFlagEnterEvent,
   matchOverlapBooleanFlagExitEvent,
+  matchOverlapQueuedTransferEvent,
 } from "./events";
 import {
   createRootCtx,
@@ -117,8 +118,41 @@ export function generateEntity(
       continue;
     }
     const omittedStatements = overlapLifecycleOmittedStatements.get(eventIndex);
-    const registration = generateOverlapLifecycleRegistration(binding, event, localCtx, {
+    const queuedTransfer = matchOverlapQueuedTransferEvent(event, localCtx, {
       omitStatementIndexes: omittedStatements,
+    });
+    if (queuedTransfer) {
+      hasOverlapLifecycle = true;
+      const mergedOmitted = new Set(omittedStatements ?? []);
+      mergedOmitted.add(queuedTransfer.statementIndex);
+      overlapLifecycleOmittedStatements.set(eventIndex, mergedOmitted);
+      const gateStore =
+        queuedTransfer.gateEntity && queuedTransfer.gateMember
+          ? (resolveCanonicalNumericStateStorageByName(
+              queuedTransfer.gateEntity,
+              queuedTransfer.gateMember,
+              localCtx,
+            )?.store ?? `${queuedTransfer.gateEntity}_state.${queuedTransfer.gateMember}`)
+          : undefined;
+      const blockStore = queuedTransfer.blockSelfMember
+        ? (resolveCanonicalNumericStateStorage(entity, queuedTransfer.blockSelfMember, localCtx)
+            ?.store ?? `${stateBinding}.${queuedTransfer.blockSelfMember}`)
+        : undefined;
+      const queueStore =
+        queuedTransfer.system.kind === "collectInto"
+          ? "__CollectSource.queued"
+          : "__DepositBuild.queued";
+      state.overlapQueueRegistrations.push(
+        `__registerOverlapQueue(${binding}, ${queuedTransfer.target}, ${queueStore}, ${binding}, {${[
+          gateStore ? ` gateStore: ${gateStore}, gateIndex: ${queuedTransfer.gateEntity}` : "",
+          blockStore ? ` blockStore: ${blockStore}, blockIndex: ${binding}` : "",
+        ]
+          .filter(Boolean)
+          .join(",")} });`,
+      );
+    }
+    const registration = generateOverlapLifecycleRegistration(binding, event, localCtx, {
+      omitStatementIndexes: overlapLifecycleOmittedStatements.get(eventIndex),
     });
     if (registration) {
       hasOverlapLifecycle = true;

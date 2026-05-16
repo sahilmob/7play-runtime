@@ -1,9 +1,10 @@
 import { query as queryV4 } from "bitecs";
 import type { ThreeRuntime } from "./types";
-import { TouchState, Touchable, touchStartHandlers } from "./components/interaction";
+import { TouchState, Touchable } from "./components/interaction";
 import { RuntimeFlags } from "./components/core";
 import { createPointerRaycastHelpers } from "./spatial";
 import { addFrameSystem } from "./systems";
+import { addRuntimeCleanup } from "./cleanup";
 
 const defineQuery = (components: object[]) => (world: object) =>
   queryV4(world as never, components as never);
@@ -14,17 +15,25 @@ export function attachTouch(runtime: ThreeRuntime): void {
   const queuedTouchEvents: Array<PointerEvent | undefined> = [];
   let pendingPointerDownEvent: PointerEvent | undefined;
 
-  runtime.renderer.domElement.addEventListener("pointerdown", (event: PointerEvent) => {
+  const handlePointerDown = (event: PointerEvent) => {
     pendingPointerDownEvent = event;
     runtime.world.input.pointerDown = true;
     runtime.world.input.pointerPressed = true;
-  });
+  };
+  runtime.renderer.domElement.addEventListener("pointerdown", handlePointerDown);
   const clearPointerDown = () => {
     runtime.world.input.pointerDown = false;
     runtime.world.input.pointerReleased = true;
   };
   window.addEventListener("pointerup", clearPointerDown);
   window.addEventListener("pointercancel", clearPointerDown);
+  addRuntimeCleanup(runtime, () => {
+    runtime.renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
+    window.removeEventListener("pointerup", clearPointerDown);
+    window.removeEventListener("pointercancel", clearPointerDown);
+    pendingPointerDownEvent = undefined;
+    queuedTouchEvents.length = 0;
+  });
 
   addFrameSystem(runtime, () => {
     if (runtime.world.input.pointerPressed && pendingPointerDownEvent) {
@@ -43,7 +52,7 @@ export function attachTouch(runtime: ThreeRuntime): void {
       const event = queuedTouchEvents[entity];
       queuedTouchEvents[entity] = undefined;
       if (event) {
-        touchStartHandlers[entity]?.(event);
+        runtime.world.interaction.touchStartHandlers[entity]?.(event);
       }
     }
   });

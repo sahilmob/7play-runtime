@@ -19,10 +19,10 @@ export function generateRuntimeImports(
     imports.push(
       `import { ${[
         features.touch
-          ? "Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler"
+          ? "Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper"
           : "",
         features.drag
-          ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlag, registerDragHandlers as __registerDragHandlers"
+          ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper"
           : "",
       ]
         .filter(Boolean)
@@ -31,7 +31,10 @@ export function generateRuntimeImports(
   }
   if (features.overlap) {
     imports.push(
-      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlag, registerOverlapEnter as __registerOverlapEnter, registerOverlapExit as __registerOverlapExit } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    imports.push(
+      `import { registerOverlapQueue as __registerOverlapQueueHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
   }
   if (features.overlap || features.drag || features.touch) {
@@ -142,6 +145,33 @@ export function generateRuntimeBinding(
   lines.push(
     `const __runEntityUpdateSystem = (entity) => __runRuntimeEntityUpdateHelper(__runtime, entity);`,
   );
+  if (features.touch) {
+    lines.push(
+      `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
+    );
+  }
+  if (features.drag) {
+    lines.push(
+      `const __registerDragHandlers = (entity, handlers) => __registerDragHandlersHelper(world, entity, handlers);`,
+    );
+    lines.push(
+      `const __registerDragBooleanFlag = (entity, flagStore, flagIndex) => __registerDragBooleanFlagHelper(world, entity, flagStore, flagIndex);`,
+    );
+  }
+  if (features.overlap) {
+    lines.push(
+      `const __registerOverlapEnter = (entity, target, callback) => __registerOverlapEnterHelper(world, entity, target, callback);`,
+    );
+    lines.push(
+      `const __registerOverlapExit = (entity, target, callback) => __registerOverlapExitHelper(world, entity, target, callback);`,
+    );
+    lines.push(
+      `const __registerOverlapBooleanFlag = (entity, target, flagStore, flagIndex, options) => __registerOverlapBooleanFlagHelper(world, entity, target, flagStore, flagIndex, options);`,
+    );
+    lines.push(
+      `const __registerOverlapQueue = (entity, target, queueStore, queueIndex, options) => __registerOverlapQueueHelper(world, entity, target, queueStore, queueIndex, options);`,
+    );
+  }
 
   return lines.join("\n");
 }

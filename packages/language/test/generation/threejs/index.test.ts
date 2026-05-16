@@ -103,7 +103,7 @@ describe("language/generation/threejs", () => {
       `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
     );
     expect(result).toContain(
-      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
     expect(result).toContain(
       `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
@@ -120,6 +120,9 @@ describe("language/generation/threejs", () => {
     );
     expect(result).toContain(
       `const __runEntityUpdateSystem = (entity) => __runRuntimeEntityUpdateHelper(__runtime, entity);`,
+    );
+    expect(result).toContain(
+      `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
     );
     expect(result).toContain(`await __loadModelAssets(__modelUrls);`);
     expect(result).toContain(`await __loadSoundAssets(__soundUrls);`);
@@ -192,7 +195,10 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`import { attachDrag } from "@7play/three-runtime/runtime/drag";`);
     expect(result).toContain(`attachDrag(__runtime);`);
     expect(result).toContain(
-      `import { Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlag, registerDragHandlers as __registerDragHandlers } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).toContain(
+      `const __registerDragHandlers = (entity, handlers) => __registerDragHandlersHelper(world, entity, handlers);`,
     );
     expect(result).toContain(`addComponent(world, Draggable, token);`);
     expect(result).toContain(`addComponent(world, DragFollowPointer, token);`);
@@ -331,7 +337,10 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`attachDrag(__runtime);`);
     expect(result).not.toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(
-      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandler } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { Touchable, TouchState, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).toContain(
+      `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
     );
     expect(result).not.toContain(
       `import { Draggable } from "@7play/three-runtime/runtime/components/interaction";`,
@@ -599,8 +608,12 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`__CollectSource.queued[source] = 0;`);
     expect(result).toContain(`addComponent(world, __DepositBuild, site);`);
     expect(result).toContain(`__DepositBuild.queued[site] = 0;`);
-    expect(result).toContain(`__CollectSource.queued[source] = 1;`);
-    expect(result).toContain(`__DepositBuild.queued[site] = 1;`);
+    expect(result).toContain(
+      `__registerOverlapQueue(source, worker, __CollectSource.queued, source, { });`,
+    );
+    expect(result).toContain(
+      `__registerOverlapQueue(site, worker, __DepositBuild.queued, site, { });`,
+    );
     expect(result).toContain(`__registerCollectRule(source, {`);
     expect(result).toContain(`stockStore: SourceStockState.stock,`);
     expect(result).toContain(`carriedStore: CarrierState.carried,`);
@@ -676,7 +689,13 @@ describe("language/generation/threejs", () => {
     );
     expect(result).toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(
-      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlag, registerOverlapEnter as __registerOverlapEnter, registerOverlapExit as __registerOverlapExit } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result).toContain(
+      `const __registerOverlapEnter = (entity, target, callback) => __registerOverlapEnterHelper(world, entity, target, callback);`,
+    );
+    expect(result).toContain(
+      `const __registerOverlapExit = (entity, target, callback) => __registerOverlapExitHelper(world, entity, target, callback);`,
     );
     expect(result).toContain(`addComponent(world, OverlapLifecycle, token);`);
     expect(result).toContain(`__registerOverlapEnter(token, targetZone, () => {`);
@@ -737,9 +756,12 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(
       `__registerOverlapBooleanFlag(buildPad, worker, BuildProgressState.hovered, buildPad, { gateStore: DragState.active, gateIndex: worker });`,
     );
-    expect(result).toContain(`__registerOverlapEnter(buildPad, worker, () => {`);
+    expect(result).toContain(
+      `__registerOverlapQueue(buildPad, worker, __DepositBuild.queued, buildPad, { gateStore: DragState.active, gateIndex: worker, blockStore: BuildProgressState.complete, blockIndex: buildPad });`,
+    );
+    expect(result).not.toContain(`__registerOverlapEnter(buildPad, worker, () => {`);
     expect(result).not.toContain(`buildPad_state.hovered[buildPad] = true;`);
-    expect(result).toContain(`__DepositBuild.queued[buildPad] = 1;`);
+    expect(result).not.toContain(`__DepositBuild.queued[buildPad] = 1;`);
     expect(result).not.toContain(`__registerOverlapExit(buildPad, worker, () => {`);
   });
 });

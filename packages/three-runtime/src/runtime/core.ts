@@ -27,6 +27,12 @@ import { ChildOf } from "./relations";
 import { attachSystemRegistry, runRuntimeEntityUpdate, runRuntimeFrameSystems } from "./systems";
 import { attachCameraSync } from "./camera-sync";
 import { attachCameraProjection } from "./camera-projection";
+import {
+  addRuntimeCleanup,
+  attachRuntimeCleanupRegistry,
+  disposeRuntime,
+  isRuntimeDisposed,
+} from "./cleanup";
 
 const addComponent = (world: object, component: object, entity: number) =>
   addComponentV4(world as never, entity, component as never);
@@ -37,7 +43,47 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   const view = options.view ?? "default";
   const world = createWorld<{
     time: { delta: number; elapsed: number };
-    input: { pointerPosition: Vector3 };
+    input: {
+      pointerPosition: Vector3;
+      pointerDown: boolean;
+      pointerPressed: boolean;
+      pointerReleased: boolean;
+    };
+    interaction: {
+      touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
+      dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
+      dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
+      dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
+      overlapQueueRules: Array<
+        Array<{
+          target: number;
+          active: boolean;
+          queueStore: { [index: number]: number };
+          queueIndex: number;
+          gateIndex?: number;
+          gateStore?: { [index: number]: number };
+          blockIndex?: number;
+          blockStore?: { [index: number]: number };
+        }>
+      >;
+      overlapEnterRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
+      overlapExitRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
+      overlapBooleanFlagRules: Array<
+        Array<{
+          target: number;
+          flagIndex: number;
+          flagStore: { [index: number]: number };
+          gateIndex?: number;
+          gateStore?: { [index: number]: number };
+        }>
+      >;
+      dragBooleanFlagRules: Array<
+        Array<{
+          flagIndex: number;
+          flagStore: { [index: number]: number };
+        }>
+      >;
+    };
   }>({
     time: {
       delta: 0,
@@ -49,10 +95,22 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       pointerPressed: false,
       pointerReleased: false,
     },
+    interaction: {
+      touchStartHandlers: [],
+      dragStartHandlers: [],
+      dragMoveHandlers: [],
+      dragEndHandlers: [],
+      overlapQueueRules: [],
+      overlapEnterRules: [],
+      overlapExitRules: [],
+      overlapBooleanFlagRules: [],
+      dragBooleanFlagRules: [],
+    },
   });
   const updatableQuery = defineQuery([Updatable, RuntimeFlags]);
 
   const container = document.createElement("div");
+  const previousBodyMargin = document.body.style.margin;
   document.body.style.margin = "0";
   document.body.appendChild(container);
 
@@ -79,11 +137,12 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   renderer.setPixelRatio(window.devicePixelRatio || 1);
   container.appendChild(renderer.domElement);
 
-  window.addEventListener("resize", () => {
+  const handleResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  };
+  window.addEventListener("resize", handleResize);
 
   const timer = new Timer();
   timer.connect(document);
@@ -125,12 +184,20 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     }
   };
 
-  observe(world as never, onAdd(Transform as never), (entity: number) => {
-    attachObject3D(entity);
-  });
-  observe(world as never, onRemove(Transform as never), (entity: number) => {
-    registry.unregisterObject3D(entity);
-  });
+  const stopAttachObserver = observe(
+    world as never,
+    onAdd(Transform as never),
+    (entity: number) => {
+      attachObject3D(entity);
+    },
+  );
+  const stopDetachObserver = observe(
+    world as never,
+    onRemove(Transform as never),
+    (entity: number) => {
+      registry.unregisterObject3D(entity);
+    },
+  );
 
   const cameraEntity = addEntity(world);
   addComponent(world, PrimaryCamera, cameraEntity);
@@ -164,7 +231,13 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     spatial: {},
     assets: {},
     start() {
+      if (isRuntimeDisposed(runtime)) {
+        return;
+      }
       renderer.setAnimationLoop(() => {
+        if (isRuntimeDisposed(runtime)) {
+          return;
+        }
         timer.update();
         world.time.delta = timer.getDelta();
         world.time.elapsed = timer.getElapsed();
@@ -178,11 +251,42 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         renderer.render(scene, camera);
       });
     },
+    dispose() {
+      disposeRuntime(runtime);
+    },
   };
 
+  attachRuntimeCleanupRegistry(runtime);
   attachSystemRegistry(runtime);
   attachCameraSync(runtime);
   attachCameraProjection(runtime);
+  addRuntimeCleanup(runtime, () => {
+    renderer.setAnimationLoop(null);
+    timer.disconnect();
+    window.removeEventListener("resize", handleResize);
+    stopAttachObserver();
+    stopDetachObserver();
+    world.input.pointerDown = false;
+    world.input.pointerPressed = false;
+    world.input.pointerReleased = false;
+    world.interaction.touchStartHandlers.length = 0;
+    world.interaction.dragStartHandlers.length = 0;
+    world.interaction.dragMoveHandlers.length = 0;
+    world.interaction.dragEndHandlers.length = 0;
+    world.interaction.overlapQueueRules.length = 0;
+    world.interaction.overlapEnterRules.length = 0;
+    world.interaction.overlapExitRules.length = 0;
+    world.interaction.overlapBooleanFlagRules.length = 0;
+    world.interaction.dragBooleanFlagRules.length = 0;
+    for (const entity of registry.objects.keys()) {
+      registry.unregisterObject3D(entity);
+    }
+    scene.clear();
+    renderer.dispose();
+    renderer.forceContextLoss?.();
+    container.remove();
+    document.body.style.margin = previousBodyMargin;
+  });
 
   return runtime;
 }

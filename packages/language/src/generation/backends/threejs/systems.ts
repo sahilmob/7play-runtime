@@ -30,6 +30,7 @@ import {
   getStateBinding,
   type ThreeJsGenerationCtx,
 } from "./shared";
+import { stringify } from "@/lib/helpers";
 
 export function generateDeclarationSystems(
   binding: string,
@@ -132,9 +133,9 @@ export function generateSystem(
     case "moveTo":
       return `Position.x[${binding}] = ${buildVec3Axis(system.position, "x", ctx)};\nPosition.y[${binding}] = ${buildVec3Axis(system.position, "y", ctx)};\nPosition.z[${binding}] = ${buildVec3Axis(system.position, "z", ctx)};`;
     case "createSoundController":
-      return `const ${getSoundControllerBinding(system.name)} = __createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
+      return `const ${getSoundControllerBinding(system.name)} = __createSoundController(${stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
     case "playSoundOnce":
-      return `__createSoundController(${JSON.stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
+      return `__createSoundController(${stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
     case "revealOnComplete": {
       const buildState = getTargetStateBinding(undefined, ctx);
       const targetEntity = getTargetStateIndex(system.target, binding);

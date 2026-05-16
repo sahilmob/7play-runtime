@@ -1,10 +1,12 @@
 import {
+  type AndBooleanExpr,
   type BooleanExpr,
   type BooleanLiteralExpr,
   type Enter3DEvent,
   type Entity,
   type Exit3DEvent,
   type GenericRefExpr,
+  type NotBooleanExpr,
   type Statement,
   type Vec3RefExpr,
 } from "@/generated/ast";
@@ -240,6 +242,71 @@ export function matchSelfDragBooleanStateEvent(
   return match && match.kind === "assignStateMember" ? match.member : undefined;
 }
 
+export function matchOverlapQueuedTransferEvent(
+  event: Entity["events"][number],
+  ctx: ThreeJsGenerationCtx,
+  options?: {
+    omitStatementIndexes?: ReadonlySet<number>;
+  },
+):
+  | {
+      target: string;
+      statementIndex: number;
+      system: Extract<Lowered3DStatement, { kind: "collectInto" | "depositInto" }>;
+      gateEntity?: string;
+      gateMember?: string;
+      blockSelfMember?: string;
+    }
+  | undefined {
+  if (event.$type !== "Enter3DEvent") {
+    return undefined;
+  }
+  const enterEvent = event as Enter3DEvent;
+
+  const lowered = lower3DStatements(event.callbacks, ctx.entity);
+  const remaining = lowered
+    .map((statement, statementIndex) => ({ statement, statementIndex }))
+    .filter(({ statementIndex }) => !options?.omitStatementIndexes?.has(statementIndex));
+  if (remaining.length !== 1) {
+    return undefined;
+  }
+
+  const [{ statement, statementIndex }] = remaining;
+  if (statement.kind === "collectInto" || statement.kind === "depositInto") {
+    return {
+      target: enterEvent.target.$refText,
+      statementIndex,
+      system: statement,
+    };
+  }
+
+  if (
+    statement.kind !== "if" ||
+    statement.elseBranch.length > 0 ||
+    statement.thenBranch.length !== 1
+  ) {
+    return undefined;
+  }
+  const [nested] = statement.thenBranch;
+  if (!nested || (nested.kind !== "collectInto" && nested.kind !== "depositInto")) {
+    return undefined;
+  }
+
+  const conditionMatch = matchEnterQueueCondition(statement.condition);
+  if (!conditionMatch) {
+    return undefined;
+  }
+
+  return {
+    target: enterEvent.target.$refText,
+    statementIndex,
+    system: nested,
+    gateEntity: conditionMatch.gateEntity,
+    gateMember: conditionMatch.gateMember,
+    blockSelfMember: conditionMatch.blockSelfMember,
+  };
+}
+
 function generateCallbacks(
   binding: string,
   callbacks: Statement[],
@@ -276,7 +343,10 @@ function generateCallbacks(
       return true;
     })
     .map((statement) =>
-      generateSystem(binding, statement, { ...ctx, localBindings: new Map(ctx.localBindings) }),
+      generateSystem(binding, statement, {
+        ...ctx,
+        localBindings: new Map(ctx.localBindings),
+      }),
     )
     .filter(Boolean)
     .join("\n");
@@ -304,6 +374,76 @@ function matchEntityStateRef(
     return undefined;
   }
   return { entity: ref.target.$refText, member: second };
+}
+
+function matchSelfStateRef(condition: BooleanExpr | unknown): { member: string } | undefined {
+  const ref = condition as GenericRefExpr | undefined;
+  if (ref?.$type !== "GenericRefExpr") {
+    return undefined;
+  }
+  if (ref.target?.$refText === "state" && ref.access.length === 1) {
+    const member = getPropertyAccessMemberName(ref.access[0]);
+    return member ? { member } : undefined;
+  }
+  if (ref.target?.$refText !== undefined || ref.access.length !== 2) {
+    return undefined;
+  }
+  const first = getPropertyAccessMemberName(ref.access[0]);
+  const second = getPropertyAccessMemberName(ref.access[1]);
+  if (first !== "state" || !second) {
+    return undefined;
+  }
+  return { member: second };
+}
+
+function matchEnterQueueCondition(condition: BooleanExpr):
+  | {
+      gateEntity?: string;
+      gateMember?: string;
+      blockSelfMember?: string;
+    }
+  | undefined {
+  const gateOnly = matchEntityStateRef(condition);
+  if (gateOnly) {
+    return { gateEntity: gateOnly.entity, gateMember: gateOnly.member };
+  }
+
+  const andExpr = condition as AndBooleanExpr | undefined;
+  if (andExpr?.$type !== "AndBooleanExpr") {
+    return undefined;
+  }
+
+  const left = matchEntityStateRef(andExpr.left);
+  const right = matchNegatedSelfStateRef(andExpr.right);
+  if (left && right) {
+    return {
+      gateEntity: left.entity,
+      gateMember: left.member,
+      blockSelfMember: right.member,
+    };
+  }
+
+  const swappedLeft = matchEntityStateRef(andExpr.right);
+  const swappedRight = matchNegatedSelfStateRef(andExpr.left);
+  if (swappedLeft && swappedRight) {
+    return {
+      gateEntity: swappedLeft.entity,
+      gateMember: swappedLeft.member,
+      blockSelfMember: swappedRight.member,
+    };
+  }
+
+  return undefined;
+}
+
+function matchNegatedSelfStateRef(
+  condition: BooleanExpr | unknown,
+): { member: string } | undefined {
+  const notExpr = condition as NotBooleanExpr | undefined;
+  if (notExpr?.$type !== "NotBooleanExpr") {
+    return undefined;
+  }
+  return matchSelfStateRef(notExpr.value);
 }
 
 function getPropertyAccessMemberName(access: unknown): string | undefined {

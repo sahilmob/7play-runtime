@@ -24,6 +24,7 @@ export type ThreeJsGenerationState = {
   dragEndHandlerRegistrations: string[];
   overlapBooleanFlagRegistrations: string[];
   overlapBooleanGovernedFlags: Set<string>;
+  overlapQueueRegistrations: string[];
   overlapLifecycleRegistrations: string[];
   progressionRules: Array<{
     completeStore: string;
@@ -75,6 +76,7 @@ export const createGenerationState = (): ThreeJsGenerationState => ({
   dragEndHandlerRegistrations: [],
   overlapBooleanFlagRegistrations: [],
   overlapBooleanGovernedFlags: new Set(),
+  overlapQueueRegistrations: [],
   overlapLifecycleRegistrations: [],
   progressionRules: [],
   collectRules: [],

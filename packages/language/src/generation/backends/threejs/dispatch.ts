@@ -19,6 +19,7 @@ function generateHandlerRegistrations(state: ThreeJsGenerationState): string {
     ...state.dragMoveHandlerRegistrations,
     ...state.dragEndHandlerRegistrations,
     ...state.overlapBooleanFlagRegistrations,
+    ...state.overlapQueueRegistrations,
     ...state.overlapLifecycleRegistrations,
   ]
     .filter(Boolean)

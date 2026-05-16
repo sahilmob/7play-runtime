@@ -81,6 +81,15 @@ export function createEntityOverlapChecker(
     rightObject.updateWorldMatrix(true, true);
     leftOverlapBox.setFromObject(leftObject);
     rightOverlapBox.setFromObject(rightObject);
-    return leftOverlapBox.intersectsBox(rightOverlapBox);
+    return intersectsGroundPlane(leftOverlapBox, rightOverlapBox);
   };
+}
+
+function intersectsGroundPlane(left: Box3, right: Box3): boolean {
+  return (
+    left.min.x <= right.max.x &&
+    left.max.x >= right.min.x &&
+    left.min.z <= right.max.z &&
+    left.max.z >= right.min.z
+  );
 }

@@ -1,6 +1,6 @@
 import { type Entity, type Program3D, type Tutorial3D } from "@/generated/ast";
 import { buildBooleanExpression } from "./expressions";
-import { getEntityBinding, type ThreeJsGenerationCtx } from "./shared";
+import { getEntityBinding, resolveEntityBinding, type ThreeJsGenerationCtx } from "./shared";
 
 const JOYSTICK_DEADZONE = 0.18;
 
@@ -138,7 +138,7 @@ function generateTutorialEntity(tutorial: Tutorial3D, ctx: ThreeJsGenerationCtx)
   const initialDelay = buildTutorialDelayExpression(tutorial, "initial");
   const repeatDelay = buildTutorialDelayExpression(tutorial, "repeat");
   const visible = tutorial.visible ? buildBooleanExpression(tutorial.visible, tutorialCtx) : "true";
-  const positionLines = buildTutorialPositionLines(binding, tutorial, target);
+  const positionLines = buildTutorialPositionLines(binding, tutorial, target, tutorialCtx);
 
   return [
     `const ${binding} = __createRuntimeEntity(new Group());`,
@@ -222,7 +222,7 @@ function buildTutorialGenerationCtx(
   return {
     ...ctx,
     entity: target,
-    entityBinding: getEntityBinding(target),
+    currentEntityBinding: resolveEntityBinding(target, ctx),
     loweredEntity: ctx.loweredProgram?.entities.get(target),
   };
 }
@@ -243,9 +243,10 @@ function buildTutorialPositionLines(
   binding: string,
   tutorial: Tutorial3D,
   target: Entity | undefined,
+  ctx: ThreeJsGenerationCtx,
 ): string[] {
   if (target) {
-    const targetBinding = getEntityBinding(target);
+    const targetBinding = resolveEntityBinding(target, ctx);
     return [
       `const ${binding}_object = __runtime.registry.getObject3D(${targetBinding});`,
       `if (${binding}_object) {`,

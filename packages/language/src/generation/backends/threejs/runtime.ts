@@ -5,7 +5,7 @@ import { getEntityBinding } from "@/generation/backends/threejs/shared";
 
 export function generateRuntimeImports(
   features: ThreeJsRuntimeFeatures,
-  options?: { motion?: boolean; transfer?: boolean; screenSpace?: boolean },
+  options?: { motion?: boolean; transfer?: boolean; regrowth?: boolean; screenSpace?: boolean },
 ): string[] {
   const imports = [
     `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
@@ -76,6 +76,9 @@ export function generateRuntimeImports(
   if (options?.transfer) {
     imports.push(`import { attachTransfer } from "@7play/three-runtime/runtime/transfer";`);
   }
+  if (options?.regrowth) {
+    imports.push(`import { attachRegrowth } from "@7play/three-runtime/runtime/regrowth";`);
+  }
   if (options?.screenSpace) {
     imports.push(
       `import { ScreenRect, ScreenSpace, ScreenSprite, screenSpriteSources } from "@7play/three-runtime/runtime/components/screen";`,
@@ -92,7 +95,7 @@ export function generateRuntimeImports(
 export function generateRuntimeBinding(
   config: Config | undefined,
   features: ThreeJsRuntimeFeatures,
-  options?: { motion?: boolean; transfer?: boolean; screenSpace?: boolean },
+  options?: { motion?: boolean; transfer?: boolean; regrowth?: boolean; screenSpace?: boolean },
 ): string {
   const runtimeOptions = [
     `background: ${stringify(config?.background ?? "black")}`,
@@ -127,6 +130,9 @@ export function generateRuntimeBinding(
   }
   if (options?.transfer) {
     lines.push(`attachTransfer(__runtime);`);
+  }
+  if (options?.regrowth) {
+    lines.push(`attachRegrowth(__runtime);`);
   }
   if (options?.screenSpace) {
     lines.push(`attachScreenSpace(__runtime);`);

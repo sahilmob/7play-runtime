@@ -220,6 +220,96 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`if (__runtime.world.input.pointerPosition.x > 1) {`);
   });
 
+  it("should generate unrolled prefab spawn instances for ring and grid layouts", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+        ];
+        components [
+          sourceZone stock stock regrow 1 after 3.5;
+          model crate;
+          scale vec3(0.6, 1.4, 0.6);
+        ];
+      };];
+      entity {
+        children [{
+          name forest;
+          spawns [
+            spawn treeNode ring center vec3(1, 0, 2) radius 4 count 2 startAngle 90;
+            spawn treeNode grid origin vec3(-2, 0, -1) cols 2 rows 1 step vec3(3, 0, 4);
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `const __spawn_forest_treeNode_0_0 = __createRuntimeEntity(new Group(), forest);`,
+    );
+    expect(result).toContain(
+      `const __spawn_forest_treeNode_0_1 = __createRuntimeEntity(new Group(), forest);`,
+    );
+    expect(result).toContain(
+      `const __spawn_forest_treeNode_1_0_0 = __createRuntimeEntity(new Group(), forest);`,
+    );
+    expect(result).toContain(
+      `const __spawn_forest_treeNode_1_0_1 = __createRuntimeEntity(new Group(), forest);`,
+    );
+    expect(result).toContain(`addComponent(world, SourceStockState, __spawn_forest_treeNode_0_0);`);
+    expect(result).toContain(`attachRegrowth(__runtime);`);
+    expect(result).toContain(
+      `addComponent(world, SourceRegrowthState, __spawn_forest_treeNode_0_0);`,
+    );
+    expect(result).toContain(`SourceRegrowthState.amount[__spawn_forest_treeNode_0_0] = 1;`);
+    expect(result).toContain(`SourceRegrowthState.delay[__spawn_forest_treeNode_0_0] = 3.5;`);
+    expect(result).toContain(`Position.x[__spawn_forest_treeNode_0_0] += (1) + Math.cos(`);
+    expect(result).toContain(`Position.z[__spawn_forest_treeNode_0_0] += (2) + Math.sin(`);
+    expect(result).toContain(
+      `Position.x[__spawn_forest_treeNode_1_0_1] += (-2) + 1 * ((3) !== 0 ? (3) : (4));`,
+    );
+    expect(result).toContain(
+      `Position.z[__spawn_forest_treeNode_1_0_1] += (-1) + 0 * ((4) !== 0 ? (4) : (3));`,
+    );
+  });
+
+  it("should fall back to x step for grid row spacing when z step is zero", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+        ];
+        components [
+          sourceZone stock stock;
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name forest;
+          spawns [
+            spawn treeNode grid origin vec3(0, 0, 0) cols 2 rows 2 step vec3(3, 0, 0);
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `Position.z[__spawn_forest_treeNode_0_1_0] += (0) + 1 * ((0) !== 0 ? (0) : (3));`,
+    );
+  });
+
   it("should prune optional runtime modules for a minimal 3d program", async () => {
     const document = await parse(`
       entity {

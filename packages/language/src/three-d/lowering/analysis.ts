@@ -2,6 +2,7 @@ import type { AstNode } from "langium";
 import {
   isProgram3D,
   type Entity,
+  type Prefab3D,
   type Program,
   type SoundControllerSystem,
 } from "@/generated/ast";
@@ -74,9 +75,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     touch: false,
   };
 
-  const visit = (entity: Entity) => {
+  const visit = (entity: Entity, collectNamedEntities = true) => {
     entities.set(entity, lower3DEntityStandalone(entity));
-    if (entity.name) namedEntities.push(entity as NamedEntity);
+    if (collectNamedEntities && entity.name) namedEntities.push(entity as NamedEntity);
     if (entities.get(entity)?.interactions.joystick) {
       features.joystick = true;
     }
@@ -115,14 +116,26 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     }
 
     for (const child of entity.children) {
-      visit(child);
+      visit(child, collectNamedEntities);
     }
   };
 
   visit(program.root);
+  if (isProgram3D(program)) {
+    for (const prefab of program.prefabs?.items ?? []) {
+      visit(prefab as Prefab3D, false);
+    }
+  }
   walkOverlaps(program.root, () => {
     features.overlap = true;
   });
+  if (isProgram3D(program)) {
+    for (const prefab of program.prefabs?.items ?? []) {
+      walkOverlaps(prefab, () => {
+        features.overlap = true;
+      });
+    }
+  }
 
   const analysis = { entities, features, namedEntities, program, soundControllers };
   const register = (entity: Entity) => {
@@ -132,6 +145,11 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     }
   };
   register(program.root);
+  if (isProgram3D(program)) {
+    for (const prefab of program.prefabs?.items ?? []) {
+      register(prefab);
+    }
+  }
   return analysis;
 }
 

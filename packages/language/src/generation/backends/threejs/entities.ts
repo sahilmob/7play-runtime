@@ -1,4 +1,4 @@
-import { type Entity } from "@/generated/ast";
+import { isSpawnAt3D, isSpawnGrid3D, isSpawnRing3D, type Entity } from "@/generated/ast";
 import {
   buildEntityObject,
   buildDynamicComponentUpdateBody,
@@ -22,8 +22,6 @@ import {
 import {
   createRootCtx,
   getEntityBinding,
-  getStateBinding,
-  getStateStringsBinding,
   type ThreeJsGenerationCtx,
   type ThreeJsGenerationState,
 } from "./shared";
@@ -41,7 +39,7 @@ import {
   resolveCanonicalNumericStateStorageByName,
 } from "./state";
 import { lower3DStatements } from "@/three-d/lowering/statements";
-import { buildVec3Axis } from "./expressions";
+import { buildScalarExpression, buildVec3Axis } from "./expressions";
 import type { Lowered3DStatement } from "@/three-d/lowering/types";
 
 export function generateEntity(
@@ -51,15 +49,26 @@ export function generateEntity(
   binding: string,
   parentBinding?: string,
 ): string {
-  const stateBinding = getStateBinding(entity);
+  const resolvedEntityBindings = ctx.resolvedEntityBindings ?? new WeakMap<Entity, string>();
+  resolvedEntityBindings.set(entity, binding);
+  const resolvedStateBindings = ctx.resolvedStateBindings ?? new WeakMap<Entity, string>();
+  const stateBinding = ctx.currentStateBinding ?? `${binding}_state`;
+  resolvedStateBindings.set(entity, stateBinding);
+  const resolvedStateStringsBindings =
+    ctx.resolvedStateStringsBindings ?? new WeakMap<Entity, string>();
+  const stateStringsBinding = ctx.currentStateStringsBinding ?? `${binding}_state_strings`;
+  resolvedStateStringsBindings.set(entity, stateStringsBinding);
   const localCtx: ThreeJsGenerationCtx = {
     entity,
-    entityBinding: binding,
+    currentEntityBinding: binding,
+    resolvedEntityBindings,
     localBindings: new Map(ctx.localBindings),
     loweredEntity: ctx.loweredProgram?.entities.get(entity),
     loweredProgram: ctx.loweredProgram,
-    stateBinding,
-    stateStringsBinding: getStateStringsBinding(entity),
+    currentStateBinding: stateBinding,
+    resolvedStateBindings,
+    currentStateStringsBinding: stateStringsBinding,
+    resolvedStateStringsBindings,
   };
   const lines: string[] = [];
   lines.push(
@@ -237,6 +246,20 @@ export function generateEntity(
       system: collectRule,
     });
   }
+  if (
+    localCtx.loweredEntity?.interactions.sourceZone?.regrowAmount !== undefined &&
+    localCtx.loweredEntity?.interactions.sourceZone?.regrowDelay !== undefined
+  ) {
+    lines.push(`addComponent(world, SourceRegrowthState, ${binding});`);
+    lines.push(
+      `SourceRegrowthState.amount[${binding}] = ${localCtx.loweredEntity.interactions.sourceZone.regrowAmount};`,
+    );
+    lines.push(
+      `SourceRegrowthState.delay[${binding}] = ${localCtx.loweredEntity.interactions.sourceZone.regrowDelay};`,
+    );
+    lines.push(`SourceRegrowthState.timer[${binding}] = 0;`);
+    lines.push(`SourceRegrowthState.depleted[${binding}] = 0;`);
+  }
   const depositRule = transferSystems.find((system) => system.kind === "depositInto");
   if (depositRule) {
     lines.push(`addComponent(world, __DepositBuild, ${binding});`);
@@ -394,18 +417,129 @@ export function generateEntity(
   lines.push(...generateDeclarationSystems(binding, entity.systems, localCtx));
 
   for (const child of entity.children ?? []) {
+    const childBinding = ctx.bindingPrefix
+      ? `${ctx.bindingPrefix}_${getEntityBinding(child)}`
+      : getEntityBinding(child);
     lines.push(
       generateEntity(
         child,
-        createRootCtx(child, ctx.loweredProgram),
+        {
+          ...createRootCtx(child, ctx.loweredProgram),
+          bindingPrefix: ctx.bindingPrefix,
+          resolvedEntityBindings,
+          resolvedStateBindings,
+          resolvedStateStringsBindings,
+        },
         state,
-        getEntityBinding(child),
+        childBinding,
         binding,
       ),
     );
   }
 
+  emitDeferredSpawnInvocations(entity as Entity & { spawns?: unknown[] }, localCtx, state);
+
   return lines.filter(Boolean).join("\n");
+}
+
+function emitDeferredSpawnInvocations(
+  entity: Entity & { spawns?: unknown[] },
+  ctx: ThreeJsGenerationCtx,
+  state: ThreeJsGenerationState,
+): void {
+  const parentBinding = ctx.currentEntityBinding;
+  if (!parentBinding) {
+    return;
+  }
+  for (const spawn of entity.spawns ?? []) {
+    const spawnGroup = state.spawnGroupIndex++;
+    if (isSpawnAt3D(spawn)) {
+      const prefab = spawn.prefab.ref;
+      if (!prefab) continue;
+      const instanceBinding = `__spawn_${parentBinding}_${spawn.prefab.$refText}_${spawnGroup}`;
+      state.deferredSpawnInvocations.push(
+        [
+          generateSpawnedPrefabInstance(prefab, instanceBinding, parentBinding, ctx, state),
+          buildSpawnOffsetLines(instanceBinding, spawn.position, ctx),
+        ].join("\n"),
+      );
+      continue;
+    }
+    if (isSpawnRing3D(spawn)) {
+      const prefab = spawn.prefab.ref;
+      if (!prefab) continue;
+      for (let index = 0; index < Math.max(1, Math.floor(spawn.count)); index += 1) {
+        const angle =
+          (((spawn.startAngle ?? 0) + (index / Math.max(1, Math.floor(spawn.count))) * 360) *
+            Math.PI) /
+          180;
+        const instanceBinding = `__spawn_${parentBinding}_${spawn.prefab.$refText}_${spawnGroup}_${index}`;
+        state.deferredSpawnInvocations.push(
+          [
+            generateSpawnedPrefabInstance(prefab, instanceBinding, parentBinding, ctx, state),
+            `Position.x[${instanceBinding}] += (${buildVec3Axis(spawn.center, "x", ctx)}) + Math.cos(${angle}) * (${buildScalarExpression(spawn.radius, ctx)});`,
+            `Position.y[${instanceBinding}] += (${buildVec3Axis(spawn.center, "y", ctx)});`,
+            `Position.z[${instanceBinding}] += (${buildVec3Axis(spawn.center, "z", ctx)}) + Math.sin(${angle}) * (${buildScalarExpression(spawn.radius, ctx)});`,
+          ].join("\n"),
+        );
+      }
+      continue;
+    }
+    if (isSpawnGrid3D(spawn)) {
+      const prefab = spawn.prefab.ref;
+      if (!prefab) continue;
+      for (let row = 0; row < Math.max(1, Math.floor(spawn.rows)); row += 1) {
+        for (let col = 0; col < Math.max(1, Math.floor(spawn.cols)); col += 1) {
+          const instanceBinding = `__spawn_${parentBinding}_${spawn.prefab.$refText}_${spawnGroup}_${row}_${col}`;
+          const stepX = buildVec3Axis(spawn.step, "x", ctx);
+          const stepY = buildVec3Axis(spawn.step, "y", ctx);
+          const stepZ = buildVec3Axis(spawn.step, "z", ctx);
+          state.deferredSpawnInvocations.push(
+            [
+              generateSpawnedPrefabInstance(prefab, instanceBinding, parentBinding, ctx, state),
+              `Position.x[${instanceBinding}] += (${buildVec3Axis(spawn.origin, "x", ctx)}) + ${col} * ((${stepX}) !== 0 ? (${stepX}) : (${stepZ}));`,
+              `Position.y[${instanceBinding}] += (${buildVec3Axis(spawn.origin, "y", ctx)}) + ${row} * (${stepY});`,
+              `Position.z[${instanceBinding}] += (${buildVec3Axis(spawn.origin, "z", ctx)}) + ${row} * ((${stepZ}) !== 0 ? (${stepZ}) : (${stepX}));`,
+            ].join("\n"),
+          );
+        }
+      }
+    }
+  }
+}
+
+function generateSpawnedPrefabInstance(
+  prefab: Entity,
+  binding: string,
+  parentBinding: string,
+  ctx: ThreeJsGenerationCtx,
+  state: ThreeJsGenerationState,
+): string {
+  return generateEntity(
+    prefab,
+    {
+      ...createRootCtx(prefab, ctx.loweredProgram),
+      bindingPrefix: binding,
+      resolvedEntityBindings: ctx.resolvedEntityBindings,
+      resolvedStateBindings: ctx.resolvedStateBindings,
+      resolvedStateStringsBindings: ctx.resolvedStateStringsBindings,
+    },
+    state,
+    binding,
+    parentBinding,
+  );
+}
+
+function buildSpawnOffsetLines(
+  instanceBinding: string,
+  position: import("@/generated/ast").Vec3Expr,
+  ctx: ThreeJsGenerationCtx,
+): string {
+  return [
+    `Position.x[${instanceBinding}] += ${buildVec3Axis(position, "x", ctx)};`,
+    `Position.y[${instanceBinding}] += ${buildVec3Axis(position, "y", ctx)};`,
+    `Position.z[${instanceBinding}] += ${buildVec3Axis(position, "z", ctx)};`,
+  ].join("\n");
 }
 
 function collectEntityTransferSystems(

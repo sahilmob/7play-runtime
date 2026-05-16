@@ -12,6 +12,7 @@ import { validateTransferHelpers } from "@/three-d/validation/transfer-helper-va
 import { validateStateBindingKinds } from "@/three-d/validation/expression-kind-validator";
 import { validateStateLocals } from "@/three-d/validation/local-scope-validator";
 import { validateOverlapsInNode } from "@/three-d/validation/overlap-validator";
+import { validateSpawns } from "@/three-d/validation/spawn-validator";
 import { validateSoundOptionDuplicates } from "@/validation/sound-options-validator";
 import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/validation-utils";
 
@@ -57,6 +58,7 @@ export class EntityValidator {
       validateOverlapsInNode(state, accept, loweredProgram);
     }
     validateHelperRoles(entity, accept);
+    validateSpawns(entity, accept);
     validateOverlapLifecycleEvents(entity, accept, loweredProgram);
     validateComponentSurface(entity.components, accept, loweredProgram);
     validateStatementSurface(entity.systems, accept, loweredProgram);

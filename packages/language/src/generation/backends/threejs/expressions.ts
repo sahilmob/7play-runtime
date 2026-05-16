@@ -37,7 +37,11 @@ import {
 import { stringify } from "@/lib/helpers";
 import { getAccessMemberName } from "@/services/access-members";
 import { resolveExprType } from "@/three-d/semantics/expression-resolution";
-import { getEntityBinding, getSoundControllerBinding, type ThreeJsGenerationCtx } from "./shared";
+import {
+  getSoundControllerBinding,
+  resolveEntityBinding,
+  type ThreeJsGenerationCtx,
+} from "./shared";
 import { buildStateAccess } from "./state";
 
 export function buildAssignmentValue(value: AssignmentValue, ctx: ThreeJsGenerationCtx): string {
@@ -164,7 +168,7 @@ export function buildGenericRef(
     if (stateAccess) {
       return stateAccess;
     }
-    return buildEntityAccess(getEntityBinding(target), access);
+    return buildEntityAccess(resolveEntityBinding(target, ctx), access);
   }
   if (isPointerTarget(target)) {
     return buildPointerAccess(access);

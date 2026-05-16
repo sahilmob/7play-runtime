@@ -1,9 +1,11 @@
 import type { ThreeRuntime } from "./types";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
 import { JoystickControl, JoystickState } from "./components/controller";
+import { CameraBounds } from "./components/camera";
 import { addFrameSystem } from "./systems";
 import { addRuntimeCleanup } from "./cleanup";
 import { queryRuntime } from "./bitecs";
+import { getPrimaryCameraEntity } from "./core";
 
 const JOYSTICK_DEADZONE = 0.18;
 const MOVE_ACCELERATION = 11;
@@ -73,6 +75,17 @@ export function attachController(runtime: ThreeRuntime): void {
     const inputMagnitude = Math.min(1, Math.hypot(inputX, inputZ));
     const steering = runtime.world.input.moveActive && inputMagnitude > JOYSTICK_DEADZONE;
     const dt = runtime.world.time.delta;
+    const cameraEntity = getPrimaryCameraEntity(runtime);
+    const clampToCameraBounds =
+      cameraEntity !== undefined && CameraBounds.enabled[cameraEntity] === 1
+        ? {
+            minX: CameraBounds.minX[cameraEntity],
+            maxX: CameraBounds.maxX[cameraEntity],
+            minZ: CameraBounds.minZ[cameraEntity],
+            maxZ: CameraBounds.maxZ[cameraEntity],
+          }
+        : undefined;
+
     for (const entity of controlledQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1) {
         continue;
@@ -101,6 +114,18 @@ export function attachController(runtime: ThreeRuntime): void {
       if (currentSpeed > 0) {
         Position.x[entity] += Math.sin(heading) * currentSpeed * dt;
         Position.z[entity] += Math.cos(heading) * currentSpeed * dt;
+        if (clampToCameraBounds) {
+          Position.x[entity] = clamp(
+            Position.x[entity],
+            clampToCameraBounds.minX,
+            clampToCameraBounds.maxX,
+          );
+          Position.z[entity] = clamp(
+            Position.z[entity],
+            clampToCameraBounds.minZ,
+            clampToCameraBounds.maxZ,
+          );
+        }
       }
 
       JoystickState.speed[entity] = currentSpeed;

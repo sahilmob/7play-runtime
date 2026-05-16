@@ -29,10 +29,14 @@ export const threejsBackend: GenerationBackend = {
     const hasTransferSystems =
       generationState.collectRules.length > 0 || generationState.depositRules.length > 0;
     const hasMotionSystems = hasQueryManagedMotionSystems(program.root, analysis);
+    const hasRegrowthSystems =
+      hasRegrowableSources(program.root, analysis) ||
+      (program.prefabs?.items ?? []).some((prefab) => hasRegrowableSources(prefab, analysis));
     const hasScreenSpace = features.joystick || (program.tutorials?.items.length ?? 0) > 0;
     const needsQuery = generationState.progressionRules.length > 0;
     const needsCarrierState = hasTransferSystems;
     const needsSourceStockState = generationState.collectRules.length > 0;
+    const needsSourceRegrowthState = hasRegrowthSystems;
     const needsBuildProgressState =
       generationState.progressionRules.length > 0 || generationState.depositRules.length > 0;
     const needsActivationState =
@@ -57,6 +61,7 @@ export const threejsBackend: GenerationBackend = {
       ),
       ...(needsCarrierState ? ["CarrierState"] : []),
       ...(needsSourceStockState ? ["SourceStockState"] : []),
+      ...(needsSourceRegrowthState ? ["SourceRegrowthState"] : []),
       ...(needsBuildProgressState ? ["BuildProgressState"] : []),
       ...(needsActivationState ? ["ActivationState"] : []),
       ...(hasTransferSystems
@@ -79,6 +84,7 @@ export const threejsBackend: GenerationBackend = {
       `import { Euler, Group, Vector3 } from "three";`,
       ...generateRuntimeImports(features, {
         motion: hasMotionSystems,
+        regrowth: hasRegrowthSystems,
         transfer: hasTransferSystems,
         screenSpace: hasScreenSpace,
       }),
@@ -91,6 +97,7 @@ export const threejsBackend: GenerationBackend = {
       features.sound ? generateSoundManifest(program) : "",
       generateRuntimeBinding(program.config, features, {
         motion: hasMotionSystems,
+        regrowth: hasRegrowthSystems,
         transfer: hasTransferSystems,
         screenSpace: hasScreenSpace,
       }),
@@ -98,6 +105,7 @@ export const threejsBackend: GenerationBackend = {
       generateTransferDeclarations(generationState),
       generateAssetLoading(program, features),
       entitySource,
+      generationState.deferredSpawnInvocations.join("\n\n"),
       generateCameraSetup(program.config),
       hasScreenSpace ? generateHudEntities(program, createRootCtx(program.root, analysis)) : "",
       generateDispatchers(generationState),
@@ -122,4 +130,15 @@ function hasQueryManagedMotionSystems(
     return true;
   }
   return entity.children.some((child) => hasQueryManagedMotionSystems(child, analysis));
+}
+
+function hasRegrowableSources(
+  entity: Program["root"],
+  analysis: ReturnType<typeof analyze3DProgram>,
+): boolean {
+  const lowered = analysis.entities.get(entity);
+  if (lowered?.interactions.sourceZone?.regrowDelay !== undefined) {
+    return true;
+  }
+  return entity.children.some((child) => hasRegrowableSources(child, analysis));
 }

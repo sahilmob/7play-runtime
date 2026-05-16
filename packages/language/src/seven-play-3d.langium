@@ -4,8 +4,13 @@ import 'seven-play-core';
 
 interface Program3D extends Program {
     models?: Models3D
+    prefabs?: Prefabs3D
     tutorials?: Tutorials3D
 }
+interface Prefabs3D {
+    items: Prefab3D[]
+}
+interface Prefab3D extends Entity {}
 interface Config3D extends Config {
     hud?: HudConfig3D
 }
@@ -44,7 +49,28 @@ interface Tutorial3D {
     anchorJoystick?: boolean
 }
 
-interface Entity3D extends Entity {}
+interface Entity3D extends Entity {
+    spawns: Spawn3D[]
+}
+interface Spawn3D {}
+interface SpawnAt3D extends Spawn3D {
+    prefab: @Prefab3D
+    position: Vec3Expr
+}
+interface SpawnRing3D extends Spawn3D {
+    prefab: @Prefab3D
+    center: Vec3Expr
+    radius: number
+    count: number
+    startAngle?: number
+}
+interface SpawnGrid3D extends Spawn3D {
+    prefab: @Prefab3D
+    origin: Vec3Expr
+    cols: number
+    rows: number
+    step: Vec3Expr
+}
 interface DraggableComponent extends Component {
     dragging?: @StateBinding
 }
@@ -64,6 +90,8 @@ interface DroppableComponent extends Component {}
 interface GoalZoneComponent extends Component {}
 interface SourceZoneComponent extends Component {
     stock: @StateBinding
+    regrowAmount?: number
+    regrowDelay?: number
 }
 interface BuildZoneComponent extends Component {
     progress: @StateBinding
@@ -106,7 +134,7 @@ interface Vec3LiteralExpr extends Vec3Expr {
 }
 
 entry Program3D returns Program3D:
-    config=Config? models=Models3D? sounds=Sounds? tutorials=Tutorials3D? root=RootEntity3D;
+    config=Config? models=Models3D? prefabs=Prefabs3D? sounds=Sounds? tutorials=Tutorials3D? root=RootEntity3D;
 
 Config returns Config3D:
     'config' '{'
@@ -141,6 +169,16 @@ HudTutorialConfig3D returns HudTutorialConfig3D:
 
 Models3D returns Models3D:
     'models' '[' (items+=ModelAsset (',' items+=ModelAsset)*)? ']' ';';
+
+Prefabs3D returns Prefabs3D:
+    'prefabs' '[' (items+=Prefab3D)* ']' ';';
+
+Prefab3D returns Prefab3D:
+    '{'
+        Prefab3DSectionList
+        'name' name=Identifier ';'
+        Prefab3DSectionList
+    '}' ';';
 
 Tutorials3D returns Tutorials3D:
     'tutorials' '[' (items+=Tutorial3D)* ']' ';';
@@ -186,10 +224,16 @@ fragment ChildEntity3DBody:
     '}' ';';
 
 fragment Entity3DSectionList:
+    (Entity3DChildrenSection | Entity3DSpawnsSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DEventsSection)*;
+
+fragment Prefab3DSectionList:
     (Entity3DChildrenSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DEventsSection)*;
 
 fragment Entity3DChildrenSection:
     'children' '[' (children+=ChildEntity3D)* ']' ';';
+
+fragment Entity3DSpawnsSection:
+    'spawns' '[' (spawns+=Spawn3D ';')* ']' ';';
 
 fragment Entity3DComponentsSection:
     'components' '[' (components+=Component ';')* ']' ';';
@@ -202,6 +246,18 @@ fragment Entity3DSystemsSection:
 
 fragment Entity3DEventsSection:
     'events' '[' (events+=Event)* ']' ';';
+
+Spawn3D returns Spawn3D:
+    SpawnAt3D | SpawnRing3D | SpawnGrid3D;
+
+SpawnAt3D returns SpawnAt3D:
+    'spawn' prefab=[Prefab3D:Identifier] 'at' position=Vec3Expr;
+
+SpawnRing3D returns SpawnRing3D:
+    'spawn' prefab=[Prefab3D:Identifier] 'ring' 'center' center=Vec3Expr 'radius' radius=NUMBER 'count' count=NUMBER ('startAngle' startAngle=NUMBER)?;
+
+SpawnGrid3D returns SpawnGrid3D:
+    'spawn' prefab=[Prefab3D:Identifier] 'grid' 'origin' origin=Vec3Expr 'cols' cols=NUMBER 'rows' rows=NUMBER 'step' step=Vec3Expr;
 
 StateBinding returns StateBinding:
     CoreStateBinding;
@@ -244,7 +300,7 @@ GoalZoneComponent returns GoalZoneComponent:
     {GoalZoneComponent} 'goalZone';
 
 SourceZoneComponent returns SourceZoneComponent:
-    'sourceZone' 'stock' stock=[StateBinding:Identifier];
+    'sourceZone' 'stock' stock=[StateBinding:Identifier] ('regrow' regrowAmount=NUMBER 'after' regrowDelay=NUMBER)?;
 
 BuildZoneComponent returns BuildZoneComponent:
     'buildZone'

@@ -136,6 +136,72 @@ describe("three-d/parsing", () => {
     expect(hud?.tutorial?.delay).toBe(1.5);
   });
 
+  test("parse 3d prefabs with ring and grid spawns", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+        ];
+        components [
+          sourceZone stock stock regrow 1 after 3.5;
+          model crate;
+          scale vec3(0.6, 1.4, 0.6);
+        ];
+        events [
+          collect enter worker {
+            if worker.state.dragging {
+              collectFor worker;
+            };
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name worker;
+          state [
+            boolean dragging false;
+            scalar carried 0;
+            scalar capacity 2;
+          ];
+          components [
+            joystick speed 3.2 moving dragging;
+            carrier carried carried capacity capacity;
+            model crate;
+          ];
+        };{
+          name forest;
+          spawns [
+            spawn treeNode ring center vec3(0, 0, 0) radius 4 count 6 startAngle 30;
+            spawn treeNode grid origin vec3(-2, 0, -2) cols 2 rows 2 step vec3(2, 0, 2);
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(document.parseResult.value.prefabs?.items[0]?.name).toBe("treeNode");
+    expect(document.parseResult.value.prefabs?.items[0]?.components[0]?.$type).toBe(
+      "SourceZoneComponent",
+    );
+    expect(
+      (
+        document.parseResult.value.prefabs?.items[0]?.components[0] as
+          | { regrowAmount?: number; regrowDelay?: number }
+          | undefined
+      )?.regrowAmount,
+    ).toBe(1);
+    expect(
+      (
+        document.parseResult.value.prefabs?.items[0]?.components[0] as
+          | { regrowAmount?: number; regrowDelay?: number }
+          | undefined
+      )?.regrowDelay,
+    ).toBe(3.5);
+    expect(document.parseResult.value.root.children[1]?.spawns?.length).toBe(2);
+  });
+
   test("parse 3d entity access in vec3 and scalar positions", async () => {
     document = await parse(`
       entity {

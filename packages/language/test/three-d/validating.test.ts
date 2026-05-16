@@ -230,6 +230,34 @@ describe("three-d/validating", () => {
     );
   });
 
+  test("reject grid spawns with no horizontal step", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+        ];
+        components [
+          sourceZone stock stock;
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name forest;
+          spawns [
+            spawn treeNode grid origin vec3(0, 0, 0) cols 10 rows 10 step vec3(0, 0, 0);
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("grid spawn needs a non-zero horizontal step"),
+    );
+  });
+
   test("reject redundant 3d droppable and goalZone helpers", async () => {
     document = await parse(`
       models [zone "zone.glb"];

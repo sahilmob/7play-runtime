@@ -11,6 +11,7 @@
     "./runtime/core": "./dist/runtime/core.mjs",
     "./runtime/drag": "./dist/runtime/drag.mjs",
     "./runtime/overlap": "./dist/runtime/overlap.mjs",
+    "./runtime/regrowth": "./dist/runtime/regrowth.mjs",
     "./runtime/sound": "./dist/runtime/sound.mjs",
     "./runtime/touch": "./dist/runtime/touch.mjs",
     "./runtime/types": "./dist/runtime/types.mjs",

@@ -171,10 +171,10 @@ export function generateSystem(
 
 function getTargetStateBinding(entityName: string | undefined, ctx: ThreeJsGenerationCtx): string {
   if (!entityName) {
-    if (!ctx.stateBinding) {
+    if (!ctx.currentStateBinding) {
       throw new Error("State binding is not available in the current generation context.");
     }
-    return ctx.stateBinding;
+    return ctx.currentStateBinding;
   }
   return getStateBinding({ $type: "Entity", name: entityName } as never);
 }

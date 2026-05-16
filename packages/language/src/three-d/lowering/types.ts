@@ -56,6 +56,8 @@ export type Lowered3DActivatableRole = {
 
 export type Lowered3DSourceZoneRole = {
   component: SourceZoneComponent;
+  regrowAmount?: number;
+  regrowDelay?: number;
   sources: SourceZoneComponent[];
   stockBindingName?: string;
 };

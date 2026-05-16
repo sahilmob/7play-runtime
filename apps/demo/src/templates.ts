@@ -1597,22 +1597,178 @@ entity {
       rotate vec3(0, 180, 0);
       scale vec3(0.62, 0.62, 0.62);
     ];
-  };{
-    name workerCarryA;
+    children [{
+      name workerCarryA;
+      components [
+        model crate;
+        visible worker.state.carried >= 1;
+        pos vec3(-0.02, 1.04, 0.22);
+        scale vec3(0.24, 0.24, 0.24);
+      ];
+    };{
+      name workerCarryB;
+      components [
+        model crate;
+        visible worker.state.carried >= 2;
+        pos vec3(-0.25, 1.24, 0.06);
+        scale vec3(0.2, 0.2, 0.2);
+      ];
+    };];
+  };];
+};
+`.trim(),
+  },
+  forestRingPrototype: {
+    title: "Forest ring prototype",
+    src: `
+config {
+  background "#d7e6f1";
+  view isometric;
+  camera follow worker bounds x -7 7 z -7 7;
+};
+
+models [worker "${ORB_MODEL_URL}", crate "${PEDESTAL_MODEL_URL}"];
+prefabs [{
+  name treeNode;
+  state [
+    scalar stock 1;
+  ];
+  components [
+    sourceZone stock stock regrow 1 after 3.5;
+    model crate;
+    visible state.stock > 0;
+    scale vec3(0.7, 1.6, 0.7);
+  ];
+  events [
+    collect enter worker {
+      if worker.state.dragging {
+        collectFor worker;
+      };
+    };
+  ];
+};];
+
+tutorials [{
+  name swipePrompt;
+  initialDelay 0;
+  repeatDelay 2.4;
+  anchor joystick;
+  visible !worker.state.dragging;
+}];
+
+entity {
+  children [{
+    name campBase;
+    state [
+      scalar progress 0;
+      scalar goal 999;
+      boolean complete false;
+      boolean hovered false;
+    ];
     components [
+      buildZone progress progress goal goal complete complete hovered hovered;
+      goalZone;
       model crate;
-      visible worker.state.carried >= 1;
-      pos vec3((-0.02 + worker.pos.x), (1.04 + worker.pos.y), (0.22 + worker.pos.z));
-      scale vec3(0.24, 0.24, 0.24);
+      pos vec3(0, 0, 0);
+      scale vec3(2.4, 0.6, 2.4);
+    ];
+    systems [
+      completeBuild;
+    ];
+    children [{
+      name baseStackA;
+      components [
+        model crate;
+        visible campBase.state.progress >= 1;
+        pos vec3(-0.22, 0.56, 0.02);
+        scale vec3(0.34, 0.34, 0.34);
+      ];
+    };{
+      name baseStackB;
+      components [
+        model crate;
+        visible campBase.state.progress >= 2;
+        pos vec3(0.24, 0.72, -0.06);
+        scale vec3(0.32, 0.32, 0.32);
+      ];
+    };{
+      name baseStackC;
+      components [
+        model crate;
+        visible campBase.state.progress >= 3;
+        pos vec3(-0.44, 0.8, -0.18);
+        scale vec3(0.28, 0.28, 0.28);
+      ];
+    };{
+      name baseStackD;
+      components [
+        model crate;
+        visible campBase.state.progress >= 4;
+        pos vec3(0.06, 0.98, 0.22);
+        scale vec3(0.26, 0.26, 0.26);
+      ];
+    };{
+      name baseStackE;
+      components [
+        model crate;
+        visible campBase.state.progress >= 5;
+        pos vec3(-0.16, 1.1, 0.3);
+        scale vec3(0.24, 0.24, 0.24);
+      ];
+    };{
+      name baseStackF;
+      components [
+        model crate;
+        visible campBase.state.progress >= 6;
+        pos vec3(0.18, 1.2, -0.26);
+        scale vec3(0.22, 0.22, 0.22);
+      ];
+    };];
+    events [
+      workerEnter enter worker {
+        if worker.state.dragging {
+          receiveFrom worker;
+        };
+      };
     ];
   };{
-    name workerCarryB;
-    components [
-      model crate;
-      visible worker.state.carried >= 2;
-      pos vec3((-0.25 + worker.pos.x), (1.24 + worker.pos.y), (0.06 + worker.pos.z));
-      scale vec3(0.2, 0.2, 0.2);
+    name grove;
+    spawns [
+      spawn treeNode ring center vec3(0, 0, 0) radius 4.2 count 8 startAngle 22.5;
+      spawn treeNode grid origin vec3(-3, 0, -6) cols 3 rows 1 step vec3(3, 0, 0);
     ];
+  };{
+    name worker;
+    state [
+      boolean dragging false;
+      scalar carried 0;
+      scalar capacity 2;
+    ];
+    components [
+      joystick speed 3.8 moving dragging;
+      carrier carried carried capacity capacity;
+      model worker;
+      pos vec3(0, 0.25, 2.3);
+      rotate vec3(0, 180, 0);
+      scale vec3(0.62, 0.62, 0.62);
+    ];
+    children [{
+      name workerCarryA;
+      components [
+        model crate;
+        visible worker.state.carried >= 1;
+        pos vec3(-0.02, 1.04, 0.22);
+        scale vec3(0.24, 0.24, 0.24);
+      ];
+    };{
+      name workerCarryB;
+      components [
+        model crate;
+        visible worker.state.carried >= 2;
+        pos vec3(-0.25, 1.24, 0.06);
+        scale vec3(0.2, 0.2, 0.2);
+      ];
+    };];
   };];
 };
 `.trim(),

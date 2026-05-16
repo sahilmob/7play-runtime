@@ -79,6 +79,10 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createScopeForNodes(program.models?.items ?? [], baseScope);
     }
 
+    if (context.property === "prefab") {
+      return this.createScopeForNodes(program.prefabs?.items ?? [], baseScope);
+    }
+
     if (context.property === "sound") {
       return this.createScopeForNodes(program.sounds?.items ?? [], baseScope);
     }

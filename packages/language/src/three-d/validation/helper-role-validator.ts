@@ -97,6 +97,22 @@ function validateResourceZoneStateShape(
       "scalar",
       accept,
     );
+    if (
+      interactions.sourceZone.regrowAmount !== undefined &&
+      interactions.sourceZone.regrowAmount <= 0
+    ) {
+      accept("error", "sourceZone regrow amount must be greater than 0.", {
+        node: interactions.sourceZone.component,
+      });
+    }
+    if (
+      interactions.sourceZone.regrowDelay !== undefined &&
+      interactions.sourceZone.regrowDelay < 0
+    ) {
+      accept("error", "sourceZone regrow delay must be 0 or greater.", {
+        node: interactions.sourceZone.component,
+      });
+    }
   }
 
   if (interactions.dragSource?.draggingBindingName) {

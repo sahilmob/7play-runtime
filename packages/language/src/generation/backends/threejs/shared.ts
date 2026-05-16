@@ -6,16 +6,22 @@ import type {
 } from "@/three-d/lowering/types";
 
 export type ThreeJsGenerationCtx = {
+  bindingPrefix?: string;
   entity: Entity;
-  entityBinding?: string;
+  currentEntityBinding?: string;
+  resolvedEntityBindings?: WeakMap<Entity, string>;
   localBindings: Map<string, string>;
   loweredEntity?: Lowered3DEntity;
   loweredProgram?: Lowered3DProgram;
-  stateBinding?: string;
-  stateStringsBinding?: string;
+  currentStateBinding?: string;
+  resolvedStateBindings?: WeakMap<Entity, string>;
+  currentStateStringsBinding?: string;
+  resolvedStateStringsBindings?: WeakMap<Entity, string>;
 };
 
 export type ThreeJsGenerationState = {
+  deferredSpawnInvocations: string[];
+  spawnGroupIndex: number;
   updateHandlerRegistrations: string[];
   touchHandlerRegistrations: string[];
   touchBlockRegistrations: string[];
@@ -62,13 +68,19 @@ export const createRootCtx = (
   loweredProgram?: Lowered3DProgram,
 ): ThreeJsGenerationCtx => ({
   entity,
+  currentEntityBinding: getEntityBinding(entity),
+  resolvedEntityBindings: new WeakMap([[entity, getEntityBinding(entity)]]),
   localBindings: new Map(),
   loweredEntity: loweredProgram?.entities.get(entity),
   loweredProgram,
-  stateBinding: getStateBinding(entity),
+  currentStateBinding: getStateBinding(entity),
+  resolvedStateBindings: new WeakMap([[entity, getStateBinding(entity)]]),
+  resolvedStateStringsBindings: new WeakMap([[entity, getStateStringsBinding(entity)]]),
 });
 
 export const createGenerationState = (): ThreeJsGenerationState => ({
+  deferredSpawnInvocations: [],
+  spawnGroupIndex: 0,
   updateHandlerRegistrations: [],
   touchHandlerRegistrations: [],
   touchBlockRegistrations: [],
@@ -91,6 +103,15 @@ export const getStateBinding = (entity: Entity): string => `${getEntityBinding(e
 
 export const getStateStringsBinding = (entity: Entity): string =>
   `${getEntityBinding(entity)}_state_strings`;
+
+export const resolveEntityBinding = (entity: Entity, ctx: ThreeJsGenerationCtx): string =>
+  ctx.resolvedEntityBindings?.get(entity) ?? getEntityBinding(entity);
+
+export const resolveStateBinding = (entity: Entity, ctx: ThreeJsGenerationCtx): string =>
+  ctx.resolvedStateBindings?.get(entity) ?? getStateBinding(entity);
+
+export const resolveStateStringsBinding = (entity: Entity, ctx: ThreeJsGenerationCtx): string =>
+  ctx.resolvedStateStringsBindings?.get(entity) ?? getStateStringsBinding(entity);
 
 export const getLocalName = (name: string): string => `local_${name}`;
 

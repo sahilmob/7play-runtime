@@ -12,9 +12,9 @@ import {
   buildStringExpression,
 } from "./expressions";
 import {
-  getEntityBinding,
-  getStateBinding,
-  getStateStringsBinding,
+  resolveEntityBinding,
+  resolveStateBinding,
+  resolveStateStringsBinding,
   type ThreeJsGenerationCtx,
 } from "./shared";
 import { lower3DEntity } from "@/three-d/lowering/analysis";
@@ -37,7 +37,7 @@ export function generateStateStorage(
     const fields = generatedBindings.map((state) =>
       isBooleanStateBinding(state) ? `${state.name}: "ui8"` : `${state.name}: "f32"`,
     );
-    const stateBinding = getStateBinding(entity);
+    const stateBinding = resolveStateBinding(entity, ctx);
     if (fields.length > 0) {
       lines.push(`const ${stateBinding} = createStoreComponent({ ${fields.join(", ")} });`);
       lines.push(`addComponent(world, ${stateBinding}, ${entityBinding});`);
@@ -69,7 +69,7 @@ export function generateStateStorage(
   }
 
   if (stringBindings.length > 0) {
-    const stateStringsBinding = getStateStringsBinding(entity);
+    const stateStringsBinding = resolveStateStringsBinding(entity, ctx);
     const fields = stringBindings.map((state) => `${state.name}: []`);
     lines.push(`const ${stateStringsBinding} = { ${fields.join(", ")} };`);
 
@@ -96,27 +96,27 @@ export function buildStateAccess(
   const member = resolution.binding.name;
   if (resolution.kind === "string") {
     if (isEntity(target)) {
-      return `${getStateStringsBinding(target)}.${member}[${getEntityBinding(target)}]`;
+      return `${resolveStateStringsBinding(target, ctx)}.${member}[${resolveEntityBinding(target, ctx)}]`;
     }
-    return ctx.stateStringsBinding && ctx.entityBinding
-      ? `${ctx.stateStringsBinding}.${member}[${ctx.entityBinding}]`
+    return ctx.currentStateStringsBinding && ctx.currentEntityBinding
+      ? `${ctx.currentStateStringsBinding}.${member}[${ctx.currentEntityBinding}]`
       : "";
   }
 
   if (isEntity(target)) {
     const canonical = resolveCanonicalNumericStateStorage(target, member, ctx);
     if (canonical) {
-      return `${canonical.store}[${getEntityBinding(target)}]`;
+      return `${canonical.store}[${resolveEntityBinding(target, ctx)}]`;
     }
-    return `${getStateBinding(target)}.${member}[${getEntityBinding(target)}]`;
+    return `${resolveStateBinding(target, ctx)}.${member}[${resolveEntityBinding(target, ctx)}]`;
   }
 
   const localCanonical = resolveCanonicalNumericStateStorage(ctx.entity, member, ctx);
   if (localCanonical) {
-    return `${localCanonical.store}[${ctx.entityBinding}]`;
+    return `${localCanonical.store}[${ctx.currentEntityBinding}]`;
   }
-  return ctx.stateBinding && ctx.entityBinding
-    ? `${ctx.stateBinding}.${member}[${ctx.entityBinding}]`
+  return ctx.currentStateBinding && ctx.currentEntityBinding
+    ? `${ctx.currentStateBinding}.${member}[${ctx.currentEntityBinding}]`
     : "";
 }
 

@@ -17,20 +17,19 @@ export function attachOverlap(runtime: ThreeRuntime): void {
 
       for (const rule of runtime.world.interaction.overlapQueueRules[entity] ?? []) {
         const isOverlapping = entitiesOverlap(entity, rule.target);
-        if (isOverlapping && !rule.active) {
+        const gateActive =
+          rule.gateStore === undefined ||
+          rule.gateIndex === undefined ||
+          rule.gateStore[rule.gateIndex] === 1;
+        const blockInactive =
+          rule.blockStore === undefined ||
+          rule.blockIndex === undefined ||
+          rule.blockStore[rule.blockIndex] !== 1;
+        const canQueue = isOverlapping && gateActive && blockInactive;
+        if (canQueue && !rule.active) {
           rule.active = true;
-          const gateActive =
-            rule.gateStore === undefined ||
-            rule.gateIndex === undefined ||
-            rule.gateStore[rule.gateIndex] === 1;
-          const blockInactive =
-            rule.blockStore === undefined ||
-            rule.blockIndex === undefined ||
-            rule.blockStore[rule.blockIndex] !== 1;
-          if (gateActive && blockInactive) {
-            rule.queueStore[rule.queueIndex] = 1;
-          }
-        } else if (!isOverlapping) {
+          rule.queueStore[rule.queueIndex] = 1;
+        } else if (!canQueue) {
           rule.active = false;
         }
       }

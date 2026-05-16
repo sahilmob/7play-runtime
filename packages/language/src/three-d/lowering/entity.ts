@@ -155,6 +155,8 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
         interactionComponents.sourceZone.length > 0
           ? {
               component: interactionComponents.sourceZone[0],
+              regrowAmount: interactionComponents.sourceZone[0].regrowAmount,
+              regrowDelay: interactionComponents.sourceZone[0].regrowDelay,
               sources: interactionComponents.sourceZone,
               stockBindingName: interactionComponents.sourceZone[0].stock.$refText,
             }

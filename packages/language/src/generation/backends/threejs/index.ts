@@ -35,6 +35,9 @@ export const threejsBackend: GenerationBackend = {
     const hasScreenSpace = features.joystick || (program.tutorials?.items.length ?? 0) > 0;
     const needsQuery = generationState.progressionRules.length > 0;
     const needsCarrierState = hasTransferSystems;
+    const needsCollectorState = analysis.namedEntities.some(
+      (entity) => analysis.entities.get(entity)?.interactions.collector,
+    );
     const needsSourceStockState = generationState.collectRules.length > 0;
     const needsSourceRegrowthState = hasRegrowthSystems;
     const needsBuildProgressState =
@@ -60,6 +63,7 @@ export const threejsBackend: GenerationBackend = {
             : "DepositBuild as __DepositBuild",
       ),
       ...(needsCarrierState ? ["CarrierState"] : []),
+      ...(needsCollectorState ? ["CollectorState"] : []),
       ...(needsSourceStockState ? ["SourceStockState"] : []),
       ...(needsSourceRegrowthState ? ["SourceRegrowthState"] : []),
       ...(needsBuildProgressState ? ["BuildProgressState"] : []),

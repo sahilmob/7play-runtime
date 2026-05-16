@@ -38,6 +38,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       (context.property === "dragging" && context.container.$type === "DraggableComponent") ||
       ((context.property === "carried" || context.property === "capacity") &&
         context.container.$type === "CarrierComponent") ||
+      (context.property === "amount" && context.container.$type === "CollectorComponent") ||
       (context.property === "unlocked" && context.container.$type === "ActivatableComponent") ||
       (context.property === "stock" && context.container.$type === "SourceZoneComponent") ||
       ((context.property === "progress" ||

@@ -4,6 +4,7 @@ import type {
   BooleanExpr,
   BuildZoneComponent,
   CarrierComponent,
+  CollectorComponent,
   CallArg,
   Component,
   DraggableComponent,
@@ -48,6 +49,12 @@ export type Lowered3DCarrierRole = {
   sources: CarrierComponent[];
 };
 
+export type Lowered3DCollectorRole = {
+  amountBindingName?: string;
+  component: CollectorComponent;
+  sources: CollectorComponent[];
+};
+
 export type Lowered3DActivatableRole = {
   component: ActivatableComponent;
   sources: ActivatableComponent[];
@@ -85,6 +92,7 @@ export type Lowered3DStatement =
   | { kind: "callEntity"; args: CallArg[]; entity: string; method: string }
   | {
       kind: "collectInto";
+      amountBinding?: string;
       capacityBinding: string;
       carriedBinding: string;
       stockBinding: string;
@@ -132,6 +140,7 @@ export type Lowered3DInteractionSurface = {
   activatable?: Lowered3DActivatableRole;
   buildZone?: Lowered3DBuildZoneRole;
   carrier?: Lowered3DCarrierRole;
+  collector?: Lowered3DCollectorRole;
   dragSource?: Lowered3DDragRole;
   dropTarget?: Lowered3DHelperRole;
   goalTarget?: Lowered3DHelperRole;

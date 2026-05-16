@@ -46,6 +46,7 @@ export type ThreeJsGenerationState = {
     >[];
   }>;
   collectRules: Array<{
+    amountStore?: string;
     capacityStore: string;
     carriedStore: string;
     entityBinding: string;

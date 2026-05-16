@@ -2,6 +2,7 @@ import type {
   ActivatableComponent,
   BuildZoneComponent,
   CarrierComponent,
+  CollectorComponent,
   Component,
   DraggableComponent,
   Entity,
@@ -21,6 +22,7 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
     activatable: [] as ActivatableComponent[],
     buildZone: [] as BuildZoneComponent[],
     carrier: [] as CarrierComponent[],
+    collector: [] as CollectorComponent[],
     dragSource: [] as DraggableComponent[],
     dropTarget: [] as Component[],
     goalTarget: [] as Component[],
@@ -39,6 +41,9 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
         break;
       case "CarrierComponent":
         interactionComponents.carrier.push(component as CarrierComponent);
+        break;
+      case "CollectorComponent":
+        interactionComponents.collector.push(component as CollectorComponent);
         break;
       case "JoystickComponent":
         interactionComponents.joystick.push(component as JoystickComponent);
@@ -119,6 +124,14 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
               carriedBindingName: interactionComponents.carrier[0].carried.$refText,
               component: interactionComponents.carrier[0],
               sources: interactionComponents.carrier,
+            }
+          : undefined,
+      collector:
+        interactionComponents.collector.length > 0
+          ? {
+              amountBindingName: interactionComponents.collector[0].amount.$refText,
+              component: interactionComponents.collector[0],
+              sources: interactionComponents.collector,
             }
           : undefined,
       dragSource:

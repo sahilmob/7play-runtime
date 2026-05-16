@@ -55,6 +55,9 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
       const carrierBindings = collectInto.worker.ref
         ? getCarrierBindings(collectInto.worker.ref)
         : undefined;
+      const collectorBindings = collectInto.worker.ref
+        ? getCollectorBindings(collectInto.worker.ref)
+        : undefined;
       if (!stockBinding) {
         return unsupported3DStatement(statement);
       }
@@ -63,6 +66,7 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
       }
       return {
         kind: "collectInto",
+        amountBinding: collectorBindings?.amountBindingName,
         capacityBinding: carrierBindings.capacityBindingName,
         carriedBinding: carrierBindings.carriedBindingName,
         stockBinding,
@@ -365,6 +369,18 @@ function getCarrierBindings(entity: Entity):
       return {
         capacityBindingName: carrier.capacity.$refText,
         carriedBindingName: carrier.carried.$refText,
+      };
+    }
+  }
+  return undefined;
+}
+
+function getCollectorBindings(entity: Entity): { amountBindingName?: string } | undefined {
+  for (const component of entity.components) {
+    if (component.$type === "CollectorComponent") {
+      const collector = component as import("@/generated/ast").CollectorComponent;
+      return {
+        amountBindingName: collector.amount.$refText,
       };
     }
   }

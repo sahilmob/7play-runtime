@@ -226,6 +226,13 @@ export function generateEntity(
     lines.push(`addComponent(world, __CollectSource, ${binding});`);
     lines.push(`__CollectSource.queued[${binding}] = 0;`);
     state.collectRules.push({
+      amountStore: collectRule.amountBinding
+        ? (resolveCanonicalNumericStateStorageByName(
+            collectRule.worker,
+            collectRule.amountBinding,
+            localCtx,
+          )?.store ?? `${collectRule.worker}_state.${collectRule.amountBinding}`)
+        : undefined,
       capacityStore:
         resolveCanonicalNumericStateStorageByName(
           collectRule.worker,

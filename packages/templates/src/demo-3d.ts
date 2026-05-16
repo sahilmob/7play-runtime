@@ -1651,6 +1651,14 @@ entity {
     ];
     systems [
       completeBuild;
+      if state.progress >= 3 {
+        set worker.state.harvestAmount 2;
+        set worker.state.capacity 3;
+      };
+      if state.progress >= 8 {
+        set worker.state.harvestAmount 3;
+        set worker.state.capacity 4;
+      };
     ];
     children [{
       name baseStackA;
@@ -1720,10 +1728,12 @@ entity {
       boolean dragging false;
       scalar carried 0;
       scalar capacity 2;
+      scalar harvestAmount 1;
     ];
     components [
       joystick speed 3.8 moving dragging;
       carrier carried carried capacity capacity;
+      collector amount harvestAmount;
       model worker;
       pos vec3(0, 0.25, 2.3);
       rotate vec3(0, 180, 0);

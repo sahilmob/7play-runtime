@@ -17,8 +17,11 @@ export function generateTransferDispatcher(state: ThreeJsGenerationState): strin
   const collectRegistrations = state.collectRules
     .map((rule) => {
       const workerEntity = rule.system.worker;
+      const amountLines = rule.amountStore
+        ? `  amountStore: ${rule.amountStore},\n  amountIndex: ${workerEntity},\n`
+        : "";
       return `__registerCollectRule(${rule.entityBinding}, {
-  stockStore: ${rule.stockStore},
+${amountLines}  stockStore: ${rule.stockStore},
   stockIndex: ${rule.entityBinding},
   carriedStore: ${rule.carriedStore},
   carriedIndex: ${workerEntity},

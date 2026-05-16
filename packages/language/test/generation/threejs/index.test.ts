@@ -233,9 +233,26 @@ describe("language/generation/threejs", () => {
           model crate;
           scale vec3(0.6, 1.4, 0.6);
         ];
+        events [
+          collect enter worker {
+            collectFor worker;
+          };
+        ];
       };];
       entity {
         children [{
+          name worker;
+          state [
+            scalar carried 0;
+            scalar capacity 2;
+            scalar harvestAmount 2;
+          ];
+          components [
+            carrier carried carried capacity capacity;
+            collector amount harvestAmount;
+            model crate;
+          ];
+        };{
           name forest;
           spawns [
             spawn treeNode ring center vec3(1, 0, 2) radius 4 count 2 startAngle 90;
@@ -262,6 +279,7 @@ describe("language/generation/threejs", () => {
       `const __spawn_forest_treeNode_1_0_1 = __createRuntimeEntity(new Group(), forest);`,
     );
     expect(result).toContain(`addComponent(world, SourceStockState, __spawn_forest_treeNode_0_0);`);
+    expect(result).toContain(`CollectorState`);
     expect(result).toContain(`attachRegrowth(__runtime);`);
     expect(result).toContain(
       `addComponent(world, SourceRegrowthState, __spawn_forest_treeNode_0_0);`,
@@ -270,6 +288,8 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`SourceRegrowthState.delay[__spawn_forest_treeNode_0_0] = 3.5;`);
     expect(result).toContain(`Position.x[__spawn_forest_treeNode_0_0] += (1) + Math.cos(`);
     expect(result).toContain(`Position.z[__spawn_forest_treeNode_0_0] += (2) + Math.sin(`);
+    expect(result).toContain(`amountStore: CollectorState.amount,`);
+    expect(result).toContain(`amountIndex: worker,`);
     expect(result).toContain(
       `Position.x[__spawn_forest_treeNode_1_0_1] += (-2) + 1 * ((3) !== 0 ? (3) : (4));`,
     );

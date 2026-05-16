@@ -4,6 +4,7 @@ export const ProgressionBuildZone = createTagComponent();
 export const CollectSource = createStoreComponent({ queued: "ui8" });
 export const DepositBuild = createStoreComponent({ queued: "ui8" });
 export const CarrierState = createStoreComponent({ carried: "f32", capacity: "f32" });
+export const CollectorState = createStoreComponent({ amount: "f32" });
 export const SourceStockState = createStoreComponent({ stock: "f32" });
 export const SourceRegrowthState = createStoreComponent({
   amount: "f32",
@@ -20,6 +21,8 @@ export const BuildProgressState = createStoreComponent({
 export const ActivationState = createStoreComponent({ unlocked: "ui8" });
 
 export type CollectRule = {
+  amountStore?: { [index: number]: number };
+  amountIndex?: number;
   stockStore: { [index: number]: number };
   stockIndex: number;
   carriedStore: { [index: number]: number };

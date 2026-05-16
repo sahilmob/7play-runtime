@@ -164,10 +164,12 @@ describe("three-d/parsing", () => {
             boolean dragging false;
             scalar carried 0;
             scalar capacity 2;
+            scalar harvestAmount 1;
           ];
           components [
             joystick speed 3.2 moving dragging;
             carrier carried carried capacity capacity;
+            collector amount harvestAmount;
             model crate;
           ];
         };{

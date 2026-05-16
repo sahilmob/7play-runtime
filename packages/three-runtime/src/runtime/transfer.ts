@@ -13,11 +13,17 @@ export function attachTransfer(runtime: ThreeRuntime): void {
       if (RuntimeFlags.alive[entity] !== 1 || CollectSource.queued[entity] !== 1) continue;
       CollectSource.queued[entity] = 0;
       for (const rule of collectRules[entity] ?? []) {
-        const collectAmount =
-          rule.stockStore[rule.stockIndex] > 0 &&
-          rule.carriedStore[rule.carriedIndex] < rule.capacityStore[rule.capacityIndex]
-            ? 1
-            : 0;
+        const remainingCapacity =
+          rule.capacityStore[rule.capacityIndex] - rule.carriedStore[rule.carriedIndex];
+        const configuredAmount =
+          rule.amountStore !== undefined && rule.amountIndex !== undefined
+            ? rule.amountStore[rule.amountIndex]
+            : 1;
+        const collectAmount = Math.min(
+          rule.stockStore[rule.stockIndex],
+          Math.max(remainingCapacity, 0),
+          Math.max(configuredAmount, 0),
+        );
         if (collectAmount > 0) {
           rule.stockStore[rule.stockIndex] -= collectAmount;
           rule.carriedStore[rule.carriedIndex] += collectAmount;

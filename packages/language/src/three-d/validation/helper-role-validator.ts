@@ -3,6 +3,7 @@ import type {
   ActivatableComponent,
   BuildZoneComponent,
   CarrierComponent,
+  CollectorComponent,
   DraggableComponent,
   Entity3D,
   JoystickComponent,
@@ -66,6 +67,7 @@ export function validateHelperRoles(entity: Entity3D, accept: ValidationAcceptor
   const helperSources = [
     ...(interactions.activatable?.sources ?? []),
     ...(interactions.carrier?.sources ?? []),
+    ...(interactions.collector?.sources ?? []),
     ...(interactions.dragSource?.sources ?? []),
     ...(interactions.dropTarget?.sources ?? []),
     ...(interactions.joystick?.sources ?? []),
@@ -156,6 +158,17 @@ function validateResourceZoneStateShape(
     );
   }
 
+  if (interactions.collector) {
+    validateRequiredStateBinding(
+      entity,
+      interactions.collector.component,
+      "amount",
+      interactions.collector.amountBindingName,
+      "scalar",
+      accept,
+    );
+  }
+
   if (interactions.activatable) {
     validateRequiredStateBinding(
       entity,
@@ -213,6 +226,7 @@ function validateRequiredStateBinding(
     | DraggableComponent
     | JoystickComponent
     | CarrierComponent
+    | CollectorComponent
     | ActivatableComponent,
   field:
     | "stock"
@@ -224,6 +238,7 @@ function validateRequiredStateBinding(
     | "moving"
     | "carried"
     | "capacity"
+    | "amount"
     | "unlocked",
   bindingName: string | undefined,
   expectedKind: "scalar" | "boolean",

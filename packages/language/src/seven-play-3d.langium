@@ -82,6 +82,9 @@ interface CarrierComponent extends Component {
     carried: @StateBinding
     capacity: @StateBinding
 }
+interface CollectorComponent extends Component {
+    amount: @StateBinding
+}
 interface ActivatableComponent extends Component {
     unlocked: @StateBinding
 }
@@ -266,6 +269,7 @@ Component returns Component:
     DraggableComponent |
     JoystickComponent |
     CarrierComponent |
+    CollectorComponent |
     ActivatableComponent |
     RevealableComponent |
     DroppableComponent |
@@ -286,6 +290,9 @@ JoystickComponent returns JoystickComponent:
 
 CarrierComponent returns CarrierComponent:
     'carrier' 'carried' carried=[StateBinding:Identifier] 'capacity' capacity=[StateBinding:Identifier];
+
+CollectorComponent returns CollectorComponent:
+    'collector' 'amount' amount=[StateBinding:Identifier];
 
 ActivatableComponent returns ActivatableComponent:
     'activatable' 'unlocked' unlocked=[StateBinding:Identifier];

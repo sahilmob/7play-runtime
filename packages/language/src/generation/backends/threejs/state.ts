@@ -163,6 +163,9 @@ export function resolveCanonicalNumericStateStorage(
   if (lowered.interactions.carrier?.capacityBindingName === member) {
     return { component: "CarrierState", store: "CarrierState.capacity" };
   }
+  if (lowered.interactions.collector?.amountBindingName === member) {
+    return { component: "CollectorState", store: "CollectorState.amount" };
+  }
   if (lowered.interactions.activatable?.unlockedBindingName === member) {
     return { component: "ActivationState", store: "ActivationState.unlocked" };
   }

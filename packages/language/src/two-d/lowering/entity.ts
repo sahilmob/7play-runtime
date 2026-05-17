@@ -11,7 +11,6 @@ export function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {
   const interactionComponents = {
     dragSource: [] as Component[],
     dropTarget: [] as Component[],
-    goalTarget: [] as Component[],
   };
   const componentSurface: Lowered2DComponentSurface = {
     available: {},
@@ -32,11 +31,6 @@ export function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {
       case "DroppableComponent":
         areaSources.push(component);
         interactionComponents.dropTarget.push(component);
-        break;
-      case "GoalZoneComponent":
-        areaSources.push(component);
-        interactionComponents.dropTarget.push(component);
-        interactionComponents.goalTarget.push(component);
         break;
       case "SpriteComponent":
       case "CircleComponent":
@@ -98,10 +92,6 @@ export function lower2DEntityStandalone(entity: Entity): Lowered2DEntity {
       dropTarget:
         interactionComponents.dropTarget.length > 0
           ? { sources: interactionComponents.dropTarget }
-          : undefined,
-      goalTarget:
-        interactionComponents.goalTarget.length > 0
-          ? { sources: interactionComponents.goalTarget }
           : undefined,
       hasDragEvents,
       hasPointerTargetEvents,

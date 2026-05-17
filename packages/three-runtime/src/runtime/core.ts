@@ -34,6 +34,7 @@ import {
   queryRuntime,
   removeRuntimeEntity,
 } from "./bitecs";
+import { createRuntimeInstanceRegistry } from "./instances";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const view = options.view ?? "default";
@@ -61,20 +62,9 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
       dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
       dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
-      overlapQueueRules: Array<
-        Array<{
-          target: number;
-          active: boolean;
-          queueStore: { [index: number]: number };
-          queueIndex: number;
-          gateIndex?: number;
-          gateStore?: { [index: number]: number };
-          blockIndex?: number;
-          blockStore?: { [index: number]: number };
-        }>
-      >;
       overlapEnterRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
       overlapExitRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
+      overlapWhileRules: Array<Array<{ target: number; callback: () => void }>>;
       overlapBooleanFlagRules: Array<
         Array<{
           target: number;
@@ -91,6 +81,14 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         }>
       >;
     };
+    registry: ThreeRuntime["world"]["registry"];
+    assets: ThreeRuntime["world"]["assets"];
+    spatial: ThreeRuntime["world"]["spatial"];
+    cleanup: ThreeRuntime["world"]["cleanup"];
+    systems: ThreeRuntime["world"]["systems"];
+    instances: ThreeRuntime["world"]["instances"];
+    metadata: ThreeRuntime["world"]["metadata"];
+    repeatedRender: ThreeRuntime["world"]["repeatedRender"];
   }>({
     time: {
       delta: 0,
@@ -113,13 +111,61 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       dragStartHandlers: [],
       dragMoveHandlers: [],
       dragEndHandlers: [],
-      overlapQueueRules: [],
       overlapEnterRules: [],
       overlapExitRules: [],
+      overlapWhileRules: [],
       overlapBooleanFlagRules: [],
       dragBooleanFlagRules: [],
     },
-  });
+    registry: undefined as never,
+    assets: undefined as never,
+    spatial: undefined as never,
+    cleanup: undefined as never,
+    systems: undefined as never,
+    instances: undefined as never,
+    metadata: undefined as never,
+    repeatedRender: undefined as never,
+  }) as ThreeRuntime["world"];
+  world.registry = {
+    objects: new Map<number, Object3D>(),
+    getObject3D(entity: number) {
+      return world.registry.objects.get(entity);
+    },
+    registerObject3D(entity: number, object3D: Object3D) {
+      world.registry.objects.set(entity, object3D);
+    },
+    unregisterObject3D(entity: number) {
+      const object3D = world.registry.getObject3D(entity);
+      if (object3D?.parent) {
+        object3D.parent.remove(object3D);
+      }
+      world.registry.objects.delete(entity);
+      return object3D;
+    },
+  };
+  world.assets = {
+    hud: options.hud,
+  };
+  world.spatial = {};
+  world.cleanup = {
+    cleanups: [],
+    disposed: false,
+  };
+  world.systems = {
+    frame: [],
+    update: [],
+  };
+  world.instances = createRuntimeInstanceRegistry(world);
+  world.metadata = {
+    modelRefLabels: [],
+    ownedInstanceKeys: [],
+    ownedInstanceTemplates: [],
+    screenSpriteSources: [],
+  };
+  world.repeatedRender = {
+    initialized: false,
+    owners: new Map(),
+  };
   const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
 
   const container = document.createElement("div");
@@ -179,33 +225,15 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   const timer = new Timer();
   timer.connect(document);
 
-  const registry = {
-    objects: new Map<number, Object3D>(),
-    getObject3D(entity: number) {
-      return registry.objects.get(entity);
-    },
-    registerObject3D(entity: number, object3D: Object3D) {
-      registry.objects.set(entity, object3D);
-    },
-    unregisterObject3D(entity: number) {
-      const object3D = registry.getObject3D(entity);
-      if (object3D?.parent) {
-        object3D.parent.remove(object3D);
-      }
-      registry.objects.delete(entity);
-      return object3D;
-    },
-  };
-
   const attachObject3D = (entity: number) => {
-    const object3D = registry.getObject3D(entity);
+    const object3D = world.registry.getObject3D(entity);
     if (!object3D) {
       return;
     }
 
     const [parentEntity] = [...getRuntimeRelationTargets(world, entity, ChildOf)];
     const parentObject =
-      parentEntity !== undefined ? registry.getObject3D(parentEntity) : undefined;
+      parentEntity !== undefined ? world.registry.getObject3D(parentEntity) : undefined;
     const targetParent = parentObject ?? scene;
 
     if (object3D.parent && object3D.parent !== targetParent) {
@@ -220,7 +248,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     attachObject3D(entity);
   });
   const stopDetachObserver = observeRuntimeOnRemove(world, Transform, (entity: number) => {
-    registry.unregisterObject3D(entity);
+    world.registry.unregisterObject3D(entity);
   });
 
   const cameraEntity = addRuntimeEntity(world);
@@ -253,11 +281,6 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     camera,
     overlayCamera,
     renderer,
-    registry,
-    spatial: {},
-    assets: {
-      hud: options.hud,
-    },
     start() {
       if (isRuntimeDisposed(runtime)) {
         return;
@@ -308,13 +331,14 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     world.interaction.dragStartHandlers.length = 0;
     world.interaction.dragMoveHandlers.length = 0;
     world.interaction.dragEndHandlers.length = 0;
-    world.interaction.overlapQueueRules.length = 0;
     world.interaction.overlapEnterRules.length = 0;
     world.interaction.overlapExitRules.length = 0;
+    world.interaction.overlapWhileRules.length = 0;
     world.interaction.overlapBooleanFlagRules.length = 0;
     world.interaction.dragBooleanFlagRules.length = 0;
-    for (const entity of registry.objects.keys()) {
-      registry.unregisterObject3D(entity);
+    runtime.world.instances.clear();
+    for (const entity of world.registry.objects.keys()) {
+      world.registry.unregisterObject3D(entity);
     }
     scene.clear();
     overlayScene.clear();
@@ -333,7 +357,7 @@ export function createRuntimeEntity(
   parentEntity?: number,
 ): number {
   const entity = addRuntimeEntity(runtime.world);
-  runtime.registry.registerObject3D(entity, object);
+  runtime.world.registry.registerObject3D(entity, object);
   if (parentEntity !== undefined) {
     addRuntimeComponent(runtime.world, ChildOf(parentEntity), entity);
   }
@@ -359,15 +383,18 @@ export function createRuntimeEntity(
 export function destroyRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   const descendants = [...collectDescendants(runtime.world, entity)];
   for (const child of descendants) {
+    runtime.world.instances.deleteEntity(child);
     RuntimeFlags.alive[child] = 0;
     removeRuntimeEntity(runtime.world, child);
   }
+  runtime.world.instances.clearOwner(entity);
+  runtime.world.instances.deleteEntity(entity);
   RuntimeFlags.alive[entity] = 0;
   removeRuntimeEntity(runtime.world, entity);
 }
 
 export function getRuntimeObject3D(runtime: ThreeRuntime, entity: number): Object3D | undefined {
-  return runtime.registry.getObject3D(entity);
+  return runtime.world.registry.getObject3D(entity);
 }
 
 export function getPrimaryCameraEntity(runtime: ThreeRuntime): number {

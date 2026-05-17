@@ -53,6 +53,12 @@ export type Lowered2DStatement =
       thenBranch: Lowered2DStatement[];
       elseBranch: Lowered2DStatement[];
     }
+  | {
+      kind: "repeat";
+      body: Lowered2DStatement[];
+      count: ScalarExpr;
+      local: string;
+    }
   | { kind: "kaboom"; position: Vec2Expr }
   | { kind: "declareLocal"; local: string; value: ScalarExpr }
   | { kind: "moveBy"; by: Vec2Expr }
@@ -92,7 +98,6 @@ export type Lowered2DComponentSurface = {
 export type Lowered2DInteractionSurface = {
   dragSource?: Lowered2DHelperRole;
   dropTarget?: Lowered2DHelperRole;
-  goalTarget?: Lowered2DHelperRole;
   hasDragEvents: boolean;
   hasPointerTargetEvents: boolean;
 };

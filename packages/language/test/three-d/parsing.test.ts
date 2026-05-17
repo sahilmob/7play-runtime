@@ -143,16 +143,41 @@ describe("three-d/parsing", () => {
         name treeNode;
         state [
           scalar stock 1;
+          scalar regrowDelay 3.5;
+          scalar regrowTimer 0;
+          boolean depleted false;
         ];
         components [
-          sourceZone stock stock regrow 1 after 3.5;
           model crate;
           scale vec3(0.6, 1.4, 0.6);
+        ];
+        systems [
+          if state.stock > 0 {
+            set state.depleted false;
+            set state.regrowTimer 0;
+          };
+          if state.stock <= 0 && !state.depleted {
+            set state.depleted true;
+            set state.regrowTimer state.regrowDelay;
+          };
+          if state.depleted && state.regrowTimer > 0 {
+            set state.regrowTimer (state.regrowTimer - dt);
+          };
+          if state.depleted && state.regrowTimer <= 0 {
+            set state.stock 1;
+            set state.depleted false;
+            set state.regrowTimer 0;
+          };
         ];
         events [
           collect enter worker {
             if worker.state.dragging {
-              collectFor worker;
+              repeat count worker.state.harvestAmount as index {
+            if worker.state.carried < worker.state.capacity && state.stock > 0 {
+              set state.stock (state.stock - 1);
+              set worker.state.carried (worker.state.carried + 1);
+            };
+          };
             };
           };
         ];
@@ -168,8 +193,6 @@ describe("three-d/parsing", () => {
           ];
           components [
             joystick speed 3.2 moving dragging;
-            carrier carried carried capacity capacity;
-            collector amount harvestAmount;
             model crate;
           ];
         };{
@@ -184,24 +207,76 @@ describe("three-d/parsing", () => {
 
     expect(checkProgramDocument(document)).toBeUndefined();
     expect(document.parseResult.value.prefabs?.items[0]?.name).toBe("treeNode");
-    expect(document.parseResult.value.prefabs?.items[0]?.components[0]?.$type).toBe(
-      "SourceZoneComponent",
+    expect(document.parseResult.value.prefabs?.items[0]?.systems[0]?.$type).toBe("IfSystem");
+    expect(
+      (document.parseResult.value.root.children[1] as { spawns?: unknown[] } | undefined)?.spawns
+        ?.length,
+    ).toBe(2);
+  });
+
+  test("parse repeat system with loop local", async () => {
+    document = await parse(`
+      entity {
+        state [
+          scalar carried 3;
+          scalar total 0;
+        ];
+        systems [
+          repeat count state.carried as stackIndex {
+            set state.total stackIndex;
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(document.parseResult.value.root.systems[0]?.$type).toBe("RepeatSystem");
+    expect(
+      (document.parseResult.value.root.systems[0] as { local?: string; body?: unknown[] }).local,
+    ).toBe("stackIndex");
+    expect((document.parseResult.value.root.systems[0] as { body?: unknown[] }).body?.length).toBe(
+      1,
     );
+  });
+
+  test("parse nested repeat systems with bare loop identifiers", async () => {
+    document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 3;
+          scalar layerCount 2;
+        ];
+        systems [
+          repeat count state.carried as stackIndex {
+            repeat count state.layerCount as rowIndex {
+              render prefab woodBundle with [
+                pos vec3(stackIndex, rowIndex, 0);
+              ];
+            };
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(document.parseResult.value.root.systems[0]?.$type).toBe("RepeatSystem");
     expect(
-      (
-        document.parseResult.value.prefabs?.items[0]?.components[0] as
-          | { regrowAmount?: number; regrowDelay?: number }
-          | undefined
-      )?.regrowAmount,
-    ).toBe(1);
-    expect(
-      (
-        document.parseResult.value.prefabs?.items[0]?.components[0] as
-          | { regrowAmount?: number; regrowDelay?: number }
-          | undefined
-      )?.regrowDelay,
-    ).toBe(3.5);
-    expect(document.parseResult.value.root.children[1]?.spawns?.length).toBe(2);
+      (document.parseResult.value.root.systems[0] as { local?: string; body?: unknown[] }).local,
+    ).toBe("stackIndex");
+    const nestedRepeat = (
+      document.parseResult.value.root.systems[0] as {
+        body?: Array<{ $type?: string; local?: string }>;
+      }
+    ).body?.[0];
+    expect(nestedRepeat?.$type).toBe("RepeatSystem");
+    expect(nestedRepeat?.local).toBe("rowIndex");
   });
 
   test("parse 3d entity access in vec3 and scalar positions", async () => {
@@ -316,7 +391,7 @@ describe("three-d/parsing", () => {
     expect(checkProgramDocument(document)).toBeUndefined();
   });
 
-  test("parse 3d collectFor and receiveFrom helper statements", async () => {
+  test("parse 3d while overlapping systems", async () => {
     document = await parse(`
       models [worker "worker.glb", crate "crate.glb"];
       entity {
@@ -326,12 +401,12 @@ describe("three-d/parsing", () => {
             scalar stock 2;
           ];
           components [
-            sourceZone stock stock;
+            
             model crate;
           ];
-          events [
-            collect enter carrier {
-              collectFor carrier;
+          systems [
+            while overlapping carrier {
+              set state.stock 0;
             };
           ];
         };{
@@ -342,12 +417,12 @@ describe("three-d/parsing", () => {
             boolean complete false;
           ];
           components [
-            buildZone progress progress goal goal complete complete;
+            
             model crate;
           ];
-          events [
-            deposit enter carrier {
-              receiveFrom carrier;
+          systems [
+            while overlapping carrier {
+              set state.complete true;
             };
           ];
         };{
@@ -358,7 +433,6 @@ describe("three-d/parsing", () => {
           ];
           components [
             draggable;
-            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
@@ -366,99 +440,12 @@ describe("three-d/parsing", () => {
     `);
 
     expect(checkProgramDocument(document)).toBeUndefined();
-  });
-
-  test("parse 3d completeBuild helper statement", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document)).toBeUndefined();
-  });
-
-  test("parse 3d unlockOnComplete helper statement", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-            unlockOnComplete nextSite;
-          ];
-        };{
-          name nextSite;
-          state [
-            boolean unlocked false;
-          ];
-          components [
-            activatable unlocked unlocked;
-            model crate;
-            visible state.unlocked;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document)).toBeUndefined();
-  });
-
-  test("parse 3d revealOnComplete helper statement", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-            revealOnComplete reward;
-          ];
-        };{
-          name reward;
-          components [
-            revealable;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(document.parseResult.value.root.children[0]?.systems[0]?.$type).toBe(
+      "WhileOverlappingSystem",
+    );
+    expect(document.parseResult.value.root.children[1]?.systems[0]?.$type).toBe(
+      "WhileOverlappingSystem",
+    );
   });
 
   test("parse 3d time builtin in visibility and update flow", async () => {
@@ -569,7 +556,7 @@ describe("three-d/parsing", () => {
         };{
           name slot;
           components [
-            goalZone;
+            droppable;
             model zone;
           ];
         };];

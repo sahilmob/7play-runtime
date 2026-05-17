@@ -23,6 +23,7 @@ import {
   isOrBooleanExpr,
   isPlaySoundOnceSystem,
   isPos3DComponent,
+  isRepeatSystem,
   isRotate3DComponent,
   isRotateBy3DSystem,
   isScalarStateBinding,
@@ -82,6 +83,11 @@ export function validateExpressionKindsInSystem(
     return;
   }
 
+  if (isRepeatSystem(system)) {
+    validateScalar(system.count, accept, system, "count");
+    return;
+  }
+
   if (isLetSystem(system)) {
     validateScalar(system.value, accept, system, "value");
     return;
@@ -94,6 +100,16 @@ export function validateExpressionKindsInSystem(
 
   if (isMoveTo3DSystem(system)) {
     validateVec3(system.position, accept, system, "position");
+    return;
+  }
+
+  if (system.$type === "RenderTemplate3DSystem") {
+    const renderSystem = system as Statement & {
+      overrides?: Component[];
+    };
+    for (const component of renderSystem.overrides ?? []) {
+      validateExpressionKindsInComponent(component, accept);
+    }
     return;
   }
 

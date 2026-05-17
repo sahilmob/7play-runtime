@@ -1,17 +1,10 @@
-import type { ThreeRuntime } from "./types";
-
-type RuntimeSystemRegistry = {
-  frame: Array<() => void>;
-  update: Array<(() => void) | undefined>;
-};
-
-const registries = new WeakMap<ThreeRuntime, RuntimeSystemRegistry>();
+import type { RuntimeSystemRegistry, ThreeRuntime } from "./types";
 
 export function attachSystemRegistry(runtime: ThreeRuntime): void {
-  registries.set(runtime, {
+  runtime.world.systems = {
     frame: [],
     update: [],
-  });
+  };
 }
 
 export function addFrameSystem(runtime: ThreeRuntime, system: () => void): void {
@@ -37,7 +30,7 @@ export function runRuntimeFrameSystems(runtime: ThreeRuntime): void {
 }
 
 function getRuntimeSystemRegistry(runtime: ThreeRuntime): RuntimeSystemRegistry {
-  const registry = registries.get(runtime);
+  const registry = runtime.world.systems;
   if (!registry) {
     throw new Error("Runtime system registry has not been attached.");
   }

@@ -38,8 +38,11 @@ export function generateStateStorage(
       isBooleanStateBinding(state) ? `${state.name}: "ui8"` : `${state.name}: "f32"`,
     );
     const stateBinding = resolveStateBinding(entity, ctx);
-    if (fields.length > 0) {
+    const numericBindingsPredeclared = ctx.predeclaredNumericStateBindings?.has(entity) === true;
+    if (fields.length > 0 && !numericBindingsPredeclared) {
       lines.push(`const ${stateBinding} = createStoreComponent({ ${fields.join(", ")} });`);
+      lines.push(`addComponent(world, ${stateBinding}, ${entityBinding});`);
+    } else if (fields.length > 0 && numericBindingsPredeclared) {
       lines.push(`addComponent(world, ${stateBinding}, ${entityBinding});`);
     }
 
@@ -71,7 +74,9 @@ export function generateStateStorage(
   if (stringBindings.length > 0) {
     const stateStringsBinding = resolveStateStringsBinding(entity, ctx);
     const fields = stringBindings.map((state) => `${state.name}: []`);
-    lines.push(`const ${stateStringsBinding} = { ${fields.join(", ")} };`);
+    if (ctx.predeclaredStringStateBindings?.has(entity) !== true) {
+      lines.push(`const ${stateStringsBinding} = { ${fields.join(", ")} };`);
+    }
 
     for (const state of stringBindings) {
       lines.push(
@@ -120,6 +125,44 @@ export function buildStateAccess(
     : "";
 }
 
+export function resolveStateStoreRef(
+  target: unknown,
+  access: readonly import("@/generated/ast").Access[],
+  ctx: ThreeJsGenerationCtx,
+): { index: string; store: string } | undefined {
+  const resolution = resolveStateAccess(target, access);
+  if (!resolution || resolution.kind === "invalid") {
+    return undefined;
+  }
+
+  const member = resolution.binding.name;
+  if (isEntity(target)) {
+    const index = resolveEntityBinding(target, ctx);
+    const canonical = resolveCanonicalNumericStateStorage(target, member, ctx);
+    if (canonical) {
+      return { index, store: canonical.store };
+    }
+    return {
+      index,
+      store: `${resolveStateBinding(target, ctx)}.${member}`,
+    };
+  }
+
+  if (!ctx.currentEntityBinding) {
+    return undefined;
+  }
+  const localCanonical = resolveCanonicalNumericStateStorage(ctx.entity, member, ctx);
+  if (localCanonical) {
+    return { index: ctx.currentEntityBinding, store: localCanonical.store };
+  }
+  return ctx.currentStateBinding
+    ? {
+        index: ctx.currentEntityBinding,
+        store: `${ctx.currentStateBinding}.${member}`,
+      }
+    : undefined;
+}
+
 export function buildStateAssignment(
   target: unknown,
   access: readonly import("@/generated/ast").Access[],
@@ -136,45 +179,11 @@ export function resolveCanonicalNumericStateStorage(
   ctx: ThreeJsGenerationCtx,
 ): { component: string; store: string } | undefined {
   const lowered = ctx.loweredProgram?.entities.get(entity) ?? lower3DEntity(entity);
-  if (lowered.interactions.sourceZone?.stockBindingName === member) {
-    return { component: "SourceStockState", store: "SourceStockState.stock" };
-  }
-  if (lowered.interactions.buildZone?.progressBindingName === member) {
-    return { component: "BuildProgressState", store: "BuildProgressState.progress" };
-  }
-  if (lowered.interactions.buildZone?.goalBindingName === member) {
-    return { component: "BuildProgressState", store: "BuildProgressState.goal" };
-  }
-  if (lowered.interactions.buildZone?.completeBindingName === member) {
-    return { component: "BuildProgressState", store: "BuildProgressState.complete" };
-  }
-  if (lowered.interactions.buildZone?.hoveredBindingName === member) {
-    return { component: "BuildProgressState", store: "BuildProgressState.hovered" };
-  }
   if (lowered.interactions.dragSource?.draggingBindingName === member) {
     return { component: "DragState", store: "DragState.active" };
   }
   if (lowered.interactions.joystick?.movingBindingName === member) {
     return { component: "JoystickState", store: "JoystickState.active" };
-  }
-  if (lowered.interactions.carrier?.carriedBindingName === member) {
-    return { component: "CarrierState", store: "CarrierState.carried" };
-  }
-  if (lowered.interactions.carrier?.capacityBindingName === member) {
-    return { component: "CarrierState", store: "CarrierState.capacity" };
-  }
-  if (lowered.interactions.collector?.amountBindingName === member) {
-    return { component: "CollectorState", store: "CollectorState.amount" };
-  }
-  if (lowered.interactions.activatable?.unlockedBindingName === member) {
-    return { component: "ActivationState", store: "ActivationState.unlocked" };
-  }
-  const carrier = findCarrierBindings(entity);
-  if (carrier.carriedBindingName === member) {
-    return { component: "CarrierState", store: "CarrierState.carried" };
-  }
-  if (carrier.capacityBindingName === member) {
-    return { component: "CarrierState", store: "CarrierState.capacity" };
   }
   return undefined;
 }
@@ -188,20 +197,4 @@ export function resolveCanonicalNumericStateStorageByName(
     (candidate) => candidate.name === entityName,
   );
   return entity ? resolveCanonicalNumericStateStorage(entity, member, ctx) : undefined;
-}
-
-function findCarrierBindings(entity: Entity): {
-  capacityBindingName?: string;
-  carriedBindingName?: string;
-} {
-  const result: { capacityBindingName?: string; carriedBindingName?: string } = {};
-  for (const component of entity.components) {
-    if (component.$type !== "CarrierComponent") {
-      continue;
-    }
-    const carrier = component as import("@/generated/ast").CarrierComponent;
-    result.carriedBindingName ??= carrier.carried.$refText;
-    result.capacityBindingName ??= carrier.capacity.$refText;
-  }
-  return result;
 }

@@ -220,7 +220,7 @@ if (root.time() > 2) {
             {
               name slot;
               components [
-                goalZone;
+                droppable;
                 rect 20 20;
               ];
             };

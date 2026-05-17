@@ -88,7 +88,7 @@ entity {
   children [{
     name dropZone;
     components [
-      goalZone;
+      droppable;
       rect 120 120;
       pos vec2(420, 220);
       outline 6 color "#6b4f2a" opacity 1;
@@ -127,7 +127,7 @@ sprites [bean "/src/assets/sprites/bean.png"];
 `.trim(),
   },
   sortIntoSlotPrototype: {
-    title: "Sort into slot (enter/exit + droppable + goalZone)",
+    title: "Sort into slot (enter/exit + droppable)",
     src: `
 config {
   background "#f1ead9";
@@ -172,7 +172,7 @@ entity {
       boolean hovered false;
     ];
     components [
-      goalZone;
+      droppable;
       rect 110 110;
       pos vec2(470, 220);
       outline 6 color "#9b6b2f" opacity 1;

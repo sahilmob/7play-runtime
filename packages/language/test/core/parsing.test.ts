@@ -19,7 +19,7 @@ describe("core/parsing", () => {
       !(1 == 2)
       space
       let count 1;
-      set local count (local count + 1);
+      set count (count + 1);
     `);
 
     expect(

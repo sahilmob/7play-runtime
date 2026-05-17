@@ -23,7 +23,7 @@ describe("two-d/lowering", () => {
         };{
           name slot;
           components [
-            goalZone;
+            droppable;
             rect 20 20;
           ];
         };];
@@ -40,7 +40,6 @@ describe("two-d/lowering", () => {
     expect(tokenLowered.interactions.dragSource?.sources).toHaveLength(1);
     expect(tokenLowered.interactions.dropTarget).toBeUndefined();
     expect(slotLowered.interactions.dropTarget?.sources).toHaveLength(1);
-    expect(slotLowered.interactions.goalTarget?.sources).toHaveLength(1);
     expect(tokenLowered.interactions.hasPointerTargetEvents).toBe(false);
     expect(slotLowered.interactions.hasPointerTargetEvents).toBe(false);
     expect(tokenLowered.components.hasShape).toBe(true);
@@ -198,7 +197,7 @@ describe("two-d/lowering", () => {
         systems [
           bgm soundController theme loop;
           let counter 10;
-          set local counter (local counter + 1);
+          set counter (counter + 1);
           set state.score 5;
           set bgm.paused true;
           entity root.destroy();

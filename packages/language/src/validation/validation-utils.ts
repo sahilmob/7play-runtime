@@ -1,5 +1,5 @@
 import type { AstNode, Properties, ValidationAcceptor } from "langium";
-import { isLocalScalarRefExpr } from "@/generated/ast";
+import { isGenericRefExpr, isLocalBindingTarget } from "@/generated/ast";
 
 type DuplicateValue = string | undefined;
 
@@ -63,7 +63,10 @@ export function walkAst(node: AstNode | undefined, visit: (node: AstNode) => voi
     visited.add(current);
     visit(current);
 
-    for (const value of Object.values(current as unknown as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(current as unknown as Record<string, unknown>)) {
+      if (key.startsWith("$")) {
+        continue;
+      }
       if (isAstNode(value)) {
         visitNode(value);
         continue;
@@ -87,8 +90,12 @@ export function forEachLocalRef(
   visit: (name: string, refNode: AstNode) => void,
 ): void {
   walkAst(node, (current) => {
-    if (isLocalScalarRefExpr(current)) {
-      visit(current.local, current);
+    if (
+      isGenericRefExpr(current) &&
+      current.access.length === 0 &&
+      isLocalBindingTarget(current.target.ref)
+    ) {
+      visit(current.target.ref.name, current);
     }
   });
 }

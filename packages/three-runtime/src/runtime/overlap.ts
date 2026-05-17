@@ -9,30 +9,11 @@ export function attachOverlap(runtime: ThreeRuntime): void {
   const entitiesOverlap = createEntityOverlapChecker(runtime);
   const overlapLifecycleQuery = queryRuntime([OverlapLifecycle, RuntimeFlags]);
 
-  runtime.spatial.entitiesOverlap = entitiesOverlap;
+  runtime.world.spatial.entitiesOverlap = entitiesOverlap;
 
   addFrameSystem(runtime, () => {
     for (const entity of overlapLifecycleQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1) continue;
-
-      for (const rule of runtime.world.interaction.overlapQueueRules[entity] ?? []) {
-        const isOverlapping = entitiesOverlap(entity, rule.target);
-        const gateActive =
-          rule.gateStore === undefined ||
-          rule.gateIndex === undefined ||
-          rule.gateStore[rule.gateIndex] === 1;
-        const blockInactive =
-          rule.blockStore === undefined ||
-          rule.blockIndex === undefined ||
-          rule.blockStore[rule.blockIndex] !== 1;
-        const canQueue = isOverlapping && gateActive && blockInactive;
-        if (canQueue && !rule.active) {
-          rule.active = true;
-          rule.queueStore[rule.queueIndex] = 1;
-        } else if (!canQueue) {
-          rule.active = false;
-        }
-      }
 
       for (const rule of runtime.world.interaction.overlapBooleanFlagRules[entity] ?? []) {
         const isOverlapping = entitiesOverlap(entity, rule.target);
@@ -59,6 +40,12 @@ export function attachOverlap(runtime: ThreeRuntime): void {
           rule.active = true;
         } else if (rule.active) {
           rule.active = false;
+          rule.callback();
+        }
+      }
+
+      for (const rule of runtime.world.interaction.overlapWhileRules[entity] ?? []) {
+        if (entitiesOverlap(entity, rule.target)) {
           rule.callback();
         }
       }

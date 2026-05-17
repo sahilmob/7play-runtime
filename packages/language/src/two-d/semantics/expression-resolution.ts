@@ -1,6 +1,7 @@
 import {
   isBuiltinScalar,
   isEntity,
+  isLocalBindingTarget,
   isPointerTarget,
   isSoundControllerSystem,
   isVec2LiteralExpr,
@@ -46,6 +47,10 @@ function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
   }
 
   if (isBuiltinScalar(target)) {
+    return expr.access.length === 0 ? "scalar" : "unknown";
+  }
+
+  if (isLocalBindingTarget(target)) {
     return expr.access.length === 0 ? "scalar" : "unknown";
   }
 

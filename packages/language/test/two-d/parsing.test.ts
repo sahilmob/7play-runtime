@@ -321,7 +321,7 @@ describe("Parsing tests", () => {
         };{
           name slot;
           components [
-            goalZone;
+            droppable;
             rect 20 20;
           ];
         };];
@@ -344,7 +344,7 @@ describe("Parsing tests", () => {
         };{
           name slot;
           components [
-            goalZone;
+            droppable;
             rect 20 20;
           ];
         };];

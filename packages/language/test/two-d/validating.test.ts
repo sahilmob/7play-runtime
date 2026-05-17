@@ -166,7 +166,7 @@ describe("Validating", () => {
         state [
           scalar score 0;
           boolean score false;
-          scalar bonus local count;
+          scalar bonus count;
         ];
       };
     `);
@@ -178,7 +178,7 @@ describe("Validating", () => {
     );
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        Locals are not available in state declarations: count
+        Could not resolve reference to ReferenceTarget named 'count'.
       `),
     );
   });
@@ -216,7 +216,7 @@ describe("Validating", () => {
         };{
           name slot;
           components [
-            goalZone;
+            droppable;
             rect 20 20;
           ];
         };];
@@ -262,7 +262,7 @@ describe("Validating", () => {
       entity {
         components [
           draggable;
-          goalZone;
+          droppable;
           rect 20 20;
         ];
       };
@@ -276,27 +276,6 @@ describe("Validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
         Helper-backed drop targets must be named entities.
-      `),
-    );
-  });
-
-  test("reject redundant 2d droppable and goalZone helpers", async () => {
-    document = await parse(`
-      entity {
-        children [{
-          name slot;
-          components [
-            droppable;
-            goalZone;
-            rect 20 20;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(s`
-        goalZone already implies droppable semantics. Use either droppable or goalZone, not both.
       `),
     );
   });
@@ -427,7 +406,7 @@ describe("Validating", () => {
     document = await parse(`
       entity {
         systems [
-          set local count (local count + 1);
+          set count (count + 1);
           let count 10;
         ];
       };
@@ -445,14 +424,14 @@ describe("Validating", () => {
       entity {
         components [
         // TODO
-          rotate local count;
+          rotate count;
         ];
       };
     `);
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        Locals are not available in components: count
+        Could not resolve reference to ReferenceTarget named 'count'.
       `),
     );
   });
@@ -582,7 +561,7 @@ describe("Validating", () => {
         systems [
           music soundController theme;
           let speed 1;
-          set local speed music.paused;
+          set speed music.paused;
         ];
       };
       sounds [
@@ -592,7 +571,7 @@ describe("Validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining(s`
-        Expecting token of type
+        Expected scalar expression, got boolean.
       `),
     );
   });

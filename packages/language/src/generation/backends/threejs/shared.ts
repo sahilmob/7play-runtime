@@ -1,27 +1,28 @@
 import type { Entity } from "@/generated/ast";
-import type {
-  Lowered3DEntity,
-  Lowered3DProgram,
-  Lowered3DStatement,
-} from "@/three-d/lowering/types";
+import type { Lowered3DEntity, Lowered3DProgram } from "@/three-d/lowering/types";
 
 export type ThreeJsGenerationCtx = {
   bindingPrefix?: string;
   entity: Entity;
+  generationState?: ThreeJsGenerationState;
   currentEntityBinding?: string;
+  currentRenderStatementId?: { value: number };
   resolvedEntityBindings?: WeakMap<Entity, string>;
   localBindings: Map<string, string>;
   loweredEntity?: Lowered3DEntity;
   loweredProgram?: Lowered3DProgram;
+  repeatLocalBindings?: string[];
   currentStateBinding?: string;
   resolvedStateBindings?: WeakMap<Entity, string>;
   currentStateStringsBinding?: string;
   resolvedStateStringsBindings?: WeakMap<Entity, string>;
+  predeclaredNumericStateBindings?: WeakSet<Entity>;
+  predeclaredStringStateBindings?: WeakSet<Entity>;
 };
 
 export type ThreeJsGenerationState = {
-  deferredSpawnInvocations: string[];
-  spawnGroupIndex: number;
+  renderTemplateKeys: Set<string>;
+  renderTemplateDeclarations: string[];
   updateHandlerRegistrations: string[];
   touchHandlerRegistrations: string[];
   touchBlockRegistrations: string[];
@@ -31,37 +32,7 @@ export type ThreeJsGenerationState = {
   dragEndHandlerRegistrations: string[];
   overlapBooleanFlagRegistrations: string[];
   overlapBooleanGovernedFlags: Set<string>;
-  overlapQueueRegistrations: string[];
   overlapLifecycleRegistrations: string[];
-  progressionRules: Array<{
-    completeStore: string;
-    entityBinding: string;
-    goalStore: string;
-    progressStore: string;
-    stateBinding: string;
-    unlockTargetStores: Record<string, string>;
-    systems: Extract<
-      Lowered3DStatement,
-      { kind: "completeBuild" | "revealOnComplete" | "unlockOnComplete" }
-    >[];
-  }>;
-  collectRules: Array<{
-    amountStore?: string;
-    capacityStore: string;
-    carriedStore: string;
-    entityBinding: string;
-    stateBinding: string;
-    stockStore: string;
-    system: Extract<Lowered3DStatement, { kind: "collectInto" }>;
-  }>;
-  depositRules: Array<{
-    carriedStore: string;
-    entityBinding: string;
-    goalStore: string;
-    progressStore: string;
-    stateBinding: string;
-    system: Extract<Lowered3DStatement, { kind: "depositInto" }>;
-  }>;
 };
 
 export const createRootCtx = (
@@ -70,18 +41,22 @@ export const createRootCtx = (
 ): ThreeJsGenerationCtx => ({
   entity,
   currentEntityBinding: getEntityBinding(entity),
+  currentRenderStatementId: { value: 0 },
   resolvedEntityBindings: new WeakMap([[entity, getEntityBinding(entity)]]),
   localBindings: new Map(),
   loweredEntity: loweredProgram?.entities.get(entity),
   loweredProgram,
+  repeatLocalBindings: [],
   currentStateBinding: getStateBinding(entity),
   resolvedStateBindings: new WeakMap([[entity, getStateBinding(entity)]]),
   resolvedStateStringsBindings: new WeakMap([[entity, getStateStringsBinding(entity)]]),
+  predeclaredNumericStateBindings: new WeakSet(),
+  predeclaredStringStateBindings: new WeakSet(),
 });
 
 export const createGenerationState = (): ThreeJsGenerationState => ({
-  deferredSpawnInvocations: [],
-  spawnGroupIndex: 0,
+  renderTemplateKeys: new Set(),
+  renderTemplateDeclarations: [],
   updateHandlerRegistrations: [],
   touchHandlerRegistrations: [],
   touchBlockRegistrations: [],
@@ -91,11 +66,7 @@ export const createGenerationState = (): ThreeJsGenerationState => ({
   dragEndHandlerRegistrations: [],
   overlapBooleanFlagRegistrations: [],
   overlapBooleanGovernedFlags: new Set(),
-  overlapQueueRegistrations: [],
   overlapLifecycleRegistrations: [],
-  progressionRules: [],
-  collectRules: [],
-  depositRules: [],
 });
 
 export const getEntityBinding = (entity: Entity): string => entity.name ?? "root";

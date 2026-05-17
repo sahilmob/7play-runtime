@@ -3,11 +3,11 @@ import {
   isCallSystem,
   isDetuneSoundOption,
   isIfSystem,
-  isLetSystem,
   isLocalAssignmentTarget,
   isMoveBy3DSystem,
   isMoveTo3DSystem,
   isPlaySoundOnceSystem,
+  isRepeatSystem,
   isRotateBy3DSystem,
   isSetSystem,
   isSetVolumeSystem,
@@ -29,7 +29,7 @@ function validateLocalRefsInNode(
     if (!scope.has(name)) {
       accept("error", `Unknown local binding: ${name}`, {
         node: refNode,
-        property: "local",
+        property: "target",
       });
     }
   });
@@ -43,7 +43,7 @@ export function validateComponentLocals(
     forEachLocalRef(component, (name, refNode) => {
       accept("error", `Locals are not available in components: ${name}`, {
         node: refNode,
-        property: "local",
+        property: "target",
       });
     });
   }
@@ -57,7 +57,7 @@ export function validateStateLocals(
     forEachLocalRef(state, (name, refNode) => {
       accept("error", `Locals are not available in state declarations: ${name}`, {
         node: refNode,
-        property: "local",
+        property: "target",
       });
     });
   }
@@ -73,8 +73,8 @@ export function validateSystemBlockLocals(
   for (const system of systems ?? []) {
     validateSystemLocals(system, accept, scope);
 
-    if (isLetSystem(system)) {
-      scope.add(system.name);
+    if (system.$type === "LetSystem") {
+      scope.add((system as Statement & { name: string }).name);
     }
   }
 }
@@ -98,8 +98,16 @@ function validateSystemLocals(
     return;
   }
 
-  if (isLetSystem(system)) {
-    validateLocalRefsInNode(system.value, scope, accept);
+  if (system.$type === "LetSystem") {
+    validateLocalRefsInNode((system as Statement & { value: AstNode }).value, scope, accept);
+    return;
+  }
+
+  if (isRepeatSystem(system)) {
+    validateLocalRefsInNode(system.count, scope, accept);
+    const repeatScope = new Set(scope);
+    repeatScope.add(system.local || "index");
+    validateSystemBlockLocals(system.body, accept, repeatScope);
     return;
   }
 
@@ -110,6 +118,16 @@ function validateSystemLocals(
 
   if (isMoveTo3DSystem(system)) {
     validateLocalRefsInNode(system.position, scope, accept);
+    return;
+  }
+
+  if (system.$type === "RenderTemplate3DSystem") {
+    const renderSystem = system as Statement & {
+      overrides?: Component[];
+    };
+    for (const component of renderSystem.overrides ?? []) {
+      validateLocalRefsInNode(component, scope, accept);
+    }
     return;
   }
 
@@ -134,9 +152,9 @@ function validateSystemLocals(
   }
 
   if (isSetSystem(system)) {
-    if (isLocalAssignmentTarget(system.target) && !scope.has(system.target.local.local)) {
-      accept("error", `Unknown local binding: ${system.target.local.local}`, {
-        node: system.target.local,
+    if (isLocalAssignmentTarget(system.target) && !scope.has(system.target.local.$refText ?? "")) {
+      accept("error", `Unknown local binding: ${system.target.local.$refText ?? ""}`, {
+        node: system.target,
         property: "local",
       });
     }

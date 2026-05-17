@@ -3,7 +3,6 @@ import {
   isBuiltinScalar,
   isDivScalarExpr,
   isGenericRefExpr,
-  isLocalScalarRefExpr,
   isMulScalarExpr,
   isNumberLiteralExpr,
   isSubScalarExpr,
@@ -35,6 +34,11 @@ import {
   resolveCanonicalNumericStateStorageByName,
 } from "./state";
 import { stringify } from "@/lib/helpers";
+import {
+  buildRenderOverrideInitBody,
+  buildRenderOverrideUpdateBody,
+  ensureRenderTemplateDeclaration,
+} from "./render-templates";
 
 export function generateDeclarationSystems(
   binding: string,
@@ -51,7 +55,6 @@ export function generateExecutableSystems(
   ctx: ThreeJsGenerationCtx,
   options?: {
     excludeQueryManagedMotion?: boolean;
-    excludeQueryManagedProgression?: boolean;
     excludeQueryManagedTransfer?: boolean;
   },
 ): string[] {
@@ -59,23 +62,10 @@ export function generateExecutableSystems(
   return generateSystemList(binding, loweredEntity.executionSystems, ctx, options);
 }
 
-export function isQueryManagedProgressionStatement(
-  system: Lowered3DStatement,
-): system is Extract<
-  Lowered3DStatement,
-  { kind: "completeBuild" | "revealOnComplete" | "unlockOnComplete" }
-> {
-  return (
-    system.kind === "completeBuild" ||
-    system.kind === "revealOnComplete" ||
-    system.kind === "unlockOnComplete"
-  );
-}
-
 export function isQueryManagedTransferStatement(
   system: Lowered3DStatement,
-): system is Extract<Lowered3DStatement, { kind: "collectInto" | "depositInto" }> {
-  return system.kind === "collectInto" || system.kind === "depositInto";
+): system is Extract<Lowered3DStatement, { kind: "whileOverlapping" }> {
+  return system.kind === "whileOverlapping";
 }
 
 export function isQueryManagedMotionStatement(
@@ -102,15 +92,6 @@ export function generateSystem(
       return `${getTargetStateStore(system.entity, system.member, ctx)}[${getTargetStateIndex(system.entity, binding)}] = ${buildAssignmentValue(system.value, ctx)};`;
     case "callEntity":
       return `__destroyEntity(${system.entity});`;
-    case "collectInto": {
-      return `__CollectSource.queued[${binding}] = 1;`;
-    }
-    case "completeBuild": {
-      const buildState = getTargetStateBinding(undefined, ctx);
-      return `if (!${buildState}.${system.completeBinding}[${binding}] && ${buildState}.${system.progressBinding}[${binding}] >= ${buildState}.${system.goalBinding}[${binding}]) {
-  ${buildState}.${system.completeBinding}[${binding}] = true;
-}`;
-    }
     case "debugLog":
       return `console.log(${system.args.map((arg) => buildStringExpression(arg, ctx)).join(", ")});`;
     case "declareLocal": {
@@ -132,6 +113,19 @@ export function generateSystem(
         ? `if (${condition}) {\n${indentBlock(thenBlock)}\n} else {\n${indentBlock(elseBlock)}\n}`
         : `if (${condition}) {\n${indentBlock(thenBlock)}\n}`;
     }
+    case "repeat": {
+      const loopBinding = getLocalName(system.local);
+      const limitBinding = `${loopBinding}_count`;
+      const loopLocals = new Map(ctx.localBindings);
+      loopLocals.set(system.local, loopBinding);
+      const body = generateSystemList(binding, system.body, {
+        ...ctx,
+        localBindings: loopLocals,
+        repeatLocalBindings: [...(ctx.repeatLocalBindings ?? []), loopBinding],
+      }).join("\n");
+      const count = buildScalarExpression(system.count, ctx);
+      return `for (let ${loopBinding} = 0, ${limitBinding} = Math.max(0, Math.floor(${count})); ${loopBinding} < ${limitBinding}; ${loopBinding} += 1) {\n${indentBlock(body)}\n}`;
+    }
     case "moveBy":
       return `Position.x[${binding}] += ${buildVec3Axis(system.by, "x", ctx)};\nPosition.y[${binding}] += ${buildVec3Axis(system.by, "y", ctx)};\nPosition.z[${binding}] += ${buildVec3Axis(system.by, "z", ctx)};`;
     case "moveTo":
@@ -140,13 +134,43 @@ export function generateSystem(
       return `const ${getSoundControllerBinding(system.name)} = __createSoundController(${stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
     case "playSoundOnce":
       return `__createSoundController(${stringify(system.sound)}, ${buildSoundOptions(system.options, ctx)});`;
-    case "revealOnComplete": {
-      const buildState = getTargetStateBinding(undefined, ctx);
-      const targetEntity = getTargetStateIndex(system.target, binding);
-      return `RuntimeFlags.visible[${targetEntity}] = ${buildState}.${system.completeBinding}[${binding}] ? 1 : 0;`;
+    case "renderTemplateInstance": {
+      const renderStatementId = ctx.currentRenderStatementId?.value ?? 0;
+      if (ctx.currentRenderStatementId) {
+        ctx.currentRenderStatementId.value += 1;
+      }
+      if (!ctx.generationState) {
+        throw new Error("Render-template instance generation requires generation state.");
+      }
+      const { functionName, templateKey } = ensureRenderTemplateDeclaration(
+        system.targetKind,
+        system.targetName,
+        ctx,
+        ctx.generationState,
+      );
+      const renderKey = buildRenderStatementKey(renderStatementId, ctx);
+      const initBody = buildRenderOverrideInitBody(system.overrides, ctx);
+      const updateBody = buildRenderOverrideUpdateBody(system.overrides, ctx);
+      const createEntity = initBody
+        ? `() => {\n${indentBlock(`const __renderEntity = ${functionName}(${binding});\n${initBody}\nreturn __renderEntity;`)}\n}`
+        : `() => ${functionName}(${binding})`;
+      const updateEntity = updateBody
+        ? `(__renderEntity) => {\n${indentBlock(updateBody)}\n}`
+        : `undefined`;
+      return `__reconcileRepeatedEntity(${binding}, ${renderKey}, ${stringify(templateKey)}, ${createEntity}, ${updateEntity});`;
     }
-    case "depositInto": {
-      return `__DepositBuild.queued[${binding}] = 1;`;
+    case "spawnTemplateInstance": {
+      if (!ctx.generationState) {
+        throw new Error("Spawn-template instance generation requires generation state.");
+      }
+      const { functionName, templateKey } = ensureRenderTemplateDeclaration(
+        system.targetKind,
+        system.targetName,
+        ctx,
+        ctx.generationState,
+      );
+      const createEntity = `() => {\n${indentBlock(`const __spawnEntity = ${functionName}(${binding});\n${buildSpawnLayoutLines(system, ctx)}\nreturn __spawnEntity;`)}\n}`;
+      return `__reconcileOwnedEntity(${binding}, ${buildSpawnKey(system)}, ${stringify(templateKey)}, ${createEntity});`;
     }
     case "rotateBy":
       return `Rotation.x[${binding}] += ${buildVec3Axis(system.by, "x", ctx)};\nRotation.y[${binding}] += ${buildVec3Axis(system.by, "y", ctx)};\nRotation.z[${binding}] += ${buildVec3Axis(system.by, "z", ctx)};`;
@@ -154,19 +178,58 @@ export function generateSystem(
       return `audioListener.setMasterVolume?.(${buildScalarExpression(system.value, ctx)});`;
     case "setSoundPaused":
       return `${getSoundControllerBinding(system.controller)}.paused = ${String(system.paused)};`;
-    case "unlockOnComplete": {
-      const buildState = getTargetStateBinding(undefined, ctx);
-      const targetState = getTargetStateBinding(system.target, ctx);
-      const targetEntity = getTargetStateIndex(system.target, binding);
-      return `if (${buildState}.${system.completeBinding}[${binding}]) {
-  ${targetState}.${system.targetBinding}[${targetEntity}] = true;
-}`;
-    }
     case "toggleSoundPaused": {
       const controller = getSoundControllerBinding(system.controller);
       return `${controller}.paused = !${controller}.paused;`;
     }
+    case "whileOverlapping":
+      return "";
   }
+}
+
+function buildSpawnLayoutLines(
+  system: Extract<Lowered3DStatement, { kind: "spawnTemplateInstance" }>,
+  ctx: ThreeJsGenerationCtx,
+): string {
+  switch (system.layout.mode) {
+    case "at":
+      return [
+        `Position.x[__spawnEntity] += ${buildVec3Axis(system.layout.position, "x", ctx)};`,
+        `Position.y[__spawnEntity] += ${buildVec3Axis(system.layout.position, "y", ctx)};`,
+        `Position.z[__spawnEntity] += ${buildVec3Axis(system.layout.position, "z", ctx)};`,
+      ].join("\n");
+    case "ring":
+      return [
+        `Position.x[__spawnEntity] += (${buildVec3Axis(system.layout.center, "x", ctx)}) + Math.cos(((${buildScalarExpression(system.layout.angle, ctx)}) * Math.PI) / 180) * (${buildScalarExpression(system.layout.radius, ctx)});`,
+        `Position.y[__spawnEntity] += (${buildVec3Axis(system.layout.center, "y", ctx)});`,
+        `Position.z[__spawnEntity] += (${buildVec3Axis(system.layout.center, "z", ctx)}) + Math.sin(((${buildScalarExpression(system.layout.angle, ctx)}) * Math.PI) / 180) * (${buildScalarExpression(system.layout.radius, ctx)});`,
+      ].join("\n");
+    case "grid": {
+      const stepX = buildVec3Axis(system.layout.step, "x", ctx);
+      const stepY = buildVec3Axis(system.layout.step, "y", ctx);
+      const stepZ = buildVec3Axis(system.layout.step, "z", ctx);
+      const col = buildScalarExpression(system.layout.col, ctx);
+      const row = buildScalarExpression(system.layout.row, ctx);
+      return [
+        `Position.x[__spawnEntity] += (${buildVec3Axis(system.layout.origin, "x", ctx)}) + ${col} * ((${stepX}) !== 0 ? (${stepX}) : (${stepZ}));`,
+        `Position.y[__spawnEntity] += (${buildVec3Axis(system.layout.origin, "y", ctx)}) + ${row} * (${stepY});`,
+        `Position.z[__spawnEntity] += (${buildVec3Axis(system.layout.origin, "z", ctx)}) + ${row} * ((${stepZ}) !== 0 ? (${stepZ}) : (${stepX}));`,
+      ].join("\n");
+    }
+  }
+}
+
+function buildSpawnKey(
+  system: Extract<Lowered3DStatement, { kind: "spawnTemplateInstance" }>,
+): string {
+  if (system.keyParts.length === 1) {
+    return stringify(system.keyParts[0] as string);
+  }
+  return `[${system.keyParts
+    .map((part) =>
+      typeof part === "string" ? stringify(part) : `String(${getLocalName(part.local)})`,
+    )
+    .join(", ")}].join(":")`;
 }
 
 function getTargetStateBinding(entityName: string | undefined, ctx: ThreeJsGenerationCtx): string {
@@ -209,16 +272,12 @@ function generateSystemList(
   systems: readonly Lowered3DStatement[] | undefined,
   ctx: ThreeJsGenerationCtx,
   options?: {
-    excludeQueryManagedProgression?: boolean;
     excludeQueryManagedTransfer?: boolean;
     excludeQueryManagedMotion?: boolean;
   },
 ): string[] {
   const lines: string[] = [];
   for (const system of systems ?? []) {
-    if (options?.excludeQueryManagedProgression && isQueryManagedProgressionStatement(system)) {
-      continue;
-    }
     if (options?.excludeQueryManagedTransfer && isQueryManagedTransferStatement(system)) {
       continue;
     }
@@ -267,7 +326,7 @@ function classifyMotionScalarExpression(
   if (isBuiltinScalar(expr)) {
     return isBuiltinScalarNamed(expr, "dt") ? "delta" : undefined;
   }
-  if (isGenericRefExpr(expr) || isLocalScalarRefExpr(expr)) {
+  if (isGenericRefExpr(expr)) {
     return undefined;
   }
   if (isMulScalarExpr(expr)) {
@@ -295,4 +354,38 @@ function classifyMotionScalarExpression(
 
 function isBuiltinScalarNamed(expr: ScalarExpr, name: string): boolean {
   return isBuiltinScalar(expr) && (expr as { name?: string }).name === name;
+}
+
+function buildRenderStatementKey(renderStatementId: number, ctx: ThreeJsGenerationCtx): string {
+  const parts = [
+    stringify(`__render:render_${renderStatementId}`),
+    ...(ctx.repeatLocalBindings?.map((binding) => `String(${binding})`) ?? []),
+  ];
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  return `[${parts.join(", ")}].join(":")`;
+}
+
+export function hasRepeatedRenderStatements(
+  systems: readonly Lowered3DStatement[] | undefined,
+): boolean {
+  for (const system of systems ?? []) {
+    if (system.kind === "renderTemplateInstance") {
+      return true;
+    }
+    if (system.kind === "if") {
+      if (
+        hasRepeatedRenderStatements(system.thenBranch) ||
+        hasRepeatedRenderStatements(system.elseBranch)
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (system.kind === "repeat" && hasRepeatedRenderStatements(system.body)) {
+      return true;
+    }
+  }
+  return false;
 }

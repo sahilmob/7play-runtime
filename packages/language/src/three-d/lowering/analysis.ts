@@ -1,5 +1,6 @@
 import type { AstNode } from "langium";
 import {
+  type Statement,
   isProgram3D,
   type Entity,
   type Prefab3D,
@@ -71,6 +72,7 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     joystick: false,
     models: isProgram3D(program) && (program.models?.items.length ?? 0) > 0,
     overlap: false,
+    repeatedRender: false,
     sound: false,
     touch: false,
   };
@@ -81,12 +83,18 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     if (entities.get(entity)?.interactions.joystick) {
       features.joystick = true;
     }
+    if (((entity as Entity & { spawns?: unknown[] }).spawns?.length ?? 0) > 0) {
+      features.repeatedRender = true;
+    }
 
     for (const system of entity.systems) {
       switch (system.$type) {
         case "SoundControllerSystem":
           soundControllers.push(system as SoundControllerSystem);
           features.sound = true;
+          break;
+        case "WhileOverlappingSystem":
+          features.overlap = true;
           break;
         case "PlaySoundOnceSystem":
         case "PauseSoundSystem":
@@ -96,6 +104,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
           features.sound = true;
           break;
       }
+    }
+    if (containsRepeatedRenderSystem(entity.systems)) {
+      features.repeatedRender = true;
     }
 
     for (const event of entity.events) {
@@ -112,6 +123,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
         case "Exit3DEvent":
           features.overlap = true;
           break;
+      }
+      if (containsRepeatedRenderSystem(event.callbacks)) {
+        features.repeatedRender = true;
       }
     }
 
@@ -159,4 +173,31 @@ function walkOverlaps(entity: Entity, onOverlap: () => void): void {
       onOverlap();
     }
   });
+}
+
+function containsRepeatedRenderSystem(systems: readonly Statement[] | undefined): boolean {
+  for (const system of systems ?? []) {
+    if (system.$type === "RenderTemplate3DSystem") {
+      return true;
+    }
+    if (system.$type === "IfSystem") {
+      if (
+        containsRepeatedRenderSystem(
+          (system as Statement & { thenBranch?: Statement[] }).thenBranch,
+        ) ||
+        containsRepeatedRenderSystem(
+          (system as Statement & { elseBranch?: Statement[] }).elseBranch,
+        )
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (system.$type === "RepeatSystem") {
+      if (containsRepeatedRenderSystem((system as Statement & { body?: Statement[] }).body)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

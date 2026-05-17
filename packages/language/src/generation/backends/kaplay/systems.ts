@@ -130,6 +130,18 @@ export const generateSystem = (system: Lowered2DStatement, ctx: KaplayGeneration
           ? `if (${condition}) {\n${indentBlock(thenBlock)}\n} else {\n${indentBlock(elseBlock)}\n}`
           : `if (${condition}) {\n${indentBlock(thenBlock)}\n}`;
       }
+      case "repeat": {
+        const loopBinding = getLocalVarName(system.local);
+        const limitBinding = `${loopBinding}_count`;
+        const loopLocals = new Map(ctx.localBindings);
+        loopLocals.set(system.local, loopBinding);
+        const count = buildScalarExpression(system.count);
+        const body = generateSystemBlock(system.body, {
+          ...ctx,
+          localBindings: loopLocals,
+        });
+        return `for (let ${loopBinding} = 0, ${limitBinding} = Math.max(0, Math.floor(${count})); ${loopBinding} < ${limitBinding}; ${loopBinding} += 1) {\n${indentBlock(body)}\n}`;
+      }
       case "kaboom":
         return `${ROOT_BINDING}.addKaboom(${buildVec2(system.position, ctx)})`;
       case "moveBy":

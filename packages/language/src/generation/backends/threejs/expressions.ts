@@ -12,6 +12,7 @@ import {
   isGenericRefExpr,
   isGtScalarExpr,
   isGteScalarExpr,
+  isLocalBindingTarget,
   isLocalScalarRefExpr,
   isLtScalarExpr,
   isLteScalarExpr,
@@ -86,6 +87,7 @@ export function buildScalarExpression(
 ): string {
   if (typeof expr === "number") return String(expr);
   if (isNumberLiteralExpr(expr)) return String(expr.value);
+  if (isLocalScalarRefExpr(expr)) return ctx.localBindings.get(expr.local) ?? "";
   if (isAddScalarExpr(expr))
     return `${buildScalarExpression(expr.left, ctx)} + ${buildScalarExpression(expr.right, ctx)}`;
   if (isSubScalarExpr(expr))
@@ -94,7 +96,6 @@ export function buildScalarExpression(
     return `${buildScalarExpression(expr.left, ctx)} * ${buildScalarExpression(expr.right, ctx)}`;
   if (isDivScalarExpr(expr))
     return `${buildScalarExpression(expr.left, ctx)} / ${buildScalarExpression(expr.right, ctx)}`;
-  if (isLocalScalarRefExpr(expr)) return ctx.localBindings.get(expr.local) ?? "";
   if (isGenericRefExpr(expr)) return buildGenericRef(expr.target.ref, expr.access, ctx);
   return "";
 }
@@ -162,6 +163,9 @@ export function buildGenericRef(
       default:
         return "";
     }
+  }
+  if (isLocalBindingTarget(target)) {
+    return ctx.localBindings.get(target.name) ?? "";
   }
   if (isEntity(target)) {
     const stateAccess = buildStateAccess(target, access, ctx);

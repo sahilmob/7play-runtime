@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Program } from "@7play/language";
+import { createSevenPlayParser, type Program } from "@7play/language";
 import { compile } from "@/index";
 
 describe("compiler/program", () => {
+  const parser = createSevenPlayParser();
+
   it("bundles html from language Program ASTs", async () => {
     const program = {
       $type: "Program",
@@ -211,105 +213,32 @@ describe("compiler/program", () => {
   });
 
   it("bundles locals, if blocks, and text expressions from Program ASTs", async () => {
-    const program = {
-      $type: "Program",
-      root: {
-        $type: "Entity",
-        name: "root",
-        components: [],
-        events: [],
-        systems: [
-          {
-            $type: "LetSystem",
-            name: "count",
-            value: {
-              $type: "NumberLiteralExpr",
-              value: 10,
-            },
-          },
-          {
-            $type: "IfSystem",
-            condition: {
-              $type: "GtScalarExpr",
-              left: {
-                $type: "LocalScalarRefExpr",
-                local: "count",
-              },
-              right: {
-                $type: "NumberLiteralExpr",
-                value: 5,
-              },
-            },
-            thenBranch: [
-              {
-                $type: "SetSystem",
-                target: {
-                  $type: "LocalAssignmentTarget",
-                  local: {
-                    $type: "LocalScalarRefExpr",
-                    local: "count",
-                  },
-                },
-                value: {
-                  $type: "AddScalarExpr",
-                  left: {
-                    $type: "LocalScalarRefExpr",
-                    local: "count",
-                  },
-                  right: {
-                    $type: "NumberLiteralExpr",
-                    value: 1,
-                  },
-                },
-              },
-            ],
-            elseBranch: [
-              {
-                $type: "SetVolumeSystem",
-                value: {
-                  $type: "NumberLiteralExpr",
-                  value: 0.5,
-                },
-              },
-            ],
-          },
-        ],
-        children: [
-          {
-            $type: "Entity",
-            name: "label",
-            components: [
-              {
-                $type: "TextComponent",
-                content: {
-                  $type: "ConcatStringExpr",
-                  parts: [
-                    {
-                      $type: "StringLiteralExpr",
-                      value: "Count: ",
-                    },
-                    {
-                      $type: "FixedStringExpr",
-                      value: {
-                        $type: "GenericRefExpr",
-                        target: {
-                          $refText: "width",
-                        },
-                        access: [],
-                      },
-                      digits: 0,
-                    },
-                  ],
-                },
-              },
-            ],
-            events: [],
-            systems: [],
-            children: [],
-          },
-        ],
+    const document = await parser.parseProgram(
+      `
+        entity {
+          systems [
+            let count 10;
+            if count > 5 {
+              set count (count + 1);
+            } else {
+              setVolume 0.5;
+            };
+          ];
+          children [{
+            name label;
+            components [
+              text concat ["Count: ", fixed (width) 0];
+            ];
+          };];
+        };
+      `,
+      {
+        documentUri: "memory:///program-locals.sp2",
+        validation: true,
       },
-    } as unknown as Program;
+    );
+
+    const program = document.parseResult.value as Program;
 
     const result = await compile(program);
 

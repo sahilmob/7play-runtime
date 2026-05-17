@@ -6,11 +6,11 @@ import {
   isDrawRectSystem,
   isIfSystem,
   isKaboomSystem,
-  isLetSystem,
   isLocalAssignmentTarget,
   isMoveBySystem,
   isMoveToSystem,
   isPlaySoundOnceSystem,
+  isRepeatSystem,
   isRotateSystem,
   isSetSystem,
   isSetVolumeSystem,
@@ -33,7 +33,7 @@ function validateLocalRefsInNode(
     if (!scope.has(name)) {
       accept("error", `Unknown local binding: ${name}`, {
         node: refNode,
-        property: "local",
+        property: "target",
       });
     }
   });
@@ -47,7 +47,7 @@ export function validateComponentLocals(
     forEachLocalRef(component, (name, refNode) => {
       accept("error", `Locals are not available in components: ${name}`, {
         node: refNode,
-        property: "local",
+        property: "target",
       });
     });
   }
@@ -61,7 +61,7 @@ export function validateStateLocals(
     forEachLocalRef(state, (name, refNode) => {
       accept("error", `Locals are not available in state declarations: ${name}`, {
         node: refNode,
-        property: "local",
+        property: "target",
       });
     });
   }
@@ -77,8 +77,8 @@ export function validateSystemBlockLocals(
   for (const system of systems ?? []) {
     validateSystemLocals(system, accept, scope);
 
-    if (isLetSystem(system)) {
-      scope.add(system.name);
+    if (system.$type === "LetSystem") {
+      scope.add((system as Statement & { name: string }).name);
     }
   }
 }
@@ -124,8 +124,16 @@ function validateSystemLocals(
     return;
   }
 
-  if (isLetSystem(system)) {
-    validateLocalRefsInNode(system.value, scope, accept);
+  if (system.$type === "LetSystem") {
+    validateLocalRefsInNode((system as Statement & { value: AstNode }).value, scope, accept);
+    return;
+  }
+
+  if (isRepeatSystem(system)) {
+    validateLocalRefsInNode(system.count, scope, accept);
+    const repeatScope = new Set(scope);
+    repeatScope.add(system.local || "index");
+    validateSystemBlockLocals(system.body, accept, repeatScope);
     return;
   }
 
@@ -158,9 +166,9 @@ function validateSystemLocals(
 
   if (isSetSystem(system)) {
     if (isLocalAssignmentTarget(system.target)) {
-      if (!scope.has(system.target.local.local)) {
-        accept("error", `Unknown local binding: ${system.target.local.local}`, {
-          node: system.target.local,
+      if (!scope.has(system.target.local.$refText ?? "")) {
+        accept("error", `Unknown local binding: ${system.target.local.$refText ?? ""}`, {
+          node: system.target,
           property: "local",
         });
       }

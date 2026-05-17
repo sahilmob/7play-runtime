@@ -192,7 +192,7 @@ const childEntity = root.add([
                 components [draggable; sprite hero;];
             };{
                 name slot;
-                components [goalZone; rect 20 20;];
+                components [droppable; rect 20 20;];
             };];
         };
         sprites [hero "./assets/hero.png"];

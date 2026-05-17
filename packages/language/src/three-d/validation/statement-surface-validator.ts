@@ -12,6 +12,7 @@ import {
   validateSystemBlockLocals,
 } from "@/three-d/validation/local-scope-validator";
 import { validateOverlapsInNode } from "@/three-d/validation/overlap-validator";
+import { validateRenderTemplateStatement } from "@/three-d/validation/render-template-validator";
 
 export function validateComponentSurface(
   components: readonly Component[],
@@ -38,6 +39,7 @@ export function validateStatementSurface(
     validateAccessesInNode(system, accept);
     validateExpressionKindsInSystem(system, accept);
     validateOverlapsInNode(system, accept, loweredProgram);
+    validateRenderTemplateStatement(system, accept, loweredProgram);
     if (isCallSystem(system)) {
       const message = getInvalidCallSystemMessage(system);
       if (message) {
@@ -56,5 +58,14 @@ export function validateEventSurface(
     validateAccessesInNode(event, accept);
     validateOverlapsInNode(event, accept, loweredProgram);
     validateStatementSurface(event.callbacks, accept, loweredProgram);
+    if (event.$type !== "Update3DEvent") {
+      for (const callback of event.callbacks ?? []) {
+        if (callback.$type === "RenderTemplate3DSystem") {
+          accept("error", "'render' is only supported in systems and update callbacks.", {
+            node: callback,
+          });
+        }
+      }
+    }
   }
 }

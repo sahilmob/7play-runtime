@@ -32,9 +32,9 @@ export function attachSound(runtime: ThreeRuntime): void {
   runtime.renderer.domElement.addEventListener("pointerdown", unlockAudioContext);
   const liveAudio = new Set<Audio>();
 
-  runtime.assets.audioListener = audioListener;
-  runtime.assets.soundBuffers = soundBuffers;
-  runtime.assets.loadSoundAssets = async (urls: Record<string, string>) => {
+  runtime.world.assets.audioListener = audioListener;
+  runtime.world.assets.soundBuffers = soundBuffers;
+  runtime.world.assets.loadSoundAssets = async (urls: Record<string, string>) => {
     await Promise.all(
       Object.entries(urls).map(async ([name, url]) => {
         soundBuffers[name] = await audioLoader.loadAsync(url);
@@ -42,7 +42,7 @@ export function attachSound(runtime: ThreeRuntime): void {
     );
   };
 
-  runtime.assets.createSoundController = (
+  runtime.world.assets.createSoundController = (
     soundName: string,
     options: SoundControllerOptions = {},
   ): SoundController => {
@@ -178,9 +178,9 @@ export function attachSound(runtime: ThreeRuntime): void {
     }
     liveAudio.clear();
     runtime.camera.remove(audioListener);
-    runtime.assets.audioListener = undefined;
-    runtime.assets.soundBuffers = undefined;
-    runtime.assets.createSoundController = undefined;
-    runtime.assets.loadSoundAssets = undefined;
+    runtime.world.assets.audioListener = undefined;
+    runtime.world.assets.soundBuffers = undefined;
+    runtime.world.assets.createSoundController = undefined;
+    runtime.world.assets.loadSoundAssets = undefined;
   });
 }

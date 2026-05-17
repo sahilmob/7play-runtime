@@ -54,7 +54,6 @@ Examples:
 
 - `tappable`
 - `collectible`
-- `revealable`
 - `progressGate`
 - `countdown`
 - `ctaTrigger`

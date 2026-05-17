@@ -9,7 +9,7 @@ import {
 } from "three";
 import type { ThreeRuntime } from "./types";
 import { RuntimeFlags } from "./components/core";
-import { ScreenRect, ScreenSpace, ScreenSprite, screenSpriteSources } from "./components/screen";
+import { ScreenRect, ScreenSpace, ScreenSprite } from "./components/screen";
 import { addRuntimeCleanup } from "./cleanup";
 import { addFrameSystem } from "./systems";
 import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
@@ -42,13 +42,14 @@ export function attachScreenSpace(runtime: ThreeRuntime): void {
 
   addFrameSystem(runtime, () => {
     for (const entity of screenSpriteQuery(runtime.world)) {
-      const node = ensureScreenSpriteNode(entity, overlayScene, nodes, loader);
+      const node = ensureScreenSpriteNode(runtime, entity, overlayScene, nodes, loader);
       updateScreenSpriteNode(runtime, entity, node);
     }
   });
 }
 
 function ensureScreenSpriteNode(
+  runtime: ThreeRuntime,
   entity: number,
   overlayScene: Scene,
   nodes: Map<number, ScreenSpriteNode>,
@@ -75,7 +76,7 @@ function ensureScreenSpriteNode(
     mesh,
   };
 
-  const source = screenSpriteSources[entity];
+  const source = runtime.world.metadata.screenSpriteSources[entity];
   if (source) {
     loader.load(source, (texture) => {
       node.texture = texture;
@@ -139,10 +140,11 @@ function updateScreenSpriteAnimation(
 
 function inferFrameCount(entity: number, texture: Texture): number {
   const frameWidth = ScreenSprite.frameWidth[entity];
-  if (!texture.image || frameWidth <= 0) {
+  const image = texture.image as { width?: number } | undefined;
+  if (!image?.width || frameWidth <= 0) {
     return 1;
   }
-  return Math.max(1, Math.round(texture.image.width / frameWidth));
+  return Math.max(1, Math.round(image.width / frameWidth));
 }
 
 function disposeScreenNode(node: ScreenSpriteNode | undefined, overlayScene: Scene): void {

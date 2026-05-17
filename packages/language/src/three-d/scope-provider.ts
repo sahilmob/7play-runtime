@@ -1,4 +1,4 @@
-import type { AstNodeDescription, ReferenceInfo } from "langium";
+import type { AstNode, AstNodeDescription, ReferenceInfo } from "langium";
 import { DefaultScopeProvider, URI } from "langium";
 import {
   isBuiltinScalar,
@@ -34,19 +34,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
   override getScope(context: ReferenceInfo) {
     const baseScope = super.getScope(context);
 
-    if (
-      (context.property === "dragging" && context.container.$type === "DraggableComponent") ||
-      ((context.property === "carried" || context.property === "capacity") &&
-        context.container.$type === "CarrierComponent") ||
-      (context.property === "amount" && context.container.$type === "CollectorComponent") ||
-      (context.property === "unlocked" && context.container.$type === "ActivatableComponent") ||
-      (context.property === "stock" && context.container.$type === "SourceZoneComponent") ||
-      ((context.property === "progress" ||
-        context.property === "goal" ||
-        context.property === "complete" ||
-        context.property === "hovered") &&
-        context.container.$type === "BuildZoneComponent")
-    ) {
+    if (context.property === "dragging" && context.container.$type === "DraggableComponent") {
       return this.createScopeForNodes(findEntity(context.container)?.states ?? [], baseScope);
     }
 
@@ -56,19 +44,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
     }
     const { program } = analysis;
 
-    if (
-      context.property === "worker" &&
-      (context.container.$type === "CollectIntoSystem" ||
-        context.container.$type === "DepositIntoSystem")
-    ) {
-      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
-    }
-
-    if (context.property === "target" && context.container.$type === "UnlockOnCompleteSystem") {
-      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
-    }
-
-    if (context.property === "target" && context.container.$type === "RevealOnCompleteSystem") {
+    if (context.property === "target" && context.container.$type === "WhileOverlappingSystem") {
       return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
@@ -82,6 +58,10 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
     if (context.property === "prefab") {
       return this.createScopeForNodes(program.prefabs?.items ?? [], baseScope);
+    }
+
+    if (context.property === "entity" && context.container.$type === "RenderTemplate3DSystem") {
+      return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
     if (context.property === "sound") {
@@ -116,11 +96,14 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
     if (
       context.property === "target" &&
-      (context.container.$type === "GenericRefExpr" || context.container.$type === "Vec3RefExpr")
+      (context.container.$type === "GenericRefExpr" ||
+        context.container.$type === "SettableRefExpr" ||
+        context.container.$type === "Vec3RefExpr")
     ) {
       const controllerScope = this.createScopeForNodes(analysis.soundControllers, baseScope);
       return this.createScope(
         [
+          ...collectVisibleLocalBindingNames(context.container).map(createLocalBindingDescription),
           createBuiltinScalarDescription("dt"),
           createBuiltinScalarDescription("time"),
           createBuiltinScalarDescription("width"),
@@ -140,12 +123,24 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       );
     }
 
+    if (context.property === "local" && context.container.$type === "LocalAssignmentTarget") {
+      return this.createScope(
+        collectVisibleLocalBindingNames(context.container).map(createLocalBindingDescription),
+        baseScope,
+      );
+    }
+
     if (
       context.property === "member" &&
       (context.container.$type === "PropertyAccess" || context.container.$type === "CallAccess")
     ) {
-      const owner = context.container.$container;
-      if (isGenericRefExpr(owner) || isVec3RefExpr(owner)) {
+      const owner = context.container.$container as
+        | ({ target: { ref?: unknown }; access: Access[]; $type: string } & AstNode)
+        | undefined;
+      if (
+        owner &&
+        (isGenericRefExpr(owner) || owner.$type === "SettableRefExpr" || isVec3RefExpr(owner))
+      ) {
         if (isStateTarget(owner.target.ref)) {
           return this.createScopeForNodes(findEntity(owner)?.states ?? [], baseScope);
         }
@@ -247,6 +242,68 @@ function createStateTargetDescription(): AstNodeDescription {
     documentUri: URI.parse("builtin:///seven-play/state-target.seven-play"),
     path: "state",
   };
+}
+
+function createLocalBindingDescription(name: string): AstNodeDescription {
+  return {
+    node: {
+      $type: "LocalBindingTarget",
+      name,
+    } as unknown as AstNode,
+    name,
+    type: "LocalBindingTarget",
+    documentUri: URI.parse("builtin:///seven-play/local-binding.seven-play"),
+    path: name,
+  };
+}
+
+function collectVisibleLocalBindingNames(node: AstNode): string[] {
+  const names = new Set<string>();
+  let current: AstNode | undefined = node;
+
+  while (current) {
+    const container = current.$container as
+      | (AstNode & {
+          systems?: AstNode[];
+          callbacks?: AstNode[];
+          thenBranch?: AstNode[];
+          elseBranch?: AstNode[];
+          body?: AstNode[];
+          name?: string;
+          local?: string;
+        })
+      | undefined;
+    const containerProperty = (current as AstNode & { $containerProperty?: string })
+      .$containerProperty;
+
+    if (
+      container &&
+      (containerProperty === "systems" ||
+        containerProperty === "callbacks" ||
+        containerProperty === "thenBranch" ||
+        containerProperty === "elseBranch" ||
+        containerProperty === "body")
+    ) {
+      const siblings = container[containerProperty] ?? [];
+      for (const sibling of siblings) {
+        if (sibling === current) {
+          break;
+        }
+        const maybeNamedSibling = sibling as AstNode & { name?: string };
+        if (maybeNamedSibling.$type === "LetSystem" && typeof maybeNamedSibling.name === "string") {
+          names.add(maybeNamedSibling.name);
+        }
+      }
+    }
+
+    if (container?.$type === "RepeatSystem" && containerProperty === "body" && container.local) {
+      names.add(container.local);
+    }
+
+    current = container;
+  }
+
+  return [...names];
 }
 
 function getAccessMemberDescriptions(

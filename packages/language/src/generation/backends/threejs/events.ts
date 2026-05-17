@@ -1,5 +1,4 @@
 import {
-  type AndBooleanExpr,
   type BooleanExpr,
   type BooleanLiteralExpr,
   type Enter3DEvent,
@@ -14,6 +13,7 @@ import { lower3DStatements } from "@/three-d/lowering/statements";
 import { generateSystem } from "./systems";
 import type { ThreeJsGenerationCtx } from "./shared";
 import type { Lowered3DStatement } from "@/three-d/lowering/types";
+import { resolveEntityBinding } from "./shared";
 
 export function generateUpdateEventBody(
   binding: string,
@@ -70,7 +70,10 @@ export function generateTouchStartGuardedBody(
 
   return statement.thenBranch
     .map((nested) =>
-      generateSystem(binding, nested, { ...ctx, localBindings: new Map(ctx.localBindings) }),
+      generateSystem(binding, nested, {
+        ...ctx,
+        localBindings: new Map(ctx.localBindings),
+      }),
     )
     .filter(Boolean)
     .join("\n");
@@ -181,7 +184,10 @@ export function generateOverlapLifecycleRegistration(
       if (!callbackBody.trim()) {
         return undefined;
       }
-      return `__registerOverlapEnter(${binding}, ${enterEvent.target.$refText}, () => {\n${indent(callbackBody)}\n});`;
+      const targetBinding = enterEvent.target.ref
+        ? resolveEntityBinding(enterEvent.target.ref as Entity, ctx)
+        : enterEvent.target.$refText;
+      return `__registerOverlapEnter(${binding}, ${targetBinding}, () => {\n${indent(callbackBody)}\n});`;
     }
     case "Exit3DEvent": {
       const exitEvent = event as Exit3DEvent;
@@ -189,7 +195,10 @@ export function generateOverlapLifecycleRegistration(
       if (!callbackBody.trim()) {
         return undefined;
       }
-      return `__registerOverlapExit(${binding}, ${exitEvent.target.$refText}, () => {\n${indent(callbackBody)}\n});`;
+      const targetBinding = exitEvent.target.ref
+        ? resolveEntityBinding(exitEvent.target.ref as Entity, ctx)
+        : exitEvent.target.$refText;
+      return `__registerOverlapExit(${binding}, ${targetBinding}, () => {\n${indent(callbackBody)}\n});`;
     }
     default:
       return undefined;
@@ -236,7 +245,9 @@ export function matchOverlapBooleanFlagEnterEvent(
       gateEntity: gate.entity,
       gateMember: gate.member,
       statementIndex,
-      target: (event as Enter3DEvent).target.$refText,
+      target: (event as Enter3DEvent).target.ref
+        ? resolveEntityBinding((event as Enter3DEvent).target.ref as Entity, ctx)
+        : (event as Enter3DEvent).target.$refText,
     };
   }
 
@@ -271,7 +282,9 @@ export function matchOverlapBooleanFlagExitEvent(
     return {
       flagMember: statement.member,
       statementIndex,
-      target: (event as Exit3DEvent).target.$refText,
+      target: (event as Exit3DEvent).target.ref
+        ? resolveEntityBinding((event as Exit3DEvent).target.ref as Entity, ctx)
+        : (event as Exit3DEvent).target.$refText,
     };
   }
 
@@ -297,71 +310,6 @@ export function matchSelfDragBooleanStateEvent(
       isBooleanLiteralValue(statement.value, expected),
   );
   return match && match.kind === "assignStateMember" ? match.member : undefined;
-}
-
-export function matchOverlapQueuedTransferEvent(
-  event: Entity["events"][number],
-  ctx: ThreeJsGenerationCtx,
-  options?: {
-    omitStatementIndexes?: ReadonlySet<number>;
-  },
-):
-  | {
-      target: string;
-      statementIndex: number;
-      system: Extract<Lowered3DStatement, { kind: "collectInto" | "depositInto" }>;
-      gateEntity?: string;
-      gateMember?: string;
-      blockSelfMember?: string;
-    }
-  | undefined {
-  if (event.$type !== "Enter3DEvent") {
-    return undefined;
-  }
-  const enterEvent = event as Enter3DEvent;
-
-  const lowered = lower3DStatements(event.callbacks, ctx.entity);
-  const remaining = lowered
-    .map((statement, statementIndex) => ({ statement, statementIndex }))
-    .filter(({ statementIndex }) => !options?.omitStatementIndexes?.has(statementIndex));
-  if (remaining.length !== 1) {
-    return undefined;
-  }
-
-  const [{ statement, statementIndex }] = remaining;
-  if (statement.kind === "collectInto" || statement.kind === "depositInto") {
-    return {
-      target: enterEvent.target.$refText,
-      statementIndex,
-      system: statement,
-    };
-  }
-
-  if (
-    statement.kind !== "if" ||
-    statement.elseBranch.length > 0 ||
-    statement.thenBranch.length !== 1
-  ) {
-    return undefined;
-  }
-  const [nested] = statement.thenBranch;
-  if (!nested || (nested.kind !== "collectInto" && nested.kind !== "depositInto")) {
-    return undefined;
-  }
-
-  const conditionMatch = matchEnterQueueCondition(statement.condition);
-  if (!conditionMatch) {
-    return undefined;
-  }
-
-  return {
-    target: enterEvent.target.$refText,
-    statementIndex,
-    system: nested,
-    gateEntity: conditionMatch.gateEntity,
-    gateMember: conditionMatch.gateMember,
-    blockSelfMember: conditionMatch.blockSelfMember,
-  };
 }
 
 function generateCallbacks(
@@ -451,46 +399,6 @@ function matchSelfStateRef(condition: BooleanExpr | unknown): { member: string }
     return undefined;
   }
   return { member: second };
-}
-
-function matchEnterQueueCondition(condition: BooleanExpr):
-  | {
-      gateEntity?: string;
-      gateMember?: string;
-      blockSelfMember?: string;
-    }
-  | undefined {
-  const gateOnly = matchEntityStateRef(condition);
-  if (gateOnly) {
-    return { gateEntity: gateOnly.entity, gateMember: gateOnly.member };
-  }
-
-  const andExpr = condition as AndBooleanExpr | undefined;
-  if (andExpr?.$type !== "AndBooleanExpr") {
-    return undefined;
-  }
-
-  const left = matchEntityStateRef(andExpr.left);
-  const right = matchNegatedSelfStateRef(andExpr.right);
-  if (left && right) {
-    return {
-      gateEntity: left.entity,
-      gateMember: left.member,
-      blockSelfMember: right.member,
-    };
-  }
-
-  const swappedLeft = matchEntityStateRef(andExpr.right);
-  const swappedRight = matchNegatedSelfStateRef(andExpr.left);
-  if (swappedLeft && swappedRight) {
-    return {
-      gateEntity: swappedLeft.entity,
-      gateMember: swappedLeft.member,
-      blockSelfMember: swappedRight.member,
-    };
-  }
-
-  return undefined;
 }
 
 function matchNegatedSelfStateRef(

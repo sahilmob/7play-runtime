@@ -1,10 +1,6 @@
 import type {
-  ActivatableComponent,
   AssignmentValue,
   BooleanExpr,
-  BuildZoneComponent,
-  CarrierComponent,
-  CollectorComponent,
   CallArg,
   Component,
   DraggableComponent,
@@ -14,7 +10,6 @@ import type {
   Program,
   ScalarExpr,
   SoundControllerSystem,
-  SourceZoneComponent,
   StringExpr,
   Vec3Expr,
 } from "@/generated/ast";
@@ -42,42 +37,6 @@ export type Lowered3DJoystickRole = {
   sources: JoystickComponent[];
 };
 
-export type Lowered3DCarrierRole = {
-  capacityBindingName?: string;
-  carriedBindingName?: string;
-  component: CarrierComponent;
-  sources: CarrierComponent[];
-};
-
-export type Lowered3DCollectorRole = {
-  amountBindingName?: string;
-  component: CollectorComponent;
-  sources: CollectorComponent[];
-};
-
-export type Lowered3DActivatableRole = {
-  component: ActivatableComponent;
-  sources: ActivatableComponent[];
-  unlockedBindingName?: string;
-};
-
-export type Lowered3DSourceZoneRole = {
-  component: SourceZoneComponent;
-  regrowAmount?: number;
-  regrowDelay?: number;
-  sources: SourceZoneComponent[];
-  stockBindingName?: string;
-};
-
-export type Lowered3DBuildZoneRole = {
-  completeBindingName?: string;
-  component: BuildZoneComponent;
-  goalBindingName?: string;
-  hoveredBindingName?: string;
-  progressBindingName?: string;
-  sources: BuildZoneComponent[];
-};
-
 export type Lowered3DSoundOptions = {
   detune?: ScalarExpr;
   loop: boolean;
@@ -88,47 +47,73 @@ export type Lowered3DSoundOptions = {
 
 export type Lowered3DStatement =
   | { kind: "assignLocal"; local: string; value: AssignmentValue }
-  | { kind: "assignStateMember"; entity?: string; member: string; value: AssignmentValue }
+  | {
+      kind: "assignStateMember";
+      entity?: string;
+      member: string;
+      value: AssignmentValue;
+    }
   | { kind: "callEntity"; args: CallArg[]; entity: string; method: string }
   | {
-      kind: "collectInto";
-      amountBinding?: string;
-      capacityBinding: string;
-      carriedBinding: string;
-      stockBinding: string;
-      worker: string;
+      kind: "createSoundController";
+      name: string;
+      options: Lowered3DSoundOptions;
+      sound: string;
     }
-  | {
-      kind: "completeBuild";
-      completeBinding: string;
-      goalBinding: string;
-      progressBinding: string;
-    }
-  | { kind: "createSoundController"; name: string; options: Lowered3DSoundOptions; sound: string }
   | { kind: "debugLog"; args: (StringExpr | string)[] }
-  | {
-      kind: "depositInto";
-      carriedBinding: string;
-      goalBinding: string;
-      progressBinding: string;
-      worker: string;
-    }
   | {
       kind: "if";
       condition: BooleanExpr;
       thenBranch: Lowered3DStatement[];
       elseBranch: Lowered3DStatement[];
     }
+  | {
+      kind: "repeat";
+      body: Lowered3DStatement[];
+      count: ScalarExpr;
+      local: string;
+    }
   | { kind: "declareLocal"; local: string; value: ScalarExpr }
   | { kind: "moveBy"; by: Vec3Expr }
   | { kind: "moveTo"; position: Vec3Expr }
   | { kind: "playSoundOnce"; options: Lowered3DSoundOptions; sound: string }
-  | { kind: "revealOnComplete"; completeBinding: string; target: string }
+  | {
+      kind: "renderTemplateInstance";
+      overrides: Component[];
+      targetKind: "prefab" | "entity";
+      targetName: string;
+    }
+  | {
+      keyParts: Array<string | { local: string }>;
+      kind: "spawnTemplateInstance";
+      key: string;
+      layout:
+        | { mode: "at"; position: Vec3Expr }
+        | {
+            mode: "ring";
+            angle: ScalarExpr | number;
+            center: Vec3Expr;
+            radius: ScalarExpr | number;
+          }
+        | {
+            mode: "grid";
+            col: ScalarExpr | number;
+            origin: Vec3Expr;
+            row: ScalarExpr | number;
+            step: Vec3Expr;
+          };
+      targetKind: "prefab";
+      targetName: string;
+    }
   | { kind: "rotateBy"; by: Vec3Expr }
   | { kind: "setMasterVolume"; value: ScalarExpr }
   | { kind: "setSoundPaused"; controller: string; paused: boolean }
-  | { kind: "unlockOnComplete"; completeBinding: string; target: string; targetBinding: string }
-  | { kind: "toggleSoundPaused"; controller: string };
+  | { kind: "toggleSoundPaused"; controller: string }
+  | {
+      kind: "whileOverlapping";
+      body: Lowered3DStatement[];
+      target: string;
+    };
 
 export type Lowered3DTransformName = "pos" | "rotate" | "scale";
 
@@ -137,17 +122,10 @@ export type Lowered3DTransformSurface = {
 };
 
 export type Lowered3DInteractionSurface = {
-  activatable?: Lowered3DActivatableRole;
-  buildZone?: Lowered3DBuildZoneRole;
-  carrier?: Lowered3DCarrierRole;
-  collector?: Lowered3DCollectorRole;
   dragSource?: Lowered3DDragRole;
   dropTarget?: Lowered3DHelperRole;
-  goalTarget?: Lowered3DHelperRole;
   hasPointerTargetEvents: boolean;
   joystick?: Lowered3DJoystickRole;
-  revealable?: Lowered3DHelperRole;
-  sourceZone?: Lowered3DSourceZoneRole;
 };
 
 export type Lowered3DMemberSurface = {
@@ -169,6 +147,7 @@ export type ThreeJsRuntimeFeatures = {
   joystick: boolean;
   models: boolean;
   overlap: boolean;
+  repeatedRender: boolean;
   sound: boolean;
   touch: boolean;
 };

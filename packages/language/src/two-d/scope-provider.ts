@@ -48,16 +48,28 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(program.sprites?.items ?? [], baseScope);
     }
 
-    if (context.property === "target" && context.container.$type === "GenericRefExpr") {
+    if (
+      context.property === "target" &&
+      (context.container.$type === "GenericRefExpr" ||
+        context.container.$type === "SettableRefExpr")
+    ) {
       const controllerScope = this.createScopeForNodes(analysis.soundControllers, baseScope);
       return this.createScope(
         [
+          ...collectVisibleLocalBindingNames(context.container).map(createLocalBindingDescription),
           ...this.builtinScalarDescriptions,
           createPointerTargetDescription(),
           createRootEntityDescription(program.root),
           createStateTargetDescription(),
         ],
         controllerScope,
+      );
+    }
+
+    if (context.property === "local" && context.container.$type === "LocalAssignmentTarget") {
+      return this.createScope(
+        collectVisibleLocalBindingNames(context.container).map(createLocalBindingDescription),
+        baseScope,
       );
     }
 
@@ -115,8 +127,10 @@ export class SevenPlayScopeProvider extends DefaultScopeProvider {
       context.property === "member" &&
       (context.container.$type === "PropertyAccess" || context.container.$type === "CallAccess")
     ) {
-      const owner = context.container.$container;
-      if (isGenericRefExpr(owner)) {
+      const owner = context.container.$container as
+        | ({ target: { ref?: unknown }; access: Access[]; $type: string } & AstNode)
+        | undefined;
+      if (owner && (isGenericRefExpr(owner) || owner.$type === "SettableRefExpr")) {
         if (isStateTarget(owner.target.ref)) {
           return this.createScopeForNodes(findEntity(owner)?.states ?? [], baseScope);
         }
@@ -218,6 +232,68 @@ function createStateTargetDescription(): AstNodeDescription {
     documentUri: URI.parse("builtin:///seven-play/state-target.seven-play"),
     path: "state",
   };
+}
+
+function createLocalBindingDescription(name: string): AstNodeDescription {
+  return {
+    node: {
+      $type: "LocalBindingTarget",
+      name,
+    } as unknown as AstNode,
+    name,
+    type: "LocalBindingTarget",
+    documentUri: URI.parse("builtin:///seven-play/local-binding.seven-play"),
+    path: name,
+  };
+}
+
+function collectVisibleLocalBindingNames(node: AstNode): string[] {
+  const names = new Set<string>();
+  let current: AstNode | undefined = node;
+
+  while (current) {
+    const container = current.$container as
+      | (AstNode & {
+          systems?: AstNode[];
+          callbacks?: AstNode[];
+          thenBranch?: AstNode[];
+          elseBranch?: AstNode[];
+          body?: AstNode[];
+          name?: string;
+          local?: string;
+        })
+      | undefined;
+    const containerProperty = (current as AstNode & { $containerProperty?: string })
+      .$containerProperty;
+
+    if (
+      container &&
+      (containerProperty === "systems" ||
+        containerProperty === "callbacks" ||
+        containerProperty === "thenBranch" ||
+        containerProperty === "elseBranch" ||
+        containerProperty === "body")
+    ) {
+      const siblings = container[containerProperty] ?? [];
+      for (const sibling of siblings) {
+        if (sibling === current) {
+          break;
+        }
+        const maybeNamedSibling = sibling as AstNode & { name?: string };
+        if (maybeNamedSibling.$type === "LetSystem" && typeof maybeNamedSibling.name === "string") {
+          names.add(maybeNamedSibling.name);
+        }
+      }
+    }
+
+    if (container?.$type === "RepeatSystem" && containerProperty === "body" && container.local) {
+      names.add(container.local);
+    }
+
+    current = container;
+  }
+
+  return [...names];
 }
 
 function getAccessMemberDescriptions(

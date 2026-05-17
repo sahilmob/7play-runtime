@@ -78,6 +78,39 @@ export type RuntimeRegistry = {
   unregisterObject3D(entity: number): Object3D | undefined;
 };
 
+export type RuntimeCleanupRegistry = {
+  cleanups: Array<() => void>;
+  disposed: boolean;
+};
+
+export type RuntimeSystemRegistry = {
+  frame: Array<() => void>;
+  update: Array<(() => void) | undefined>;
+};
+
+export type RuntimeRepeatedRenderOwnerState = {
+  seen: Set<string>;
+};
+
+export type RuntimeRepeatedRenderRegistry = {
+  initialized: boolean;
+  owners: Map<number, RuntimeRepeatedRenderOwnerState>;
+};
+
+export type RuntimeInstanceOwnerEntry = {
+  key: string;
+  owner: number;
+};
+
+export type RuntimeInstanceRegistry = {
+  getOwnedEntity(owner: number, key: string): number | undefined;
+  setOwnedEntity(owner: number, key: string, entity: number, templateKey?: string): void;
+  deleteOwnedEntity(owner: number, key: string): void;
+  deleteEntity(entity: number): void;
+  clearOwner(owner: number): void;
+  clear(): void;
+};
+
 export type RuntimeSpatial = {
   entitiesOverlap?(left: number, right: number): boolean;
 };
@@ -108,20 +141,9 @@ export type RuntimeInteractionRegistry = {
   dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
   dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
   dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
-  overlapQueueRules: Array<
-    Array<{
-      target: number;
-      active: boolean;
-      queueStore: { [index: number]: number };
-      queueIndex: number;
-      gateIndex?: number;
-      gateStore?: { [index: number]: number };
-      blockIndex?: number;
-      blockStore?: { [index: number]: number };
-    }>
-  >;
   overlapEnterRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
   overlapExitRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
+  overlapWhileRules: Array<Array<{ target: number; callback: () => void }>>;
   overlapBooleanFlagRules: Array<
     Array<{
       target: number;
@@ -139,6 +161,13 @@ export type RuntimeInteractionRegistry = {
   >;
 };
 
+export type RuntimeMetadataRegistry = {
+  modelRefLabels: string[];
+  ownedInstanceKeys: string[];
+  ownedInstanceTemplates: string[];
+  screenSpriteSources: string[];
+};
+
 export type ThreeRuntimeWorld = World<{
   time: RuntimeClock;
   input: {
@@ -153,6 +182,14 @@ export type ThreeRuntimeWorld = World<{
     moveActive: boolean;
   };
   interaction: RuntimeInteractionRegistry;
+  registry: RuntimeRegistry;
+  assets: RuntimeAssets;
+  spatial: RuntimeSpatial;
+  cleanup: RuntimeCleanupRegistry;
+  systems: RuntimeSystemRegistry;
+  instances: RuntimeInstanceRegistry;
+  metadata: RuntimeMetadataRegistry;
+  repeatedRender: RuntimeRepeatedRenderRegistry;
 }>;
 
 export type ThreeRuntime = {
@@ -163,9 +200,6 @@ export type ThreeRuntime = {
   camera: PerspectiveCamera;
   overlayCamera: OrthographicCamera;
   renderer: WebGLRenderer;
-  registry: RuntimeRegistry;
-  spatial: RuntimeSpatial;
-  assets: RuntimeAssets;
   start(): void;
   dispose(): void;
 };

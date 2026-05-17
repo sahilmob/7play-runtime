@@ -79,7 +79,7 @@ describe("language/generation/threejs", () => {
       `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
     );
     expect(result).toContain(
-      `import { ModelRef, modelRefLabels } from "@7play/three-runtime/runtime/components/render";`,
+      `import { ModelRef } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result).toContain(`import { attachSound } from "@7play/three-runtime/runtime/sound";`);
     expect(result).toContain(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
@@ -140,7 +140,7 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`runner_state.scored[runner] = false;`);
     expect(result).toContain(`runner_state.taps[runner] = 0;`);
     expect(result).toContain(`addComponent(world, ModelRef, runner);`);
-    expect(result).toContain(`modelRefLabels[runner] = "orb";`);
+    expect(result).toContain(`world.metadata.modelRefLabels[runner] = "orb";`);
     expect(result).toContain(`Position.x[runner] = 0;`);
     expect(result).toContain(`Rotation.z[runner] = 0;`);
     expect(result).toContain(`addComponent(world, Updatable, runner);`);
@@ -227,15 +227,40 @@ describe("language/generation/threejs", () => {
         name treeNode;
         state [
           scalar stock 1;
+          scalar regrowDelay 3.5;
+          scalar regrowTimer 0;
+          boolean depleted false;
         ];
         components [
-          sourceZone stock stock regrow 1 after 3.5;
           model crate;
           scale vec3(0.6, 1.4, 0.6);
         ];
+        systems [
+          if state.stock > 0 {
+            set state.depleted false;
+            set state.regrowTimer 0;
+          };
+          if state.stock <= 0 && !state.depleted {
+            set state.depleted true;
+            set state.regrowTimer state.regrowDelay;
+          };
+          if state.depleted && state.regrowTimer > 0 {
+            set state.regrowTimer (state.regrowTimer - dt);
+          };
+          if state.depleted && state.regrowTimer <= 0 {
+            set state.stock 1;
+            set state.depleted false;
+            set state.regrowTimer 0;
+          };
+        ];
         events [
           collect enter worker {
-            collectFor worker;
+            repeat count worker.state.harvestAmount as index {
+            if worker.state.carried < worker.state.capacity && state.stock > 0 {
+              set state.stock (state.stock - 1);
+              set worker.state.carried (worker.state.carried + 1);
+            };
+          };
           };
         ];
       };];
@@ -248,8 +273,6 @@ describe("language/generation/threejs", () => {
             scalar harvestAmount 2;
           ];
           components [
-            carrier carried carried capacity capacity;
-            collector amount harvestAmount;
             model crate;
           ];
         };{
@@ -266,35 +289,38 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
+    expect(result).toContain(`const __renderTemplate_prefab_treeNode = (__renderParent) => {`);
     expect(result).toContain(
-      `const __spawn_forest_treeNode_0_0 = __createRuntimeEntity(new Group(), forest);`,
+      `const __renderState_prefab_treeNode = createStoreComponent({ stock: "f32", regrowDelay: "f32", regrowTimer: "f32", depleted: "ui8" });`,
+    );
+    expect(result).toContain(`addComponent(world, Updatable, __renderRoot);`);
+    expect(result).toContain(
+      `for (let local_spawnIndex_0 = 0, local_spawnIndex_0_count = Math.max(0, Math.floor(2)); local_spawnIndex_0 < local_spawnIndex_0_count; local_spawnIndex_0 += 1) {`,
     );
     expect(result).toContain(
-      `const __spawn_forest_treeNode_0_1 = __createRuntimeEntity(new Group(), forest);`,
+      `__reconcileOwnedEntity(forest, ["__spawn:0", String(local_spawnIndex_0)].join(":"), "prefab:treeNode", () => {`,
     );
     expect(result).toContain(
-      `const __spawn_forest_treeNode_1_0_0 = __createRuntimeEntity(new Group(), forest);`,
+      `for (let local_spawnRow_1 = 0, local_spawnRow_1_count = Math.max(0, Math.floor(1)); local_spawnRow_1 < local_spawnRow_1_count; local_spawnRow_1 += 1) {`,
     );
     expect(result).toContain(
-      `const __spawn_forest_treeNode_1_0_1 = __createRuntimeEntity(new Group(), forest);`,
-    );
-    expect(result).toContain(`addComponent(world, SourceStockState, __spawn_forest_treeNode_0_0);`);
-    expect(result).toContain(`CollectorState`);
-    expect(result).toContain(`attachRegrowth(__runtime);`);
-    expect(result).toContain(
-      `addComponent(world, SourceRegrowthState, __spawn_forest_treeNode_0_0);`,
-    );
-    expect(result).toContain(`SourceRegrowthState.amount[__spawn_forest_treeNode_0_0] = 1;`);
-    expect(result).toContain(`SourceRegrowthState.delay[__spawn_forest_treeNode_0_0] = 3.5;`);
-    expect(result).toContain(`Position.x[__spawn_forest_treeNode_0_0] += (1) + Math.cos(`);
-    expect(result).toContain(`Position.z[__spawn_forest_treeNode_0_0] += (2) + Math.sin(`);
-    expect(result).toContain(`amountStore: CollectorState.amount,`);
-    expect(result).toContain(`amountIndex: worker,`);
-    expect(result).toContain(
-      `Position.x[__spawn_forest_treeNode_1_0_1] += (-2) + 1 * ((3) !== 0 ? (3) : (4));`,
+      `for (let local_spawnCol_1 = 0, local_spawnCol_1_count = Math.max(0, Math.floor(2)); local_spawnCol_1 < local_spawnCol_1_count; local_spawnCol_1 += 1) {`,
     );
     expect(result).toContain(
-      `Position.z[__spawn_forest_treeNode_1_0_1] += (-1) + 0 * ((4) !== 0 ? (4) : (3));`,
+      `__reconcileOwnedEntity(forest, ["__spawn:1", String(local_spawnRow_1), String(local_spawnCol_1)].join(":"), "prefab:treeNode", () => {`,
+    );
+    expect(result).toContain(`const __spawnEntity = __renderTemplate_prefab_treeNode(forest);`);
+    expect(result).toContain(
+      `Position.x[__spawnEntity] += (1) + Math.cos(((90 + local_spawnIndex_0 / 2 * 360) * Math.PI) / 180) * (4);`,
+    );
+    expect(result).toContain(
+      `Position.z[__spawnEntity] += (2) + Math.sin(((90 + local_spawnIndex_0 / 2 * 360) * Math.PI) / 180) * (4);`,
+    );
+    expect(result).toContain(
+      `Position.x[__spawnEntity] += (-2) + local_spawnCol_1 * ((3) !== 0 ? (3) : (4));`,
+    );
+    expect(result).toContain(
+      `Position.z[__spawnEntity] += (-1) + local_spawnRow_1 * ((4) !== 0 ? (4) : (3));`,
     );
   });
 
@@ -307,7 +333,7 @@ describe("language/generation/threejs", () => {
           scalar stock 1;
         ];
         components [
-          sourceZone stock stock;
+          
           model crate;
         ];
       };];
@@ -326,7 +352,466 @@ describe("language/generation/threejs", () => {
     });
 
     expect(result).toContain(
-      `Position.z[__spawn_forest_treeNode_0_1_0] += (0) + 1 * ((0) !== 0 ? (0) : (3));`,
+      `__reconcileOwnedEntity(forest, ["__spawn:0", String(local_spawnRow_0), String(local_spawnCol_0)].join(":"), "prefab:treeNode", () => {`,
+    );
+    expect(result).toContain(
+      `Position.z[__spawnEntity] += (0) + local_spawnRow_0 * ((0) !== 0 ? (0) : (3));`,
+    );
+  });
+
+  it("should generate cached repeated render loops from repeat + render statements", async () => {
+    const document = await parse(`
+      models [worker "./worker.glb", crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name worker;
+          state [
+            scalar carried 0;
+          ];
+          components [
+            model worker;
+          ];
+          systems [
+            repeat count state.carried as index {
+              render prefab woodBundle with [
+                pos vec3((-0.02 - (index * 0.23)), (1.04 + (index * 0.2)), (0.22 - (index * 0.16)));
+                scale (0.24 - (index * 0.04));
+              ];
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileOwnedEntity as __reconcileOwnedEntityHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
+    );
+    expect(result).toContain(
+      `const __reconcileOwnedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileOwnedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
+    );
+    expect(result).toContain(
+      `const __beginRepeatedRenderFrame = (entity) => __beginRepeatedRenderFrameHelper(__runtime, entity);`,
+    );
+    expect(result).toContain(`const __renderTemplate_prefab_woodBundle = (__renderParent) => {`);
+    expect(result).toContain(`addComponent(world, Updatable, worker);`);
+    expect(result).toContain(`__beginRepeatedRenderFrame(worker);`);
+    expect(result).toContain(
+      `for (let local_index = 0, local_index_count = Math.max(0, Math.floor(worker_state.carried[worker])); local_index < local_index_count; local_index += 1) {`,
+    );
+    expect(result).toContain(`__reconcileRepeatedEntity(worker, [`);
+    expect(result).toContain(`"__render:render_0"`);
+    expect(result).toContain(`String(local_index)`);
+    expect(result).toContain(`"prefab:woodBundle"`);
+    expect(result).toContain(`const __renderEntity = __renderTemplate_prefab_woodBundle(worker);`);
+    expect(result).toContain(`Position.x[__renderEntity] = -0.02 - local_index * 0.23;`);
+    expect(result).toContain(`Scale.x[__renderEntity] = 0.24 - local_index * 0.04;`);
+    expect(result).toContain(`__endRepeatedRenderFrame(worker);`);
+  });
+
+  it("should generate stable nested repeated render loops with distinct bare loop bindings", async () => {
+    const document = await parse(`
+      models [worker "./worker.glb", crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name worker;
+          state [
+            scalar carried 0;
+            scalar layerCount 2;
+          ];
+          components [
+            model worker;
+          ];
+          systems [
+            repeat count state.carried as stackIndex {
+              repeat count state.layerCount as rowIndex {
+                render prefab woodBundle with [
+                  pos vec3(stackIndex, rowIndex, 0);
+                  scale (1 - (stackIndex / 10));
+                ];
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `for (let local_stackIndex = 0, local_stackIndex_count = Math.max(0, Math.floor(worker_state.carried[worker])); local_stackIndex < local_stackIndex_count; local_stackIndex += 1) {`,
+    );
+    expect(result).toContain(
+      `for (let local_rowIndex = 0, local_rowIndex_count = Math.max(0, Math.floor(worker_state.layerCount[worker])); local_rowIndex < local_rowIndex_count; local_rowIndex += 1) {`,
+    );
+    expect(result).toContain(`String(local_stackIndex)`);
+    expect(result).toContain(`String(local_rowIndex)`);
+    expect(result).toContain(`Position.x[__renderEntity] = local_stackIndex;`);
+    expect(result).toContain(`Position.y[__renderEntity] = local_rowIndex;`);
+    expect(result).toContain(`Scale.x[__renderEntity] = 1 - local_stackIndex / 10;`);
+  });
+
+  it("should generate render templates for repeated prefab and entity targets", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+          pos vec3(0, 0.4, 0);
+          scale 0.5;
+        ];
+        children [{
+          name topper;
+          components [
+            model crate;
+            pos vec3(0, 0.2, 0);
+            scale 0.25;
+          ];
+        };];
+      };];
+      entity {
+        children [{
+          name marker;
+          components [
+            model crate;
+            pos vec3(0, 1, 0);
+          ];
+        };{
+          name worker;
+          state [
+            scalar carried 0;
+          ];
+          systems [
+            repeat count state.carried as stackIndex {
+              render prefab woodBundle with [
+                pos vec3(stackIndex, 0, 0);
+              ];
+              render entity marker with [
+                pos vec3(0, stackIndex, 0);
+              ];
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`const __renderTemplate_prefab_woodBundle = (__renderParent) => {`);
+    expect(result).toContain(`Position.x[__renderRoot] = 0;`);
+    expect(result).toContain(`Position.y[__renderRoot] = 0.4;`);
+    expect(result).toContain(`Scale.x[__renderRoot] = 0.5;`);
+    expect(result).toContain(
+      `const __renderRoot_topper = __createRuntimeEntity(new Group(), __renderRoot);`,
+    );
+    expect(result).toContain(`Position.y[__renderRoot_topper] = 0.2;`);
+    expect(result).toContain(`const __renderTemplate_entity_marker = (__renderParent) => {`);
+    expect(result).toContain(
+      `__reconcileRepeatedEntity(worker, ["__render:render_0", String(local_stackIndex)].join(":"), "prefab:woodBundle"`,
+    );
+    expect(result).toContain(
+      `__reconcileRepeatedEntity(worker, ["__render:render_1", String(local_stackIndex)].join(":"), "entity:marker"`,
+    );
+    expect(result).toContain(`Position.x[__renderEntity] = local_stackIndex;`);
+    expect(result).toContain(`Position.y[__renderEntity] = local_stackIndex;`);
+  });
+
+  it("should hoist local state storage for rendered prefab templates", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar stock 2;
+          string label "wood";
+        ];
+        components [
+          model crate;
+          pos vec3(0, 1, 0);
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `const __renderState_prefab_woodBundle = createStoreComponent({ stock: "f32" });`,
+    );
+    expect(result).toContain(`const __renderStateStrings_prefab_woodBundle = { label: [] };`);
+    expect(result).toContain(`addComponent(world, __renderState_prefab_woodBundle, __renderRoot);`);
+    expect(result).toContain(`__renderState_prefab_woodBundle.stock[__renderRoot] = 2;`);
+    expect(result).toContain(
+      `__renderStateStrings_prefab_woodBundle.label[__renderRoot] = "wood";`,
+    );
+  });
+
+  it("should register update handlers for rendered prefab templates", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar bob 0;
+        ];
+        components [
+          model crate;
+          pos vec3(0, 1, 0);
+        ];
+        systems [
+          set state.bob (state.bob + 1);
+          moveBy vec3(0, state.bob, 0);
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`addComponent(world, Updatable, __renderRoot);`);
+    expect(result).toContain(`__setEntityUpdate(__renderRoot, () => {`);
+    expect(result).toContain(
+      `__renderState_prefab_woodBundle.bob[__renderRoot] = __renderState_prefab_woodBundle.bob[__renderRoot] + 1;`,
+    );
+    expect(result).toContain(`addComponent(world, LinearMotion, __renderRoot);`);
+    expect(result).toContain(
+      `LinearMotion.y[__renderRoot] = (__renderState_prefab_woodBundle.bob[__renderRoot]);`,
+    );
+  });
+
+  it("should register update-event bodies for rendered prefab templates", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar bob 0;
+        ];
+        components [
+          model crate;
+        ];
+        events [
+          tick update {
+            set state.bob (state.bob + 1);
+          };
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`__setEntityUpdate(__renderRoot, () => {`);
+    expect(result).toContain(
+      `__renderState_prefab_woodBundle.bob[__renderRoot] = __renderState_prefab_woodBundle.bob[__renderRoot] + 1;`,
+    );
+  });
+
+  it("should register touch handlers for rendered prefab templates", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          boolean touched false;
+        ];
+        components [
+          model crate;
+        ];
+        events [
+          press touchStart {
+            set state.touched true;
+          };
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`addComponent(world, Touchable, __renderRoot);`);
+    expect(result).toContain(`addComponent(world, TouchState, __renderRoot);`);
+    expect(result).toContain(`__registerTouchStartHandler(__renderRoot, (__event) => {`);
+    expect(result).toContain(`__renderState_prefab_woodBundle.touched[__renderRoot] = true;`);
+  });
+
+  it("should register drag handlers for rendered prefab templates", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          boolean dragging false;
+          scalar moves 0;
+        ];
+        components [
+          model crate;
+        ];
+        events [
+          pick dragStart {
+            set state.dragging true;
+            set state.moves (state.moves + 1);
+          };
+          move dragMove {
+            moveTo pointer;
+          };
+          drop dragEnd {
+            set state.dragging false;
+          };
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`addComponent(world, Draggable, __renderRoot);`);
+    expect(result).toContain(`addComponent(world, DragState, __renderRoot);`);
+    expect(result).toContain(`addComponent(world, DragFollowPointer, __renderRoot);`);
+    expect(result).toContain(
+      `__registerDragBooleanFlag(__renderRoot, __renderState_prefab_woodBundle.dragging, __renderRoot);`,
+    );
+    expect(result).toContain(`__registerDragHandlers(__renderRoot, {`);
+    expect(result).toContain(`__renderState_prefab_woodBundle.dragging[__renderRoot] = false;`);
+    expect(result).toContain(
+      `__renderState_prefab_woodBundle.moves[__renderRoot] = __renderState_prefab_woodBundle.moves[__renderRoot] + 1;`,
+    );
+  });
+
+  it("should register overlap handlers for rendered prefab templates", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar visits 0;
+        ];
+        components [
+          model crate;
+        ];
+        events [
+          entered enter targetZone {
+            set state.visits (state.visits + 1);
+          };
+          exited exit targetZone {
+            log "left";
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name targetZone;
+          components [
+            model crate;
+          ];
+        };];
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`addComponent(world, OverlapLifecycle, __renderRoot);`);
+    expect(result).toContain(`__registerOverlapEnter(__renderRoot, targetZone, () => {`);
+    expect(result).toContain(`__registerOverlapExit(__renderRoot, targetZone, () => {`);
+    expect(result).toContain(
+      `__renderState_prefab_woodBundle.visits[__renderRoot] = __renderState_prefab_woodBundle.visits[__renderRoot] + 1;`,
     );
   });
 
@@ -579,107 +1064,7 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`token_state.placed[token] = true;`);
   });
 
-  it("should generate unlockOnComplete progression helpers", async () => {
-    const document = await parse(`
-      models [crate "./crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-            unlockOnComplete nextSite;
-          ];
-        };{
-          name nextSite;
-          state [
-            boolean unlocked false;
-          ];
-          components [
-            activatable unlocked unlocked;
-            model crate;
-            visible state.unlocked;
-          ];
-        };];
-      };
-    `);
-
-    const result = generate(document.parseResult.value, "", "", {
-      backend: "threejs",
-    });
-
-    expect(result).toContain(
-      `import { addRuntimeComponent as addComponent, queryRuntime as defineQuery } from "@7play/three-runtime/runtime/bitecs";`,
-    );
-    expect(result).toContain(
-      `import { createStoreComponent } from "@7play/three-runtime/runtime/component-store";`,
-    );
-    expect(result).toContain(
-      `import { ProgressionBuildZone as __ProgressionBuildZone, BuildProgressState, ActivationState } from "@7play/three-runtime/runtime/components/progression";`,
-    );
-    expect(result).toContain(
-      `const __progressionBuildZoneQuery = defineQuery([__ProgressionBuildZone, RuntimeFlags]);`,
-    );
-    expect(result).toContain(`addComponent(world, __ProgressionBuildZone, site);`);
-    expect(result).toContain(`for (const entity of __progressionBuildZoneQuery(world)) {`);
-    expect(result).toContain(`case site: {`);
-    expect(result).toContain(`BuildProgressState.complete[site] = true;`);
-    expect(result).toContain(`addComponent(world, ActivationState, nextSite);`);
-    expect(result).toContain(`ActivationState.unlocked[nextSite] = false;`);
-    expect(result).toContain(
-      `RuntimeFlags.visible[nextSite] = ActivationState.unlocked[nextSite] ? 1 : 0;`,
-    );
-    expect(result).toContain(`ActivationState.unlocked[nextSite] = true;`);
-  });
-
-  it("should generate revealOnComplete progression helpers", async () => {
-    const document = await parse(`
-      models [crate "./crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-            revealOnComplete reward;
-          ];
-        };{
-          name reward;
-          components [
-            revealable;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    const result = generate(document.parseResult.value, "", "", {
-      backend: "threejs",
-    });
-
-    expect(result).toContain(`addComponent(world, __ProgressionBuildZone, site);`);
-    expect(result).toContain(
-      `RuntimeFlags.visible[reward] = BuildProgressState.complete[site] ? 1 : 0;`,
-    );
-  });
-
-  it("should generate query-managed transfer helpers", async () => {
+  it("should generate while-overlapping overlap callbacks", async () => {
     const document = await parse(`
       models [crate "./crate.glb"];
       entity {
@@ -689,12 +1074,15 @@ describe("language/generation/threejs", () => {
             scalar stock 2;
           ];
           components [
-            sourceZone stock stock;
+            
             model crate;
           ];
-          events [
-            gather enter worker {
-              collectFor worker;
+          systems [
+            while overlapping worker {
+              if worker.state.carried < worker.state.capacity && state.stock > 0 {
+            set state.stock (state.stock - 1);
+            set worker.state.carried (worker.state.carried + 1);
+          };
             };
           ];
         };{
@@ -705,12 +1093,15 @@ describe("language/generation/threejs", () => {
             boolean complete false;
           ];
           components [
-            buildZone progress progress goal goal complete complete;
+            
             model crate;
           ];
-          events [
-            deposit enter worker {
-              receiveFrom worker;
+          systems [
+            while overlapping worker {
+              if worker.state.carried > 0 && state.progress < state.goal {
+            set state.progress (state.progress + 1);
+            set worker.state.carried (worker.state.carried - 1);
+          };
             };
           ];
         };{
@@ -720,7 +1111,6 @@ describe("language/generation/threejs", () => {
             scalar capacity 2;
           ];
           components [
-            carrier carried carried capacity capacity;
             model crate;
           ];
         };];
@@ -731,37 +1121,17 @@ describe("language/generation/threejs", () => {
       backend: "threejs",
     });
 
+    expect(result).not.toContain(`attachTransfer(__runtime);`);
+    expect(result).not.toContain(`QueuedStockTransfer`);
+    expect(result).not.toContain(`QueuedProgressTransfer`);
     expect(result).toContain(
-      `import { attachTransfer } from "@7play/three-runtime/runtime/transfer";`,
-    );
-    expect(result).toContain(`attachTransfer(__runtime);`);
-    expect(result).toContain(
-      `import { CollectSource as __CollectSource, DepositBuild as __DepositBuild, CarrierState, SourceStockState, BuildProgressState, registerCollectRule as __registerCollectRule, registerDepositRule as __registerDepositRule } from "@7play/three-runtime/runtime/components/progression";`,
-    );
-    expect(result).not.toContain(
-      `const __collectSourceQuery = defineQuery([__CollectSource, RuntimeFlags]);`,
-    );
-    expect(result).not.toContain(
-      `const __depositBuildQuery = defineQuery([__DepositBuild, RuntimeFlags]);`,
-    );
-    expect(result).toContain(`addComponent(world, __CollectSource, source);`);
-    expect(result).toContain(`__CollectSource.queued[source] = 0;`);
-    expect(result).toContain(`addComponent(world, __DepositBuild, site);`);
-    expect(result).toContain(`__DepositBuild.queued[site] = 0;`);
-    expect(result).toContain(
-      `__registerOverlapQueue(source, worker, __CollectSource.queued, source, { });`,
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
     expect(result).toContain(
-      `__registerOverlapQueue(site, worker, __DepositBuild.queued, site, { });`,
+      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
     );
-    expect(result).toContain(`__registerCollectRule(source, {`);
-    expect(result).toContain(`stockStore: SourceStockState.stock,`);
-    expect(result).toContain(`carriedStore: CarrierState.carried,`);
-    expect(result).toContain(`capacityStore: CarrierState.capacity,`);
-    expect(result).toContain(`__registerDepositRule(site, {`);
-    expect(result).toContain(`progressStore: BuildProgressState.progress,`);
-    expect(result).toContain(`goalStore: BuildProgressState.goal,`);
-    expect(result).toContain(`carriedStore: CarrierState.carried,`);
+    expect(result).toContain(`__registerOverlapWhile(source, worker, () => {`);
+    expect(result).toContain(`__registerOverlapWhile(site, worker, () => {`);
   });
 
   it("should live-update dynamic position components", async () => {
@@ -829,13 +1199,16 @@ describe("language/generation/threejs", () => {
     );
     expect(result).toContain(`attachOverlap(__runtime);`);
     expect(result).toContain(
-      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
     expect(result).toContain(
       `const __registerOverlapEnter = (entity, target, callback) => __registerOverlapEnterHelper(world, entity, target, callback);`,
     );
     expect(result).toContain(
       `const __registerOverlapExit = (entity, target, callback) => __registerOverlapExitHelper(world, entity, target, callback);`,
+    );
+    expect(result).toContain(
+      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
     );
     expect(result).toContain(`addComponent(world, OverlapLifecycle, token);`);
     expect(result).toContain(`__registerOverlapEnter(token, targetZone, () => {`);
@@ -857,7 +1230,7 @@ describe("language/generation/threejs", () => {
             boolean hovered false;
           ];
           components [
-            buildZone progress progress goal goal complete complete hovered hovered;
+            
             model crate;
           ];
           events [
@@ -866,7 +1239,10 @@ describe("language/generation/threejs", () => {
                 set state.hovered true;
               };
               if worker.state.dragging && !state.complete {
-                receiveFrom worker;
+                if worker.state.carried > 0 && state.progress < state.goal {
+            set state.progress (state.progress + 1);
+            set worker.state.carried (worker.state.carried - 1);
+          };
               };
             };
             workerExit exit worker {
@@ -882,7 +1258,6 @@ describe("language/generation/threejs", () => {
           ];
           components [
             draggable dragging dragging;
-            carrier carried carried capacity capacity;
             model crate;
           ];
         };];
@@ -894,14 +1269,10 @@ describe("language/generation/threejs", () => {
     });
 
     expect(result).toContain(
-      `__registerOverlapBooleanFlag(buildPad, worker, BuildProgressState.hovered, buildPad, { gateStore: DragState.active, gateIndex: worker });`,
+      `__registerOverlapBooleanFlag(buildPad, worker, buildPad_state.hovered, buildPad, { gateStore: DragState.active, gateIndex: worker });`,
     );
-    expect(result).toContain(
-      `__registerOverlapQueue(buildPad, worker, __DepositBuild.queued, buildPad, { gateStore: DragState.active, gateIndex: worker, blockStore: BuildProgressState.complete, blockIndex: buildPad });`,
-    );
-    expect(result).not.toContain(`__registerOverlapEnter(buildPad, worker, () => {`);
+    expect(result).toContain(`__registerOverlapEnter(buildPad, worker, () => {`);
     expect(result).not.toContain(`buildPad_state.hovered[buildPad] = true;`);
-    expect(result).not.toContain(`__DepositBuild.queued[buildPad] = 1;`);
     expect(result).not.toContain(`__registerOverlapExit(buildPad, worker, () => {`);
   });
 });

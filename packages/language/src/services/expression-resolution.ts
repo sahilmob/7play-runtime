@@ -49,11 +49,11 @@ export function resolveSharedExprType<FamilyKind extends string>(
 
   if (
     isNumberLiteralExpr(expr) ||
+    isLocalScalarRefExpr(expr) ||
     isAddScalarExpr(expr) ||
     isSubScalarExpr(expr) ||
     isMulScalarExpr(expr) ||
-    isDivScalarExpr(expr) ||
-    isLocalScalarRefExpr(expr)
+    isDivScalarExpr(expr)
   ) {
     return "scalar";
   }

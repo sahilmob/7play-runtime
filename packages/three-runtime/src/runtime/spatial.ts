@@ -1,4 +1,4 @@
-import { Box3, Raycaster, Vector2, type Intersection } from "three";
+import { Box3, Raycaster, Vector2, type Intersection, type Object3D } from "three";
 import { RuntimeFlags } from "./components/core";
 import { ScreenRect, ScreenSpace } from "./components/screen";
 import { getRuntimeObject3D } from "./core";
@@ -79,10 +79,20 @@ export function createEntityOverlapChecker(
 
     leftObject.updateWorldMatrix(true, true);
     rightObject.updateWorldMatrix(true, true);
-    leftOverlapBox.setFromObject(leftObject);
-    rightOverlapBox.setFromObject(rightObject);
+    setBoundsFromSpatialObject(leftOverlapBox, leftObject);
+    setBoundsFromSpatialObject(rightOverlapBox, rightObject);
     return intersectsGroundPlane(leftOverlapBox, rightOverlapBox);
   };
+}
+
+function setBoundsFromSpatialObject(box: Box3, object: Object3D): void {
+  box.makeEmpty();
+  object.traverse((child) => {
+    if (child.userData.__7playIgnoreSpatial) {
+      return;
+    }
+    box.expandByObject(child, false);
+  });
 }
 
 function intersectsGroundPlane(left: Box3, right: Box3): boolean {

@@ -80,6 +80,15 @@ export function registerOverlapExit(
   (world.interaction.overlapExitRules[entity] ??= []).push({ target, active: false, callback });
 }
 
+export function registerOverlapWhile(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  target: number,
+  callback: () => void,
+): void {
+  (world.interaction.overlapWhileRules[entity] ??= []).push({ target, callback });
+}
+
 export function registerOverlapBooleanFlag(
   world: ThreeRuntimeWorld,
   entity: number,
@@ -97,30 +106,5 @@ export function registerOverlapBooleanFlag(
     flagStore,
     gateIndex: options?.gateIndex,
     gateStore: options?.gateStore,
-  });
-}
-
-export function registerOverlapQueue(
-  world: ThreeRuntimeWorld,
-  entity: number,
-  target: number,
-  queueStore: { [index: number]: number },
-  queueIndex: number,
-  options?: {
-    gateStore?: { [index: number]: number };
-    gateIndex?: number;
-    blockStore?: { [index: number]: number };
-    blockIndex?: number;
-  },
-): void {
-  (world.interaction.overlapQueueRules[entity] ??= []).push({
-    target,
-    active: false,
-    queueStore,
-    queueIndex,
-    gateIndex: options?.gateIndex,
-    gateStore: options?.gateStore,
-    blockIndex: options?.blockIndex,
-    blockStore: options?.blockStore,
   });
 }

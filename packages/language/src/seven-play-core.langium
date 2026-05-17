@@ -19,6 +19,10 @@ interface StateTarget extends ReferenceTarget {}
 
 interface ScalarTarget extends ReferenceTarget {}
 
+interface LocalBindingTarget extends ReferenceTarget {
+    name: string
+}
+
 interface Entity extends ScalarTarget {
     children: Entity[]
     components: Component[]
@@ -56,13 +60,15 @@ interface LetSystem extends System {
 }
 
 interface LocalAssignmentTarget {
-    local: LocalScalarRefExpr
+    local: @LocalBindingTarget
 }
 
 interface SetSystem extends System {
-    target: LocalAssignmentTarget | GenericRefExpr
+    target: LocalAssignmentTarget | SettableRefExpr
     value: AssignmentValue
 }
+
+interface SettableRefExpr extends GenericRefExpr {}
 
 // Shared call contract. Family grammars provide the concrete target syntax and arg unions.
 interface CallArg extends Expression {}
@@ -98,6 +104,12 @@ interface IfSystem extends System {
     condition: BooleanExpr
     elseBranch: Statement[]
     thenBranch: Statement[]
+}
+
+interface RepeatSystem extends System {
+    body: Statement[]
+    count: ScalarExpr
+    local?: string
 }
 
 interface Event {
@@ -364,7 +376,6 @@ ScalarMulExpr returns ScalarExpr:
 ScalarPrimaryExpr returns ScalarExpr:
     NumberLiteralExpr |
     GenericRefExpr |
-    LocalScalarRefExpr |
     '(' ScalarExpr ')';
 
 GenericRefExpr returns GenericRefExpr:
@@ -385,17 +396,16 @@ CoreStateBinding returns StateBinding:
 
 Identifier returns string:
     ID |
-    'activatable' |
-    'carrier' |
     'carried' |
     'capacity' |
     'complete' |
+    'count' |
     'dragging' |
     'follow' |
     'goal' |
     'hovered' |
     'progress' |
-    'revealable' |
+    'speed' |
     'stock' |
     'unlocked';
 
@@ -408,20 +418,24 @@ BooleanStateBinding returns BooleanStateBinding:
 StringStateBinding returns StringStateBinding:
     'string' name=Identifier value=StringExpr;
 
-LocalScalarRefExpr returns LocalScalarRefExpr:
-    'local' local=ID;
-
 LetSystem returns LetSystem:
-    'let' name=ID value=ScalarExpr;
+    'let' name=Identifier value=ScalarExpr;
 
 SetSystem returns SetSystem:
     'set' (
         target=LocalAssignmentTarget value=ScalarExpr |
-        target=GenericRefExpr value=AssignmentValue
+        target=SettableRefExpr value=AssignmentValue
+    );
+
+SettableRefExpr returns SettableRefExpr:
+    target=[ReferenceTarget:ReferenceTargetName]
+    (
+        access+=PropertyAccessSegment (access+=PropertyAccessSegment)? |
+        access+=CallAccessSegment
     );
 
 LocalAssignmentTarget returns LocalAssignmentTarget:
-    local=LocalScalarRefExpr;
+    local=[LocalBindingTarget:Identifier];
 
 AssignmentValue:
     ScalarExpr |
@@ -429,10 +443,7 @@ AssignmentValue:
     StringExpr;
 
 ReferenceTargetName returns string:
-    ID |
-    'activatable' |
-    'carrier' |
-    'revealable' |
+    Identifier |
     'state' |
     'dt' |
     'time' |

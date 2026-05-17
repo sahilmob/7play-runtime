@@ -4,7 +4,6 @@ import {
   isDivScalarExpr,
   isGenericRefExpr,
   isJoystickComponent,
-  isLocalScalarRefExpr,
   isModelComponent,
   isMulScalarExpr,
   isNumberLiteralExpr,
@@ -33,7 +32,7 @@ export function generateComponent(
   ctx: ThreeJsGenerationCtx,
 ): string {
   if (isModelComponent(component)) {
-    return `modelRefLabels[${binding}] = ${stringify(toIdentifier(component.model.$refText))};\naddComponent(world, ModelRef, ${binding});`;
+    return `world.metadata.modelRefLabels[${binding}] = ${stringify(toIdentifier(component.model.$refText))};\naddComponent(world, ModelRef, ${binding});`;
   }
   if (isPos3DComponent(component)) {
     return `Position.x[${binding}] = ${buildVec3Axis(component.pos, "x", ctx)};\nPosition.y[${binding}] = ${buildVec3Axis(component.pos, "y", ctx)};\nPosition.z[${binding}] = ${buildVec3Axis(component.pos, "z", ctx)};`;
@@ -106,7 +105,7 @@ function isDynamicScalarExpression(expr: ScalarExpr): boolean {
   if (isNumberLiteralExpr(expr)) {
     return false;
   }
-  if (isBuiltinScalar(expr) || isGenericRefExpr(expr) || isLocalScalarRefExpr(expr)) {
+  if (isBuiltinScalar(expr) || isGenericRefExpr(expr)) {
     return true;
   }
   if (

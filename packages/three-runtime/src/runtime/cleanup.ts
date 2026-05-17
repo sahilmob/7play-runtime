@@ -1,17 +1,10 @@
-import type { ThreeRuntime } from "./types";
-
-type RuntimeCleanupRegistry = {
-  cleanups: Array<() => void>;
-  disposed: boolean;
-};
-
-const registries = new WeakMap<ThreeRuntime, RuntimeCleanupRegistry>();
+import type { RuntimeCleanupRegistry, ThreeRuntime } from "./types";
 
 export function attachRuntimeCleanupRegistry(runtime: ThreeRuntime): void {
-  registries.set(runtime, {
+  runtime.world.cleanup = {
     cleanups: [],
     disposed: false,
-  });
+  };
 }
 
 export function addRuntimeCleanup(runtime: ThreeRuntime, cleanup: () => void): void {
@@ -37,7 +30,7 @@ export function isRuntimeDisposed(runtime: ThreeRuntime): boolean {
 }
 
 function getRuntimeCleanupRegistry(runtime: ThreeRuntime): RuntimeCleanupRegistry {
-  const registry = registries.get(runtime);
+  const registry = runtime.world.cleanup;
   if (!registry) {
     throw new Error("Runtime cleanup registry has not been attached.");
   }

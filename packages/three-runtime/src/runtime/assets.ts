@@ -3,7 +3,7 @@ import { BufferGeometry, Mesh, type Object3D } from "three";
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import type { ThreeRuntime } from "./types";
 import { Transform } from "./components/core";
-import { ModelRef, modelRefLabels } from "./components/render";
+import { ModelRef } from "./components/render";
 import { getRuntimeObject3D } from "./core";
 import { addRuntimeCleanup } from "./cleanup";
 import { observeRuntimeOnAdd } from "./bitecs";
@@ -25,7 +25,7 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
   });
   const stopModelRefObserver = observeRuntimeOnAdd(runtime.world, ModelRef, (entity) => {
     const object = getRuntimeObject3D(runtime, entity);
-    const label = modelRefLabels[entity];
+    const label = runtime.world.metadata.modelRefLabels[entity];
     const asset = label ? modelAssets[label] : undefined;
     if (!object || !asset) {
       return;
@@ -36,8 +36,8 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     object.add(model);
   });
 
-  runtime.assets.modelAssets = modelAssets;
-  runtime.assets.loadModelAssets = async (urls: Record<string, string>) => {
+  runtime.world.assets.modelAssets = modelAssets;
+  runtime.world.assets.loadModelAssets = async (urls: Record<string, string>) => {
     await Promise.all(
       Object.entries(urls).map(async ([name, url]) => {
         modelAssets[name] = (await gltfLoader.loadAsync(url)) as { scene: Object3D };
@@ -54,8 +54,8 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     for (const key of Object.keys(modelAssets)) {
       delete modelAssets[key];
     }
-    runtime.assets.modelAssets = undefined;
-    runtime.assets.loadModelAssets = undefined;
+    runtime.world.assets.modelAssets = undefined;
+    runtime.world.assets.loadModelAssets = undefined;
   });
 }
 

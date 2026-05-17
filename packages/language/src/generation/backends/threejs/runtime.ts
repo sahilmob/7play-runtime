@@ -5,7 +5,10 @@ import { getEntityBinding } from "@/generation/backends/threejs/shared";
 
 export function generateRuntimeImports(
   features: ThreeJsRuntimeFeatures,
-  options?: { motion?: boolean; transfer?: boolean; regrowth?: boolean; screenSpace?: boolean },
+  options?: {
+    motion?: boolean;
+    screenSpace?: boolean;
+  },
 ): string[] {
   const imports = [
     `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
@@ -37,10 +40,7 @@ export function generateRuntimeImports(
   }
   if (features.overlap) {
     imports.push(
-      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper } from "@7play/three-runtime/runtime/components/interaction";`,
-    );
-    imports.push(
-      `import { registerOverlapQueue as __registerOverlapQueueHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
     );
   }
   if (features.overlap || features.drag || features.touch) {
@@ -48,8 +48,11 @@ export function generateRuntimeImports(
   }
 
   if (features.models) {
+    imports.push(`import { ModelRef } from "@7play/three-runtime/runtime/components/render";`);
+  }
+  if (features.repeatedRender) {
     imports.push(
-      `import { ModelRef, modelRefLabels } from "@7play/three-runtime/runtime/components/render";`,
+      `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileOwnedEntity as __reconcileOwnedEntityHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
     );
   }
   if (features.models) {
@@ -73,15 +76,9 @@ export function generateRuntimeImports(
   if (features.overlap) {
     imports.push(`import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`);
   }
-  if (options?.transfer) {
-    imports.push(`import { attachTransfer } from "@7play/three-runtime/runtime/transfer";`);
-  }
-  if (options?.regrowth) {
-    imports.push(`import { attachRegrowth } from "@7play/three-runtime/runtime/regrowth";`);
-  }
   if (options?.screenSpace) {
     imports.push(
-      `import { ScreenRect, ScreenSpace, ScreenSprite, screenSpriteSources } from "@7play/three-runtime/runtime/components/screen";`,
+      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
     );
     imports.push(`import { attachScreenSpace } from "@7play/three-runtime/runtime/screen-space";`);
     imports.push(
@@ -95,7 +92,10 @@ export function generateRuntimeImports(
 export function generateRuntimeBinding(
   config: Config | undefined,
   features: ThreeJsRuntimeFeatures,
-  options?: { motion?: boolean; transfer?: boolean; regrowth?: boolean; screenSpace?: boolean },
+  options?: {
+    motion?: boolean;
+    screenSpace?: boolean;
+  },
 ): string {
   const runtimeOptions = [
     `background: ${stringify(config?.background ?? "black")}`,
@@ -128,41 +128,31 @@ export function generateRuntimeBinding(
   if (features.overlap) {
     lines.push(`attachOverlap(__runtime);`);
   }
-  if (options?.transfer) {
-    lines.push(`attachTransfer(__runtime);`);
-  }
-  if (options?.regrowth) {
-    lines.push(`attachRegrowth(__runtime);`);
-  }
   if (options?.screenSpace) {
     lines.push(`attachScreenSpace(__runtime);`);
   }
 
-  const destructured = [
-    `  world,`,
-    `  renderer,`,
-    ...(features.overlap ? [`  spatial: { entitiesOverlap: __entitiesOverlap },`] : []),
-    ...(features.sound || features.models
-      ? [
-          `  assets: {`,
-          ...(features.sound
-            ? [
-                `    audioListener,`,
-                `    soundBuffers: __soundBuffers,`,
-                `    createSoundController: __createSoundController,`,
-                `    loadSoundAssets: __loadSoundAssets,`,
-              ]
-            : []),
-          ...(features.models ? [`    loadModelAssets: __loadModelAssets,`] : []),
-          `  },`,
-        ]
-      : []),
-    `  start: __start,`,
-  ];
+  const destructured = [`  world,`, `  renderer,`, `  start: __start,`];
 
   lines.push(`const {`);
   lines.push(...destructured);
   lines.push(`} = __runtime;`);
+  if (features.overlap) {
+    lines.push(`const { entitiesOverlap: __entitiesOverlap } = world.spatial;`);
+  }
+  if (features.sound || features.models) {
+    lines.push(`const {`);
+    if (features.sound) {
+      lines.push(`  audioListener,`);
+      lines.push(`  soundBuffers: __soundBuffers,`);
+      lines.push(`  createSoundController: __createSoundController,`);
+      lines.push(`  loadSoundAssets: __loadSoundAssets,`);
+    }
+    if (features.models) {
+      lines.push(`  loadModelAssets: __loadModelAssets,`);
+    }
+    lines.push(`} = world.assets;`);
+  }
   lines.push(
     `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
   );
@@ -204,7 +194,21 @@ export function generateRuntimeBinding(
       `const __registerOverlapBooleanFlag = (entity, target, flagStore, flagIndex, options) => __registerOverlapBooleanFlagHelper(world, entity, target, flagStore, flagIndex, options);`,
     );
     lines.push(
-      `const __registerOverlapQueue = (entity, target, queueStore, queueIndex, options) => __registerOverlapQueueHelper(world, entity, target, queueStore, queueIndex, options);`,
+      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
+    );
+  }
+  if (features.repeatedRender) {
+    lines.push(
+      `const __reconcileOwnedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileOwnedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
+    );
+    lines.push(
+      `const __beginRepeatedRenderFrame = (entity) => __beginRepeatedRenderFrameHelper(__runtime, entity);`,
+    );
+    lines.push(
+      `const __reconcileRepeatedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileRepeatedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
+    );
+    lines.push(
+      `const __endRepeatedRenderFrame = (entity) => __endRepeatedRenderFrameHelper(__runtime, entity);`,
     );
   }
   return lines.join("\n");

@@ -3,6 +3,7 @@ import {
   isBuiltinScalar,
   isEntity,
   type GenericRefExpr,
+  isLocalBindingTarget,
   isPointerTarget,
   isPropertyAccess,
   isSetSystem,
@@ -16,7 +17,7 @@ import { walkAst } from "@/validation/validation-utils";
 
 export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor): void {
   walkAst(node, (current) => {
-    if (current.$type !== "GenericRefExpr") {
+    if (current.$type !== "GenericRefExpr" && current.$type !== "SettableRefExpr") {
       return;
     }
 
@@ -36,6 +37,16 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
             property: "access",
           },
         );
+      }
+      return;
+    }
+
+    if (isLocalBindingTarget(target)) {
+      if (expr.access.length > 0) {
+        accept("error", `Local '${target.name}' does not support property or call access.`, {
+          node: expr,
+          property: "access",
+        });
       }
       return;
     }

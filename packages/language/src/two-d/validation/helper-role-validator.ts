@@ -14,20 +14,6 @@ export function validateHelperRoles(entity: Entity, accept: ValidationAcceptor):
       accept("error", "Helper-backed drop targets must be named entities.", { node: component });
     }
   }
-
-  if (!interactions.goalTarget || !interactions.dropTarget) {
-    return;
-  }
-
-  for (const component of interactions.dropTarget.sources) {
-    if (component.$type === "DroppableComponent") {
-      accept(
-        "error",
-        "goalZone already implies droppable semantics. Use either droppable or goalZone, not both.",
-        { node: component },
-      );
-    }
-  }
 }
 
 export function validateAreaComponents(entity: Entity, accept: ValidationAcceptor): void {

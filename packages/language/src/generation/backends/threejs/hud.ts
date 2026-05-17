@@ -45,7 +45,7 @@ function generateJoystickEntities(entity: Entity): string {
   const setIntent = `__setJoystickIntent_${binding}`;
 
   return [
-    `const ${size} = __runtime.assets.hud?.joystick?.size ?? DEFAULT_JOYSTICK_SIZE;`,
+    `const ${size} = world.assets.hud?.joystick?.size ?? DEFAULT_JOYSTICK_SIZE;`,
     `const ${radius} = ${size} / 2;`,
     `let ${originX} = 0;`,
     `let ${originY} = 0;`,
@@ -63,7 +63,7 @@ function generateJoystickEntities(entity: Entity): string {
     `RuntimeFlags.visible[${pad}] = 1;`,
     `const ${base} = __createRuntimeEntity(new Group());`,
     ...buildScreenSpriteBaseLines(base),
-    `screenSpriteSources[${base}] = __runtime.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite();`,
+    `world.metadata.screenSpriteSources[${base}] = world.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite();`,
     `ScreenRect.width[${base}] = ${size};`,
     `ScreenRect.height[${base}] = ${size};`,
     `ScreenRect.anchorX[${base}] = 0.5;`,
@@ -73,7 +73,7 @@ function generateJoystickEntities(entity: Entity): string {
     `RuntimeFlags.visible[${base}] = 0;`,
     `const ${thumb} = __createRuntimeEntity(new Group());`,
     ...buildScreenSpriteBaseLines(thumb),
-    `screenSpriteSources[${thumb}] = __runtime.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite();`,
+    `world.metadata.screenSpriteSources[${thumb}] = world.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite();`,
     `ScreenRect.width[${thumb}] = Math.round(${size} * 0.54);`,
     `ScreenRect.height[${thumb}] = Math.round(${size} * 0.54);`,
     `ScreenRect.anchorX[${thumb}] = 0.5;`,
@@ -126,15 +126,15 @@ function generateTutorialEntity(tutorial: Tutorial3D, ctx: ThreeJsGenerationCtx)
   const tutorialCtx = buildTutorialGenerationCtx(ctx, target);
   const frameWidth =
     tutorial.frameWidth ??
-    `(__runtime.assets.hud?.tutorial?.frameWidth ?? DEFAULT_TUTORIAL_FRAME_WIDTH)`;
+    `(world.assets.hud?.tutorial?.frameWidth ?? DEFAULT_TUTORIAL_FRAME_WIDTH)`;
   const frameHeight =
     tutorial.frameHeight ??
-    `(__runtime.assets.hud?.tutorial?.frameHeight ?? DEFAULT_TUTORIAL_FRAME_HEIGHT)`;
-  const fps = tutorial.speed ?? `(__runtime.assets.hud?.tutorial?.speed ?? DEFAULT_TUTORIAL_FPS)`;
+    `(world.assets.hud?.tutorial?.frameHeight ?? DEFAULT_TUTORIAL_FRAME_HEIGHT)`;
+  const fps = tutorial.speed ?? `(world.assets.hud?.tutorial?.speed ?? DEFAULT_TUTORIAL_FPS)`;
   const sprite =
     tutorial.sprite !== undefined
       ? JSON.stringify(tutorial.sprite)
-      : `(__runtime.assets.hud?.tutorial?.spriteSrc ?? createDefaultTutorialSpriteSheet())`;
+      : `(world.assets.hud?.tutorial?.spriteSrc ?? createDefaultTutorialSpriteSheet())`;
   const initialDelay = buildTutorialDelayExpression(tutorial, "initial");
   const repeatDelay = buildTutorialDelayExpression(tutorial, "repeat");
   const visible = tutorial.visible ? buildBooleanExpression(tutorial.visible, tutorialCtx) : "true";
@@ -149,7 +149,7 @@ function generateTutorialEntity(tutorial: Tutorial3D, ctx: ThreeJsGenerationCtx)
       ? [`const ${binding}_world = new Vector3();`, `const ${binding}_projected = new Vector3();`]
       : []),
     ...buildScreenSpriteBaseLines(binding),
-    `screenSpriteSources[${binding}] = ${sprite};`,
+    `world.metadata.screenSpriteSources[${binding}] = ${sprite};`,
     `ScreenRect.width[${binding}] = ${frameWidth};`,
     `ScreenRect.height[${binding}] = ${frameHeight};`,
     `ScreenRect.anchorX[${binding}] = 0.5;`,
@@ -236,7 +236,7 @@ function buildTutorialDelayExpression(tutorial: Tutorial3D, kind: "initial" | "r
     return `${tutorial.delay}`;
   }
   const runtimeField = kind === "initial" ? "initialDelay" : "repeatDelay";
-  return `(__runtime.assets.hud?.tutorial?.${runtimeField} ?? __runtime.assets.hud?.tutorial?.delay ?? 0)`;
+  return `(world.assets.hud?.tutorial?.${runtimeField} ?? world.assets.hud?.tutorial?.delay ?? 0)`;
 }
 
 function buildTutorialPositionLines(
@@ -248,7 +248,7 @@ function buildTutorialPositionLines(
   if (target) {
     const targetBinding = resolveEntityBinding(target, ctx);
     return [
-      `const ${binding}_object = __runtime.registry.getObject3D(${targetBinding});`,
+      `const ${binding}_object = world.registry.getObject3D(${targetBinding});`,
       `if (${binding}_object) {`,
       `  ${binding}_object.updateWorldMatrix(true, true);`,
       `  ${binding}_object.getWorldPosition(${binding}_world);`,

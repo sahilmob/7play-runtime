@@ -268,9 +268,9 @@ if (root.width() > 100 && !(root.height() < 20) || root.angle === 0) {
         entity {
             systems [
                 let counter 10;
-                set local counter (local counter + 1);
-                if local counter > 5 {
-                    setVolume (local counter / 20);
+                set counter (counter + 1);
+                if counter > 5 {
+                    setVolume (counter / 20);
                 };
             ];
         };

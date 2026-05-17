@@ -15,5 +15,3 @@ export const ScreenSprite = createStoreComponent({
   frameHeight: "f32",
   fps: "f32",
 });
-
-export const screenSpriteSources: string[] = [];

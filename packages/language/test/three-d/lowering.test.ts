@@ -2,7 +2,6 @@ import type { LangiumDocument } from "langium";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Program3D } from "@7play/language";
 import { lower3DEntity } from "@/three-d/lowering/analysis";
-import { lower3DStatements } from "@/three-d/lowering/statements";
 import { createThreeDLanguageTestServices } from "@test/test-utils";
 
 let parse: (input: string) => Promise<LangiumDocument<Program3D>>;
@@ -29,7 +28,7 @@ describe("three-d/lowering", () => {
         };{
           name slot;
           components [
-            goalZone;
+            droppable;
             model zone;
             scale vec3(2, 2, 2);
           ];
@@ -51,10 +50,9 @@ describe("three-d/lowering", () => {
     expect(tokenLowered.interactions.dragSource?.draggingBindingName).toBe("dragging");
     expect(tokenLowered.interactions.dropTarget).toBeUndefined();
     expect(slotLowered.interactions.dropTarget?.sources).toHaveLength(1);
-    expect(slotLowered.interactions.goalTarget?.sources).toHaveLength(1);
   });
 
-  test("lowers sourceZone and buildZone into distinct helper roles", async () => {
+  test("does not create helper roles for plain source/build state", async () => {
     const document = await parse(`
       models [orb "orb.glb", crate "crate.glb"];
       entity {
@@ -64,7 +62,7 @@ describe("three-d/lowering", () => {
             scalar availableUnits 2;
           ];
           components [
-            sourceZone stock availableUnits;
+            
             model crate;
           ];
         };{
@@ -76,7 +74,7 @@ describe("three-d/lowering", () => {
             boolean hovered false;
           ];
           components [
-            buildZone progress fillAmount goal requiredFill complete unlocked hovered hovered;
+            
             model crate;
           ];
         };];
@@ -87,15 +85,10 @@ describe("three-d/lowering", () => {
     const sourceLowered = lower3DEntity(source);
     const siteLowered = lower3DEntity(site);
 
-    expect(sourceLowered.interactions.sourceZone?.sources).toHaveLength(1);
-    expect(sourceLowered.interactions.sourceZone?.stockBindingName).toBe("availableUnits");
-    expect(sourceLowered.interactions.buildZone).toBeUndefined();
-    expect(siteLowered.interactions.buildZone?.sources).toHaveLength(1);
-    expect(siteLowered.interactions.buildZone?.progressBindingName).toBe("fillAmount");
-    expect(siteLowered.interactions.buildZone?.goalBindingName).toBe("requiredFill");
-    expect(siteLowered.interactions.buildZone?.completeBindingName).toBe("unlocked");
-    expect(siteLowered.interactions.buildZone?.hoveredBindingName).toBe("hovered");
-    expect(siteLowered.interactions.sourceZone).toBeUndefined();
+    expect(sourceLowered.interactions.dropTarget).toBeUndefined();
+    expect(sourceLowered.interactions.dragSource).toBeUndefined();
+    expect(siteLowered.interactions.dropTarget).toBeUndefined();
+    expect(siteLowered.interactions.dragSource).toBeUndefined();
   });
 
   test("lowers 3d pointer-target event presence", async () => {
@@ -154,7 +147,7 @@ describe("three-d/lowering", () => {
     });
   });
 
-  test("lowers 3d transfer helpers before code generation", async () => {
+  test("lowers 3d while overlapping systems before code generation", async () => {
     const document = await parse(`
       models [worker "worker.glb", crate "crate.glb"];
       entity {
@@ -164,12 +157,12 @@ describe("three-d/lowering", () => {
             scalar stock 2;
           ];
           components [
-            sourceZone stock stock;
+            
             model crate;
           ];
-          events [
-            collect enter carrier {
-              collectFor carrier;
+          systems [
+            while overlapping carrier {
+              set state.stock 0;
             };
           ];
         };{
@@ -180,12 +173,12 @@ describe("three-d/lowering", () => {
             boolean complete false;
           ];
           components [
-            buildZone progress progress goal goal complete complete;
+            
             model crate;
           ];
-          events [
-            deposit enter carrier {
-              receiveFrom carrier;
+          systems [
+            while overlapping carrier {
+              set state.complete true;
             };
           ];
         };{
@@ -196,7 +189,6 @@ describe("three-d/lowering", () => {
           ];
           components [
             draggable;
-            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
@@ -208,162 +200,19 @@ describe("three-d/lowering", () => {
     const siteLowered = lower3DEntity(site);
     const carrierLowered = lower3DEntity(carrier);
 
-    expect(sourceLowered.executionSystems).toEqual([]);
-    expect(siteLowered.executionSystems).toEqual([]);
-    expect(lower3DStatements(source.events[0].callbacks, source)).toMatchObject([
+    expect(sourceLowered.executionSystems).toMatchObject([
       {
-        kind: "collectInto",
-        worker: "carrier",
-        carriedBinding: "carried",
-        capacityBinding: "capacity",
-        stockBinding: "stock",
+        kind: "whileOverlapping",
+        target: "carrier",
       },
     ]);
-    expect(lower3DStatements(site.events[0].callbacks, site)).toMatchObject([
+    expect(siteLowered.executionSystems).toMatchObject([
       {
-        kind: "depositInto",
-        worker: "carrier",
-        carriedBinding: "carried",
-        progressBinding: "progress",
-        goalBinding: "goal",
+        kind: "whileOverlapping",
+        target: "carrier",
       },
     ]);
-    expect(carrierLowered.interactions.carrier?.carriedBindingName).toBe("carried");
-    expect(carrierLowered.interactions.carrier?.capacityBindingName).toBe("capacity");
-  });
-
-  test("lowers 3d completeBuild helper before code generation", async () => {
-    const document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-          ];
-        };];
-      };
-    `);
-
-    const [site] = document.parseResult.value.root.children;
-    const lowered = lower3DEntity(site);
-
-    expect(lowered.executionSystems).toMatchObject([
-      {
-        kind: "completeBuild",
-        progressBinding: "progress",
-        goalBinding: "goal",
-        completeBinding: "complete",
-      },
-    ]);
-  });
-
-  test("lowers 3d unlockOnComplete helper before code generation", async () => {
-    const document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-            unlockOnComplete nextSite;
-          ];
-        };{
-          name nextSite;
-          state [
-            boolean unlocked false;
-          ];
-          components [
-            activatable unlocked unlocked;
-            model crate;
-            visible state.unlocked;
-          ];
-        };];
-      };
-    `);
-
-    const [site] = document.parseResult.value.root.children;
-    const lowered = lower3DEntity(site);
-
-    expect(lowered.executionSystems).toMatchObject([
-      {
-        kind: "completeBuild",
-        progressBinding: "progress",
-        goalBinding: "goal",
-        completeBinding: "complete",
-      },
-      {
-        kind: "unlockOnComplete",
-        completeBinding: "complete",
-        target: "nextSite",
-        targetBinding: "unlocked",
-      },
-    ]);
-  });
-
-  test("lowers 3d revealOnComplete helper before code generation", async () => {
-    const document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-            revealOnComplete reward;
-          ];
-        };{
-          name reward;
-          components [
-            revealable;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    const [site] = document.parseResult.value.root.children;
-    const lowered = lower3DEntity(site);
-
-    expect(lowered.executionSystems).toMatchObject([
-      {
-        kind: "completeBuild",
-        progressBinding: "progress",
-        goalBinding: "goal",
-        completeBinding: "complete",
-      },
-      {
-        kind: "revealOnComplete",
-        completeBinding: "complete",
-        target: "reward",
-      },
-    ]);
+    expect(carrierLowered.interactions.dropTarget).toBeUndefined();
   });
 
   test("lowers 3d sound helpers before code generation", async () => {
@@ -408,6 +257,63 @@ describe("three-d/lowering", () => {
     ]);
   });
 
+  test("lowers nested repeat systems and generic render statements with bare loop identifiers", async () => {
+    const document = await parse(`
+      models [worker "worker.glb", crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name worker;
+          state [
+            scalar carried 3;
+            scalar layerCount 2;
+          ];
+          components [
+            model worker;
+          ];
+          systems [
+            repeat count state.carried as stackIndex {
+              repeat count state.layerCount as rowIndex {
+                render prefab woodBundle with [
+                  pos vec3(stackIndex, rowIndex, 0);
+                  scale (1 - (stackIndex / 10));
+                ];
+              };
+            };
+          ];
+        };];
+      };
+    `);
+
+    const [worker] = document.parseResult.value.root.children;
+    const lowered = lower3DEntity(worker);
+
+    expect(lowered.executionSystems).toMatchObject([
+      {
+        kind: "repeat",
+        local: "stackIndex",
+        body: [
+          {
+            kind: "repeat",
+            local: "rowIndex",
+            body: [
+              {
+                kind: "renderTemplateInstance",
+                targetKind: "prefab",
+                targetName: "woodBundle",
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
   test("lowers 3d call and set helpers before code generation", async () => {
     const document = await parse(`
       models [orb "orb.glb"];
@@ -422,7 +328,7 @@ describe("three-d/lowering", () => {
           ];
           systems [
             let counter 10;
-            set local counter (local counter + 1);
+            set counter (counter + 1);
             set state.score 5;
             entity token.destroy();
           ];

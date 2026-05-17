@@ -16,7 +16,6 @@ import {
   isFixedStringExpr,
   isGtScalarExpr,
   isGteScalarExpr,
-  isGenericRefExpr,
   isIfSystem,
   isKaboomSystem,
   isLetSystem,
@@ -42,6 +41,7 @@ import {
   isScalarStateBinding,
   isScaleComponent,
   isSetSystem,
+  isSettableRefExpr,
   isSetVolumeSystem,
   isSoundControllerSystem,
   isSpeedComponent,
@@ -233,7 +233,7 @@ export function validateExpressionKindsInSystem(
       return;
     }
 
-    if (isGenericRefExpr(system.target) && system.target.access.length === 1) {
+    if (isSettableRefExpr(system.target) && system.target.access.length === 1) {
       const stateResolution = resolveStateAccess(system.target.target.ref, system.target.access);
       if (stateResolution && stateResolution.kind !== "invalid") {
         if (stateResolution.kind === "scalar") {

@@ -8,7 +8,6 @@ interface Entity2D extends Entity {}
 interface AreaComponent extends Component {}
 interface DraggableComponent extends Component {}
 interface DroppableComponent extends Component {}
-interface GoalZoneComponent extends Component {}
 
 entry Program2D returns Program2D:
     Program2DRootFirst | Program2DConfigFirst | Program2DSpritesFirst;
@@ -78,7 +77,6 @@ Component returns Component:
     AreaComponent |
     DraggableComponent |
     DroppableComponent |
-    GoalZoneComponent |
     AnchorComponent |
     CircleComponent |
     DirComponent |
@@ -100,7 +98,6 @@ Component returns Component:
 AreaComponent returns AreaComponent: {AreaComponent} 'area';
 DraggableComponent returns DraggableComponent: {DraggableComponent} 'draggable';
 DroppableComponent returns DroppableComponent: {DroppableComponent} 'droppable';
-GoalZoneComponent returns GoalZoneComponent: {GoalZoneComponent} 'goalZone';
 AnchorValue returns string:
     'center' |
     'topleft' |
@@ -172,6 +169,7 @@ System returns System:
     MoveToSystem |
     PauseSoundSystem |
     PlaySoundOnceSystem |
+    RepeatSystem |
     SoundControllerSystem |
     RotateSystem |
     SetVolumeSystem |
@@ -222,6 +220,9 @@ PlaySoundOnceSystem returns PlaySoundOnceSystem:
 // Concrete recursive parser rule stays in 2D, but returns the shared core IfSystem type.
 IfSystem returns IfSystem:
     'if' condition=BooleanExpr '{' (thenBranch+=System';')* '}' ('else' '{' (elseBranch+=System';')* '}')?;
+
+RepeatSystem returns RepeatSystem:
+    'repeat' 'count' count=ScalarExpr ('as' local=Identifier)? '{' (body+=System ';')* '}';
 
 // Concrete target syntax and arg union stay in 2D, but return shared core call types.
 CallSystem returns CallSystem:

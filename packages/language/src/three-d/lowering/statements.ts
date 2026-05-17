@@ -1,16 +1,18 @@
 import type {
   AssignmentValue,
   BooleanExpr,
-  BuildZoneComponent,
   CallArg,
   Component,
   Entity,
+  LocalScalarRefExpr,
+  NumberLiteralExpr,
+  Spawn3D,
   ScalarExpr,
   Statement,
-  SourceZoneComponent,
   StringExpr,
   Vec3Expr,
 } from "@/generated/ast";
+import { isSpawnAt3D, isSpawnGrid3D, isSpawnRing3D } from "@/generated/ast";
 import type { Lowered3DSoundOptions, Lowered3DStatement } from "@/three-d/lowering/types";
 
 export function lower3DStatements(
@@ -38,92 +40,27 @@ export function lower3DStatementsByPhase(
   return lowered;
 }
 
+export function lower3DSpawnStatements(entity: Entity): Lowered3DStatement[] {
+  const lowered: Lowered3DStatement[] = [];
+  for (const [spawnGroup, spawn] of (
+    (entity as Entity & { spawns?: Spawn3D[] }).spawns ?? []
+  ).entries()) {
+    lowered.push(...lower3DSpawnStatement(spawn, spawnGroup));
+  }
+  return lowered;
+}
+
 function get3DSystemPhase(system: Statement): "declaration" | "execution" {
   return system.$type === "SoundControllerSystem" ? "declaration" : "execution";
 }
 
 function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DStatement {
   switch (statement.$type) {
-    case "CollectIntoSystem": {
-      if (!entity) {
-        return unsupported3DStatement(statement);
-      }
-      const collectInto = statement as Statement & {
-        worker: { ref?: Entity; $refText: string };
-      };
-      const stockBinding = getSourceZoneStockBindingName(entity);
-      const carrierBindings = collectInto.worker.ref
-        ? getCarrierBindings(collectInto.worker.ref)
-        : undefined;
-      const collectorBindings = collectInto.worker.ref
-        ? getCollectorBindings(collectInto.worker.ref)
-        : undefined;
-      if (!stockBinding) {
-        return unsupported3DStatement(statement);
-      }
-      if (!carrierBindings?.carriedBindingName || !carrierBindings.capacityBindingName) {
-        return unsupported3DStatement(statement);
-      }
-      return {
-        kind: "collectInto",
-        amountBinding: collectorBindings?.amountBindingName,
-        capacityBinding: carrierBindings.capacityBindingName,
-        carriedBinding: carrierBindings.carriedBindingName,
-        stockBinding,
-        worker: collectInto.worker.$refText,
-      };
-    }
-    case "CompleteBuildSystem": {
-      if (!entity) {
-        return unsupported3DStatement(statement);
-      }
-      const buildZone = getBuildZoneBindings(entity);
-      if (
-        !buildZone?.progressBindingName ||
-        !buildZone.goalBindingName ||
-        !buildZone.completeBindingName
-      ) {
-        return unsupported3DStatement(statement);
-      }
-      return {
-        kind: "completeBuild",
-        completeBinding: buildZone.completeBindingName,
-        goalBinding: buildZone.goalBindingName,
-        progressBinding: buildZone.progressBindingName,
-      };
-    }
     case "DebugLog3DSystem":
       return {
         kind: "debugLog",
         args: [...((statement as Statement & { args: (StringExpr | string)[] }).args ?? [])],
       };
-    case "DepositIntoSystem": {
-      if (!entity) {
-        return unsupported3DStatement(statement);
-      }
-      const depositInto = statement as Statement & {
-        worker: { ref?: Entity; $refText: string };
-      };
-      const buildZone = getBuildZoneBindings(entity);
-      const carrierBindings = depositInto.worker.ref
-        ? getCarrierBindings(depositInto.worker.ref)
-        : undefined;
-      if (
-        !buildZone?.progressBindingName ||
-        !buildZone.goalBindingName ||
-        !buildZone.completeBindingName ||
-        !carrierBindings?.carriedBindingName
-      ) {
-        return unsupported3DStatement(statement);
-      }
-      return {
-        kind: "depositInto",
-        carriedBinding: carrierBindings.carriedBindingName,
-        goalBinding: buildZone.goalBindingName,
-        progressBinding: buildZone.progressBindingName,
-        worker: depositInto.worker.$refText,
-      };
-    }
     case "IfSystem": {
       const ifSystem = statement as Statement & {
         condition: BooleanExpr;
@@ -135,6 +72,19 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
         condition: ifSystem.condition,
         thenBranch: lower3DStatements(ifSystem.thenBranch, entity),
         elseBranch: lower3DStatements(ifSystem.elseBranch, entity),
+      };
+    }
+    case "RepeatSystem": {
+      const repeatSystem = statement as Statement & {
+        body: Statement[];
+        count: ScalarExpr;
+        local?: string;
+      };
+      return {
+        kind: "repeat",
+        body: lower3DStatements(repeatSystem.body, entity),
+        count: repeatSystem.count,
+        local: repeatSystem.local || "index",
       };
     }
     case "LetSystem":
@@ -150,6 +100,24 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
         kind: "moveTo",
         position: (statement as Statement & { position: Vec3Expr }).position,
       };
+    case "RenderTemplate3DSystem": {
+      const renderSystem = statement as Statement & {
+        entity?: { $refText: string };
+        prefab?: { $refText: string };
+        overrides?: Component[];
+      };
+      const targetKind = renderSystem.prefab ? "prefab" : "entity";
+      const targetName = renderSystem.prefab?.$refText ?? renderSystem.entity?.$refText;
+      if (!targetName) {
+        return unsupported3DStatement(statement);
+      }
+      return {
+        kind: "renderTemplateInstance",
+        overrides: [...(renderSystem.overrides ?? [])],
+        targetKind,
+        targetName,
+      };
+    }
     case "PauseSoundSystem":
       return {
         kind: "setSoundPaused",
@@ -166,23 +134,6 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
         kind: "playSoundOnce",
         options: lower3DSoundOptions(playSound.options),
         sound: playSound.sound.$refText,
-      };
-    }
-    case "RevealOnCompleteSystem": {
-      if (!entity) {
-        return unsupported3DStatement(statement);
-      }
-      const revealOnComplete = statement as Statement & {
-        target: { $refText: string };
-      };
-      const buildZone = getBuildZoneBindings(entity);
-      if (!buildZone?.completeBindingName) {
-        return unsupported3DStatement(statement);
-      }
-      return {
-        kind: "revealOnComplete",
-        completeBinding: buildZone.completeBindingName,
-        target: revealOnComplete.target.$refText,
       };
     }
     case "RotateBy3DSystem":
@@ -218,33 +169,10 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
         kind: "setMasterVolume",
         value: (statement as Statement & { value: ScalarExpr }).value,
       };
-    case "UnlockOnCompleteSystem": {
-      if (!entity) {
-        return unsupported3DStatement(statement);
-      }
-      const unlockOnComplete = statement as Statement & {
-        target: { $refText: string };
-      };
-      const buildZone = getBuildZoneBindings(entity);
-      const unlockTarget = findNamedEntityFromContext(entity, unlockOnComplete.target.$refText);
-      const activatableBindings = unlockTarget ? getActivatableBindings(unlockTarget) : undefined;
-      if (!buildZone?.completeBindingName) {
-        return unsupported3DStatement(statement);
-      }
-      if (!activatableBindings?.unlockedBindingName) {
-        return unsupported3DStatement(statement);
-      }
-      return {
-        kind: "unlockOnComplete",
-        completeBinding: buildZone.completeBindingName,
-        target: unlockOnComplete.target.$refText,
-        targetBinding: activatableBindings.unlockedBindingName,
-      };
-    }
     case "SetSystem": {
       const setSystem = statement as Statement & {
         target:
-          | { $type: "LocalAssignmentTarget"; local: { local: string } }
+          | { $type: "LocalAssignmentTarget"; local: { $refText: string } }
           | {
               $type: "GenericRefExpr";
               access: unknown[];
@@ -255,28 +183,26 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
       if (setSystem.target.$type === "LocalAssignmentTarget") {
         return {
           kind: "assignLocal",
-          local: setSystem.target.local.local,
+          local: setSystem.target.local.$refText,
           value: setSystem.value,
         };
       }
-      if (setSystem.target.$type === "GenericRefExpr") {
-        if (setSystem.target.target.$refText === "state") {
-          const member = getPropertyAccessMemberName(setSystem.target.access[0]);
-          if (member) {
-            return { kind: "assignStateMember", member, value: setSystem.value };
-          }
+      if (setSystem.target.target.$refText === "state") {
+        const member = getPropertyAccessMemberName(setSystem.target.access[0]);
+        if (member) {
+          return { kind: "assignStateMember", member, value: setSystem.value };
         }
-        if (setSystem.target.access.length === 2) {
-          const first = getPropertyAccessMemberName(setSystem.target.access[0]);
-          const member = getPropertyAccessMemberName(setSystem.target.access[1]);
-          if (first === "state" && member) {
-            return {
-              kind: "assignStateMember",
-              entity: setSystem.target.target.$refText ?? "",
-              member,
-              value: setSystem.value,
-            };
-          }
+      }
+      if (setSystem.target.access.length === 2) {
+        const first = getPropertyAccessMemberName(setSystem.target.access[0]);
+        const member = getPropertyAccessMemberName(setSystem.target.access[1]);
+        if (first === "state" && member) {
+          return {
+            kind: "assignStateMember",
+            entity: setSystem.target.target.$refText ?? "",
+            member,
+            value: setSystem.value,
+          };
         }
       }
       return unsupported3DStatement(statement);
@@ -300,9 +226,131 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
         controller: (statement as Statement & { controller: { $refText: string } }).controller
           .$refText,
       };
+    case "WhileOverlappingSystem": {
+      const whileOverlapping = statement as Statement & {
+        body: Statement[];
+        target: { $refText: string };
+      };
+      return {
+        kind: "whileOverlapping",
+        body: lower3DStatements(whileOverlapping.body, entity),
+        target: whileOverlapping.target.$refText,
+      };
+    }
     default:
       return unsupported3DStatement(statement);
   }
+}
+
+function lower3DSpawnStatement(spawn: Spawn3D, spawnGroup: number): Lowered3DStatement[] {
+  if (isSpawnAt3D(spawn)) {
+    const prefabName = spawn.prefab.$refText;
+    if (!prefabName) {
+      return [];
+    }
+    return [
+      {
+        kind: "spawnTemplateInstance",
+        key: `__spawn:${spawnGroup}`,
+        keyParts: [`__spawn:${spawnGroup}`],
+        layout: { mode: "at", position: spawn.position },
+        targetKind: "prefab",
+        targetName: prefabName,
+      },
+    ];
+  }
+  if (isSpawnRing3D(spawn)) {
+    const prefabName = spawn.prefab.$refText;
+    if (!prefabName) {
+      return [];
+    }
+    const local = `spawnIndex_${spawnGroup}`;
+    const count = Math.max(1, Math.floor(spawn.count));
+    return [
+      {
+        kind: "repeat",
+        count: numberLiteral(count),
+        local,
+        body: [
+          {
+            kind: "spawnTemplateInstance",
+            key: `__spawn:${spawnGroup}`,
+            keyParts: [`__spawn:${spawnGroup}`, { local }],
+            layout: {
+              mode: "ring",
+              angle: addScalar(
+                numberLiteral(spawn.startAngle ?? 0),
+                mulScalar(divScalar(localScalar(local), numberLiteral(count)), numberLiteral(360)),
+              ),
+              center: spawn.center,
+              radius: spawn.radius,
+            },
+            targetKind: "prefab",
+            targetName: prefabName,
+          },
+        ],
+      },
+    ];
+  }
+  if (isSpawnGrid3D(spawn)) {
+    const prefabName = spawn.prefab.$refText;
+    if (!prefabName) {
+      return [];
+    }
+    const rowLocal = `spawnRow_${spawnGroup}`;
+    const colLocal = `spawnCol_${spawnGroup}`;
+    return [
+      {
+        kind: "repeat",
+        count: numberLiteral(Math.max(1, Math.floor(spawn.rows))),
+        local: rowLocal,
+        body: [
+          {
+            kind: "repeat",
+            count: numberLiteral(Math.max(1, Math.floor(spawn.cols))),
+            local: colLocal,
+            body: [
+              {
+                kind: "spawnTemplateInstance",
+                key: `__spawn:${spawnGroup}`,
+                keyParts: [`__spawn:${spawnGroup}`, { local: rowLocal }, { local: colLocal }],
+                layout: {
+                  mode: "grid",
+                  col: localScalar(colLocal),
+                  origin: spawn.origin,
+                  row: localScalar(rowLocal),
+                  step: spawn.step,
+                },
+                targetKind: "prefab",
+                targetName: prefabName,
+              },
+            ],
+          },
+        ],
+      },
+    ];
+  }
+  return [];
+}
+
+function numberLiteral(value: number): NumberLiteralExpr {
+  return { $type: "NumberLiteralExpr", value } as NumberLiteralExpr;
+}
+
+function localScalar(local: string): LocalScalarRefExpr {
+  return { $type: "LocalScalarRefExpr", local } as LocalScalarRefExpr;
+}
+
+function addScalar(left: ScalarExpr, right: ScalarExpr): ScalarExpr {
+  return { $type: "AddScalarExpr", left, right } as ScalarExpr;
+}
+
+function mulScalar(left: ScalarExpr, right: ScalarExpr): ScalarExpr {
+  return { $type: "MulScalarExpr", left, right } as ScalarExpr;
+}
+
+function divScalar(left: ScalarExpr, right: ScalarExpr): ScalarExpr {
+  return { $type: "DivScalarExpr", left, right } as ScalarExpr;
 }
 
 function lower3DSoundOptions(
@@ -344,106 +392,6 @@ function getPropertyAccessMemberName(access: unknown): string | undefined {
     typeof access.member.$refText === "string"
   ) {
     return access.member.$refText;
-  }
-  return undefined;
-}
-
-function getSourceZoneStockBindingName(entity: Entity): string | undefined {
-  for (const component of entity.components) {
-    if (component.$type === "SourceZoneComponent") {
-      return (component as SourceZoneComponent).stock.$refText;
-    }
-  }
-  return undefined;
-}
-
-function getCarrierBindings(entity: Entity):
-  | {
-      capacityBindingName?: string;
-      carriedBindingName?: string;
-    }
-  | undefined {
-  for (const component of entity.components) {
-    if (component.$type === "CarrierComponent") {
-      const carrier = component as import("@/generated/ast").CarrierComponent;
-      return {
-        capacityBindingName: carrier.capacity.$refText,
-        carriedBindingName: carrier.carried.$refText,
-      };
-    }
-  }
-  return undefined;
-}
-
-function getCollectorBindings(entity: Entity): { amountBindingName?: string } | undefined {
-  for (const component of entity.components) {
-    if (component.$type === "CollectorComponent") {
-      const collector = component as import("@/generated/ast").CollectorComponent;
-      return {
-        amountBindingName: collector.amount.$refText,
-      };
-    }
-  }
-  return undefined;
-}
-
-function getActivatableBindings(entity: Entity): { unlockedBindingName?: string } | undefined {
-  for (const component of entity.components) {
-    if (component.$type === "ActivatableComponent") {
-      return {
-        unlockedBindingName: (component as Component & { unlocked: { $refText: string } }).unlocked
-          .$refText,
-      };
-    }
-  }
-  return undefined;
-}
-
-function findNamedEntityFromContext(entity: Entity, name: string): Entity | undefined {
-  const root = getRootEntity(entity);
-  return findNamedEntity(root, name);
-}
-
-function getRootEntity(entity: Entity): Entity {
-  let current: Entity = entity;
-  for (;;) {
-    const parent = (current as Entity & { $container?: unknown }).$container;
-    if (!parent || (parent as { $type?: string }).$type !== "Entity3D") {
-      return current;
-    }
-    current = parent as Entity;
-  }
-}
-
-function findNamedEntity(entity: Entity, name: string): Entity | undefined {
-  if (entity.name === name) {
-    return entity;
-  }
-  for (const child of entity.children) {
-    const found = findNamedEntity(child, name);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
-}
-
-function getBuildZoneBindings(entity: Entity):
-  | {
-      completeBindingName?: string;
-      goalBindingName?: string;
-      progressBindingName?: string;
-    }
-  | undefined {
-  for (const component of entity.components) {
-    if (component.$type === "BuildZoneComponent") {
-      const buildZone = component as BuildZoneComponent;
-      return {
-        completeBindingName: buildZone.complete.$refText,
-        goalBindingName: buildZone.goal.$refText,
-        progressBindingName: buildZone.progress.$refText,
-      };
-    }
   }
   return undefined;
 }

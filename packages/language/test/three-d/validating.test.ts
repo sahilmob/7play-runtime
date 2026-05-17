@@ -134,6 +134,348 @@ describe("three-d/validating", () => {
     );
   });
 
+  test("reject render statements in non-update event callbacks", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        events [
+          press touchStart {
+            render prefab woodBundle with [
+              pos vec3(0, 1, 2);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        'render' is only supported in systems and update callbacks.
+      `),
+    );
+  });
+
+  test("reject dynamic visual state in rendered prefab templates", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar lift 1;
+        ];
+        components [
+          model crate;
+          pos vec3(0, state.lift, 0);
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Rendered entity/prefab templates require static position values.
+      `),
+    );
+  });
+
+  test("accept local state on rendered prefab templates when visuals stay static", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar stock 2;
+        ];
+        components [
+          model crate;
+          pos vec3(0, 1, 0);
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("accept update systems on rendered prefab templates", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar bob 0;
+        ];
+        components [
+          model crate;
+          pos vec3(0, 1, 0);
+        ];
+        systems [
+          set state.bob (state.bob + 1);
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("accept update events on rendered prefab templates", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          scalar bob 0;
+        ];
+        components [
+          model crate;
+          pos vec3(0, 1, 0);
+        ];
+        events [
+          tick update {
+            set state.bob (state.bob + 1);
+          };
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("accept touchStart events on rendered prefab templates", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          boolean touched false;
+        ];
+        components [
+          model crate;
+        ];
+        events [
+          press touchStart {
+            set state.touched true;
+          };
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("accept drag events on rendered prefab templates", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        state [
+          boolean dragging false;
+        ];
+        components [
+          model crate;
+        ];
+        events [
+          pick dragStart {
+            set state.dragging true;
+          };
+          move dragMove {
+            moveTo pointer;
+          };
+          drop dragEnd {
+            set state.dragging false;
+          };
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("accept overlap events on rendered prefab templates", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+        events [
+          entered enter targetZone {
+            log "tap";
+          };
+          exited exit targetZone {
+            log "bye";
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name targetZone;
+          components [
+            model crate;
+          ];
+        };];
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
+  });
+
+  test("reject overlap events on rendered prefab templates without models", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        events [
+          entered enter targetZone {
+            log "tap";
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name targetZone;
+          components [
+            model crate;
+          ];
+        };];
+        state [
+          scalar carried 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              pos vec3(index, 0, 0);
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(
+        `Entity 'woodBundle' requires a model component for enter/exit events.`,
+      ),
+    );
+  });
+
+  test("reject non-visual render overrides", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        state [
+          scalar carried 1;
+          scalar stock 1;
+        ];
+        systems [
+          repeat count state.carried as index {
+            render prefab woodBundle with [
+              draggable;
+            ];
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Render overrides currently support visual components only, not 'draggable'.
+      `),
+    );
+  });
+
   test("reject 3d overlaps on entities without models", async () => {
     document = await parse(`
       models [orb "orb.glb"];
@@ -212,7 +554,7 @@ describe("three-d/validating", () => {
       entity {
         components [
           draggable;
-          goalZone;
+          droppable;
           model orb;
         ];
       };
@@ -239,7 +581,7 @@ describe("three-d/validating", () => {
           scalar stock 1;
         ];
         components [
-          sourceZone stock stock;
+          
           model crate;
         ];
       };];
@@ -255,28 +597,6 @@ describe("three-d/validating", () => {
 
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
       expect.stringContaining("grid spawn needs a non-zero horizontal step"),
-    );
-  });
-
-  test("reject redundant 3d droppable and goalZone helpers", async () => {
-    document = await parse(`
-      models [zone "zone.glb"];
-      entity {
-        children [{
-          name slot;
-          components [
-            droppable;
-            goalZone;
-            model zone;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(s`
-        goalZone already implies droppable semantics. Use either droppable or goalZone, not both.
-      `),
     );
   });
 
@@ -304,169 +624,7 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
-  test("reject sourceZone with non-scalar stock binding in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name source;
-          state [
-            boolean stocked false;
-          ];
-          components [
-            sourceZone stock stocked;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(s`
-        Entity 'source' uses SourceZone but its stock binding must reference a scalar state.
-      `),
-    );
-  });
-
-  test("reject buildZone with invalid binding kinds in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            boolean started false;
-            string finishLabel "done";
-            scalar targetAmount 3;
-          ];
-          components [
-            buildZone progress started goal finishLabel complete targetAmount;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(s`
-        Entity 'site' uses BuildZone but its progress binding must reference a scalar state.
-      `),
-    );
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(s`
-        Entity 'site' uses BuildZone but its goal binding must reference a scalar state.
-      `),
-    );
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(s`
-        Entity 'site' uses BuildZone but its complete binding must reference a boolean state.
-      `),
-    );
-  });
-
-  test("accept explicit sourceZone and buildZone bindings in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name source;
-          state [
-            scalar availableUnits 2;
-          ];
-          components [
-            sourceZone stock availableUnits;
-            model crate;
-          ];
-        };{
-          name site;
-          state [
-            scalar fillAmount 0;
-            scalar requiredFill 2;
-            boolean unlocked false;
-            boolean hovered false;
-          ];
-          components [
-            buildZone progress fillAmount goal requiredFill complete unlocked hovered hovered;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
-  });
-
-  test("reject collectFor outside sourceZone in 3d", async () => {
-    document = await parse(`
-      models [worker "worker.glb", crate "crate.glb"];
-      entity {
-        children [{
-          name plain;
-          components [
-            revealable;
-            model crate;
-          ];
-          events [
-            collect enter carrier {
-              collectFor carrier;
-            };
-          ];
-        };{
-          name carrier;
-          state [
-            scalar carried 0;
-            scalar capacity 2;
-          ];
-          components [
-            draggable;
-            carrier carried carried capacity capacity;
-            model worker;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("collectFor can only be used on entities with sourceZone."),
-    );
-  });
-
-  test("reject receiveFrom outside buildZone in 3d", async () => {
-    document = await parse(`
-      models [worker "worker.glb", crate "crate.glb"];
-      entity {
-        children [{
-          name plain;
-          components [
-            revealable;
-            model crate;
-          ];
-          events [
-            deposit enter carrier {
-              receiveFrom carrier;
-            };
-          ];
-        };{
-          name carrier;
-          state [
-            scalar carried 0;
-            scalar capacity 2;
-          ];
-          components [
-            draggable;
-            carrier carried carried capacity capacity;
-            model worker;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("receiveFrom can only be used on entities with buildZone."),
-    );
-  });
-
-  test("reject transfer helpers targeting non-carrier entities in 3d", async () => {
+  test("accept explicit overlap-driven transfer logic in 3d", async () => {
     document = await parse(`
       models [worker "worker.glb", crate "crate.glb"];
       entity {
@@ -476,12 +634,15 @@ describe("three-d/validating", () => {
             scalar stock 2;
           ];
           components [
-            sourceZone stock stock;
+            
             model crate;
           ];
-          events [
-            collect enter worker {
-              collectFor worker;
+          systems [
+            while overlapping worker {
+              if worker.state.carried < worker.state.capacity && state.stock > 0 {
+            set state.stock (state.stock - 1);
+            set worker.state.carried (worker.state.carried + 1);
+          };
             };
           ];
         };{
@@ -498,30 +659,14 @@ describe("three-d/validating", () => {
       };
     `);
 
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("transfer helper target 'worker' must use carrier."),
-    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
-  test("reject transfer helpers with non-scalar worker bindings in 3d", async () => {
+  test("accept explicit overlap-driven deposit logic in 3d", async () => {
     document = await parse(`
       models [worker "worker.glb", crate "crate.glb"];
       entity {
         children [{
-          name source;
-          state [
-            scalar stock 2;
-          ];
-          components [
-            sourceZone stock stock;
-            model crate;
-          ];
-          events [
-            collect enter carrier {
-              collectFor carrier;
-            };
-          ];
-        };{
           name site;
           state [
             scalar progress 0;
@@ -529,195 +674,30 @@ describe("three-d/validating", () => {
             boolean complete false;
           ];
           components [
-            buildZone progress progress goal goal complete complete;
             model crate;
           ];
-          events [
-            deposit enter carrier {
-              receiveFrom carrier;
+          systems [
+            while overlapping worker {
+              if worker.state.carried > 0 && state.progress < state.goal {
+            set state.progress (state.progress + 1);
+            set worker.state.carried (worker.state.carried - 1);
+          };
             };
           ];
         };{
-          name carrier;
+          name worker;
           state [
-            boolean carried false;
-            string capacity "2";
+            scalar carried 0;
           ];
           components [
             draggable;
-            carrier carried carried capacity capacity;
             model worker;
           ];
         };];
       };
     `);
 
-    const diagnostics = checkProgramDocument(document) || formatDiagnostics(document);
-    expect(diagnostics).toEqual(
-      expect.stringContaining(
-        "Entity 'carrier' uses Carrier but its carried binding must reference a scalar state.",
-      ),
-    );
-    expect(diagnostics).toEqual(
-      expect.stringContaining(
-        "Entity 'carrier' uses Carrier but its capacity binding must reference a scalar state.",
-      ),
-    );
-  });
-
-  test("reject completeBuild outside buildZone in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name plain;
-          components [
-            revealable;
-            model crate;
-          ];
-          systems [
-            completeBuild;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("completeBuild can only be used on entities with buildZone."),
-    );
-  });
-
-  test("reject unlockOnComplete outside buildZone in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name plain;
-          components [
-            revealable;
-            model crate;
-          ];
-          systems [
-            unlockOnComplete nextSite;
-          ];
-        };{
-          name nextSite;
-          state [
-            boolean unlocked false;
-          ];
-          components [
-            activatable unlocked unlocked;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("unlockOnComplete can only be used on entities with buildZone."),
-    );
-  });
-
-  test("reject unlockOnComplete with non-boolean target binding in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            unlockOnComplete nextSite;
-          ];
-        };{
-          name nextSite;
-          state [
-            scalar unlocked 0;
-          ];
-          components [
-            activatable unlocked unlocked;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(
-        "Entity 'nextSite' uses Activatable but its unlocked binding must reference a boolean state.",
-      ),
-    );
-  });
-
-  test("reject revealOnComplete outside buildZone in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name plain;
-          components [
-            revealable;
-            model crate;
-          ];
-          systems [
-            revealOnComplete reward;
-          ];
-        };{
-          name reward;
-          components [
-            revealable;
-            model crate;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining("revealOnComplete can only be used on entities with buildZone."),
-    );
-  });
-
-  test("reject revealOnComplete on targets with visible components in 3d", async () => {
-    document = await parse(`
-      models [crate "crate.glb"];
-      entity {
-        children [{
-          name site;
-          state [
-            scalar progress 0;
-            scalar goal 2;
-            boolean complete false;
-          ];
-          components [
-            buildZone progress progress goal goal complete complete;
-            model crate;
-          ];
-          systems [
-            revealOnComplete reward;
-          ];
-        };{
-          name reward;
-          components [
-            revealable;
-            model crate;
-            visible true;
-          ];
-        };];
-      };
-    `);
-
-    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
-      expect.stringContaining(
-        "revealOnComplete target 'reward' must not declare its own visible component.",
-      ),
-    );
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
   test("reject 3d enter and exit events on entities without models", async () => {

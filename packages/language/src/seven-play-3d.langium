@@ -78,42 +78,15 @@ interface JoystickComponent extends Component {
     speed: ScalarExpr
     moving?: @StateBinding
 }
-interface CarrierComponent extends Component {
-    carried: @StateBinding
-    capacity: @StateBinding
-}
-interface CollectorComponent extends Component {
-    amount: @StateBinding
-}
-interface ActivatableComponent extends Component {
-    unlocked: @StateBinding
-}
-interface RevealableComponent extends Component {}
 interface DroppableComponent extends Component {}
-interface GoalZoneComponent extends Component {}
-interface SourceZoneComponent extends Component {
-    stock: @StateBinding
-    regrowAmount?: number
-    regrowDelay?: number
-}
-interface BuildZoneComponent extends Component {
-    progress: @StateBinding
-    goal: @StateBinding
-    complete: @StateBinding
-    hovered?: @StateBinding
-}
-interface CollectIntoSystem extends System {
-    worker: @Entity
-}
-interface DepositIntoSystem extends System {
-    worker: @Entity
-}
-interface CompleteBuildSystem extends System {}
-interface RevealOnCompleteSystem extends System {
+interface WhileOverlappingSystem extends System {
+    body: Statement[]
     target: @Entity
 }
-interface UnlockOnCompleteSystem extends System {
-    target: @Entity
+interface RenderTemplate3DSystem extends System {
+    prefab?: @Prefab3D
+    entity?: @Entity
+    overrides: Component[]
 }
 interface Vec3RefExpr extends Vec3Expr, AccessExpr {
     target: @ReferenceTarget
@@ -268,14 +241,7 @@ StateBinding returns StateBinding:
 Component returns Component:
     DraggableComponent |
     JoystickComponent |
-    CarrierComponent |
-    CollectorComponent |
-    ActivatableComponent |
-    RevealableComponent |
     DroppableComponent |
-    GoalZoneComponent |
-    SourceZoneComponent |
-    BuildZoneComponent |
     ModelComponent |
     Pos3DComponent |
     Rotate3DComponent |
@@ -288,33 +254,8 @@ DraggableComponent returns DraggableComponent:
 JoystickComponent returns JoystickComponent:
     'joystick' 'speed' speed=ScalarExpr ('moving' moving=[StateBinding:Identifier])?;
 
-CarrierComponent returns CarrierComponent:
-    'carrier' 'carried' carried=[StateBinding:Identifier] 'capacity' capacity=[StateBinding:Identifier];
-
-CollectorComponent returns CollectorComponent:
-    'collector' 'amount' amount=[StateBinding:Identifier];
-
-ActivatableComponent returns ActivatableComponent:
-    'activatable' 'unlocked' unlocked=[StateBinding:Identifier];
-
-RevealableComponent returns RevealableComponent:
-    {RevealableComponent} 'revealable';
-
 DroppableComponent returns DroppableComponent:
     {DroppableComponent} 'droppable';
-
-GoalZoneComponent returns GoalZoneComponent:
-    {GoalZoneComponent} 'goalZone';
-
-SourceZoneComponent returns SourceZoneComponent:
-    'sourceZone' 'stock' stock=[StateBinding:Identifier] ('regrow' regrowAmount=NUMBER 'after' regrowDelay=NUMBER)?;
-
-BuildZoneComponent returns BuildZoneComponent:
-    'buildZone'
-    'progress' progress=[StateBinding:Identifier]
-    'goal' goal=[StateBinding:Identifier]
-    'complete' complete=[StateBinding:Identifier]
-    ('hovered' hovered=[StateBinding:Identifier])?;
 
 ModelComponent:
     'model' model=[ModelAsset:ID];
@@ -381,42 +322,27 @@ fragment EventCallbacks3D:
 System returns System:
     SystemCore |
     CallSystem |
-    CollectIntoSystem |
-    CompleteBuildSystem |
     DebugLog3DSystem |
-    DepositIntoSystem |
     IfSystem |
     MoveBy3DSystem |
     MoveTo3DSystem |
+    RenderTemplate3DSystem |
     PauseSoundSystem |
     PlaySoundOnceSystem |
-    RevealOnCompleteSystem |
+    RepeatSystem |
     RotateBy3DSystem |
     ResumeSoundSystem |
     SetVolumeSystem |
     SoundControllerSystem |
-    UnlockOnCompleteSystem |
-    ToggleSoundSystem;
+    ToggleSoundSystem |
+    WhileOverlappingSystem;
 
 DebugLog3DSystem:
     'log' (args+=StringExpr)*;
 
-CollectIntoSystem returns CollectIntoSystem:
-    'collectFor'
-    worker=[Entity:Identifier];
-
-DepositIntoSystem returns DepositIntoSystem:
-    'receiveFrom'
-    worker=[Entity:Identifier];
-
-CompleteBuildSystem returns CompleteBuildSystem:
-    {CompleteBuildSystem} 'completeBuild';
-
-RevealOnCompleteSystem returns RevealOnCompleteSystem:
-    'revealOnComplete' target=[Entity:Identifier];
-
-UnlockOnCompleteSystem returns UnlockOnCompleteSystem:
-    'unlockOnComplete' target=[Entity:Identifier];
+WhileOverlappingSystem returns WhileOverlappingSystem:
+    'while' 'overlapping' target=[Entity:Identifier]
+    '{' (body+=System ';')* '}';
 
 MoveBy3DSystem:
     'moveBy' by=Vec3Expr;
@@ -426,6 +352,14 @@ MoveTo3DSystem:
 
 RotateBy3DSystem:
     'rotateBy' by=Vec3Expr;
+
+RenderTemplate3DSystem returns RenderTemplate3DSystem:
+    'render'
+    (
+        'prefab' prefab=[Prefab3D:Identifier] |
+        'entity' entity=[Entity:Identifier]
+    )
+    ('with' '[' (overrides+=Component ';')* ']')?;
 
 SoundOption returns SoundOption:
     LoopSoundOption |
@@ -454,6 +388,9 @@ SetVolumeSystem returns SetVolumeSystem:
 
 IfSystem returns IfSystem:
     'if' condition=BooleanExpr '{' (thenBranch+=System ';')* '}' ('else' '{' (elseBranch+=System ';')* '}')?;
+
+RepeatSystem returns RepeatSystem:
+    'repeat' 'count' count=ScalarExpr ('as' local=Identifier)? '{' (body+=System ';')* '}';
 
 CallSystem returns CallSystem:
     target=CallTarget '(' (args+=CallArg (',' args+=CallArg)*)? ')';

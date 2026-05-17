@@ -14,7 +14,7 @@ import {
   isGenericRefExpr,
   isGtScalarExpr,
   isGteScalarExpr,
-  isLocalScalarRefExpr,
+  isLocalBindingTarget,
   isLtScalarExpr,
   isLteScalarExpr,
   isMulScalarExpr,
@@ -174,10 +174,6 @@ const buildScalarExpressionWithPrecedence = (
     );
   }
 
-  if (isLocalScalarRefExpr(expr)) {
-    return getLocalBinding(expr.local);
-  }
-
   if (isScalarGenericRefExpr(expr)) {
     return buildGenericRefAccess(expr, "scalar");
   }
@@ -279,8 +275,7 @@ export const buildCallArgument = (arg: CallArg, rootBinding: string): string => 
     isSubScalarExpr(arg) ||
     isMulScalarExpr(arg) ||
     isDivScalarExpr(arg) ||
-    isScalarGenericRefExpr(arg) ||
-    isLocalScalarRefExpr(arg)
+    isScalarGenericRefExpr(arg)
   ) {
     return buildScalarExpression(arg);
   }
@@ -397,6 +392,13 @@ function buildGenericRefAccess(
   const target = expr.target.ref;
   if (target === undefined) {
     const fallbackTarget = expr.target.$refText;
+    if (expected === "scalar" && expr.access.length === 0) {
+      const localBindings = currentLocalBindings;
+      const fallbackBinding = localBindings?.get(fallbackTarget);
+      if (fallbackBinding) {
+        return fallbackBinding;
+      }
+    }
     if (
       expected === "scalar" &&
       expr.access.length === 0 &&
@@ -418,6 +420,13 @@ function buildGenericRefAccess(
       throw new Error(`Builtin scalar '${target.name}' does not support property or call access.`);
     }
     return buildBuiltinScalar(target.name);
+  }
+
+  if (isLocalBindingTarget(target)) {
+    if (expected !== "scalar" || expr.access.length > 0) {
+      throw new Error(`Local '${target.name}' cannot be used as ${expected}.`);
+    }
+    return getLocalBinding(target.name);
   }
 
   if (isEntity(target)) {
@@ -564,6 +573,10 @@ function resolveRefKind(expr: {
   }
 
   if (isBuiltinScalar(target)) {
+    return expr.access.length === 0 ? "scalar" : "invalid";
+  }
+
+  if (isLocalBindingTarget(target)) {
     return expr.access.length === 0 ? "scalar" : "invalid";
   }
 

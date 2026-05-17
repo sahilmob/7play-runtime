@@ -4,8 +4,8 @@ import { EmptyFileSystem, type AstNode, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { clearDocuments, parseHelper } from "langium/test";
 import type { Diagnostic } from "vscode-languageserver-types";
-import type { CoreDocument, Program2D, Program3D } from "@7play/language";
-import { createSevenPlayServices } from "@7play/language";
+import type { CoreDocument, Program2D, Program3D } from "@/index";
+import { createSevenPlayServices } from "@/index";
 
 export type LanguageServices = ReturnType<typeof createSevenPlayServices>;
 export type ParseCoreDocument = (input: string) => Promise<LangiumDocument<CoreDocument>>;

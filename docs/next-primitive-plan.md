@@ -2,159 +2,148 @@
 
 ## Goal
 
-Progress the language until it can express a convincing **Whiteout-style playable ad** without turning the generator into a gameplay-specific mess.
+Progress the language using the lower-level surface we now have, without reintroducing family-specific Whiteout helpers.
 
-The working rule stays the same:
+The working rule is:
 
 1. add the smallest justified language surface
 2. lower it into normalized IR / analysis
 3. validate on lowered facts
-4. keep generator/runtime logic primitive and reusable
+4. keep generator/runtime logic primitive, reusable, and ECS-friendly
 
 ## Current State
 
-We already have a solid first slice of the family:
+The language now has the more generic core we were aiming for:
 
-- first-class `view isometric`
-- drag lifecycle primitives
-- overlap lifecycle primitives
-- cross-entity state reads/writes
-- dynamic 3D transform updates
-- 3D resource-role helpers:
-  - `sourceZone stock <binding>`
-  - `buildZone progress <binding> goal <binding> complete <binding>`
-- 3D transfer/completion helpers:
-  - `collectFor worker using carried limit capacity`
-  - `receiveFrom worker using carried`
-  - `completeBuild`
+- state
+- `if`
+- `repeat`
+- `set`
+- `let`
+- overlap lifecycle
+  - `enter`
+  - `exit`
+  - `while overlapping`
+- drag / touch lifecycle
+- prefabs
+- spawn layouts
+- repeated template instancing
+  - `render prefab ...`
+  - `render entity ...`
+  - repeated instances go through the runtime entity pipeline
 
-And we now have multiple proof templates exercising that layer:
+The earlier Whiteout-specific helpers have been removed:
 
-- `gatherDepositPrototype`
-- `stockAndBuildPrototype`
-- `dualSourceBuildPrototype`
-- `twinBuildPadsPrototype`
+- `sourceZone`
+- `buildZone`
+- `goalZone`
+- `collectFor`
+- `receiveFrom`
+- `completeBuild`
+- `unlockOnComplete`
+- `revealOnComplete`
+- `regrow`
 
-So the current family is no longer blocked on transfer syntax or source/build semantics.
+That means the language is now proving Whiteout-style mechanics through primitives instead of helper-specific syntax.
 
-## What The Whiteout-Style Gap Actually Is
+## What The Whiteout-Style Gap Is Now
 
-The remaining gap is not “can we move resource between zones?”
-It is:
+The remaining gaps are no longer about resource transfer syntax.
 
-- **can we express larger board progression clearly on a phone-sized isometric view?**
+They are more structural:
 
-Whiteout-style playables usually need all of these together:
+- how to express larger board layouts cleanly
+- how to express repeated entity composition ergonomically
+- how to express progression/state changes readably without helper APIs
+- how to keep repeated gameplay visuals and repeated gameplay entities conceptually aligned
 
-- a board larger than the viewport
-- camera framing that follows the worker but stays bounded
-- activation/reveal chains after progress completes
-- resource sites and build sites that become available over time
-- clear mobile-readable staging of the next objective
+So the next primitive work should stay focused on:
 
-That suggests the next work should stay in the same family, but move one layer up.
+- layout
+- composition
+- progression ergonomics
+
+not on reintroducing mechanic-specific helpers.
 
 ## Next Phases
 
-### Phase 1: Camera movement that serves the board
+### Phase 1: Repeated composition ergonomics
 
-This is the highest-value next step.
+We already have repeated template instancing, but the authored surface is still fairly explicit.
 
-We already have `view isometric`, but it is only a static preset. Whiteout-style boards want:
+The next worthwhile direction is to improve ergonomics around:
 
-- larger layouts than the initial mobile viewport
-- worker movement across the board
-- camera follow that keeps the worker readable
-- bounds so the camera does not drift off the playable area
+- repeated child/entity composition
+- repeated stack-like visuals
+- repeated board props
 
-Recommended language surface:
+without collapsing back into render-only shortcuts.
 
-- first-class camera follow for 3D config
-- optional bounds or board extents
+The key constraint is:
 
-The goal is **not** a giant camera system.
-The goal is a small board-friendly camera model that other 3D families can reuse.
+- keep `repeat` as the core control-flow primitive
+- build nicer composition/forms above it only if repetition patterns clearly stabilize
 
-Good direction:
+### Phase 2: Board/layout semantics
 
-- `config {`
-- `  view isometric;`
-- `  camera follow worker;`
-- `  cameraBounds vec2(...);`
-- `}`
+We now have spawn layouts, but the authored surface for larger board composition can still get noisy.
 
-Exact syntax can change, but the capability should be:
+The next reusable layer should likely be about:
 
-- follow a named entity
-- clamp the look target / camera position within bounded play space
+- named anchors
+- reusable placement semantics
+- clearer board-area intent
 
-Why this is reusable:
+not about Whiteout-specific “resource site” or “build site” helpers.
 
-- carrier/build loops need it
-- chase / avoid / collect loops need it
-- lane / board / hub loops need it
+### Phase 3: Progression readability
 
-### Phase 2: Activation / unlock chains
+Whiteout-style flows still need:
 
-Once the camera can support larger boards, the next repeated Whiteout-style pattern is progression:
+- unlock/reveal sequencing
+- milestone-driven capability upgrades
+- clearer next-objective readability
 
-- complete one site
-- reveal or activate the next site
-- open a new region
-- unlock the next source/build target
+But these should remain expressed through:
 
-Today this is expressible with raw state and `visible`, but still noisy.
+- state
+- visibility
+- normal systems/events
 
-The next likely helper family should therefore be **activation / unlock progression**, not more transfer helpers.
-
-Likely semantic surface:
-
-- activation state as explicit authored state
-- helper roles or statements around:
-  - reveal next
-  - activate next
-  - unlock when complete
-
-But this should only come after the camera step, because a progression chain is more convincing on a board that can actually extend beyond the first screen.
-
-### Phase 3: Resource loop polish if earned
-
-Only after phases 1 and 2 should we revisit whether the carrier/build family needs more helper surface.
-
-Possible future candidates:
-
-- worker-side helper for `carried` / `capacity`
-- hover/feedback helper for build targets
-- staged source depletion / respawn helpers
-
-These are lower priority than camera + progression.
+until a genuinely reusable pattern emerges across more than one family.
 
 ## What We Should Not Do Yet
 
-Do **not** jump to:
+Do not jump back to:
 
-- pathfinding
-- grids as a mandatory model
-- generic inventory/resource type systems
-- large automation around production chains
-- backend-specific Whiteout logic in generators
+- family-specific zone helpers
+- family-specific transfer helpers
+- family-specific regrowth helpers
+- one-off progression sugar
 
-Those are larger bets and the current evidence does not justify them yet.
+Those were useful probes, but they are no longer the desired direction.
+
+We also should not jump too early to:
+
+- mandatory grid-based world modeling
+- generic inventory/resource taxonomies
+- heavyweight runtime procedural generation
+
+unless multiple families justify those abstractions.
 
 ## Immediate Next Step
 
-The next implementation step should be:
+The next implementation step should be one of:
 
-1. add first-class 3D camera follow
-2. add bounded camera movement suitable for `view isometric`
-3. prove it with one larger-board Whiteout-style template
-4. only then design activation/unlock helpers on top
+1. improve repeated composition ergonomics on top of `repeat`
+2. improve board/layout authoring on top of `spawn` + prefabs
+3. improve progression readability using state/visibility/event primitives only
 
 ## Success Criteria
 
 This phase is successful if:
 
-1. one 3D template can exceed the initial portrait viewport cleanly
-2. the camera keeps the worker readable on mobile
-3. the language expresses camera behavior directly instead of hardcoding it in templates
-4. the next progression/unlock family becomes obvious from template repetition
+1. Whiteout-style authored flows stay expressible without helper-specific APIs
+2. repeated composition feels like normal entity authoring, not a special render side path
+3. new abstractions are justified by repeated usage across families, not one prototype
+4. the runtime continues moving toward ECS-owned entity behavior and world-owned context

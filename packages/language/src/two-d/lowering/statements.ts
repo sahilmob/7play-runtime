@@ -67,6 +67,19 @@ function lower2DStatement(statement: Statement): Lowered2DStatement {
         elseBranch: lower2DStatements(ifSystem.elseBranch),
       };
     }
+    case "RepeatSystem": {
+      const repeatSystem = statement as Statement & {
+        body: Statement[];
+        count: ScalarExpr;
+        local?: string;
+      };
+      return {
+        kind: "repeat",
+        body: lower2DStatements(repeatSystem.body),
+        count: repeatSystem.count,
+        local: repeatSystem.local || "index",
+      };
+    }
     case "MoveBySystem":
       return { kind: "moveBy", by: (statement as Statement & { by: Vec2Expr }).by };
     case "MoveToSystem":
@@ -192,7 +205,7 @@ function lower2DStatement(statement: Statement): Lowered2DStatement {
     case "SetSystem": {
       const setSystem = statement as Statement & {
         target:
-          | { $type: "LocalAssignmentTarget"; local: { local: string } }
+          | { $type: "LocalAssignmentTarget"; local: { $refText: string } }
           | {
               $type: "GenericRefExpr";
               access: unknown[];
@@ -201,13 +214,13 @@ function lower2DStatement(statement: Statement): Lowered2DStatement {
         value: AssignmentValue;
       };
       if (setSystem.target.$type === "LocalAssignmentTarget") {
-        return { kind: "assignLocal", local: setSystem.target.local.local, value: setSystem.value };
+        return {
+          kind: "assignLocal",
+          local: setSystem.target.local.$refText,
+          value: setSystem.value,
+        };
       }
-      if (
-        setSystem.target.$type === "GenericRefExpr" &&
-        setSystem.target.access.length === 1 &&
-        setSystem.target.target.$refText !== "state"
-      ) {
+      if (setSystem.target.access.length === 1 && setSystem.target.target.$refText !== "state") {
         const member = getPropertyAccessMemberName(setSystem.target.access[0]);
         if (member) {
           return {
@@ -218,24 +231,22 @@ function lower2DStatement(statement: Statement): Lowered2DStatement {
           };
         }
       }
-      if (setSystem.target.$type === "GenericRefExpr") {
-        if (setSystem.target.target.$refText === "state") {
-          const member = getPropertyAccessMemberName(setSystem.target.access[0]);
-          if (member) {
-            return { kind: "assignStateMember", member, value: setSystem.value };
-          }
+      if (setSystem.target.target.$refText === "state") {
+        const member = getPropertyAccessMemberName(setSystem.target.access[0]);
+        if (member) {
+          return { kind: "assignStateMember", member, value: setSystem.value };
         }
-        if (setSystem.target.access.length === 2) {
-          const first = getPropertyAccessMemberName(setSystem.target.access[0]);
-          const member = getPropertyAccessMemberName(setSystem.target.access[1]);
-          if (first === "state" && member) {
-            return {
-              kind: "assignStateMember",
-              entity: setSystem.target.target.$refText ?? "",
-              member,
-              value: setSystem.value,
-            };
-          }
+      }
+      if (setSystem.target.access.length === 2) {
+        const first = getPropertyAccessMemberName(setSystem.target.access[0]);
+        const member = getPropertyAccessMemberName(setSystem.target.access[1]);
+        if (first === "state" && member) {
+          return {
+            kind: "assignStateMember",
+            entity: setSystem.target.target.$refText ?? "",
+            member,
+            value: setSystem.value,
+          };
         }
       }
       return {

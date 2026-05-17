@@ -97,11 +97,6 @@ export type RuntimeRepeatedRenderRegistry = {
   owners: Map<number, RuntimeRepeatedRenderOwnerState>;
 };
 
-export type RuntimeInstanceOwnerEntry = {
-  key: string;
-  owner: number;
-};
-
 export type RuntimeInstanceRegistry = {
   getOwnedEntity(owner: number, key: string): number | undefined;
   setOwnedEntity(owner: number, key: string, entity: number, templateKey?: string): void;
@@ -162,10 +157,8 @@ export type RuntimeInteractionRegistry = {
 };
 
 export type RuntimeMetadataRegistry = {
-  modelRefLabels: string[];
-  ownedInstanceKeys: string[];
-  ownedInstanceTemplates: string[];
-  screenSpriteSources: string[];
+  stringValues: string[];
+  stringIds: Map<string, number>;
 };
 
 export type ThreeRuntimeWorld = World<{

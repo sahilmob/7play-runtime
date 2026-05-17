@@ -1,3 +1,3 @@
-import { createTagComponent } from "../component-store";
+import { createStoreComponent } from "../component-store";
 
-export const ModelRef = createTagComponent();
+export const ModelRef = createStoreComponent({ label: "ui32" });

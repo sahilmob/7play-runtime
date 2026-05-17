@@ -139,8 +139,11 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`addComponent(world, runner_state, runner);`);
     expect(result).toContain(`runner_state.scored[runner] = false;`);
     expect(result).toContain(`runner_state.taps[runner] = 0;`);
+    expect(result).toContain(`ModelRef.label[runner] = __internRuntimeString(world, "orb");`);
     expect(result).toContain(`addComponent(world, ModelRef, runner);`);
-    expect(result).toContain(`world.metadata.modelRefLabels[runner] = "orb";`);
+    expect(
+      result.indexOf(`ModelRef.label[runner] = __internRuntimeString(world, "orb");`),
+    ).toBeLessThan(result.indexOf(`addComponent(world, ModelRef, runner);`));
     expect(result).toContain(`Position.x[runner] = 0;`);
     expect(result).toContain(`Rotation.z[runner] = 0;`);
     expect(result).toContain(`addComponent(world, Updatable, runner);`);
@@ -218,6 +221,46 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`Position.y[token] = __runtime.world.input.pointerPosition.y;`);
     expect(result).not.toContain(`Position.z[token] = __runtime.world.input.pointerPosition.z;`);
     expect(result).toContain(`if (__runtime.world.input.pointerPosition.x > 1) {`);
+  });
+
+  it("should lower string state to ECS-backed string handles", async () => {
+    const document = await parse(`
+      entity {
+        children [{
+          name greeter;
+          state [
+            string label "hello";
+          ];
+          events [
+            tick update {
+              log state.label;
+              set state.label "world";
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { internRuntimeString as __internRuntimeString, resolveRuntimeString as __resolveRuntimeString } from "@7play/three-runtime/runtime/string-table";`,
+    );
+    expect(result).toContain(
+      `const greeter_state_strings = createStoreComponent({ label: "ui32" });`,
+    );
+    expect(result).toContain(`addComponent(world, greeter_state_strings, greeter);`);
+    expect(result).toContain(
+      `greeter_state_strings.label[greeter] = __internRuntimeString(world, "hello");`,
+    );
+    expect(result).toContain(
+      `console.log(__resolveRuntimeString(world, greeter_state_strings.label[greeter]));`,
+    );
+    expect(result).toContain(
+      `greeter_state_strings.label[greeter] = __internRuntimeString(world, "world");`,
+    );
   });
 
   it("should generate unrolled prefab spawn instances for ring and grid layouts", async () => {
@@ -321,6 +364,106 @@ describe("language/generation/threejs", () => {
     );
     expect(result).toContain(
       `Position.z[__spawnEntity] += (-1) + local_spawnRow_1 * ((4) !== 0 ? (4) : (3));`,
+    );
+  });
+
+  it("should spawn prefab instances through the shared template instantiation path", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+          string label "tree";
+        ];
+        components [
+          model crate;
+          pos vec3(0, 1, 0);
+        ];
+        systems [
+          set state.stock (state.stock + 1);
+        ];
+        events [
+          tick update {
+            log state.label;
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name grove;
+          spawns [
+            spawn treeNode ring center vec3(0, 0, 0) radius 2 count 3 startAngle 0;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`const __renderTemplate_prefab_treeNode = (__renderParent) => {`);
+    expect(result).toContain(
+      `const __renderState_prefab_treeNode = createStoreComponent({ stock: "f32" });`,
+    );
+    expect(result).toContain(
+      `const __renderStateStrings_prefab_treeNode = createStoreComponent({ label: "ui32" });`,
+    );
+    expect(result).toContain(
+      `__renderStateStrings_prefab_treeNode.label[__renderRoot] = __internRuntimeString(world, "tree");`,
+    );
+    expect(result).toContain(`addComponent(world, Updatable, __renderRoot);`);
+    expect(result).toContain(`__setEntityUpdate(__renderRoot, () => {`);
+    expect(result).toContain(
+      `__renderState_prefab_treeNode.stock[__renderRoot] = __renderState_prefab_treeNode.stock[__renderRoot] + 1;`,
+    );
+    expect(result).toContain(
+      `console.log(__resolveRuntimeString(world, __renderStateStrings_prefab_treeNode.label[__renderRoot]));`,
+    );
+    expect(result).toContain(
+      `__reconcileOwnedEntity(grove, ["__spawn:0", String(local_spawnIndex_0)].join(":"), "prefab:treeNode", () => {`,
+    );
+  });
+
+  it("should keep spawn and repeated render ownership keys separate on the same owner", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name woodBundle;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name owner;
+          state [
+            scalar carried 2;
+          ];
+          spawns [
+            spawn woodBundle at vec3(0, 0, 0);
+          ];
+          systems [
+            repeat count state.carried as index {
+              render prefab woodBundle with [
+                pos vec3(index, 0, 0);
+              ];
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `__reconcileOwnedEntity(owner, "__spawn:0", "prefab:woodBundle", () => {`,
+    );
+    expect(result).toContain(
+      `__reconcileRepeatedEntity(owner, ["__render:render_0", String(local_index)].join(":"), "prefab:woodBundle"`,
     );
   });
 
@@ -571,11 +714,13 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(
       `const __renderState_prefab_woodBundle = createStoreComponent({ stock: "f32" });`,
     );
-    expect(result).toContain(`const __renderStateStrings_prefab_woodBundle = { label: [] };`);
+    expect(result).toContain(
+      `const __renderStateStrings_prefab_woodBundle = createStoreComponent({ label: "ui32" });`,
+    );
     expect(result).toContain(`addComponent(world, __renderState_prefab_woodBundle, __renderRoot);`);
     expect(result).toContain(`__renderState_prefab_woodBundle.stock[__renderRoot] = 2;`);
     expect(result).toContain(
-      `__renderStateStrings_prefab_woodBundle.label[__renderRoot] = "wood";`,
+      `__renderStateStrings_prefab_woodBundle.label[__renderRoot] = __internRuntimeString(world, "wood");`,
     );
   });
 

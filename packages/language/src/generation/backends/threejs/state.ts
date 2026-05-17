@@ -73,14 +73,17 @@ export function generateStateStorage(
 
   if (stringBindings.length > 0) {
     const stateStringsBinding = resolveStateStringsBinding(entity, ctx);
-    const fields = stringBindings.map((state) => `${state.name}: []`);
+    const fields = stringBindings.map((state) => `${state.name}: "ui32"`);
     if (ctx.predeclaredStringStateBindings?.has(entity) !== true) {
-      lines.push(`const ${stateStringsBinding} = { ${fields.join(", ")} };`);
+      lines.push(`const ${stateStringsBinding} = createStoreComponent({ ${fields.join(", ")} });`);
+      lines.push(`addComponent(world, ${stateStringsBinding}, ${entityBinding});`);
+    } else if (fields.length > 0) {
+      lines.push(`addComponent(world, ${stateStringsBinding}, ${entityBinding});`);
     }
 
     for (const state of stringBindings) {
       lines.push(
-        `${stateStringsBinding}.${state.name}[${entityBinding}] = ${buildStringExpression(state.value, ctx)};`,
+        `${stateStringsBinding}.${state.name}[${entityBinding}] = __internRuntimeString(world, ${buildStringExpression(state.value, ctx)});`,
       );
     }
   }
@@ -101,10 +104,10 @@ export function buildStateAccess(
   const member = resolution.binding.name;
   if (resolution.kind === "string") {
     if (isEntity(target)) {
-      return `${resolveStateStringsBinding(target, ctx)}.${member}[${resolveEntityBinding(target, ctx)}]`;
+      return `__resolveRuntimeString(world, ${resolveStateStringsBinding(target, ctx)}.${member}[${resolveEntityBinding(target, ctx)}])`;
     }
     return ctx.currentStateStringsBinding && ctx.currentEntityBinding
-      ? `${ctx.currentStateStringsBinding}.${member}[${ctx.currentEntityBinding}]`
+      ? `__resolveRuntimeString(world, ${ctx.currentStateStringsBinding}.${member}[${ctx.currentEntityBinding}])`
       : "";
   }
 
@@ -169,6 +172,16 @@ export function buildStateAssignment(
   valueSource: string,
   ctx: ThreeJsGenerationCtx,
 ): string | undefined {
+  const resolution = resolveStateAccess(target, access);
+  if (resolution?.kind === "string") {
+    const member = resolution.binding.name;
+    if (isEntity(target)) {
+      return `${resolveStateStringsBinding(target, ctx)}.${member}[${resolveEntityBinding(target, ctx)}] = __internRuntimeString(world, ${valueSource});`;
+    }
+    return ctx.currentStateStringsBinding && ctx.currentEntityBinding
+      ? `${ctx.currentStateStringsBinding}.${member}[${ctx.currentEntityBinding}] = __internRuntimeString(world, ${valueSource});`
+      : undefined;
+  }
   const resolved = buildStateAccess(target, access, ctx);
   return resolved ? `${resolved} = ${valueSource};` : undefined;
 }

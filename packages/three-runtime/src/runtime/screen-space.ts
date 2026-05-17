@@ -13,6 +13,7 @@ import { ScreenRect, ScreenSpace, ScreenSprite } from "./components/screen";
 import { addRuntimeCleanup } from "./cleanup";
 import { addFrameSystem } from "./systems";
 import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
+import { resolveRuntimeString } from "./string-table";
 
 type ScreenSpriteNode = {
   frameCount: number;
@@ -76,7 +77,7 @@ function ensureScreenSpriteNode(
     mesh,
   };
 
-  const source = runtime.world.metadata.screenSpriteSources[entity];
+  const source = resolveRuntimeString(runtime.world, ScreenSprite.source[entity]);
   if (source) {
     loader.load(source, (texture) => {
       node.texture = texture;

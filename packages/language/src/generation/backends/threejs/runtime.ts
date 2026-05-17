@@ -58,6 +58,11 @@ export function generateRuntimeImports(
   if (features.models) {
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
+  if (features.stringState || features.models || options?.screenSpace) {
+    imports.push(
+      `import { internRuntimeString as __internRuntimeString, resolveRuntimeString as __resolveRuntimeString } from "@7play/three-runtime/runtime/string-table";`,
+    );
+  }
   if (options?.motion) {
     imports.push(
       `import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "@7play/three-runtime/runtime/components/motion";`,

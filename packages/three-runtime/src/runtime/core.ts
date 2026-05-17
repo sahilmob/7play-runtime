@@ -15,15 +15,10 @@ import type { ThreeRuntime, ThreeRuntimeOptions, ThreeRuntimeViewPreset } from "
 import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "./components/core";
 import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./components/camera";
 import { ChildOf } from "./relations";
-import { attachSystemRegistry, runRuntimeEntityUpdate, runRuntimeFrameSystems } from "./systems";
+import { runRuntimeEntityUpdate, runRuntimeFrameSystems } from "./systems";
 import { attachCameraSync } from "./camera-sync";
 import { attachCameraProjection } from "./camera-projection";
-import {
-  addRuntimeCleanup,
-  attachRuntimeCleanupRegistry,
-  disposeRuntime,
-  isRuntimeDisposed,
-} from "./cleanup";
+import { addRuntimeCleanup, disposeRuntime, isRuntimeDisposed } from "./cleanup";
 import {
   addRuntimeComponent,
   addRuntimeEntity,
@@ -157,10 +152,8 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   };
   world.instances = createRuntimeInstanceRegistry(world);
   world.metadata = {
-    modelRefLabels: [],
-    ownedInstanceKeys: [],
-    ownedInstanceTemplates: [],
-    screenSpriteSources: [],
+    stringValues: [""],
+    stringIds: new Map([["", 0]]),
   };
   world.repeatedRender = {
     initialized: false,
@@ -310,8 +303,6 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     },
   };
 
-  attachRuntimeCleanupRegistry(runtime);
-  attachSystemRegistry(runtime);
   attachCameraSync(runtime);
   attachCameraProjection(runtime);
   addRuntimeCleanup(runtime, () => {

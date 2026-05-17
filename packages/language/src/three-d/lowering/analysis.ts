@@ -74,6 +74,7 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     overlap: false,
     repeatedRender: false,
     sound: false,
+    stringState: false,
     touch: false,
   };
 
@@ -82,6 +83,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     if (collectNamedEntities && entity.name) namedEntities.push(entity as NamedEntity);
     if (entities.get(entity)?.interactions.joystick) {
       features.joystick = true;
+    }
+    if ((entity.states ?? []).some((state) => state.$type === "StringStateBinding")) {
+      features.stringState = true;
     }
     if (((entity as Entity & { spawns?: unknown[] }).spawns?.length ?? 0) > 0) {
       features.repeatedRender = true;

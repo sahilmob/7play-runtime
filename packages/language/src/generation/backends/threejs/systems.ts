@@ -3,10 +3,12 @@ import {
   isBuiltinScalar,
   isDivScalarExpr,
   isGenericRefExpr,
+  isStringStateBinding,
   isMulScalarExpr,
   isNumberLiteralExpr,
   isSubScalarExpr,
   isVec3LiteralExpr,
+  type Entity,
   type ScalarExpr,
   type Statement,
   type Vec3Expr,
@@ -88,8 +90,13 @@ export function generateSystem(
       if (!local) throw new Error(`Unknown local: ${system.local}`);
       return `${local} = ${buildAssignmentValue(system.value, ctx)};`;
     }
-    case "assignStateMember":
-      return `${getTargetStateStore(system.entity, system.member, ctx)}[${getTargetStateIndex(system.entity, binding)}] = ${buildAssignmentValue(system.value, ctx)};`;
+    case "assignStateMember": {
+      const value = buildAssignmentValue(system.value, ctx);
+      if (isTargetStringStateBinding(system.entity, system.member, ctx)) {
+        return `${getTargetStringStateStore(system.entity, system.member, ctx)}[${getTargetStateIndex(system.entity, binding)}] = __internRuntimeString(world, ${value});`;
+      }
+      return `${getTargetStateStore(system.entity, system.member, ctx)}[${getTargetStateIndex(system.entity, binding)}] = ${value};`;
+    }
     case "callEntity":
       return `__destroyEntity(${system.entity});`;
     case "debugLog":
@@ -242,6 +249,19 @@ function getTargetStateBinding(entityName: string | undefined, ctx: ThreeJsGener
   return getStateBinding({ $type: "Entity", name: entityName } as never);
 }
 
+function getTargetStateStringsBinding(
+  entityName: string | undefined,
+  ctx: ThreeJsGenerationCtx,
+): string {
+  if (!entityName) {
+    if (!ctx.currentStateStringsBinding) {
+      throw new Error("String state binding is not available in the current generation context.");
+    }
+    return ctx.currentStateStringsBinding;
+  }
+  return `${getEntityBinding({ $type: "Entity", name: entityName } as never)}_state_strings`;
+}
+
 function getTargetStateStore(
   entityName: string | undefined,
   member: string,
@@ -257,6 +277,31 @@ function getTargetStateStore(
   return (
     resolveCanonicalNumericStateStorageByName(entityName, member, ctx)?.store ??
     `${getTargetStateBinding(entityName, ctx)}.${member}`
+  );
+}
+
+function getTargetStringStateStore(
+  entityName: string | undefined,
+  member: string,
+  ctx: ThreeJsGenerationCtx,
+): string {
+  return `${getTargetStateStringsBinding(entityName, ctx)}.${member}`;
+}
+
+function isTargetStringStateBinding(
+  entityName: string | undefined,
+  member: string,
+  ctx: ThreeJsGenerationCtx,
+): boolean {
+  const entity = entityName
+    ? ctx.loweredProgram?.namedEntities.find((candidate) => candidate.name === entityName)
+    : ctx.entity;
+  return hasStringStateBinding(entity, member);
+}
+
+function hasStringStateBinding(entity: Entity | undefined, member: string): boolean {
+  return (entity?.states ?? []).some(
+    (state) => isStringStateBinding(state) && state.name === member,
   );
 }
 

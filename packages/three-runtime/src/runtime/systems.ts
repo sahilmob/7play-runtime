@@ -1,12 +1,5 @@
 import type { RuntimeSystemRegistry, ThreeRuntime } from "./types";
 
-export function attachSystemRegistry(runtime: ThreeRuntime): void {
-  runtime.world.systems = {
-    frame: [],
-    update: [],
-  };
-}
-
 export function addFrameSystem(runtime: ThreeRuntime, system: () => void): void {
   getRuntimeSystemRegistry(runtime).frame.push(system);
 }

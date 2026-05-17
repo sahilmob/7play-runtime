@@ -7,6 +7,7 @@ import { ModelRef } from "./components/render";
 import { getRuntimeObject3D } from "./core";
 import { addRuntimeCleanup } from "./cleanup";
 import { observeRuntimeOnAdd } from "./bitecs";
+import { resolveRuntimeString } from "./string-table";
 
 export function attachModelAssets(runtime: ThreeRuntime): void {
   BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -25,7 +26,7 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
   });
   const stopModelRefObserver = observeRuntimeOnAdd(runtime.world, ModelRef, (entity) => {
     const object = getRuntimeObject3D(runtime, entity);
-    const label = runtime.world.metadata.modelRefLabels[entity];
+    const label = resolveRuntimeString(runtime.world, ModelRef.label[entity]);
     const asset = label ? modelAssets[label] : undefined;
     if (!object || !asset) {
       return;

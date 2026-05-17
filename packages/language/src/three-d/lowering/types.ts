@@ -149,6 +149,7 @@ export type ThreeJsRuntimeFeatures = {
   overlap: boolean;
   repeatedRender: boolean;
   sound: boolean;
+  stringState: boolean;
   touch: boolean;
 };
 

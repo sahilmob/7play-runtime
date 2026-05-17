@@ -27,10 +27,8 @@ function createTestWorld() {
     systems: RuntimeSystemRegistry;
     instances: RuntimeInstanceRegistry;
     metadata: {
-      modelRefLabels: string[];
-      ownedInstanceKeys: string[];
-      ownedInstanceTemplates: string[];
-      screenSpriteSources: string[];
+      stringValues: string[];
+      stringIds: Map<string, number>;
     };
     repeatedRender: RuntimeRepeatedRenderRegistry;
   }>({
@@ -59,10 +57,8 @@ function createTestWorld() {
     },
     instances: undefined as never,
     metadata: {
-      modelRefLabels: [],
-      ownedInstanceKeys: [],
-      ownedInstanceTemplates: [],
-      screenSpriteSources: [],
+      stringValues: [""],
+      stringIds: new Map([["", 0]]),
     },
     repeatedRender: {
       initialized: false,
@@ -155,13 +151,13 @@ describe("three-runtime/runtime-instances", () => {
     registry.setOwnedEntity(55, "stack:0", entity, "prefab:woodBundle");
 
     expect(OwnedInstance.owner[entity]).toBe(55);
-    expect(world.metadata.ownedInstanceKeys[entity]).toBe("stack:0");
-    expect(world.metadata.ownedInstanceTemplates[entity]).toBe("prefab:woodBundle");
+    expect(world.metadata.stringValues[OwnedInstance.key[entity]]).toBe("stack:0");
+    expect(world.metadata.stringValues[OwnedInstance.template[entity]]).toBe("prefab:woodBundle");
 
     registry.deleteEntity(entity);
 
     expect(OwnedInstance.owner[entity]).toBe(0);
-    expect(world.metadata.ownedInstanceKeys[entity]).toBe("");
-    expect(world.metadata.ownedInstanceTemplates[entity]).toBe("");
+    expect(OwnedInstance.key[entity]).toBe(0);
+    expect(OwnedInstance.template[entity]).toBe(0);
   });
 });

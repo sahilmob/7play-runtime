@@ -14,4 +14,5 @@ export const ScreenSprite = createStoreComponent({
   frameWidth: "f32",
   frameHeight: "f32",
   fps: "f32",
+  source: "ui32",
 });

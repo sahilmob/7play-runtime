@@ -143,9 +143,9 @@ function collectRenderTemplateStateDeclarations(
   const stringStateBinding = ctx.resolvedStateStringsBindings?.get(entity);
   if (stringStateBinding && stringBindings.length > 0) {
     lines.push(
-      `const ${stringStateBinding} = { ${stringBindings
-        .map((state) => `${state.name}: []`)
-        .join(", ")} };`,
+      `const ${stringStateBinding} = createStoreComponent({ ${stringBindings
+        .map((state) => `${state.name}: "ui32"`)
+        .join(", ")} });`,
     );
   }
 

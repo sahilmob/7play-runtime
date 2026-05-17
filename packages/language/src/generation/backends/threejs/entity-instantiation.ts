@@ -34,6 +34,7 @@ import {
 } from "./state";
 import { lower3DStatements } from "@/three-d/lowering/statements";
 import type { Lowered3DStatement } from "@/three-d/lowering/types";
+import { buildVec3Axis } from "./expressions";
 
 export type EntityInstantiationRegistrationSink = {
   dragBooleanFlag(line: string): void;

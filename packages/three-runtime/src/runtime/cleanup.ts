@@ -1,12 +1,5 @@
 import type { RuntimeCleanupRegistry, ThreeRuntime } from "./types";
 
-export function attachRuntimeCleanupRegistry(runtime: ThreeRuntime): void {
-  runtime.world.cleanup = {
-    cleanups: [],
-    disposed: false,
-  };
-}
-
 export function addRuntimeCleanup(runtime: ThreeRuntime, cleanup: () => void): void {
   getRuntimeCleanupRegistry(runtime).cleanups.push(cleanup);
 }

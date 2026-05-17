@@ -5,6 +5,7 @@ import { addRuntimeCleanup } from "./cleanup";
 import { OwnedInstance } from "./components/instances";
 import { RuntimeFlags, Transform } from "./components/core";
 import { getRuntimeQueryEntities, observeRuntimeOnRemove } from "./bitecs";
+import { resolveRuntimeString } from "./string-table";
 
 const RENDER_KEY_PREFIX = "__render:";
 
@@ -26,7 +27,7 @@ export function reconcileOwnedEntity(
   let entity = runtime.world.instances.getOwnedEntity(owner, key);
   if (
     entity !== undefined &&
-    runtime.world.metadata.ownedInstanceTemplates[entity] !== templateKey
+    resolveRuntimeString(runtime.world, OwnedInstance.template[entity]) !== templateKey
   ) {
     destroyRuntimeEntity(runtime, entity);
     entity = undefined;
@@ -64,7 +65,7 @@ export function endRepeatedRenderFrame(runtime: ThreeRuntime, owner: EntityId): 
   }
 
   for (const entity of collectOwnedRenderEntities(runtime, owner)) {
-    const key = runtime.world.metadata.ownedInstanceKeys[entity];
+    const key = resolveRuntimeString(runtime.world, OwnedInstance.key[entity]);
     if (key.startsWith(RENDER_KEY_PREFIX) && !ownerState.seen.has(key)) {
       destroyRuntimeEntity(runtime, entity);
     }

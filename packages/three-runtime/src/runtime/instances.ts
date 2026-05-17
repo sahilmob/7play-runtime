@@ -3,6 +3,7 @@ import type { RuntimeInstanceRegistry, ThreeRuntimeWorld } from "./types";
 import { OwnedInstance } from "./components/instances";
 import { RuntimeFlags } from "./components/core";
 import { addRuntimeComponent, getRuntimeQueryEntities, hasRuntimeComponent } from "./bitecs";
+import { internRuntimeString, resolveRuntimeString } from "./string-table";
 
 export function createRuntimeInstanceRegistry(world: ThreeRuntimeWorld): RuntimeInstanceRegistry {
   return {
@@ -14,8 +15,8 @@ export function createRuntimeInstanceRegistry(world: ThreeRuntimeWorld): Runtime
         addRuntimeComponent(world, OwnedInstance, entity);
       }
       OwnedInstance.owner[entity] = owner;
-      world.metadata.ownedInstanceKeys[entity] = key;
-      world.metadata.ownedInstanceTemplates[entity] = templateKey ?? "";
+      OwnedInstance.key[entity] = internRuntimeString(world, key);
+      OwnedInstance.template[entity] = internRuntimeString(world, templateKey ?? "");
 
       const previousEntity = findOwnedEntity(world, owner, key, entity);
       if (previousEntity !== undefined) {
@@ -54,7 +55,7 @@ function findOwnedEntity(
     if (entity === excludedEntity) {
       continue;
     }
-    if (world.metadata.ownedInstanceKeys[entity] === key) {
+    if (resolveRuntimeString(world, OwnedInstance.key[entity]) === key) {
       return entity;
     }
   }
@@ -74,8 +75,8 @@ function collectOwnedEntitiesForOwner(world: ThreeRuntimeWorld, owner: number): 
   return matches;
 }
 
-function clearOwnedEntityMetadata(world: ThreeRuntimeWorld, entity: EntityId): void {
+function clearOwnedEntityMetadata(_world: ThreeRuntimeWorld, entity: EntityId): void {
   OwnedInstance.owner[entity] = 0;
-  world.metadata.ownedInstanceKeys[entity] = "";
-  world.metadata.ownedInstanceTemplates[entity] = "";
+  OwnedInstance.key[entity] = 0;
+  OwnedInstance.template[entity] = 0;
 }

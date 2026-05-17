@@ -220,8 +220,9 @@ describe("compiler/templates-3d", () => {
       if (templateId === "forestRingPrototype") {
         expect(result.html).toContain("worker_state.harvestAmount[worker] = 1");
         expect(result.html).toContain("__registerOverlapWhile(campBase, worker, () => {");
+        expect(result.html).toContain("= 0.7");
         expect(result.html).toContain(
-          "for (let local_index = 0, local_index_count = Math.max(0, Math.floor(worker_state.harvestAmount[worker]));",
+          "for (let local_index = 0, local_index_count = Math.max(0, Math.floor(3));",
         );
       }
 

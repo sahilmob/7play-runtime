@@ -47,6 +47,7 @@ export function validateHelperRoles(entity: Entity3D, accept: ValidationAcceptor
   }
 
   const helperSources = [
+    ...(interactions.animation?.sources ?? []),
     ...(interactions.dragSource?.sources ?? []),
     ...(interactions.dropTarget?.sources ?? []),
     ...(interactions.joystick?.sources ?? []),

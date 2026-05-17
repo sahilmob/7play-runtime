@@ -1,10 +1,10 @@
 import { Vector3 } from "three";
 import { Position, RuntimeFlags } from "./components/core";
 import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./components/camera";
-import { getRuntimeObject3D } from "./core";
+import { getRuntimeRelationTargets, queryRuntime } from "./bitecs";
+import { ChildOf } from "./relations";
 import { addFrameSystem } from "./systems";
 import type { ThreeRuntime, ThreeRuntimeViewPreset } from "./types";
-import { queryRuntime } from "./bitecs";
 
 export function attachCameraSync(runtime: ThreeRuntime): void {
   const cameraQuery = queryRuntime([PrimaryCamera, CameraFollow, CameraBounds, RuntimeFlags]);
@@ -16,10 +16,7 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
       if (RuntimeFlags.alive[entity] !== 1) continue;
       const targetEntity = CameraFollow.target[entity];
       if (targetEntity === 0) continue;
-      const object = getRuntimeObject3D(runtime, targetEntity);
-      if (!object) continue;
-
-      object.getWorldPosition(cameraTarget);
+      resolveEntityWorldPosition(runtime, targetEntity, cameraTarget);
       if (CameraBounds.enabled[entity] === 1) {
         cameraTarget.x = clampAxis(
           cameraTarget.x,
@@ -41,6 +38,22 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
       CameraLookTarget.z[entity] = cameraTarget.z;
     }
   });
+}
+
+function resolveEntityWorldPosition(runtime: ThreeRuntime, entity: number, target: Vector3): void {
+  target.set(Position.x[entity] ?? 0, Position.y[entity] ?? 0, Position.z[entity] ?? 0);
+  let current = entity;
+
+  while (true) {
+    const [parent] = [...getRuntimeRelationTargets(runtime.world, current, ChildOf)];
+    if (parent === undefined) {
+      return;
+    }
+    target.x += Position.x[parent] ?? 0;
+    target.y += Position.y[parent] ?? 0;
+    target.z += Position.z[parent] ?? 0;
+    current = parent;
+  }
 }
 
 function createCameraOffset(view: ThreeRuntimeViewPreset): Vector3 {

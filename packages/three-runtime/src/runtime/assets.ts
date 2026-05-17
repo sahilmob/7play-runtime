@@ -1,12 +1,27 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { BufferGeometry, Mesh, type Object3D } from "three";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import {
+  AnimationMixer,
+  BufferGeometry,
+  LoopRepeat,
+  Mesh,
+  type AnimationClip,
+  type Object3D,
+} from "three";
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import type { ThreeRuntime } from "./types";
+import { AnimationSelection } from "./components/animation";
 import { Transform } from "./components/core";
 import { ModelRef } from "./components/render";
 import { getRuntimeObject3D } from "./core";
 import { addRuntimeCleanup } from "./cleanup";
-import { observeRuntimeOnAdd } from "./bitecs";
+import {
+  hasRuntimeComponent,
+  observeRuntimeOnAdd,
+  observeRuntimeOnRemove,
+  queryRuntime,
+} from "./bitecs";
+import { addFrameSystem } from "./systems";
 import { resolveRuntimeString } from "./string-table";
 
 export function attachModelAssets(runtime: ThreeRuntime): void {
@@ -15,7 +30,98 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
   Mesh.prototype.raycast = acceleratedRaycast;
 
   const gltfLoader = new GLTFLoader();
-  const modelAssets: Record<string, { scene: Object3D }> = {};
+  const modelAssets: Record<string, { animations: AnimationClip[]; scene: Object3D }> = {};
+  const animatedEntities = queryRuntime([ModelRef, AnimationSelection]);
+
+  const clearAnimationPlayer = (entity: number) => {
+    const player = runtime.world.animation.players.get(entity);
+    if (!player) {
+      return;
+    }
+    player.mixer.stopAllAction();
+    runtime.world.animation.players.delete(entity);
+  };
+
+  const syncAnimationPlayer = (entity: number) => {
+    const object = getRuntimeObject3D(runtime, entity);
+    const sourceLabel = resolveRuntimeString(runtime.world, AnimationSelection.source[entity]);
+    const label = sourceLabel || resolveRuntimeString(runtime.world, ModelRef.label[entity]);
+    const asset = label ? modelAssets[label] : undefined;
+    if (
+      !object ||
+      !asset ||
+      !hasRuntimeComponent(runtime.world, entity, AnimationSelection) ||
+      asset.animations.length === 0
+    ) {
+      clearAnimationPlayer(entity);
+      return;
+    }
+
+    const root = object.children[0];
+    if (!root) {
+      clearAnimationPlayer(entity);
+      return;
+    }
+
+    const existing = runtime.world.animation.players.get(entity);
+    if (existing?.root === root) {
+      return;
+    }
+
+    clearAnimationPlayer(entity);
+    runtime.world.animation.players.set(entity, {
+      actions: new Map(),
+      mixer: new AnimationMixer(root),
+      root,
+    });
+  };
+
+  const playSelectedClip = (entity: number) => {
+    const player = runtime.world.animation.players.get(entity);
+    if (!player) {
+      return;
+    }
+
+    const sourceLabel = resolveRuntimeString(runtime.world, AnimationSelection.source[entity]);
+    const assetLabel = sourceLabel || resolveRuntimeString(runtime.world, ModelRef.label[entity]);
+    const asset = assetLabel ? modelAssets[assetLabel] : undefined;
+    const nextClip = resolveRuntimeString(runtime.world, AnimationSelection.clip[entity]);
+    if (!asset || !nextClip || nextClip === player.currentClip) {
+      return;
+    }
+
+    const clip = asset.animations.find((candidate) => candidate.name === nextClip);
+    if (!clip) {
+      return;
+    }
+
+    let nextAction = player.actions.get(nextClip);
+    if (!nextAction) {
+      nextAction = player.mixer.clipAction(clip);
+      if (!nextAction) {
+        return;
+      }
+      nextAction.setLoop(LoopRepeat, Infinity);
+      player.actions.set(nextClip, nextAction);
+    }
+
+    const previousAction =
+      player.currentClip !== undefined ? player.actions.get(player.currentClip) : undefined;
+    const fade = AnimationSelection.fade[entity] || 0;
+
+    nextAction.reset();
+    nextAction.enabled = true;
+    nextAction.clampWhenFinished = false;
+    if (previousAction && previousAction !== nextAction) {
+      if (fade > 0) {
+        nextAction.crossFadeFrom(previousAction, fade, false);
+      } else {
+        previousAction.stop();
+      }
+    }
+    nextAction.play();
+    player.currentClip = nextClip;
+  };
 
   const stopTransformObserver = observeRuntimeOnAdd(runtime.world, Transform, (entity) => {
     const object = getRuntimeObject3D(runtime, entity);
@@ -31,17 +137,48 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     if (!object || !asset) {
       return;
     }
+    clearAnimationPlayer(entity);
     object.clear();
-    const model = asset.scene.clone();
+    const model = cloneSkinned(asset.scene);
     prepareSpatialQueries(model);
     object.add(model);
+    syncAnimationPlayer(entity);
+  });
+  const stopAnimationSelectionAddObserver = observeRuntimeOnAdd(
+    runtime.world,
+    AnimationSelection,
+    (entity) => {
+      syncAnimationPlayer(entity);
+    },
+  );
+  const stopModelRefRemoveObserver = observeRuntimeOnRemove(runtime.world, ModelRef, (entity) => {
+    clearAnimationPlayer(entity);
+  });
+  const stopAnimationSelectionRemoveObserver = observeRuntimeOnRemove(
+    runtime.world,
+    AnimationSelection,
+    (entity) => {
+      clearAnimationPlayer(entity);
+    },
+  );
+
+  addFrameSystem(runtime, () => {
+    for (const entity of animatedEntities(runtime.world)) {
+      syncAnimationPlayer(entity);
+      playSelectedClip(entity);
+      runtime.world.animation.players.get(entity)?.mixer.update(runtime.world.time.delta);
+    }
   });
 
   runtime.world.assets.modelAssets = modelAssets;
   runtime.world.assets.loadModelAssets = async (urls: Record<string, string>) => {
     await Promise.all(
       Object.entries(urls).map(async ([name, url]) => {
-        modelAssets[name] = (await gltfLoader.loadAsync(url)) as { scene: Object3D };
+        const asset = await gltfLoader.loadAsync(url);
+        modelAssets[name] = {
+          animations: asset.animations,
+          scene: asset.scene,
+        };
       }),
     );
   };
@@ -49,6 +186,12 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
   addRuntimeCleanup(runtime, () => {
     stopTransformObserver();
     stopModelRefObserver();
+    stopAnimationSelectionAddObserver();
+    stopModelRefRemoveObserver();
+    stopAnimationSelectionRemoveObserver();
+    for (const entity of runtime.world.animation.players.keys()) {
+      clearAnimationPlayer(entity);
+    }
     for (const asset of Object.values(modelAssets)) {
       disposeObjectResources(asset.scene);
     }

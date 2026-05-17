@@ -84,6 +84,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     instances: ThreeRuntime["world"]["instances"];
     metadata: ThreeRuntime["world"]["metadata"];
     repeatedRender: ThreeRuntime["world"]["repeatedRender"];
+    animation: ThreeRuntime["world"]["animation"];
   }>({
     time: {
       delta: 0,
@@ -120,6 +121,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     instances: undefined as never,
     metadata: undefined as never,
     repeatedRender: undefined as never,
+    animation: undefined as never,
   }) as ThreeRuntime["world"];
   world.registry = {
     objects: new Map<number, Object3D>(),
@@ -158,6 +160,9 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   world.repeatedRender = {
     initialized: false,
     owners: new Map(),
+  };
+  world.animation = {
+    players: new Map(),
   };
   const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
 
@@ -278,6 +283,14 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       if (isRuntimeDisposed(runtime)) {
         return;
       }
+      timer.update();
+      world.time.delta = 0;
+      world.time.elapsed = timer.getElapsed();
+      for (const entity of updatableQuery(world)) {
+        if (RuntimeFlags.alive[entity] !== 1) continue;
+        runRuntimeEntityUpdate(runtime, entity);
+      }
+      runRuntimeFrameSystems(runtime);
       renderer.setAnimationLoop(() => {
         if (isRuntimeDisposed(runtime)) {
           return;

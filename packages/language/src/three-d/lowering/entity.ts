@@ -1,4 +1,5 @@
 import type {
+  AnimateComponent,
   Component,
   DraggableComponent,
   Entity,
@@ -14,6 +15,7 @@ import { lower3DSpawnStatements, lower3DStatementsByPhase } from "@/three-d/lowe
 
 export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
   const interactionComponents = {
+    animation: [] as AnimateComponent[],
     dragSource: [] as DraggableComponent[],
     dropTarget: [] as Component[],
     joystick: [] as JoystickComponent[],
@@ -24,6 +26,9 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
 
   for (const component of entity.components) {
     switch (component.$type) {
+      case "AnimateComponent":
+        interactionComponents.animation.push(component as AnimateComponent);
+        break;
       case "DraggableComponent":
         interactionComponents.dragSource.push(component as DraggableComponent);
         break;
@@ -67,6 +72,16 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
     entity,
     executionSystems: lower3DStatementsByPhase(entity.systems, "execution", entity),
     interactions: {
+      animation:
+        interactionComponents.animation.length > 0
+          ? {
+              component: interactionComponents.animation[0],
+              clip: interactionComponents.animation[0].clip,
+              source: interactionComponents.animation[0].source?.$refText,
+              fade: interactionComponents.animation[0].fade,
+              sources: interactionComponents.animation,
+            }
+          : undefined,
       dragSource:
         interactionComponents.dragSource.length > 0
           ? {

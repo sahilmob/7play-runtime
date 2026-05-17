@@ -2,6 +2,7 @@ import type { AstNode, ValidationAcceptor } from "langium";
 import {
   isAddScalarExpr,
   isAndBooleanExpr,
+  isAnimateComponent,
   isConcatStringExpr,
   isConditionalStringExpr,
   isDetuneSoundOption,
@@ -49,6 +50,14 @@ export function validateExpressionKindsInComponent(
   component: Component,
   accept: ValidationAcceptor,
 ): void {
+  if (isAnimateComponent(component)) {
+    validateString(component.clip, accept, component, "clip");
+    if (component.fade) {
+      validateScalar(component.fade, accept, component, "fade");
+    }
+    return;
+  }
+
   if (isPos3DComponent(component)) {
     validateVec3(component.pos, accept, component, "pos");
     return;

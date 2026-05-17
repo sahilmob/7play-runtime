@@ -6,35 +6,48 @@ import { OwnedInstance } from "@/runtime/components/instances";
 import { RuntimeFlags } from "@/runtime/components/core";
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
 import type {
+  RuntimeAnimationRegistry,
   RuntimeAssets,
   RuntimeCleanupRegistry,
+  RuntimeInteractionRegistry,
   RuntimeInstanceRegistry,
+  RuntimeMetadataRegistry,
   RuntimeRegistry,
   RuntimeRepeatedRenderRegistry,
+  RuntimeClock,
   RuntimeSpatial,
   RuntimeSystemRegistry,
 } from "@/runtime/types";
 
 function createTestWorld() {
   const world = createWorld<{
-    time: { delta: number; elapsed: number };
+    time: RuntimeClock;
     input: never;
-    interaction: never;
+    interaction: RuntimeInteractionRegistry;
     registry: RuntimeRegistry;
     assets: RuntimeAssets;
     spatial: RuntimeSpatial;
     cleanup: RuntimeCleanupRegistry;
     systems: RuntimeSystemRegistry;
     instances: RuntimeInstanceRegistry;
-    metadata: {
-      stringValues: string[];
-      stringIds: Map<string, number>;
-    };
+    metadata: RuntimeMetadataRegistry;
     repeatedRender: RuntimeRepeatedRenderRegistry;
+    animation: RuntimeAnimationRegistry;
   }>({
     time: { delta: 0, elapsed: 0 },
     input: undefined as never,
-    interaction: undefined as never,
+    interaction: {
+      touchStartHandlers: [],
+      touchBlockRules: [],
+      dragStartHandlers: [],
+      dragMoveHandlers: [],
+      dragEndHandlers: [],
+      overlapEnterRules: [],
+      overlapExitRules: [],
+      overlapWhileRules: [],
+      overlapBooleanFlagRules: [],
+      dragBooleanFlagRules: [],
+    },
     registry: {
       objects: new Map(),
       getObject3D() {
@@ -63,6 +76,9 @@ function createTestWorld() {
     repeatedRender: {
       initialized: false,
       owners: new Map(),
+    },
+    animation: {
+      players: new Map(),
     },
   });
   world.instances = createRuntimeInstanceRegistry(world);

@@ -79,6 +79,11 @@ interface JoystickComponent extends Component {
     moving?: @StateBinding
 }
 interface DroppableComponent extends Component {}
+interface AnimateComponent extends Component {
+    clip: StringExpr
+    source?: @ModelAsset
+    fade?: ScalarExpr
+}
 interface WhileOverlappingSystem extends System {
     body: Statement[]
     target: @Entity
@@ -239,6 +244,7 @@ StateBinding returns StateBinding:
     CoreStateBinding;
 
 Component returns Component:
+    AnimateComponent |
     DraggableComponent |
     JoystickComponent |
     DroppableComponent |
@@ -247,6 +253,9 @@ Component returns Component:
     Rotate3DComponent |
     Scale3DComponent |
     VisibleComponent;
+
+AnimateComponent returns AnimateComponent:
+    'animate' clip=StringExpr ('from' source=[ModelAsset:ID])? ('fade' fade=ScalarExpr)?;
 
 DraggableComponent returns DraggableComponent:
     {DraggableComponent} 'draggable' ('dragging' dragging=[StateBinding:Identifier])?;

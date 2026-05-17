@@ -68,6 +68,7 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
   const namedEntities: NamedEntity[] = [];
   const soundControllers: SoundControllerSystem[] = [];
   const features: ThreeJsRuntimeFeatures = {
+    animation: false,
     drag: false,
     joystick: false,
     models: isProgram3D(program) && (program.models?.items.length ?? 0) > 0,
@@ -83,6 +84,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     if (collectNamedEntities && entity.name) namedEntities.push(entity as NamedEntity);
     if (entities.get(entity)?.interactions.joystick) {
       features.joystick = true;
+    }
+    if (entities.get(entity)?.interactions.animation) {
+      features.animation = true;
     }
     if ((entity.states ?? []).some((state) => state.$type === "StringStateBinding")) {
       features.stringState = true;

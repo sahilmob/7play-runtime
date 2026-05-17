@@ -82,6 +82,47 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
+  test("reject child components referencing missing local state", async () => {
+    document = await parse(`
+      entity {
+        state [
+          scalar treeScale 1;
+        ];
+        children [{
+          name liveTree;
+          components [
+            visible state.treeScale > 0.02;
+          ];
+        };];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Could not resolve reference
+      `),
+    );
+  });
+
+  test("reject animate components on entities without a model", async () => {
+    document = await parse(`
+      entity {
+        state [
+          string clip "idle";
+        ];
+        components [
+          animate state.clip;
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining(s`
+        Entity 'root' requires a model component for animate.
+      `),
+    );
+  });
+
   test("reject invalid 3d access members", async () => {
     document = await parse(`
       entity {

@@ -5,6 +5,7 @@ import type {
   Component,
   DraggableComponent,
   Entity,
+  AnimateComponent,
   JoystickComponent,
   ModelComponent,
   Program,
@@ -18,6 +19,14 @@ export type NamedEntity = Entity & { name: string };
 
 export type Lowered3DPrimitive = {
   sources: ModelComponent[];
+};
+
+export type Lowered3DAnimationRole = {
+  component: AnimateComponent;
+  clip: StringExpr;
+  source?: string;
+  fade?: ScalarExpr;
+  sources: AnimateComponent[];
 };
 
 export type Lowered3DHelperRole = {
@@ -122,6 +131,7 @@ export type Lowered3DTransformSurface = {
 };
 
 export type Lowered3DInteractionSurface = {
+  animation?: Lowered3DAnimationRole;
   dragSource?: Lowered3DDragRole;
   dropTarget?: Lowered3DHelperRole;
   hasPointerTargetEvents: boolean;
@@ -143,6 +153,7 @@ export type Lowered3DEntity = {
 };
 
 export type ThreeJsRuntimeFeatures = {
+  animation: boolean;
   drag: boolean;
   joystick: boolean;
   models: boolean;

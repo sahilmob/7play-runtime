@@ -50,12 +50,17 @@ export function generateRuntimeImports(
   if (features.models) {
     imports.push(`import { ModelRef } from "@7play/three-runtime/runtime/components/render";`);
   }
+  if (features.animation) {
+    imports.push(
+      `import { AnimationSelection } from "@7play/three-runtime/runtime/components/animation";`,
+    );
+  }
   if (features.repeatedRender) {
     imports.push(
       `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileOwnedEntity as __reconcileOwnedEntityHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
     );
   }
-  if (features.models) {
+  if (features.models || features.animation) {
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
   if (features.stringState || features.models || options?.screenSpace) {
@@ -112,7 +117,7 @@ export function generateRuntimeBinding(
   const lines = [`const __runtime = createCoreRuntime({ ${runtimeOptions} });`];
   lines.push(`attachRenderSync(__runtime);`);
 
-  if (features.models) {
+  if (features.models || features.animation) {
     lines.push(`attachModelAssets(__runtime);`);
   }
   if (options?.motion) {
@@ -145,7 +150,7 @@ export function generateRuntimeBinding(
   if (features.overlap) {
     lines.push(`const { entitiesOverlap: __entitiesOverlap } = world.spatial;`);
   }
-  if (features.sound || features.models) {
+  if (features.sound || features.models || features.animation) {
     lines.push(`const {`);
     if (features.sound) {
       lines.push(`  audioListener,`);
@@ -153,7 +158,7 @@ export function generateRuntimeBinding(
       lines.push(`  createSoundController: __createSoundController,`);
       lines.push(`  loadSoundAssets: __loadSoundAssets,`);
     }
-    if (features.models) {
+    if (features.models || features.animation) {
       lines.push(`  loadModelAssets: __loadModelAssets,`);
     }
     lines.push(`} = world.assets;`);

@@ -223,6 +223,52 @@ describe("language/generation/threejs", () => {
     expect(result).toContain(`if (__runtime.world.input.pointerPosition.x > 1) {`);
   });
 
+  it("should generate animated model selection components from string state", async () => {
+    const document = await parse(`
+      models [worker "./worker.glb"];
+      entity {
+        children [{
+          name harvester;
+          state [
+            string animation "idle";
+          ];
+          components [
+            model worker;
+            animate state.animation fade 0.2;
+          ];
+          systems [
+            if time > 1 {
+              set state.animation "walk";
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `import { AnimationSelection } from "@7play/three-runtime/runtime/components/animation";`,
+    );
+    expect(result).toContain(`attachModelAssets(__runtime);`);
+    expect(result).toContain(
+      `AnimationSelection.clip[harvester] = __internRuntimeString(world, __resolveRuntimeString(world, harvester_state_strings.animation[harvester]));`,
+    );
+    expect(result).toContain(`AnimationSelection.fade[harvester] = 0.2;`);
+    expect(result).toContain(`addComponent(world, AnimationSelection, harvester);`);
+    expect(result).toContain(
+      `harvester_state_strings.animation[harvester] = __internRuntimeString(world, "idle");`,
+    );
+    expect(result).toContain(
+      `harvester_state_strings.animation[harvester] = __internRuntimeString(world, "walk");`,
+    );
+    expect(result).toContain(
+      `AnimationSelection.clip[harvester] = __internRuntimeString(world, __resolveRuntimeString(world, harvester_state_strings.animation[harvester]));`,
+    );
+  });
+
   it("should lower string state to ECS-backed string handles", async () => {
     const document = await parse(`
       entity {

@@ -1,5 +1,8 @@
 import type { World } from "bitecs";
 import type {
+  AnimationAction,
+  AnimationClip,
+  AnimationMixer,
   Audio,
   AudioListener,
   OrthographicCamera,
@@ -116,8 +119,19 @@ export type RuntimeAssets = {
   soundBuffers?: Record<string, AudioBuffer>;
   createSoundController?(soundName: string, options?: SoundControllerOptions): SoundController;
   loadSoundAssets?(urls: Record<string, string>): Promise<void>;
-  modelAssets?: Record<string, { scene: Object3D }>;
+  modelAssets?: Record<string, { animations: AnimationClip[]; scene: Object3D }>;
   loadModelAssets?(urls: Record<string, string>): Promise<void>;
+};
+
+export type RuntimeAnimationPlayer = {
+  actions: Map<string, AnimationAction>;
+  currentClip?: string;
+  mixer: AnimationMixer;
+  root: Object3D;
+};
+
+export type RuntimeAnimationRegistry = {
+  players: Map<number, RuntimeAnimationPlayer>;
 };
 
 export type RuntimeClock = {
@@ -183,6 +197,7 @@ export type ThreeRuntimeWorld = World<{
   instances: RuntimeInstanceRegistry;
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;
+  animation: RuntimeAnimationRegistry;
 }>;
 
 export type ThreeRuntime = {

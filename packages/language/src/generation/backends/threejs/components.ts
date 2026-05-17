@@ -1,5 +1,6 @@
 import {
   isAddScalarExpr,
+  isAnimateComponent,
   isBuiltinScalar,
   isDivScalarExpr,
   isGenericRefExpr,
@@ -16,10 +17,16 @@ import {
   type Component,
   type Entity,
   type ScalarExpr,
+  type StringExpr,
   type Vec3Expr,
 } from "@/generated/ast";
 import { stringify, toIdentifier } from "@/lib/helpers";
-import { buildBooleanExpression, buildScalarExpression, buildVec3Axis } from "./expressions";
+import {
+  buildBooleanExpression,
+  buildScalarExpression,
+  buildStringExpression,
+  buildVec3Axis,
+} from "./expressions";
 import type { ThreeJsGenerationCtx } from "./shared";
 
 export function buildEntityObject(_entity: Entity, _ctx: ThreeJsGenerationCtx): string {
@@ -31,6 +38,23 @@ export function generateComponent(
   component: Component,
   ctx: ThreeJsGenerationCtx,
 ): string {
+  if (isAnimateComponent(component)) {
+    const lines = [
+      `AnimationSelection.clip[${binding}] = __internRuntimeString(world, ${buildStringExpression(component.clip, ctx)});`,
+    ];
+    if (component.source) {
+      lines.push(
+        `AnimationSelection.source[${binding}] = __internRuntimeString(world, ${stringify(toIdentifier(component.source.$refText))});`,
+      );
+    }
+    if (component.fade) {
+      lines.push(
+        `AnimationSelection.fade[${binding}] = ${buildScalarExpression(component.fade, ctx)};`,
+      );
+    }
+    lines.push(`addComponent(world, AnimationSelection, ${binding});`);
+    return lines.join("\n");
+  }
   if (isModelComponent(component)) {
     return `ModelRef.label[${binding}] = __internRuntimeString(world, ${stringify(toIdentifier(component.model.$refText))});\naddComponent(world, ModelRef, ${binding});`;
   }
@@ -45,7 +69,9 @@ export function generateComponent(
       ? `Scale.x[${binding}] = ${buildScalarExpression(component.scalar, ctx)};\nScale.y[${binding}] = ${buildScalarExpression(component.scalar, ctx)};\nScale.z[${binding}] = ${buildScalarExpression(component.scalar, ctx)};`
       : `Scale.x[${binding}] = ${buildVec3Axis(component.vec3!, "x", ctx)};\nScale.y[${binding}] = ${buildVec3Axis(component.vec3!, "y", ctx)};\nScale.z[${binding}] = ${buildVec3Axis(component.vec3!, "z", ctx)};`;
   }
-  if (isVisibleComponent(component)) return "";
+  if (isVisibleComponent(component)) {
+    return `RuntimeFlags.visible[${binding}] = ${buildBooleanExpression(component.visible, ctx)} ? 1 : 0;`;
+  }
   if (isJoystickComponent(component)) {
     const lines = [
       `addComponent(world, JoystickControl, ${binding});`,
@@ -80,6 +106,21 @@ export function buildDynamicComponentUpdateBody(
     if (component.vec3 && isDynamicVec3Expression(component.vec3)) {
       return `Scale.x[${binding}] = ${buildVec3Axis(component.vec3, "x", ctx)};\nScale.y[${binding}] = ${buildVec3Axis(component.vec3, "y", ctx)};\nScale.z[${binding}] = ${buildVec3Axis(component.vec3, "z", ctx)};`;
     }
+  }
+
+  if (isAnimateComponent(component)) {
+    const lines: string[] = [];
+    if (isDynamicStringExpression(component.clip)) {
+      lines.push(
+        `AnimationSelection.clip[${binding}] = __internRuntimeString(world, ${buildStringExpression(component.clip, ctx)});`,
+      );
+    }
+    if (component.fade && isDynamicScalarExpression(component.fade)) {
+      lines.push(
+        `AnimationSelection.fade[${binding}] = ${buildScalarExpression(component.fade, ctx)};`,
+      );
+    }
+    return lines.length > 0 ? lines.join("\n") : undefined;
   }
 
   if (!isVisibleComponent(component)) {
@@ -117,4 +158,8 @@ function isDynamicScalarExpression(expr: ScalarExpr): boolean {
     return isDynamicScalarExpression(expr.left) || isDynamicScalarExpression(expr.right);
   }
   return true;
+}
+
+function isDynamicStringExpression(expr: StringExpr): boolean {
+  return expr.$type !== "StringLiteralExpr";
 }

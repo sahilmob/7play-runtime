@@ -1709,11 +1709,26 @@ config {
   camera follow worker bounds x -7 7 z -7 7;
 };
 
-models [worker "./orb.glb", crate "./pedestal.glb"];
+models [
+  worker "./whiteout-worker.gltf",
+  workerClips "./whiteout-worker-clips.glb",
+  tree "./whiteout-tree.gltf",
+  treeStump "./whiteout-tree-stump.gltf",
+  camp "./whiteout-camp.gltf",
+  lumber "./whiteout-lumber.gltf"
+];
 prefabs [{
   name woodBundle;
   components [
-    model crate;
+    model lumber;
+    rotate vec3(0, 24, 0);
+    scale vec3(0.3, 0.3, 0.3);
+  ];
+};{
+  name bareStump;
+  components [
+    model treeStump;
+    rotate vec3(0, 14, 0);
   ];
 };{
   name treeNode;
@@ -1722,23 +1737,45 @@ prefabs [{
     scalar regrowDelay 3.5;
     scalar regrowTimer 0;
     boolean depleted false;
+    scalar pickupTimer 0;
   ];
   components [
-    model crate;
-    visible state.stock > 0;
-    scale vec3(0.7, 1.6, 0.7);
+    model tree;
+    visible !state.depleted;
+    pos vec3(0, 0.1, 0);
+    scale 0.52;
   ];
   systems [
-    if state.stock > 0 {
-      set state.depleted false;
-      set state.regrowTimer 0;
+    if state.depleted {
+      render prefab bareStump with [
+        pos vec3(0, 0.16, 0);
+        scale vec3(0.5, 0.42, 0.5);
+      ];
     };
+    if state.pickupTimer > 0 {
+      repeat count 3 as index {
+        render prefab woodBundle with [
+          pos vec3(
+            (((index - 1) * 0.24) + ((0.7 - state.pickupTimer) * (index - 1) * 0.18)),
+            (0.5 + ((0.7 - state.pickupTimer) * (1.35 + (index * 0.14)))),
+            (0.08 - (index * 0.06))
+          );
+          rotate vec3(0, ((120 * index) + (180 - (state.pickupTimer * 220))), 26);
+          scale (0.56 - (state.pickupTimer * 0.22) - (index * 0.04));
+        ];
+      };
+    };
+  ];
+  systems [
     if state.stock <= 0 && !state.depleted {
       set state.depleted true;
       set state.regrowTimer state.regrowDelay;
     };
     if state.depleted && state.regrowTimer > 0 {
       set state.regrowTimer (state.regrowTimer - dt);
+    };
+    if state.pickupTimer > 0 {
+      set state.pickupTimer (state.pickupTimer - dt);
     };
     if state.depleted && state.regrowTimer <= 0 {
       set state.stock 1;
@@ -1748,13 +1785,10 @@ prefabs [{
   ];
   systems [
     while overlapping worker {
-      if worker.state.dragging {
-        repeat count worker.state.harvestAmount as index {
-            if worker.state.carried < worker.state.capacity && state.stock > 0 {
-              set state.stock (state.stock - 1);
-              set worker.state.carried (worker.state.carried + 1);
-            };
-          };
+      if worker.state.carried < worker.state.capacity && state.stock > 0 {
+        set state.stock 0;
+        set worker.state.carried (worker.state.carried + 1);
+        set state.pickupTimer 0.7;
       };
     };
   ];
@@ -1779,9 +1813,10 @@ entity {
     ];
     components [
       droppable;
-      model crate;
+      model camp;
       pos vec3(0, 0, 0);
-      scale vec3(2.4, 0.6, 2.4);
+      rotate vec3(0, 42, 0);
+      scale vec3(0.64, 0.64, 0.64);
     ];
     systems [
       if !state.complete && state.progress >= state.goal {
@@ -1798,31 +1833,31 @@ entity {
       repeat count 6 as index {
         if index < state.progress {
           render prefab woodBundle with [
-            pos vec3((-0.22 + (index * 0.08)), (0.56 + (index * 0.12)), (0.02 + (index * 0.02)));
-            scale (0.34 - (index * 0.024));
+            pos vec3((0.86 + (index * 0.08)), (0.26 + (index * 0.11)), (0.56 + (index * 0.05)));
+            rotate vec3(0, (18 + (index * 7)), 0);
+            scale (0.42 - (index * 0.022));
           ];
         };
       };
     ];
     systems [
       while overlapping worker {
-        if worker.state.dragging {
-          if worker.state.carried > 0 && state.progress < state.goal {
-            set state.progress (state.progress + 1);
-            set worker.state.carried (worker.state.carried - 1);
-          };
+        if worker.state.carried > 0 && state.progress < state.goal {
+          set state.progress (state.progress + 1);
+          set worker.state.carried (worker.state.carried - 1);
         };
       };
     ];
   };{
     name grove;
     spawns [
-      spawn treeNode ring center vec3(0, 0, 0) radius 4.2 count 8 startAngle 22.5;
-      spawn treeNode grid origin vec3(-3, 0, -6) cols 3 rows 1 step vec3(3, 0, 0);
+      spawn treeNode ring center vec3(0, 0, 0) radius 5.2 count 8 startAngle 22.5;
+      spawn treeNode grid origin vec3(-4.5, 0, -7.5) cols 4 rows 1 step vec3(3, 0, 0);
     ];
   };{
     name worker;
     state [
+      string animation "Idle_Loop";
       boolean dragging false;
       scalar carried 0;
       scalar capacity 2;
@@ -1831,15 +1866,22 @@ entity {
     components [
       joystick speed 3.8 moving dragging;
       model worker;
-      pos vec3(0, 0.25, 2.3);
+      animate state.animation from workerClips fade 0.18;
+      pos vec3(0.42, 0, 1.18);
       rotate vec3(0, 180, 0);
-      scale vec3(0.62, 0.62, 0.62);
+      scale vec3(0.72, 0.72, 0.72);
     ];
     systems [
+      if state.dragging {
+        set state.animation "Jog_Fwd_Loop";
+      } else {
+        set state.animation "Idle_Loop";
+      };
       repeat count state.carried as index {
         render prefab woodBundle with [
-          pos vec3((-0.02 - (index * 0.23)), (1.04 + (index * 0.2)), (0.22 - (index * 0.16)));
-          scale (0.24 - (index * 0.04));
+          pos vec3((0.26 - (index * 0.05)), (1.02 + (index * 0.16)), (-0.12 - (index * 0.12)));
+          rotate vec3(0, (90 + (index * 10)), 18);
+          scale (0.46 - (index * 0.03));
         ];
       };
     ];

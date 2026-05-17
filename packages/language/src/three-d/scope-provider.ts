@@ -56,6 +56,10 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createScopeForNodes(program.models?.items ?? [], baseScope);
     }
 
+    if (context.property === "source" && context.container.$type === "AnimateComponent") {
+      return this.createScopeForNodes(program.models?.items ?? [], baseScope);
+    }
+
     if (context.property === "prefab") {
       return this.createScopeForNodes(program.prefabs?.items ?? [], baseScope);
     }
@@ -142,7 +146,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
         (isGenericRefExpr(owner) || owner.$type === "SettableRefExpr" || isVec3RefExpr(owner))
       ) {
         if (isStateTarget(owner.target.ref)) {
-          return this.createScopeForNodes(findEntity(owner)?.states ?? [], baseScope);
+          return this.createScopeForNodes(findEntity(owner)?.states ?? []);
         }
         return this.createScope(
           getAccessMemberDescriptions(owner, context.container as Access),

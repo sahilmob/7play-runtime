@@ -110,7 +110,7 @@ function updateScreenSpriteNode(
     0,
   );
   node.mesh.scale.set(width, height, 1);
-  node.mesh.visible = RuntimeFlags.visible[entity] === 1;
+  node.mesh.visible = RuntimeFlags.visible[entity] === 1 && !!node.texture;
   node.mesh.renderOrder = ScreenRect.zIndex[entity] || 0;
 
   updateScreenSpriteAnimation(runtime, entity, node);

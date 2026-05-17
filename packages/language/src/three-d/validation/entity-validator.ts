@@ -17,54 +17,62 @@ import { forEachDuplicateBy, reportDuplicateProperty } from "@/validation/valida
 
 export class EntityValidator {
   validate(entity: Entity3D, accept: ValidationAcceptor): void {
-    const loweredProgram = analyze3DNode(entity);
-    for (const child of entity.children) {
-      if (child.name === "root") {
-        accept("error", "'root' is reserved for the implicit program root entity.", {
-          node: child,
-          property: "name",
-        });
-      }
+    validateEntityNode(entity, accept);
+  }
+}
+
+function validateEntityNode(entity: Entity3D, accept: ValidationAcceptor): void {
+  const loweredProgram = analyze3DNode(entity);
+  for (const child of entity.children) {
+    if (child.name === "root") {
+      accept("error", "'root' is reserved for the implicit program root entity.", {
+        node: child,
+        property: "name",
+      });
     }
+  }
 
-    forEachDuplicateBy(
-      entity.children,
-      (child) => child.name,
-      (child, value) => {
-        reportDuplicateProperty(accept, "error", child, "name", "child name", value);
-      },
-    );
+  forEachDuplicateBy(
+    entity.children,
+    (child) => child.name,
+    (child, value) => {
+      reportDuplicateProperty(accept, "error", child, "name", "child name", value);
+    },
+  );
 
-    forEachDuplicateBy(
-      entity.events,
-      (event) => event.name,
-      (event, value) => {
-        reportDuplicateProperty(accept, "error", event, "name", "event name", value);
-      },
-    );
+  forEachDuplicateBy(
+    entity.events,
+    (event) => event.name,
+    (event, value) => {
+      reportDuplicateProperty(accept, "error", event, "name", "event name", value);
+    },
+  );
 
-    forEachDuplicateBy(
-      entity.states,
-      (state) => state.name,
-      (state, value) => {
-        reportDuplicateProperty(accept, "error", state, "name", "state name", value);
-      },
-    );
+  forEachDuplicateBy(
+    entity.states,
+    (state) => state.name,
+    (state, value) => {
+      reportDuplicateProperty(accept, "error", state, "name", "state name", value);
+    },
+  );
 
-    validateStateLocals(entity.states, accept);
-    validateStateBindingKinds(entity.states, accept);
-    for (const state of entity.states) {
-      validateOverlapsInNode(state, accept, loweredProgram);
-    }
-    validateHelperRoles(entity, accept);
-    validateSpawns(entity, accept);
-    validateOverlapLifecycleEvents(entity, accept, loweredProgram);
-    validateComponentSurface(entity.components, accept, loweredProgram);
-    validateStatementSurface(entity.systems, accept, loweredProgram);
-    validateSoundOptionDuplicates(entity.systems, accept);
-    validateEventSurface(entity.events, accept, loweredProgram);
-    for (const event of entity.events) {
-      validateSoundOptionDuplicates(event.callbacks, accept);
-    }
+  validateStateLocals(entity.states, accept);
+  validateStateBindingKinds(entity.states, accept);
+  for (const state of entity.states) {
+    validateOverlapsInNode(state, accept, loweredProgram);
+  }
+  validateHelperRoles(entity, accept);
+  validateSpawns(entity, accept);
+  validateOverlapLifecycleEvents(entity, accept, loweredProgram);
+  validateComponentSurface(entity.components, accept, loweredProgram);
+  validateStatementSurface(entity.systems, accept, loweredProgram);
+  validateSoundOptionDuplicates(entity.systems, accept);
+  validateEventSurface(entity.events, accept, loweredProgram);
+  for (const event of entity.events) {
+    validateSoundOptionDuplicates(event.callbacks, accept);
+  }
+
+  for (const child of entity.children) {
+    validateEntityNode(child as Entity3D, accept);
   }
 }

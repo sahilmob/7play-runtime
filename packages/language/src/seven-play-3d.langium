@@ -10,9 +10,15 @@ interface Program3D extends Program {
 interface Prefabs3D {
     items: Prefab3D[]
 }
-interface Prefab3D extends Entity {}
+interface Prefab3D extends Entity3D {}
 interface Config3D extends Config {
+    debug?: DebugConfig3D
     hud?: HudConfig3D
+}
+interface DebugConfig3D {
+    overlaps?: boolean
+    overlapsVerbose?: boolean
+    inspector?: boolean
 }
 interface HudConfig3D {
     joystick?: HudJoystickConfig3D
@@ -51,6 +57,7 @@ interface Tutorial3D {
 
 interface Entity3D extends Entity {
     spawns: Spawn3D[]
+    visuals: Statement[]
 }
 interface Spawn3D {}
 interface SpawnAt3D extends Spawn3D {
@@ -126,7 +133,16 @@ fragment ConfigSections3D:
     ('background' background=STRING ';')?
     ('view' view=ViewPreset3D ';')?
     ('camera' camera=CameraFollowConfig3D ';')?
+    ('debug' debug=DebugConfig3D ';')?
     ('hud' hud=HudConfig3D ';')?;
+
+DebugConfig3D returns DebugConfig3D:
+    '{'
+        (DebugConfig3DEntry)*
+    '}';
+
+fragment DebugConfig3DEntry:
+    ((overlaps?='overlaps') | (overlapsVerbose?='overlapsVerbose') | (inspector?='inspector')) ';';
 
 ViewPreset3D returns string:
     'default' |
@@ -205,10 +221,10 @@ fragment ChildEntity3DBody:
     '}' ';';
 
 fragment Entity3DSectionList:
-    (Entity3DChildrenSection | Entity3DSpawnsSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DEventsSection)*;
+    (Entity3DChildrenSection | Entity3DSpawnsSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DVisualsSection | Entity3DEventsSection)*;
 
 fragment Prefab3DSectionList:
-    (Entity3DChildrenSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DEventsSection)*;
+    (Entity3DChildrenSection | Entity3DComponentsSection | Entity3DStateSection | Entity3DSystemsSection | Entity3DVisualsSection | Entity3DEventsSection)*;
 
 fragment Entity3DChildrenSection:
     'children' '[' (children+=ChildEntity3D)* ']' ';';
@@ -224,6 +240,9 @@ fragment Entity3DStateSection:
 
 fragment Entity3DSystemsSection:
     'systems' '[' (systems+=System ';')* ']' ';';
+
+fragment Entity3DVisualsSection:
+    'visuals' '[' (visuals+=System ';')* ']' ';';
 
 fragment Entity3DEventsSection:
     'events' '[' (events+=Event)* ']' ';';

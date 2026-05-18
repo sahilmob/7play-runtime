@@ -36,6 +36,7 @@ export type CameraFollowOptions = {
 
 export type ThreeRuntimeOptions = {
   background?: string;
+  debug?: RuntimeDebugOptions;
   hud?: RuntimeHudOptions;
   view?: ThreeRuntimeViewPreset;
 };
@@ -59,6 +60,12 @@ export type RuntimeHudTutorialOptions = {
 export type RuntimeHudOptions = {
   joystick?: RuntimeHudJoystickOptions;
   tutorial?: RuntimeHudTutorialOptions;
+};
+
+export type RuntimeDebugOptions = {
+  inspector?: boolean;
+  overlaps?: boolean;
+  overlapsVerbose?: boolean;
 };
 
 export type SoundController = {
@@ -171,8 +178,15 @@ export type RuntimeInteractionRegistry = {
 };
 
 export type RuntimeMetadataRegistry = {
+  entityNames: string[];
   stringValues: string[];
   stringIds: Map<string, number>;
+};
+
+export type RuntimeDebugRegistry = {
+  inspector: boolean;
+  overlaps: boolean;
+  overlapsVerbose: boolean;
 };
 
 export type ThreeRuntimeWorld = World<{
@@ -198,6 +212,7 @@ export type ThreeRuntimeWorld = World<{
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;
   animation: RuntimeAnimationRegistry;
+  debug: RuntimeDebugRegistry;
 }>;
 
 export type ThreeRuntime = {

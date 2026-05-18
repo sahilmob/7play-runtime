@@ -30,6 +30,7 @@ import {
   type Statement,
 } from "@/generated/ast";
 import type { Lowered3DProgram } from "@/three-d/lowering/types";
+import { getVisualStatements } from "@/three-d/lowering/entity";
 import { lower3DStatements } from "@/three-d/lowering/statements";
 import { validateOverlapLifecycleEvents } from "@/three-d/validation/overlap-lifecycle-validator";
 
@@ -81,6 +82,7 @@ function validateRenderTemplateDefinition(
   accept: ValidationAcceptor,
   loweredProgram?: Lowered3DProgram,
 ): void {
+  const visuals = getVisualStatements(entity);
   const spawnOwner = entity as EntityNode & { spawns?: unknown[] };
   if (spawnOwner.spawns && spawnOwner.spawns.length > 0) {
     accept("error", "Rendered entity/prefab templates cannot include spawns.", {
@@ -113,7 +115,7 @@ function validateRenderTemplateDefinition(
     validateOverlapLifecycleEvents(entity as never, accept, loweredProgram);
   }
 
-  for (const system of lower3DStatements(entity.systems, entity)) {
+  for (const system of lower3DStatements([...entity.systems, ...visuals], entity)) {
     switch (system.kind) {
       case "createSoundController":
       case "whileOverlapping":

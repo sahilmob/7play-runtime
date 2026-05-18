@@ -1707,6 +1707,11 @@ config {
   background "#d7e6f1";
   view isometric;
   camera follow worker bounds x -7 7 z -7 7;
+  debug {
+    inspector;
+    overlapsVerbose;
+    overlaps;
+  };
 };
 
 models [
@@ -1745,7 +1750,7 @@ prefabs [{
     pos vec3(0, 0.1, 0);
     scale 0.52;
   ];
-  systems [
+  visuals [
     if state.depleted {
       render prefab bareStump with [
         pos vec3(0, 0.16, 0);
@@ -1765,6 +1770,8 @@ prefabs [{
         ];
       };
     };
+  ];
+  systems [
     if state.stock <= 0 && !state.depleted {
       set state.depleted true;
       set state.regrowTimer state.regrowDelay;
@@ -1807,40 +1814,41 @@ entity {
       boolean complete false;
       boolean hovered false;
     ];
-    components [
-      droppable;
-      model camp;
-      pos vec3(0, 0, 0);
-      rotate vec3(0, 42, 0);
-      scale vec3(0.64, 0.64, 0.64);
-    ];
-    systems [
-      if !state.complete && state.progress >= state.goal {
-        set state.complete true;
+  components [
+    droppable;
+    model camp;
+    pos vec3(0, 0, 0);
+    rotate vec3(0, 42, 0);
+    scale vec3(0.64, 0.64, 0.64);
+  ];
+  visuals [
+    repeat count 6 as index {
+      if index < state.progress {
+        render prefab woodBundle with [
+          pos vec3((0.86 + (index * 0.08)), (0.26 + (index * 0.11)), (0.56 + (index * 0.05)));
+          rotate vec3(0, (18 + (index * 7)), 0);
+          scale (0.42 - (index * 0.022));
+        ];
       };
-      if state.progress >= 3 {
-        set worker.state.harvestAmount 2;
-        set worker.state.capacity 3;
+    };
+  ];
+  systems [
+    if !state.complete && state.progress >= state.goal {
+      set state.complete true;
+    };
+    if state.progress >= 3 {
+      set worker.state.harvestAmount 2;
+      set worker.state.capacity 3;
+    };
+    if state.progress >= 8 {
+      set worker.state.harvestAmount 3;
+      set worker.state.capacity 4;
+    };
+    while overlapping worker {
+      if worker.state.carried > 0 && state.progress < state.goal {
+        set state.progress (state.progress + 1);
+        set worker.state.carried (worker.state.carried - 1);
       };
-      if state.progress >= 8 {
-        set worker.state.harvestAmount 3;
-        set worker.state.capacity 4;
-      };
-      repeat count 6 as index {
-        if index < state.progress {
-          render prefab woodBundle with [
-            pos vec3((0.86 + (index * 0.08)), (0.26 + (index * 0.11)), (0.56 + (index * 0.05)));
-            rotate vec3(0, (18 + (index * 7)), 0);
-            scale (0.42 - (index * 0.022));
-          ];
-        };
-      };
-
-      while overlapping worker {
-        if worker.state.carried > 0 && state.progress < state.goal {
-          set state.progress (state.progress + 1);
-          set worker.state.carried (worker.state.carried - 1);
-        };
       };
     ];
   };{
@@ -1858,28 +1866,30 @@ entity {
       scalar capacity 2;
       scalar harvestAmount 1;
     ];
-    components [
-      joystick speed 3.8 moving dragging;
-      model worker;
-      animate state.animation from workerClips fade 0.18;
-      pos vec3(0.42, 0, 1.18);
-      rotate vec3(0, 180, 0);
-      scale vec3(0.72, 0.72, 0.72);
-    ];
-    systems [
-      if state.dragging {
-        set state.animation "Jog_Fwd_Loop";
-      } else {
-        set state.animation "Idle_Loop";
-      };
-      repeat count state.carried as index {
-        render prefab woodBundle with [
-          pos vec3((0.26 - (index * 0.05)), (1.02 + (index * 0.16)), (-0.12 - (index * 0.12)));
-          rotate vec3(0, (90 + (index * 10)), 18);
-          scale (0.46 - (index * 0.03));
-        ];
-      };
-    ];
+  components [
+    joystick speed 3.8 moving dragging;
+    model worker;
+    animate state.animation from workerClips fade 0.18;
+    pos vec3(0.42, 0, 1.18);
+    rotate vec3(0, 180, 0);
+    scale vec3(0.72, 0.72, 0.72);
+  ];
+  visuals [
+    repeat count state.carried as index {
+      render prefab woodBundle with [
+        pos vec3((0.26 - (index * 0.05)), (1.02 + (index * 0.16)), (-0.12 - (index * 0.12)));
+        rotate vec3(0, (90 + (index * 10)), 18);
+        scale (0.46 - (index * 0.03));
+      ];
+    };
+  ];
+  systems [
+    if state.dragging {
+      set state.animation "Jog_Fwd_Loop";
+    } else {
+      set state.animation "Idle_Loop";
+    };
+  ];
   };];
 };
 `.trim(),

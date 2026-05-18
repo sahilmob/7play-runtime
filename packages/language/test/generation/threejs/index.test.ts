@@ -1285,6 +1285,39 @@ describe("language/generation/threejs", () => {
     );
   });
 
+  it("should generate debug runtime options and entity names", async () => {
+    const document = await parse(`
+      config {
+        debug {
+          inspector;
+          overlapsVerbose;
+          overlaps;
+        };
+      };
+      models [crate "./crate.glb"];
+      entity {
+        children [{
+          name worker;
+          components [
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "default", debug: { overlaps: true, overlapsVerbose: true, inspector: true } });`,
+    );
+    expect(result).toContain(
+      `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
+    );
+    expect(result).toContain(`__setDebugEntityName(worker, "worker");`);
+  });
+
   it("should generate cross-entity state reads", async () => {
     const document = await parse(`
       models [orb "./orb.glb"];
@@ -1416,6 +1449,43 @@ describe("language/generation/threejs", () => {
     );
     expect(result).toContain(`__registerOverlapWhile(source, worker, () => {`);
     expect(result).toContain(`__registerOverlapWhile(site, worker, () => {`);
+  });
+
+  it("should generate owner-driven visual projections from visuals blocks", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name marker;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        children [{
+          name owner;
+          state [
+            boolean active true;
+          ];
+          visuals [
+            if state.active {
+              render prefab marker with [
+                pos vec3(0, 1, 0);
+              ];
+            };
+          ];
+        };];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(`__beginRepeatedRenderFrame(owner);`);
+    expect(result).toContain(`if (owner_state.active[owner]) {`);
+    expect(result).toContain(
+      `__reconcileRepeatedEntity(owner, "__render:render_0", "prefab:marker", () => {`,
+    );
   });
 
   it("should live-update dynamic position components", async () => {

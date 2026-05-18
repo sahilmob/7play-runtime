@@ -5,6 +5,7 @@ import type {
   Entity,
   JoystickComponent,
   ModelComponent,
+  Statement,
 } from "@/generated/ast";
 import {
   build3DAccessProperties,
@@ -23,6 +24,7 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
   const modelSources: ModelComponent[] = [];
   const transforms: Lowered3DTransformSurface = { available: {} };
   let hasPointerTargetEvents = false;
+  const visuals = getVisualStatements(entity);
 
   for (const component of entity.components) {
     switch (component.$type) {
@@ -68,9 +70,13 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
     declarationSystems: [
       ...lower3DSpawnStatements(entity),
       ...lower3DStatementsByPhase(entity.systems, "declaration", entity),
+      ...lower3DStatementsByPhase(visuals, "declaration", entity),
     ],
     entity,
-    executionSystems: lower3DStatementsByPhase(entity.systems, "execution", entity),
+    executionSystems: [
+      ...lower3DStatementsByPhase(entity.systems, "execution", entity),
+      ...lower3DStatementsByPhase(visuals, "execution", entity),
+    ],
     interactions: {
       animation:
         interactionComponents.animation.length > 0
@@ -111,4 +117,9 @@ export function lower3DEntityStandalone(entity: Entity): Lowered3DEntity {
     model: modelSources.length > 0 ? { sources: modelSources } : undefined,
     transforms,
   };
+}
+
+export function getVisualStatements(entity: unknown): Statement[] {
+  const visuals = (entity as { visuals?: unknown } | undefined)?.visuals;
+  return Array.isArray(visuals) ? (visuals as Statement[]) : [];
 }

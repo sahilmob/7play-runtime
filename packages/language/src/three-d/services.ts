@@ -23,6 +23,17 @@ export const SevenPlay3DModule: Module<
   SevenPlay3DServices,
   PartialLangiumServices & SevenPlay3DAddedServices
 > = {
+  LanguageMetaData: () => ({
+    languageId: "seven-play-3d",
+    fileExtensions: [".sp3"],
+    caseInsensitive: false,
+    mode: "production" as const,
+  }),
+  parser: {
+    ParserConfig: () => ({
+      skipValidations: true,
+    }),
+  },
   references: {
     ScopeProvider: (services) => new SevenPlay3DScopeProvider(services),
   },

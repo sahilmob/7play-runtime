@@ -8,7 +8,7 @@ import {
   type SoundControllerSystem,
 } from "@/generated/ast";
 import { findProgram } from "@/services/find-program";
-import { lower3DEntityStandalone } from "@/three-d/lowering/entity";
+import { getVisualStatements, lower3DEntityStandalone } from "@/three-d/lowering/entity";
 import type {
   Lowered3DEntity,
   Lowered3DProgram,
@@ -114,6 +114,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
       }
     }
     if (containsRepeatedRenderSystem(entity.systems)) {
+      features.repeatedRender = true;
+    }
+    if (containsRepeatedRenderSystem(getVisualStatements(entity))) {
       features.repeatedRender = true;
     }
 

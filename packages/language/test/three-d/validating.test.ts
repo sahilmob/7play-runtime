@@ -703,6 +703,30 @@ describe("three-d/validating", () => {
     expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual("");
   });
 
+  test("reject non-visual statements in visuals blocks", async () => {
+    document = await parse(`
+      models [crate "crate.glb"];
+      prefabs [{
+        name marker;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        visuals [
+          moveBy vec3(1, 0, 0);
+          render prefab marker with [
+            pos vec3(0, 1, 0);
+          ];
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document) || formatDiagnostics(document)).toEqual(
+      expect.stringContaining("'visuals' only supports render, if, repeat, and let statements."),
+    );
+  });
+
   test("accept explicit overlap-driven deposit logic in 3d", async () => {
     document = await parse(`
       models [worker "worker.glb", crate "crate.glb"];

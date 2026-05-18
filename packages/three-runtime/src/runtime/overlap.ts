@@ -8,6 +8,7 @@ import { queryRuntime } from "./bitecs";
 export function attachOverlap(runtime: ThreeRuntime): void {
   const entitiesOverlap = createEntityOverlapChecker(runtime);
   const overlapLifecycleQuery = queryRuntime([OverlapLifecycle, RuntimeFlags]);
+  const debugName = (entity: number) => runtime.world.metadata.entityNames[entity] || `#${entity}`;
 
   runtime.world.spatial.entitiesOverlap = entitiesOverlap;
 
@@ -28,6 +29,9 @@ export function attachOverlap(runtime: ThreeRuntime): void {
         const isOverlapping = entitiesOverlap(entity, rule.target);
         if (isOverlapping && !rule.active) {
           rule.active = true;
+          if (runtime.world.debug.overlaps) {
+            console.log(`[overlap enter] ${debugName(entity)} -> ${debugName(rule.target)}`);
+          }
           rule.callback();
         } else if (!isOverlapping) {
           rule.active = false;
@@ -40,12 +44,18 @@ export function attachOverlap(runtime: ThreeRuntime): void {
           rule.active = true;
         } else if (rule.active) {
           rule.active = false;
+          if (runtime.world.debug.overlaps) {
+            console.log(`[overlap exit] ${debugName(entity)} -> ${debugName(rule.target)}`);
+          }
           rule.callback();
         }
       }
 
       for (const rule of runtime.world.interaction.overlapWhileRules[entity] ?? []) {
         if (entitiesOverlap(entity, rule.target)) {
+          if (runtime.world.debug.overlapsVerbose) {
+            console.log(`[overlap while] ${debugName(entity)} -> ${debugName(rule.target)}`);
+          }
           rule.callback();
         }
       }

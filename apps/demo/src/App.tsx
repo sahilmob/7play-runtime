@@ -102,6 +102,7 @@ function SourceEditor({
 export function App() {
   const workspaceRef = useRef<HTMLElement | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  const previewFrameRef = useRef<HTMLIFrameElement | null>(null);
   const restoreEditorViewStateRef = useRef<ReturnType<
     NonNullable<Parameters<OnMount>[0]["saveViewState"]>
   > | null>(null);
@@ -225,6 +226,51 @@ export function App() {
 
     return () => {
       window.cancelAnimationFrame(frame);
+    };
+  }, [bundledHtml]);
+
+  useEffect(() => {
+    const mirrorDebugApi = () => {
+      const frameWindow = previewFrameRef.current?.contentWindow as
+        | (Window & { __sevenPlayDebug?: unknown })
+        | undefined;
+      const hostWindow = window as Window & { __sevenPlayDebug?: unknown };
+      if (frameWindow?.__sevenPlayDebug !== undefined) {
+        hostWindow.__sevenPlayDebug = frameWindow.__sevenPlayDebug;
+      }
+    };
+
+    const frame = previewFrameRef.current;
+    let timeoutId: number | undefined;
+    let intervalId: number | undefined;
+    let stopId: number | undefined;
+
+    const handleLoad = () => {
+      mirrorDebugApi();
+      if (timeoutId) window.clearTimeout(timeoutId);
+      if (intervalId) window.clearInterval(intervalId);
+      if (stopId) window.clearTimeout(stopId);
+      timeoutId = window.setTimeout(mirrorDebugApi, 250);
+      intervalId = window.setInterval(mirrorDebugApi, 500);
+      stopId = window.setTimeout(() => {
+        window.clearInterval(intervalId);
+      }, 5000);
+    };
+
+    if (frame) {
+      frame.addEventListener("load", handleLoad);
+    }
+
+    mirrorDebugApi();
+
+    return () => {
+      if (frame) {
+        frame.removeEventListener("load", handleLoad);
+      }
+      if (timeoutId) window.clearTimeout(timeoutId);
+      if (intervalId) window.clearInterval(intervalId);
+      if (stopId) window.clearTimeout(stopId);
+      delete (window as Window & { __sevenPlayDebug?: unknown }).__sevenPlayDebug;
     };
   }, [bundledHtml]);
 
@@ -381,6 +427,7 @@ export function App() {
             <div className="preview-device__screen">
               <iframe
                 className="preview-frame"
+                ref={previewFrameRef}
                 srcDoc={bundledHtml || initialHtmlTemplate}
                 title="Gameplay preview"
               />

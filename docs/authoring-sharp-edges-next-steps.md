@@ -63,6 +63,71 @@ When something goes wrong, it is not obvious whether the failure is:
 
 That slows debugging and encourages speculative fixes.
 
+## Status Snapshot
+
+### Completed
+
+#### State-scope validation hardening
+
+This part is done:
+
+- child entities are validated recursively
+- `state.foo` now resolves only against the current entity's own state
+- child-local `state.*` references no longer silently fall back to ancestor
+  state
+
+This closed a real validation hole exposed by the forest prototype work.
+
+#### Two-phase declaration setup
+
+This was not listed explicitly in the original next steps, but it turned out to
+be a closely related engine hardening task and is now done.
+
+What changed:
+
+- entity creation and declaration-time setup are no longer interleaved
+- declaration systems are collected during instantiation and emitted afterward
+- spawned/repeated entity wiring is much less sensitive to sibling declaration
+  order
+
+This addressed the "worker must be declared before grove" class of failure.
+
+### Still Open
+
+#### Explicit collider / overlap-shape primitive
+
+Still open.
+
+We experimented briefly with overlap boxes, but that work was reverted. The
+runtime still primarily derives overlap from model bounds.
+
+This remains the biggest missing authored primitive.
+
+#### Clearer owner-state-driven visual composition
+
+Still open.
+
+The repeated template/entity substrate is much stronger than before, but the
+authoring ergonomics for:
+
+- one entity owning logic/state
+- multiple visuals projecting that state
+
+are still awkward enough to produce mistakes when restructuring entities.
+
+#### Runtime/debug instrumentation
+
+Still open.
+
+We still do not have dedicated debug support like:
+
+- overlap visualization
+- collider visualization
+- per-entity labels/ids
+- quick state inspection
+
+Those would still be valuable for prototype iteration.
+
 ## Recommended Next Steps
 
 ### 1. Add an explicit collider / overlap-shape primitive
@@ -81,22 +146,11 @@ Likely minimal surface:
 - maybe circle/cylinder later
 - optional "ignore render bounds, use collider only"
 
-This is the highest-priority follow-up.
+This is now the highest-priority remaining follow-up.
 
-### 2. Strengthen validation around state scope
+### 2. Add a clearer "render visual driven by owner state" pattern
 
-We should make entity-local state boundaries much more obvious.
-
-Good options:
-
-- better diagnostics when a child references `state.foo` but does not own `foo`
-- clearer validation around child/parent state assumptions
-- possibly warnings for suspicious restructures where stateful visuals are moved
-  into children without explicit cross-entity references
-
-This is mostly a validation/ergonomics improvement, not a runtime redesign.
-
-### 3. Add a clearer "render visual driven by owner state" pattern
+Validation hardening is done, so the next ergonomics problem is composition.
 
 We need an ergonomic way to say:
 
@@ -105,10 +159,10 @@ We need an ergonomic way to say:
 
 without forcing child entity restructuring.
 
-That could be expressed by improving repeated render / template render ergonomics,
+That should be solved by improving repeated render / template render ergonomics,
 not by adding high-level family helpers again.
 
-### 4. Add lightweight runtime debug instrumentation
+### 3. Add lightweight runtime debug instrumentation
 
 Useful debug tools would be:
 
@@ -119,6 +173,20 @@ Useful debug tools would be:
 
 This is not a production primitive, but it would dramatically reduce iteration
 time while pressure-testing the language.
+
+### 4. Continue tightening validation around suspicious composition patterns
+
+The main local-state bug is fixed, but there is still room for better warnings.
+
+Good options:
+
+- clearer diagnostics around child/parent state assumptions
+- warnings for suspicious restructures where stateful visuals are moved into
+  children without explicit cross-entity references
+- warnings where authored structure strongly suggests state inheritance, but the
+  runtime semantics are separate entity ownership
+
+This is an ergonomics improvement, not a major runtime redesign.
 
 ## Non-Goals
 
@@ -136,6 +204,6 @@ not more family-shaped APIs.
 ## Priority Order
 
 1. Explicit collider / overlap primitive
-2. State-scope validation improvements
-3. Better owner-driven visual composition ergonomics
-4. Debug visualization/instrumentation
+2. Better owner-driven visual composition ergonomics
+3. Debug visualization/instrumentation
+4. Additional suspicious-composition validation warnings

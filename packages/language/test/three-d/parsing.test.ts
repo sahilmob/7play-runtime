@@ -136,6 +136,45 @@ describe("three-d/parsing", () => {
     expect(hud?.tutorial?.delay).toBe(1.5);
   });
 
+  test("parse 3d program with debug config and visuals", async () => {
+    document = await parse(`
+      config {
+        debug {
+          inspector;
+          overlapsVerbose;
+          overlaps;
+        };
+      };
+      models [crate "crate.glb"];
+      prefabs [{
+        name marker;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        visuals [
+          render prefab marker with [
+            pos vec3(0, 1, 0);
+          ];
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    const debug = (
+      document.parseResult.value.config as Program3D["config"] & {
+        debug?: { overlaps?: boolean; overlapsVerbose?: boolean; inspector?: boolean };
+      }
+    )?.debug;
+    expect(debug?.overlaps).toBe(true);
+    expect(debug?.overlapsVerbose).toBe(true);
+    expect(debug?.inspector).toBe(true);
+    expect(
+      (document.parseResult.value.root as Program3D["root"] & { visuals?: unknown[] }).visuals,
+    ).toHaveLength(1);
+  });
+
   test("parse 3d prefabs with ring and grid spawns", async () => {
     document = await parse(`
       models [crate "crate.glb"];

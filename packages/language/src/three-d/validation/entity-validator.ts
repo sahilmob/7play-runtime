@@ -1,12 +1,14 @@
 import type { ValidationAcceptor } from "langium";
 import type { Entity3D } from "@/generated/ast";
 import { analyze3DNode } from "@/three-d/lowering/analysis";
+import { getVisualStatements } from "@/three-d/lowering/entity";
 import { validateHelperRoles } from "@/three-d/validation/helper-role-validator";
 import { validateOverlapLifecycleEvents } from "@/three-d/validation/overlap-lifecycle-validator";
 import {
   validateComponentSurface,
   validateEventSurface,
   validateStatementSurface,
+  validateVisualStatementSurface,
 } from "@/three-d/validation/statement-surface-validator";
 import { validateStateBindingKinds } from "@/three-d/validation/expression-kind-validator";
 import { validateStateLocals } from "@/three-d/validation/local-scope-validator";
@@ -66,6 +68,7 @@ function validateEntityNode(entity: Entity3D, accept: ValidationAcceptor): void 
   validateOverlapLifecycleEvents(entity, accept, loweredProgram);
   validateComponentSurface(entity.components, accept, loweredProgram);
   validateStatementSurface(entity.systems, accept, loweredProgram);
+  validateVisualStatementSurface(getVisualStatements(entity), accept, loweredProgram);
   validateSoundOptionDuplicates(entity.systems, accept);
   validateEventSurface(entity.events, accept, loweredProgram);
   for (const event of entity.events) {

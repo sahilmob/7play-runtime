@@ -35,6 +35,7 @@ import {
 import { lower3DStatements } from "@/three-d/lowering/statements";
 import type { Lowered3DStatement } from "@/three-d/lowering/types";
 import { buildVec3Axis } from "./expressions";
+import { getVisualStatements } from "@/three-d/lowering/entity";
 
 export type EntityInstantiationRegistrationSink = {
   declarationInvocation(line: string): void;
@@ -94,6 +95,9 @@ export function buildEntityInstantiation(
   lines.push(
     `const ${binding} = __createRuntimeEntity(${buildEntityObject(entity, localCtx)}${parentBinding ? `, ${parentBinding}` : ""});`,
   );
+  if (entity.name) {
+    lines.push(`__setDebugEntityName(${binding}, ${JSON.stringify(entity.name)});`);
+  }
 
   if ((entity.states?.length ?? 0) > 0) {
     lines.push(generateStateStorage(entity, binding, localCtx));
@@ -345,8 +349,11 @@ function collectEntityOverlapSystems(
   ctx: ThreeJsGenerationCtx,
 ): Extract<Lowered3DStatement, { kind: "whileOverlapping" }>[] {
   const lowered = ctx.loweredEntity;
-  const executionSystems =
-    lowered?.executionSystems ?? lower3DStatements(ctx.entity.systems, ctx.entity);
+  const visuals = getVisualStatements(ctx.entity);
+  const executionSystems = lowered?.executionSystems ?? [
+    ...lower3DStatements(ctx.entity.systems, ctx.entity),
+    ...lower3DStatements(visuals, ctx.entity),
+  ];
   const matches: Extract<Lowered3DStatement, { kind: "whileOverlapping" }>[] = [];
   const visit = (systems: readonly Lowered3DStatement[]) => {
     for (const system of systems) {
@@ -364,7 +371,13 @@ function collectEntityOverlapSystems(
 }
 
 function hasDynamicRepeatedRenderUpdate(entity: Entity, ctx: ThreeJsGenerationCtx): boolean {
-  if (hasRepeatedRenderStatements(lower3DStatements(entity.systems, entity))) {
+  const visuals = getVisualStatements(entity);
+  if (
+    hasRepeatedRenderStatements([
+      ...lower3DStatements(entity.systems, entity),
+      ...lower3DStatements(visuals, entity),
+    ])
+  ) {
     return true;
   }
   for (const event of entity.events ?? []) {

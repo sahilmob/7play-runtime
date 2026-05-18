@@ -49,6 +49,52 @@ export function validateStatementSurface(
   }
 }
 
+export function validateVisualStatementSurface(
+  systems: readonly Statement[],
+  accept: ValidationAcceptor,
+  loweredProgram?: Lowered3DProgram,
+): void {
+  validateStatementSurface(systems, accept, loweredProgram);
+
+  for (const system of systems) {
+    validateVisualStatement(system, accept);
+  }
+}
+
+function validateVisualStatement(system: Statement, accept: ValidationAcceptor): void {
+  switch (system.$type) {
+    case "RenderTemplate3DSystem":
+    case "LetSystem":
+      return;
+    case "IfSystem": {
+      const ifSystem = system as Statement & {
+        thenBranch?: Statement[];
+        elseBranch?: Statement[];
+      };
+      for (const nested of ifSystem.thenBranch ?? []) {
+        validateVisualStatement(nested, accept);
+      }
+      for (const nested of ifSystem.elseBranch ?? []) {
+        validateVisualStatement(nested, accept);
+      }
+      return;
+    }
+    case "RepeatSystem": {
+      const repeatSystem = system as Statement & { body?: Statement[] };
+      for (const nested of repeatSystem.body ?? []) {
+        validateVisualStatement(nested, accept);
+      }
+      return;
+    }
+    default:
+      accept(
+        "error",
+        "'visuals' only supports render, if, repeat, and let statements. Use normal systems if you want to declare another system.",
+        { node: system },
+      );
+  }
+}
+
 export function validateEventSurface(
   events: readonly Event[],
   accept: ValidationAcceptor,

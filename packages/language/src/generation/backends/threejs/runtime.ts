@@ -110,6 +110,7 @@ export function generateRuntimeBinding(
   const runtimeOptions = [
     `background: ${stringify(config?.background ?? "black")}`,
     `view: ${stringify(config?.view ?? "default")}`,
+    generateDebugRuntimeOption(config),
     generateHudRuntimeOption(config),
   ]
     .filter(Boolean)
@@ -167,6 +168,9 @@ export function generateRuntimeBinding(
     `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
   );
   lines.push(
+    `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
+  );
+  lines.push(
     `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
   );
   lines.push(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
@@ -222,6 +226,24 @@ export function generateRuntimeBinding(
     );
   }
   return lines.join("\n");
+}
+
+function generateDebugRuntimeOption(config: Config | undefined): string {
+  const debug = (
+    config as Config & {
+      debug?: { overlaps?: boolean; overlapsVerbose?: boolean; inspector?: boolean };
+    }
+  )?.debug;
+  if (!debug || (!debug.overlaps && !debug.overlapsVerbose && !debug.inspector)) {
+    return "";
+  }
+  return `debug: { ${[
+    debug.overlaps ? `overlaps: true` : "",
+    debug.overlapsVerbose ? `overlapsVerbose: true` : "",
+    debug.inspector ? `inspector: true` : "",
+  ]
+    .filter(Boolean)
+    .join(", ")} }`;
 }
 
 function generateHudRuntimeOption(config: Config | undefined): string {

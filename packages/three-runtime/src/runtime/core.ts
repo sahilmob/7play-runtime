@@ -85,6 +85,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     metadata: ThreeRuntime["world"]["metadata"];
     repeatedRender: ThreeRuntime["world"]["repeatedRender"];
     animation: ThreeRuntime["world"]["animation"];
+    debug: ThreeRuntime["world"]["debug"];
   }>({
     time: {
       delta: 0,
@@ -122,6 +123,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     metadata: undefined as never,
     repeatedRender: undefined as never,
     animation: undefined as never,
+    debug: undefined as never,
   }) as ThreeRuntime["world"];
   world.registry = {
     objects: new Map<number, Object3D>(),
@@ -154,6 +156,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   };
   world.instances = createRuntimeInstanceRegistry(world);
   world.metadata = {
+    entityNames: [],
     stringValues: [""],
     stringIds: new Map([["", 0]]),
   };
@@ -163,6 +166,11 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   };
   world.animation = {
     players: new Map(),
+  };
+  world.debug = {
+    inspector: options.debug?.inspector === true,
+    overlaps: options.debug?.overlaps === true,
+    overlapsVerbose: options.debug?.overlapsVerbose === true,
   };
   const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
 
@@ -318,6 +326,43 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
 
   attachCameraSync(runtime);
   attachCameraProjection(runtime);
+  if (world.debug.inspector) {
+    const debugApi = {
+      runtime,
+      world,
+      entities: () =>
+        getRuntimeQueryEntities(world).map((entity) => ({
+          alive: RuntimeFlags.alive[entity] === 1,
+          entity,
+          name: world.metadata.entityNames[entity] || "",
+        })),
+      entity(input: number | string) {
+        const entity =
+          typeof input === "number"
+            ? input
+            : getRuntimeQueryEntities(world).find(
+                (candidate) => world.metadata.entityNames[candidate] === input,
+              );
+        if (entity === undefined) {
+          return undefined;
+        }
+        return {
+          alive: RuntimeFlags.alive[entity] === 1,
+          entity,
+          name: world.metadata.entityNames[entity] || "",
+          position: {
+            x: Position.x[entity] ?? 0,
+            y: Position.y[entity] ?? 0,
+            z: Position.z[entity] ?? 0,
+          },
+        };
+      },
+    };
+    (globalThis as typeof globalThis & { __sevenPlayDebug?: unknown }).__sevenPlayDebug = debugApi;
+    addRuntimeCleanup(runtime, () => {
+      delete (globalThis as typeof globalThis & { __sevenPlayDebug?: unknown }).__sevenPlayDebug;
+    });
+  }
   addRuntimeCleanup(runtime, () => {
     renderer.setAnimationLoop(null);
     timer.disconnect();

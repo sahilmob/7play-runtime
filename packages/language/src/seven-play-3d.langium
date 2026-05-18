@@ -137,9 +137,9 @@ fragment ConfigSections3D:
     ('hud' hud=HudConfig3D ';')?;
 
 DebugConfig3D returns DebugConfig3D:
-    '{'
+    '['
         (DebugConfig3DEntry)*
-    '}';
+    ']';
 
 fragment DebugConfig3DEntry:
     ((overlaps?='overlaps') | (overlapsVerbose?='overlapsVerbose') | (inspector?='inspector')) ';';

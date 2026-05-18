@@ -1707,11 +1707,11 @@ config {
   background "#d7e6f1";
   view isometric;
   camera follow worker bounds x -7 7 z -7 7;
-  debug {
+  debug [
     inspector;
     overlapsVerbose;
     overlaps;
-  };
+  ];
 };
 
 models [

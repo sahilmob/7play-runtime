@@ -139,11 +139,11 @@ describe("three-d/parsing", () => {
   test("parse 3d program with debug config and visuals", async () => {
     document = await parse(`
       config {
-        debug {
+        debug [
           inspector;
           overlapsVerbose;
           overlaps;
-        };
+        ];
       };
       models [crate "crate.glb"];
       prefabs [{

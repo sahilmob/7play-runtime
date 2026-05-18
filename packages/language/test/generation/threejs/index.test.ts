@@ -1288,11 +1288,11 @@ describe("language/generation/threejs", () => {
   it("should generate debug runtime options and entity names", async () => {
     const document = await parse(`
       config {
-        debug {
+        debug [
           inspector;
           overlapsVerbose;
           overlaps;
-        };
+        ];
       };
       models [crate "./crate.glb"];
       entity {

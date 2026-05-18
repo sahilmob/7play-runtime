@@ -222,7 +222,10 @@ describe("compiler/templates-3d", () => {
         expect(result.html).toContain("__registerOverlapWhile(campBase, worker, () => {");
         expect(result.html).toContain("= 0.7");
         expect(result.html).toContain(
-          "for (let local_index = 0, local_index_count = Math.max(0, Math.floor(3));",
+          "for (let local_index = 0, local_index_count = Math.max(0, Math.floor(worker_state.carried[worker]));",
+        );
+        expect(result.html).toContain(
+          '__reconcileRepeatedEntity(worker, ["__render:render_0", String(local_index)].join(":"), "prefab:woodBundle"',
         );
       }
 

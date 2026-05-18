@@ -1765,8 +1765,6 @@ prefabs [{
         ];
       };
     };
-  ];
-  systems [
     if state.stock <= 0 && !state.depleted {
       set state.depleted true;
       set state.regrowTimer state.regrowDelay;
@@ -1782,8 +1780,6 @@ prefabs [{
       set state.depleted false;
       set state.regrowTimer 0;
     };
-  ];
-  systems [
     while overlapping worker {
       if worker.state.carried < worker.state.capacity && state.stock > 0 {
         set state.stock 0;
@@ -1839,8 +1835,7 @@ entity {
           ];
         };
       };
-    ];
-    systems [
+
       while overlapping worker {
         if worker.state.carried > 0 && state.progress < state.goal {
           set state.progress (state.progress + 1);
@@ -1851,8 +1846,8 @@ entity {
   };{
     name grove;
     spawns [
-      spawn treeNode ring center vec3(0, 0, 0) radius 5.2 count 8 startAngle 22.5;
-      spawn treeNode grid origin vec3(-4.5, 0, -7.5) cols 4 rows 1 step vec3(3, 0, 0);
+      spawn treeNode ring center vec3(0, 0, 0) radius 4.6 count 9 startAngle 20;
+      spawn treeNode ring center vec3(0, 0, 0) radius 7.4 count 12 startAngle 6;
     ];
   };{
     name worker;

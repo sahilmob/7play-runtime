@@ -42,6 +42,10 @@ export default defineConfig({
         find: /^@7play\/templates\/demo$/,
         replacement: path.resolve(demoDir, "../../packages/templates/src/demo.ts"),
       },
+      {
+        find: /^@7play\/templates\/demo-3d$/,
+        replacement: path.resolve(demoDir, "../../packages/templates/src/demo-3d.ts"),
+      },
     ],
     tsconfigPaths: true,
   },

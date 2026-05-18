@@ -23,6 +23,7 @@ export type ThreeJsGenerationCtx = {
 export type ThreeJsGenerationState = {
   renderTemplateKeys: Set<string>;
   renderTemplateDeclarations: string[];
+  declarationInvocations: string[];
   updateHandlerRegistrations: string[];
   touchHandlerRegistrations: string[];
   touchBlockRegistrations: string[];
@@ -57,6 +58,7 @@ export const createRootCtx = (
 export const createGenerationState = (): ThreeJsGenerationState => ({
   renderTemplateKeys: new Set(),
   renderTemplateDeclarations: [],
+  declarationInvocations: [],
   updateHandlerRegistrations: [],
   touchHandlerRegistrations: [],
   touchBlockRegistrations: [],

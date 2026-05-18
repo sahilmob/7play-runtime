@@ -37,6 +37,7 @@ import type { Lowered3DStatement } from "@/three-d/lowering/types";
 import { buildVec3Axis } from "./expressions";
 
 export type EntityInstantiationRegistrationSink = {
+  declarationInvocation(line: string): void;
   dragBooleanFlag(line: string): void;
   dragHandlers(line: string): void;
   overlapLifecycle(line: string): void;
@@ -324,7 +325,9 @@ export function buildEntityInstantiation(
   }
 
   if (options.includeDeclarationSystems) {
-    lines.push(...generateDeclarationSystems(binding, entity.systems, localCtx));
+    for (const declarationSystem of generateDeclarationSystems(binding, entity.systems, localCtx)) {
+      options.registrations.declarationInvocation(declarationSystem);
+    }
   }
 
   for (const child of entity.children ?? []) {

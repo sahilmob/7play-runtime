@@ -2,12 +2,17 @@ import type { ThreeJsGenerationState } from "./shared";
 
 export function generateDispatchers(state: ThreeJsGenerationState): string {
   return [
+    generateDeclarationInvocations(state),
     generateHandlerRegistrations(state),
     generateUpdateDispatcher(state),
     generateTouchDispatcher(state),
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+function generateDeclarationInvocations(state: ThreeJsGenerationState): string {
+  return state.declarationInvocations.filter(Boolean).join("\n");
 }
 
 function generateHandlerRegistrations(state: ThreeJsGenerationState): string {

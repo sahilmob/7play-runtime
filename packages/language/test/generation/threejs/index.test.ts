@@ -548,6 +548,99 @@ describe("language/generation/threejs", () => {
     );
   });
 
+  it("should defer spawn declaration wiring so sibling order does not matter", async () => {
+    const groveFirst = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+        ];
+        components [
+          model crate;
+        ];
+        systems [
+          while overlapping worker {
+            if worker.state.carried < 1 && state.stock > 0 {
+              set state.stock 0;
+              set worker.state.carried 1;
+            };
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name grove;
+          spawns [
+            spawn treeNode ring center vec3(0, 0, 0) radius 2 count 3 startAngle 0;
+          ];
+        };{
+          name worker;
+          state [
+            scalar carried 0;
+          ];
+          components [
+            model crate;
+          ];
+        };];
+      };
+    `);
+
+    const workerFirst = await parse(`
+      models [crate "./crate.glb"];
+      prefabs [{
+        name treeNode;
+        state [
+          scalar stock 1;
+        ];
+        components [
+          model crate;
+        ];
+        systems [
+          while overlapping worker {
+            if worker.state.carried < 1 && state.stock > 0 {
+              set state.stock 0;
+              set worker.state.carried 1;
+            };
+          };
+        ];
+      };];
+      entity {
+        children [{
+          name worker;
+          state [
+            scalar carried 0;
+          ];
+          components [
+            model crate;
+          ];
+        };{
+          name grove;
+          spawns [
+            spawn treeNode ring center vec3(0, 0, 0) radius 2 count 3 startAngle 0;
+          ];
+        };];
+      };
+    `);
+
+    const groveFirstResult = generate(groveFirst.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+    const workerFirstResult = generate(workerFirst.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    for (const result of [groveFirstResult, workerFirstResult]) {
+      const workerDeclaration = `const worker = __createRuntimeEntity(new Group(), root);`;
+      const spawnReconcile = `__reconcileOwnedEntity(grove, ["__spawn:0", String(local_spawnIndex_0)].join(":"), "prefab:treeNode", () => {`;
+
+      expect(result).toContain(spawnReconcile);
+      expect(result).toMatch(/__registerOverlapWhile\([^,]+,\s*worker,\s*\(\)\s*=>\s*\{/);
+      expect(result.indexOf(workerDeclaration)).toBeGreaterThan(-1);
+      expect(result.indexOf(spawnReconcile)).toBeGreaterThan(result.indexOf(workerDeclaration));
+    }
+  });
+
   it("should generate cached repeated render loops from repeat + render statements", async () => {
     const document = await parse(`
       models [worker "./worker.glb", crate "./crate.glb"];

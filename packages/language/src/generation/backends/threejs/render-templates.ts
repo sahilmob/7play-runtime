@@ -47,12 +47,14 @@ function generateRenderTemplateDeclaration(
 
   const staticCtx = createRenderTemplateCtx(targetKind, targetName, target, ctx);
   const hoistedStateDeclarations = buildRenderTemplateStateDeclarations(target, staticCtx);
+  const inlineDeclarationInvocations: string[] = [];
   const inlineRegistrations: string[] = [];
   const body = buildEntityInstantiation(target, staticCtx, "__renderRoot", "__renderParent", {
     createChildCtx: (child, childCtx) => ({ ...childCtx, entity: child }),
     governedOverlapFlags: new Set<string>(),
     includeDeclarationSystems: true,
     registrations: {
+      declarationInvocation: (line) => inlineDeclarationInvocations.push(line),
       dragBooleanFlag: (line) => inlineRegistrations.push(line),
       dragHandlers: (line) => inlineRegistrations.push(line),
       overlapLifecycle: (line) => inlineRegistrations.push(line),
@@ -63,7 +65,9 @@ function generateRenderTemplateDeclaration(
     resolveChildBinding: (child, childCtx) =>
       childCtx.resolvedEntityBindings?.get(child) ?? `${childCtx.currentEntityBinding}_child`,
   });
-  const functionBody = [body, ...inlineRegistrations].filter(Boolean).join("\n");
+  const functionBody = [body, ...inlineRegistrations, ...inlineDeclarationInvocations]
+    .filter(Boolean)
+    .join("\n");
   const functionDeclaration = `const ${functionName} = (__renderParent) => {\n${indentBlock(functionBody)}\n  return __renderRoot;\n};`;
   return hoistedStateDeclarations
     ? `${hoistedStateDeclarations}\n\n${functionDeclaration}`

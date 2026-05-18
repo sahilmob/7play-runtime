@@ -27,6 +27,7 @@ export function generateEntity(
     governedOverlapFlags: state.overlapBooleanGovernedFlags,
     includeDeclarationSystems: true,
     registrations: {
+      declarationInvocation: (line) => state.declarationInvocations.push(line),
       dragBooleanFlag: (line) => state.dragBooleanFlagRegistrations.push(line),
       dragHandlers: (line) => state.dragStartHandlerRegistrations.push(line),
       overlapLifecycle: (line) => state.overlapLifecycleRegistrations.push(line),

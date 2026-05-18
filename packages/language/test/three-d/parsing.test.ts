@@ -278,6 +278,58 @@ describe("three-d/parsing", () => {
     );
   });
 
+  test("parse vec3 positions and repeat each system", async () => {
+    document = await parse(`
+      positions [
+        boardBlueSlots [
+          vec3(-1.4, 0, 1.4);
+          vec3(-0.84, 0, 1.4);
+        ];
+      ];
+      entity {
+        state [
+          scalar stock 2;
+        ];
+        visuals [
+          repeat each slot, index in boardBlueSlots {
+            if state.stock > index {
+              moveTo slot;
+            };
+          };
+        ];
+      };
+    `);
+
+    expect(checkProgramDocument(document)).toBeUndefined();
+    expect(document.parseResult.value.positions?.items[0]?.name).toBe("boardBlueSlots");
+    expect(document.parseResult.value.root.visuals[0]?.$type).toBe("RepeatEachSystem");
+    expect(
+      (
+        document.parseResult.value.root.visuals[0] as {
+          item?: string;
+          index?: string;
+          source?: { $refText?: string };
+        }
+      ).item,
+    ).toBe("slot");
+    expect(
+      (
+        document.parseResult.value.root.visuals[0] as {
+          item?: string;
+          index?: string;
+          source?: { $refText?: string };
+        }
+      ).index,
+    ).toBe("index");
+    expect(
+      (
+        document.parseResult.value.root.visuals[0] as {
+          source?: { $refText?: string };
+        }
+      ).source?.$refText,
+    ).toBe("boardBlueSlots");
+  });
+
   test("parse nested repeat systems with bare loop identifiers", async () => {
     document = await parse(`
       models [crate "./crate.glb"];

@@ -1,3 +1,424 @@
+const pixelViewColors = [
+  {
+    suffix: "Red",
+    goal: 0,
+    tint: "#ea6658",
+    stock: 7,
+    boardName: "boardRed",
+    propName: "propRed",
+    home: "vec3(-1.08, 0.18, -3.35)",
+    boardPositions: [
+      "vec3(0.28, 0, 1.4)",
+      "vec3(0.84, 0, 1.4)",
+      "vec3(1.4, 0, 1.4)",
+      "vec3(0.28, 0, 0.84)",
+      "vec3(0.84, 0, 0.84)",
+      "vec3(1.4, 0, 0.84)",
+      "vec3(0.28, 0, 0.28)",
+      "vec3(0.84, 0, 0.28)",
+      "vec3(1.4, 0, 0.28)",
+    ],
+  },
+  {
+    suffix: "Blue",
+    goal: 1,
+    tint: "#5f84f2",
+    stock: 6,
+    boardName: "boardBlue",
+    propName: "propBlue",
+    home: "vec3(1.08, 0.18, -3.35)",
+    boardPositions: [
+      "vec3(-1.4, 0, 1.4)",
+      "vec3(-0.84, 0, 1.4)",
+      "vec3(-0.28, 0, 1.4)",
+      "vec3(-1.4, 0, 0.84)",
+      "vec3(-0.84, 0, 0.84)",
+      "vec3(-0.28, 0, 0.84)",
+      "vec3(-1.4, 0, 0.28)",
+      "vec3(-0.84, 0, 0.28)",
+      "vec3(-0.28, 0, 0.28)",
+    ],
+  },
+  {
+    suffix: "Green",
+    goal: 2,
+    tint: "#42b86c",
+    stock: 5,
+    boardName: "boardGreen",
+    propName: "propGreen",
+    home: "vec3(-1.08, 0.18, -4.15)",
+    boardPositions: [
+      "vec3(0.28, 0, -0.28)",
+      "vec3(0.84, 0, -0.28)",
+      "vec3(1.4, 0, -0.28)",
+      "vec3(0.28, 0, -0.84)",
+      "vec3(0.84, 0, -0.84)",
+      "vec3(1.4, 0, -0.84)",
+      "vec3(0.28, 0, -1.4)",
+      "vec3(0.84, 0, -1.4)",
+      "vec3(1.4, 0, -1.4)",
+    ],
+  },
+  {
+    suffix: "Yellow",
+    goal: 3,
+    tint: "#f1c94c",
+    stock: 8,
+    boardName: "boardYellow",
+    propName: "propYellow",
+    home: "vec3(1.08, 0.18, -4.15)",
+    boardPositions: [
+      "vec3(-1.4, 0, -0.28)",
+      "vec3(-0.84, 0, -0.28)",
+      "vec3(-0.28, 0, -0.28)",
+      "vec3(-1.4, 0, -0.84)",
+      "vec3(-0.84, 0, -0.84)",
+      "vec3(-0.28, 0, -0.84)",
+      "vec3(-1.4, 0, -1.4)",
+      "vec3(-0.84, 0, -1.4)",
+      "vec3(-0.28, 0, -1.4)",
+    ],
+  },
+] as const;
+
+const pixelViewPlatePositions = [
+  { x: -2.7, z: -2.48 },
+  { x: -2.7, z: -1.22 },
+  { x: -2.7, z: 0 },
+  { x: -2.7, z: 1.24 },
+  { x: -1.1, z: 2.52 },
+  { x: 1.1, z: 2.52 },
+  { x: 2.7, z: 1.24 },
+  { x: 2.7, z: 0 },
+  { x: 2.7, z: -1.22 },
+  { x: 2.7, z: -2.48 },
+] as const;
+
+function indentBlock(text: string, spaces = 2) {
+  const prefix = " ".repeat(spaces);
+  return text
+    .split("\n")
+    .map((line) => (line.length > 0 ? `${prefix}${line}` : line))
+    .join("\n");
+}
+
+function buildPixelViewBoardGroup(def: (typeof pixelViewColors)[number]) {
+  const slotListName = `${def.boardName}Slots`;
+  return `{
+  name ${def.boardName};
+  state [
+    scalar stock 9;
+  ];
+  visuals [
+    repeat each slot, index in ${slotListName} {
+      if state.stock > index {
+        render prefab boardPixel with [
+          pos slot;
+          tint "${def.tint}";
+        ];
+      };
+    };
+  ];
+}`;
+}
+
+function buildPixelViewPositionList(def: (typeof pixelViewColors)[number]) {
+  const slotListName = `${def.boardName}Slots`;
+  const items = def.boardPositions.map((pos) => `${pos};`).join("\n");
+  return `${slotListName} [
+${indentBlock(items, 2)}
+];`;
+}
+
+function buildPixelViewGoalPayload(y: string, scale: string, tint: string) {
+  return `render prefab boardPixel with [
+  pos vec3(0, ${y}, 0);
+  scale ${scale};
+  tint "${tint}";
+];`;
+}
+
+function buildPixelViewWaitingZone() {
+  const cases = pixelViewColors
+    .map(
+      (def) => `if state.goal == ${def.goal} {
+${indentBlock(
+  [
+    buildPixelViewGoalPayload("0.24", "vec3(0.72, 0.5, 0.72)", def.tint),
+    buildPixelViewGoalPayload("0.56", "vec3((0.22 + (state.stock * 0.02)), 0.08, 0.22)", def.tint),
+  ].join("\n"),
+  10,
+)}
+        };`,
+    )
+    .join("\n");
+  return `{
+  name waitingZone;
+  state [
+    boolean occupied false;
+    scalar goal 0;
+    scalar stock 0;
+  ];
+  components [
+    droppable;
+    model tile;
+    pos vec3(0, 0.02, -2.7);
+    scale vec3(0.92, 0.08, 0.92);
+  ];
+  visuals [
+    render prefab waitingPad with [
+      pos vec3(0, 0, 0);
+    ];
+    if state.occupied {
+${indentBlock(cases, 6)}
+    };
+  ];
+}`;
+}
+
+function buildPixelViewPlate(name: string) {
+  const progressRules = [
+    [9, 8],
+    [8, 7],
+    [7, 6],
+    [6, 5],
+    [5, 4],
+    [4, 3],
+    [3, 2],
+    [2, 1],
+    [1, 0],
+  ]
+    .map(
+      ([from, to]) => `if state.occupied && state.speed <= 0 && state.progress == ${from} {
+  set state.progress ${to};
+  set state.speed 0.62;
+};`,
+    )
+    .join("\n");
+
+  const consumeRules = pixelViewColors
+    .map(
+      (
+        def,
+      ) => `if state.occupied && state.stock > 0 && state.speed == 0.62 && state.goal == ${def.goal} && state.progress >= 2 && state.progress <= 7 && ${def.boardName}.state.stock > 0 {
+  set ${def.boardName}.state.stock (${def.boardName}.state.stock - 1);
+  set state.stock (state.stock - 1);
+};`,
+    )
+    .join("\n");
+
+  const depletedRules = pixelViewColors
+    .map(
+      (def) => `if state.occupied && state.stock <= 0 && state.goal == ${def.goal} {
+  set ${def.propName}.state.stock 0;
+  set ${def.propName}.state.scheduled false;
+  set state.occupied false;
+  set state.canReturn false;
+  set state.progress 9;
+  set state.speed 0;
+  set state.stock 0;
+  set state.goal 0;
+};`,
+    )
+    .join("\n");
+
+  const returnRules = pixelViewColors
+    .map(
+      (
+        def,
+      ) => `if state.occupied && state.canReturn && state.speed <= 0 && state.progress == 0 && state.stock > 0 && state.goal == ${def.goal} {
+  set ${def.propName}.state.stock state.stock;
+  set ${def.propName}.state.scheduled false;
+  set state.occupied false;
+  set state.canReturn false;
+  set state.progress 9;
+  set state.speed 0;
+  set state.stock 0;
+  set state.goal 0;
+};`,
+    )
+    .join("\n");
+
+  const visuals = pixelViewPlatePositions
+    .map(
+      (pos, index) => `if state.progress == ${index} {
+  render prefab conveyorPlate with [
+    pos vec3(${pos.x}, 0.02, ${pos.z});
+  ];
+  if state.occupied {
+    render prefab boardPixel with [
+      pos vec3(${pos.x}, 0.28, ${pos.z});
+      scale vec3(0.68, 0.44, 0.68);
+      tint if state.goal == 0 "#ea6658" if state.goal == 1 "#5f84f2" if state.goal == 2 "#42b86c" "#f1c94c";
+    ];
+    render prefab boardPixel with [
+      pos vec3(${pos.x}, 0.56, ${pos.z});
+      scale vec3((0.18 + (state.stock * 0.03)), 0.08, 0.18);
+      tint if state.goal == 0 "#ea6658" if state.goal == 1 "#5f84f2" if state.goal == 2 "#42b86c" "#f1c94c";
+    ];
+  };
+};`,
+    )
+    .join("\n");
+
+  return `{
+  name ${name};
+  state [
+    scalar progress 9;
+    scalar speed 0;
+    boolean occupied false;
+    boolean canReturn false;
+    scalar goal 0;
+    scalar stock 0;
+  ];
+  systems [
+    if !state.occupied && waitingZone.state.occupied && state.progress == 9 {
+      set state.occupied true;
+      set state.canReturn false;
+      set state.goal waitingZone.state.goal;
+      set state.stock waitingZone.state.stock;
+      set state.speed 0.42;
+      set waitingZone.state.occupied false;
+      set waitingZone.state.goal 0;
+      set waitingZone.state.stock 0;
+    };
+    if state.occupied && state.speed > 0 {
+      set state.speed (state.speed - dt);
+    };
+${indentBlock(progressRules, 4)}
+    if state.occupied && state.progress != 9 {
+      set state.canReturn true;
+    };
+${indentBlock(consumeRules, 4)}
+${indentBlock(depletedRules, 4)}
+${indentBlock(returnRules, 4)}
+  ];
+  visuals [
+${indentBlock(visuals, 4)}
+  ];
+}`;
+}
+
+function buildPixelViewProp(def: (typeof pixelViewColors)[number]) {
+  return `{
+  name ${def.propName};
+  state [
+    boolean dragging false;
+    boolean scheduled false;
+    scalar goal ${def.goal};
+    scalar stock ${def.stock};
+  ];
+  components [
+    draggable dragging dragging;
+    model tile;
+    tint "${def.tint}";
+    visible !state.scheduled && state.stock > 0;
+    pos ${def.home};
+    scale vec3(0.86, 0.12, 0.86);
+  ];
+  visuals [
+    if !state.scheduled && state.stock > 0 {
+      render prefab rackPad with [
+        pos vec3(0, -0.16, 0);
+      ];
+      render prefab boardPixel with [
+        pos vec3(0, 0, 0);
+        scale vec3(0.82, 0.52, 0.82);
+        tint "${def.tint}";
+      ];
+      render prefab boardPixel with [
+        pos vec3(0, 0.34, 0);
+        scale vec3((0.18 + (state.stock * 0.028)), 0.08, 0.18);
+        tint "${def.tint}";
+      ];
+    };
+  ];
+  events [
+    pick dragStart {
+    };
+    follow dragMove {
+      moveTo pointer;
+    };
+    drop dragEnd {
+      if overlaps(${def.propName}, waitingZone) && !waitingZone.state.occupied {
+        set state.scheduled true;
+        set waitingZone.state.occupied true;
+        set waitingZone.state.goal state.goal;
+        set waitingZone.state.stock state.stock;
+        moveTo waitingZone.pos;
+      } else {
+        moveTo ${def.home};
+      };
+    };
+    home update {
+      if !state.dragging && !state.scheduled {
+        moveTo ${def.home};
+      };
+    };
+  ];
+}`;
+}
+
+function buildPixelViewPrototype() {
+  const positionLists = pixelViewColors.map(buildPixelViewPositionList).join("\n");
+  const boardGroups = pixelViewColors.map(buildPixelViewBoardGroup).join(";");
+  const plates = ["plateA", "plateB", "plateC"].map(buildPixelViewPlate).join(";");
+  const props = pixelViewColors.map(buildPixelViewProp).join(";");
+
+  return `
+config {
+  background "#edf3f8";
+  view topdown;
+};
+
+models [piece "./orb.glb", tile "./pedestal.glb"];
+
+positions [
+${indentBlock(positionLists, 2)}
+];
+
+prefabs [{
+  name boardPixel;
+  components [
+    model tile;
+    scale vec3(0.44, 0.08, 0.44);
+  ];
+};{
+  name conveyorPlate;
+  components [
+    model tile;
+    scale vec3(0.62, 0.1, 0.62);
+  ];
+};{
+  name waitingPad;
+  components [
+    model tile;
+    scale vec3(0.92, 0.08, 0.92);
+  ];
+};{
+  name rackPad;
+  components [
+    model tile;
+    scale vec3(0.86, 0.08, 0.86);
+  ];
+};];
+
+entity {
+  children [{
+    name boardBacking;
+    components [
+      model tile;
+      pos vec3(0, -0.18, 0);
+      scale vec3(4.6, 0.12, 4.6);
+    ];
+  };{
+    name pixelBoard;
+    children [${boardGroups};];
+  };${buildPixelViewWaitingZone()};${plates};${props};];
+};
+`.trim();
+}
+
 const templates = {
   tapCollectPrototype: {
     title: "Tap and collect prototype",
@@ -1893,6 +2314,10 @@ entity {
   };];
 };
 `.trim(),
+  },
+  pixelViewPrototype: {
+    title: "Pixel View prototype",
+    src: buildPixelViewPrototype(),
   },
 } as const;
 

@@ -1629,4 +1629,48 @@ describe("language/generation/threejs", () => {
     expect(result).not.toContain(`buildPad_state.hovered[buildPad] = true;`);
     expect(result).not.toContain(`__registerOverlapExit(buildPad, worker, () => {`);
   });
+
+  it("should generate repeat each vec3 loops from authored positions lists", async () => {
+    const document = await parse(`
+      models [crate "./crate.glb"];
+      positions [
+        boardBlueSlots [
+          vec3(-1.4, 0, 1.4);
+          vec3(-0.84, 0, 1.4);
+        ];
+      ];
+      prefabs [{
+        name marker;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        state [
+          scalar stock 2;
+        ];
+        systems [
+          repeat each slot, index in boardBlueSlots {
+            if state.stock > index {
+              render prefab marker with [
+                pos slot;
+              ];
+            };
+          };
+        ];
+      };
+    `);
+
+    const result = generate(document.parseResult.value, "", "", {
+      backend: "threejs",
+    });
+
+    expect(result).toContain(
+      `for (let local_index = 0, local_slot_items = [{ x: -1.4, y: 0, z: 1.4 }, { x: -0.84, y: 0, z: 1.4 }]; local_index < local_slot_items.length; local_index += 1) {`,
+    );
+    expect(result).toContain(`const local_slot = local_slot_items[local_index];`);
+    expect(result).toContain(`if (root_state.stock[root] > local_index) {`);
+    expect(result).toContain(`Position.x[__renderEntity] = local_slot.x;`);
+    expect(result).toContain(`Position.z[__renderEntity] = local_slot.z;`);
+  });
 });

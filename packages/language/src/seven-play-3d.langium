@@ -4,8 +4,16 @@ import 'seven-play-core';
 
 interface Program3D extends Program {
     models?: Models3D
+    positions?: Positions3D
     prefabs?: Prefabs3D
     tutorials?: Tutorials3D
+}
+interface Positions3D {
+    items: Vec3List3D[]
+}
+interface Vec3List3D {
+    name: string
+    items: Vec3LiteralExpr[]
 }
 interface Prefabs3D {
     items: Prefab3D[]
@@ -91,9 +99,18 @@ interface AnimateComponent extends Component {
     source?: @ModelAsset
     fade?: ScalarExpr
 }
+interface TintComponent extends Component {
+    color: StringExpr
+}
 interface WhileOverlappingSystem extends System {
     body: Statement[]
     target: @Entity
+}
+interface RepeatEachSystem extends System {
+    body: Statement[]
+    item: string
+    index?: string
+    source: @Vec3List3D
 }
 interface RenderTemplate3DSystem extends System {
     prefab?: @Prefab3D
@@ -122,7 +139,7 @@ interface Vec3LiteralExpr extends Vec3Expr {
 }
 
 entry Program3D returns Program3D:
-    config=Config? models=Models3D? prefabs=Prefabs3D? sounds=Sounds? tutorials=Tutorials3D? root=RootEntity3D;
+    config=Config? models=Models3D? positions=Positions3D? prefabs=Prefabs3D? sounds=Sounds? tutorials=Tutorials3D? root=RootEntity3D;
 
 Config returns Config3D:
     'config' '{'
@@ -146,6 +163,8 @@ fragment DebugConfig3DEntry:
 
 ViewPreset3D returns string:
     'default' |
+    'front' |
+    'topdown' |
     'isometric';
 
 CameraFollowConfig3D returns CameraFollowConfig:
@@ -166,6 +185,12 @@ HudTutorialConfig3D returns HudTutorialConfig3D:
 
 Models3D returns Models3D:
     'models' '[' (items+=ModelAsset (',' items+=ModelAsset)*)? ']' ';';
+
+Positions3D returns Positions3D:
+    'positions' '[' (items+=Vec3List3D)* ']' ';';
+
+Vec3List3D returns Vec3List3D:
+    name=Identifier '[' (items+=Vec3LiteralExpr ';')* ']' ';';
 
 Prefabs3D returns Prefabs3D:
     'prefabs' '[' (items+=Prefab3D)* ']' ';';
@@ -268,6 +293,7 @@ Component returns Component:
     JoystickComponent |
     DroppableComponent |
     ModelComponent |
+    TintComponent |
     Pos3DComponent |
     Rotate3DComponent |
     Scale3DComponent |
@@ -287,6 +313,9 @@ DroppableComponent returns DroppableComponent:
 
 ModelComponent:
     'model' model=[ModelAsset:ID];
+
+TintComponent returns TintComponent:
+    'tint' color=StringExpr;
 
 Pos3DComponent:
     'pos' pos=Vec3Expr;
@@ -358,6 +387,7 @@ System returns System:
     PauseSoundSystem |
     PlaySoundOnceSystem |
     RepeatSystem |
+    RepeatEachSystem |
     RotateBy3DSystem |
     ResumeSoundSystem |
     SetVolumeSystem |
@@ -419,6 +449,9 @@ IfSystem returns IfSystem:
 
 RepeatSystem returns RepeatSystem:
     'repeat' 'count' count=ScalarExpr ('as' local=Identifier)? '{' (body+=System ';')* '}';
+
+RepeatEachSystem returns RepeatEachSystem:
+    'repeat' 'each' item=Identifier (',' index=Identifier)? 'in' source=[Vec3List3D:Identifier] '{' (body+=System ';')* '}';
 
 CallSystem returns CallSystem:
     target=CallTarget '(' (args+=CallArg (',' args+=CallArg)*)? ')';

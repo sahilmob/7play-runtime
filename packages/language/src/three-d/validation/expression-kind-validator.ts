@@ -25,6 +25,7 @@ import {
   isPlaySoundOnceSystem,
   isPos3DComponent,
   isRepeatSystem,
+  isRepeatEachSystem,
   isRotate3DComponent,
   isRotateBy3DSystem,
   isScalarStateBinding,
@@ -35,6 +36,7 @@ import {
   isSpeedSoundOption,
   isStringStateBinding,
   isSubScalarExpr,
+  isTintComponent,
   isVec3LiteralExpr,
   isVisibleComponent,
   isVolumeSoundOption,
@@ -60,6 +62,11 @@ export function validateExpressionKindsInComponent(
 
   if (isPos3DComponent(component)) {
     validateVec3(component.pos, accept, component, "pos");
+    return;
+  }
+
+  if (isTintComponent(component)) {
+    validateString(component.color, accept, component, "color");
     return;
   }
 
@@ -89,11 +96,27 @@ export function validateExpressionKindsInSystem(
 ): void {
   if (isIfSystem(system)) {
     validateBoolean(system.condition, accept, system, "condition");
+    for (const nested of system.thenBranch ?? []) {
+      validateExpressionKindsInSystem(nested, accept);
+    }
+    for (const nested of system.elseBranch ?? []) {
+      validateExpressionKindsInSystem(nested, accept);
+    }
     return;
   }
 
   if (isRepeatSystem(system)) {
     validateScalar(system.count, accept, system, "count");
+    for (const nested of system.body ?? []) {
+      validateExpressionKindsInSystem(nested, accept);
+    }
+    return;
+  }
+
+  if (isRepeatEachSystem(system)) {
+    for (const nested of system.body ?? []) {
+      validateExpressionKindsInSystem(nested, accept);
+    }
     return;
   }
 

@@ -11,6 +11,7 @@ import type {
   Statement,
   StringExpr,
   Vec3Expr,
+  Vec3LiteralExpr,
 } from "@/generated/ast";
 import { isSpawnAt3D, isSpawnGrid3D, isSpawnRing3D } from "@/generated/ast";
 import type { Lowered3DSoundOptions, Lowered3DStatement } from "@/three-d/lowering/types";
@@ -85,6 +86,24 @@ function lower3DStatement(statement: Statement, entity?: Entity): Lowered3DState
         body: lower3DStatements(repeatSystem.body, entity),
         count: repeatSystem.count,
         local: repeatSystem.local || "index",
+      };
+    }
+    case "RepeatEachSystem": {
+      const repeatEachSystem = statement as Statement & {
+        body: Statement[];
+        index?: string;
+        item: string;
+        source?: { $refText?: string; ref?: { items?: Vec3Expr[] } };
+      };
+      return {
+        kind: "repeatEachVec3",
+        body: lower3DStatements(repeatEachSystem.body, entity),
+        indexLocal: repeatEachSystem.index,
+        itemLocal: repeatEachSystem.item,
+        sourceName: repeatEachSystem.source?.$refText ?? "",
+        items: ((repeatEachSystem.source?.ref?.items ?? []) as Vec3Expr[]).filter(
+          (item): item is Vec3LiteralExpr => item.$type === "Vec3LiteralExpr",
+        ),
       };
     }
     case "LetSystem":

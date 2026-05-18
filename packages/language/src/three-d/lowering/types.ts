@@ -13,6 +13,7 @@ import type {
   SoundControllerSystem,
   StringExpr,
   Vec3Expr,
+  Vec3LiteralExpr,
 } from "@/generated/ast";
 
 export type NamedEntity = Entity & { name: string };
@@ -81,6 +82,14 @@ export type Lowered3DStatement =
       body: Lowered3DStatement[];
       count: ScalarExpr;
       local: string;
+    }
+  | {
+      kind: "repeatEachVec3";
+      body: Lowered3DStatement[];
+      indexLocal?: string;
+      itemLocal: string;
+      sourceName: string;
+      items: Vec3LiteralExpr[];
     }
   | { kind: "declareLocal"; local: string; value: ScalarExpr }
   | { kind: "moveBy"; by: Vec3Expr }
@@ -161,6 +170,7 @@ export type ThreeJsRuntimeFeatures = {
   repeatedRender: boolean;
   sound: boolean;
   stringState: boolean;
+  tint: boolean;
   touch: boolean;
 };
 

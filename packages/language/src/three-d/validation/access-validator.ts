@@ -46,7 +46,16 @@ export function validateAccessesInNode(node: AstNode, accept: ValidationAcceptor
     }
 
     if (isLocalBindingTarget(target)) {
-      if (expr.access.length > 0) {
+      const localKind = (target as { valueKind?: "scalar" | "vec3" }).valueKind ?? "scalar";
+      const first =
+        expr.access.length > 0 && "member" in expr.access[0]
+          ? expr.access[0].member?.$refText
+          : undefined;
+      const isVec3AxisAccess =
+        localKind === "vec3" &&
+        expr.access.length === 1 &&
+        (first === "x" || first === "y" || first === "z");
+      if (expr.access.length > 0 && !isVec3AxisAccess) {
         accept("error", `Local '${target.name}' does not support property or call access.`, {
           node: expr,
           property: "access",

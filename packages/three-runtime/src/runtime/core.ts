@@ -459,12 +459,26 @@ function applyCameraPreset(
   offset: Vector3,
 ): void {
   switch (view) {
+    case "front":
+      camera.up.set(0, 1, 0);
+      offset.set(0, 0.6, 8.5);
+      camera.position.copy(offset);
+      camera.lookAt(0, 0.6, 0);
+      break;
+    case "topdown":
+      camera.up.set(0, 0, 1);
+      offset.set(0, 12.5, -1.8);
+      camera.position.copy(offset);
+      camera.lookAt(0, 0, -1.8);
+      break;
     case "isometric":
+      camera.up.set(0, 1, 0);
       offset.set(7, 7, 7);
       camera.position.copy(offset);
       camera.lookAt(0, 0, 0);
       break;
     default:
+      camera.up.set(0, 1, 0);
       offset.set(0, 1.5, 8);
       camera.position.copy(offset);
       camera.lookAt(0, 0, 0);

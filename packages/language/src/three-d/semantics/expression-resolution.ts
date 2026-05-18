@@ -67,7 +67,20 @@ function resolveGenericRefExprType(expr: GenericRefExpr): ExprValueKind {
   }
 
   if (isLocalBindingTarget(target)) {
-    return expr.access.length === 0 ? "scalar" : "unknown";
+    const localKind = (target as { valueKind?: ExprValueKind }).valueKind ?? "scalar";
+    if (expr.access.length === 0) {
+      return localKind;
+    }
+    if (
+      localKind === "vec3" &&
+      expr.access.length === 1 &&
+      "member" in expr.access[0] &&
+      expr.access[0].member?.$refText &&
+      ["x", "y", "z"].includes(expr.access[0].member.$refText)
+    ) {
+      return "scalar";
+    }
+    return "unknown";
   }
 
   if (isEntity(target)) {
@@ -103,6 +116,23 @@ function resolveVec3RefExprType(expr: {
 }): ExprValueKind {
   const target = expr.target.ref;
   if (!target) {
+    return "unknown";
+  }
+
+  if (isLocalBindingTarget(target)) {
+    const localKind = (target as { valueKind?: ExprValueKind }).valueKind ?? "scalar";
+    if (expr.access.length === 0) {
+      return localKind;
+    }
+    if (
+      localKind === "vec3" &&
+      expr.access.length === 1 &&
+      "member" in expr.access[0] &&
+      expr.access[0].member?.$refText &&
+      ["x", "y", "z"].includes(expr.access[0].member.$refText)
+    ) {
+      return "scalar";
+    }
     return "unknown";
   }
 

@@ -58,6 +58,10 @@ function resolveEntityWorldPosition(runtime: ThreeRuntime, entity: number, targe
 
 function createCameraOffset(view: ThreeRuntimeViewPreset): Vector3 {
   switch (view) {
+    case "front":
+      return new Vector3(0, 0.6, 8.5);
+    case "topdown":
+      return new Vector3(0, 12.5, -1.8);
     case "isometric":
       return new Vector3(7, 7, 7);
     default:

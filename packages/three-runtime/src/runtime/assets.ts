@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import {
   AnimationMixer,
   BufferGeometry,
+  Color,
   LoopRepeat,
   Mesh,
   type AnimationClip,
@@ -12,7 +13,7 @@ import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-
 import type { ThreeRuntime } from "./types";
 import { AnimationSelection } from "./components/animation";
 import { Transform } from "./components/core";
-import { ModelRef } from "./components/render";
+import { ModelRef, Tint } from "./components/render";
 import { getRuntimeObject3D } from "./core";
 import { addRuntimeCleanup } from "./cleanup";
 import {
@@ -32,6 +33,8 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
   const gltfLoader = new GLTFLoader();
   const modelAssets: Record<string, { animations: AnimationClip[]; scene: Object3D }> = {};
   const animatedEntities = queryRuntime([ModelRef, AnimationSelection]);
+  const tintedEntities = queryRuntime([Tint]);
+  const tintedMaterials = new WeakSet<object>();
 
   const clearAnimationPlayer = (entity: number) => {
     const player = runtime.world.animation.players.get(entity);
@@ -123,6 +126,59 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     player.currentClip = nextClip;
   };
 
+  const cloneTintMaterial = <
+    T extends {
+      clone?: () => T;
+      color?: { set: (value: Color | string) => void };
+      needsUpdate?: boolean;
+    },
+  >(
+    material: T,
+    tint: string,
+  ): T => {
+    const nextMaterial = tintedMaterials.has(material)
+      ? material
+      : (material.clone?.() ?? material);
+    tintedMaterials.add(nextMaterial);
+    nextMaterial.color?.set(tint);
+    nextMaterial.needsUpdate = true;
+    return nextMaterial;
+  };
+
+  const syncTint = (entity: number) => {
+    const object = getRuntimeObject3D(runtime, entity);
+    if (!object || !hasRuntimeComponent(runtime.world, entity, Tint)) {
+      return;
+    }
+    const tint = resolveRuntimeString(runtime.world, Tint.color[entity]);
+    if (!tint) {
+      return;
+    }
+    object.traverse((node: Object3D) => {
+      const mesh = node as Mesh & {
+        material?:
+          | {
+              clone?: () => unknown;
+              color?: { set: (value: Color | string) => void };
+              needsUpdate?: boolean;
+            }
+          | Array<{
+              clone?: () => unknown;
+              color?: { set: (value: Color | string) => void };
+              needsUpdate?: boolean;
+            }>;
+      };
+      if (!mesh.isMesh || !mesh.material) {
+        return;
+      }
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map((material) => cloneTintMaterial(material, tint));
+        return;
+      }
+      mesh.material = cloneTintMaterial(mesh.material, tint);
+    });
+  };
+
   const stopTransformObserver = observeRuntimeOnAdd(runtime.world, Transform, (entity) => {
     const object = getRuntimeObject3D(runtime, entity);
     if (!object) {
@@ -142,7 +198,11 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     const model = cloneSkinned(asset.scene);
     prepareSpatialQueries(model);
     object.add(model);
+    syncTint(entity);
     syncAnimationPlayer(entity);
+  });
+  const stopTintObserver = observeRuntimeOnAdd(runtime.world, Tint, (entity) => {
+    syncTint(entity);
   });
   const stopAnimationSelectionAddObserver = observeRuntimeOnAdd(
     runtime.world,
@@ -168,6 +228,9 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
       playSelectedClip(entity);
       runtime.world.animation.players.get(entity)?.mixer.update(runtime.world.time.delta);
     }
+    for (const entity of tintedEntities(runtime.world)) {
+      syncTint(entity);
+    }
   });
 
   runtime.world.assets.modelAssets = modelAssets;
@@ -187,6 +250,7 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     stopTransformObserver();
     stopModelRefObserver();
     stopAnimationSelectionAddObserver();
+    stopTintObserver();
     stopModelRefRemoveObserver();
     stopAnimationSelectionRemoveObserver();
     for (const entity of runtime.world.animation.players.keys()) {

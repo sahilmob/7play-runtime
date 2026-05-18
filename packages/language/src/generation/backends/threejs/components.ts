@@ -11,6 +11,7 @@ import {
   isPos3DComponent,
   isRotate3DComponent,
   isScale3DComponent,
+  isTintComponent,
   isSubScalarExpr,
   isVec3LiteralExpr,
   isVisibleComponent,
@@ -57,6 +58,9 @@ export function generateComponent(
   }
   if (isModelComponent(component)) {
     return `ModelRef.label[${binding}] = __internRuntimeString(world, ${stringify(toIdentifier(component.model.$refText))});\naddComponent(world, ModelRef, ${binding});`;
+  }
+  if (isTintComponent(component)) {
+    return `Tint.color[${binding}] = __internRuntimeString(world, ${buildStringExpression(component.color, ctx)});\naddComponent(world, Tint, ${binding});`;
   }
   if (isPos3DComponent(component)) {
     return `Position.x[${binding}] = ${buildVec3Axis(component.pos, "x", ctx)};\nPosition.y[${binding}] = ${buildVec3Axis(component.pos, "y", ctx)};\nPosition.z[${binding}] = ${buildVec3Axis(component.pos, "z", ctx)};`;
@@ -121,6 +125,13 @@ export function buildDynamicComponentUpdateBody(
       );
     }
     return lines.length > 0 ? lines.join("\n") : undefined;
+  }
+
+  if (isTintComponent(component)) {
+    if (isDynamicStringExpression(component.color)) {
+      return `Tint.color[${binding}] = __internRuntimeString(world, ${buildStringExpression(component.color, ctx)});`;
+    }
+    return undefined;
   }
 
   if (!isVisibleComponent(component)) {

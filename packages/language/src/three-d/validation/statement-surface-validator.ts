@@ -79,7 +79,8 @@ function validateVisualStatement(system: Statement, accept: ValidationAcceptor):
       }
       return;
     }
-    case "RepeatSystem": {
+    case "RepeatSystem":
+    case "RepeatEachSystem": {
       const repeatSystem = system as Statement & { body?: Statement[] };
       for (const nested of repeatSystem.body ?? []) {
         validateVisualStatement(nested, accept);

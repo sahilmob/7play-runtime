@@ -1,5 +1,5 @@
 import type { AstNode, Properties, ValidationAcceptor } from "langium";
-import { isGenericRefExpr, isLocalBindingTarget } from "@/generated/ast";
+import { isGenericRefExpr, isLocalBindingTarget, isVec3RefExpr } from "@/generated/ast";
 
 type DuplicateValue = string | undefined;
 
@@ -91,8 +91,7 @@ export function forEachLocalRef(
 ): void {
   walkAst(node, (current) => {
     if (
-      isGenericRefExpr(current) &&
-      current.access.length === 0 &&
+      (isGenericRefExpr(current) || isVec3RefExpr(current)) &&
       isLocalBindingTarget(current.target.ref)
     ) {
       visit(current.target.ref.name, current);

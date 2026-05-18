@@ -133,6 +133,22 @@ export function generateSystem(
       const count = buildScalarExpression(system.count, ctx);
       return `for (let ${loopBinding} = 0, ${limitBinding} = Math.max(0, Math.floor(${count})); ${loopBinding} < ${limitBinding}; ${loopBinding} += 1) {\n${indentBlock(body)}\n}`;
     }
+    case "repeatEachVec3": {
+      const itemBinding = getLocalName(system.itemLocal);
+      const loopBinding = getLocalName(system.indexLocal ?? `${system.itemLocal}_index`);
+      const itemsBinding = `${itemBinding}_items`;
+      const loopLocals = new Map(ctx.localBindings);
+      loopLocals.set(system.itemLocal, itemBinding);
+      if (system.indexLocal) {
+        loopLocals.set(system.indexLocal, loopBinding);
+      }
+      const body = generateSystemList(binding, system.body, {
+        ...ctx,
+        localBindings: loopLocals,
+        repeatLocalBindings: [...(ctx.repeatLocalBindings ?? []), loopBinding],
+      }).join("\n");
+      return `for (let ${loopBinding} = 0, ${itemsBinding} = ${buildVec3ListLiteral(system.items)}; ${loopBinding} < ${itemsBinding}.length; ${loopBinding} += 1) {\n${indentBlock(`const ${itemBinding} = ${itemsBinding}[${loopBinding}];\n${body}`)}\n}`;
+    }
     case "moveBy":
       return `Position.x[${binding}] += ${buildVec3Axis(system.by, "x", ctx)};\nPosition.y[${binding}] += ${buildVec3Axis(system.by, "y", ctx)};\nPosition.z[${binding}] += ${buildVec3Axis(system.by, "z", ctx)};`;
     case "moveTo":
@@ -428,9 +444,48 @@ export function hasRepeatedRenderStatements(
       }
       continue;
     }
-    if (system.kind === "repeat" && hasRepeatedRenderStatements(system.body)) {
+    if (
+      (system.kind === "repeat" || system.kind === "repeatEachVec3") &&
+      hasRepeatedRenderStatements(system.body)
+    ) {
       return true;
     }
   }
   return false;
+}
+
+function buildVec3ListLiteral(items: readonly Vec3Expr[]): string {
+  if (items.length === 0) {
+    return `[]`;
+  }
+  return `[${items
+    .map((item) => {
+      if (!isVec3LiteralExpr(item)) {
+        throw new Error("repeat each currently only supports static vec3 literal lists.");
+      }
+      const x = buildStaticScalar(item.x);
+      const y = buildStaticScalar(item.y);
+      const z = buildStaticScalar(item.z);
+      return `{ x: ${x}, y: ${y}, z: ${z} }`;
+    })
+    .join(", ")}]`;
+}
+
+function buildStaticScalar(expr: ScalarExpr): string {
+  if (isNumberLiteralExpr(expr)) {
+    return String(expr.value);
+  }
+  if (isAddScalarExpr(expr)) {
+    return `(${buildStaticScalar(expr.left)} + ${buildStaticScalar(expr.right)})`;
+  }
+  if (isSubScalarExpr(expr)) {
+    return `(${buildStaticScalar(expr.left)} - ${buildStaticScalar(expr.right)})`;
+  }
+  if (isMulScalarExpr(expr)) {
+    return `(${buildStaticScalar(expr.left)} * ${buildStaticScalar(expr.right)})`;
+  }
+  if (isDivScalarExpr(expr)) {
+    return `(${buildStaticScalar(expr.left)} / ${buildStaticScalar(expr.right)})`;
+  }
+  throw new Error("repeat each vec3 lists currently require static scalar coordinates.");
 }

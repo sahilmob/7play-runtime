@@ -6,6 +6,7 @@ import {
   isEntityCallTarget,
   isEntity,
   isGenericRefExpr,
+  isLocalBindingTarget,
   isProgram3D,
   isPointerTarget,
   isStateTarget,
@@ -16,10 +17,12 @@ import {
   type BuiltinScalar,
   type CallMethodTarget,
   type Entity,
+  type LocalBindingTarget,
   type PointerTarget,
 } from "@/generated/ast";
 import { getAccessMemberName } from "@/services/access-members";
 import { findEntity } from "@/services/find-entity";
+import { findProgram } from "@/services/find-program";
 import type { SevenPlay3DServices } from "@/three-d/services";
 import { analyze3DAstNode, lower3DEntity } from "@/three-d/lowering/analysis";
 import { is3DVectorAccessProperty } from "@/three-d/lowering/types";
@@ -33,9 +36,31 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
   override getScope(context: ReferenceInfo) {
     const baseScope = super.getScope(context);
+    const ownerProgram = findProgram(context.container);
+    const program3D = ownerProgram && isProgram3D(ownerProgram) ? ownerProgram : undefined;
 
     if (context.property === "dragging" && context.container.$type === "DraggableComponent") {
       return this.createScopeForNodes(findEntity(context.container)?.states ?? [], baseScope);
+    }
+
+    if (context.property === "model" && context.container.$type === "ModelComponent") {
+      return this.createScopeForNodes(program3D?.models?.items ?? [], baseScope);
+    }
+
+    if (context.property === "source" && context.container.$type === "AnimateComponent") {
+      return this.createScopeForNodes(program3D?.models?.items ?? [], baseScope);
+    }
+
+    if (context.property === "source" && context.container.$type === "RepeatEachSystem") {
+      return this.createScopeForNodes(program3D?.positions?.items ?? [], baseScope);
+    }
+
+    if (context.property === "prefab") {
+      return this.createScopeForNodes(program3D?.prefabs?.items ?? [], baseScope);
+    }
+
+    if (context.property === "sound") {
+      return this.createScopeForNodes(program3D?.sounds?.items ?? [], baseScope);
     }
 
     const analysis = analyze3DAstNode(context.container);
@@ -52,24 +77,8 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       return this.createNamedNodeScope(analysis.namedEntities, baseScope);
     }
 
-    if (context.property === "model" && context.container.$type === "ModelComponent") {
-      return this.createScopeForNodes(program.models?.items ?? [], baseScope);
-    }
-
-    if (context.property === "source" && context.container.$type === "AnimateComponent") {
-      return this.createScopeForNodes(program.models?.items ?? [], baseScope);
-    }
-
-    if (context.property === "prefab") {
-      return this.createScopeForNodes(program.prefabs?.items ?? [], baseScope);
-    }
-
     if (context.property === "entity" && context.container.$type === "RenderTemplate3DSystem") {
       return this.createNamedNodeScope(analysis.namedEntities, baseScope);
-    }
-
-    if (context.property === "sound") {
-      return this.createScopeForNodes(program.sounds?.items ?? [], baseScope);
     }
 
     if (
@@ -107,7 +116,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
       const controllerScope = this.createScopeForNodes(analysis.soundControllers, baseScope);
       return this.createScope(
         [
-          ...collectVisibleLocalBindingNames(context.container).map(createLocalBindingDescription),
+          ...collectVisibleLocalBindings(context.container).map(createLocalBindingDescription),
           createBuiltinScalarDescription("dt"),
           createBuiltinScalarDescription("time"),
           createBuiltinScalarDescription("width"),
@@ -129,7 +138,7 @@ export class SevenPlay3DScopeProvider extends DefaultScopeProvider {
 
     if (context.property === "local" && context.container.$type === "LocalAssignmentTarget") {
       return this.createScope(
-        collectVisibleLocalBindingNames(context.container).map(createLocalBindingDescription),
+        collectVisibleLocalBindings(context.container).map(createLocalBindingDescription),
         baseScope,
       );
     }
@@ -248,21 +257,29 @@ function createStateTargetDescription(): AstNodeDescription {
   };
 }
 
-function createLocalBindingDescription(name: string): AstNodeDescription {
+type LocalBindingValueKind = "scalar" | "vec3";
+
+type LocalBindingDescriptionSpec = {
+  name: string;
+  valueKind: LocalBindingValueKind;
+};
+
+function createLocalBindingDescription(spec: LocalBindingDescriptionSpec): AstNodeDescription {
   return {
     node: {
       $type: "LocalBindingTarget",
-      name,
+      name: spec.name,
+      valueKind: spec.valueKind,
     } as unknown as AstNode,
-    name,
+    name: spec.name,
     type: "LocalBindingTarget",
     documentUri: URI.parse("builtin:///seven-play/local-binding.seven-play"),
-    path: name,
+    path: spec.name,
   };
 }
 
-function collectVisibleLocalBindingNames(node: AstNode): string[] {
-  const names = new Set<string>();
+function collectVisibleLocalBindings(node: AstNode): LocalBindingDescriptionSpec[] {
+  const bindings = new Map<string, LocalBindingDescriptionSpec>();
   let current: AstNode | undefined = node;
 
   while (current) {
@@ -295,19 +312,32 @@ function collectVisibleLocalBindingNames(node: AstNode): string[] {
         }
         const maybeNamedSibling = sibling as AstNode & { name?: string };
         if (maybeNamedSibling.$type === "LetSystem" && typeof maybeNamedSibling.name === "string") {
-          names.add(maybeNamedSibling.name);
+          bindings.set(maybeNamedSibling.name, {
+            name: maybeNamedSibling.name,
+            valueKind: "scalar",
+          });
         }
       }
     }
 
     if (container?.$type === "RepeatSystem" && containerProperty === "body" && container.local) {
-      names.add(container.local);
+      bindings.set(container.local, { name: container.local, valueKind: "scalar" });
+    }
+
+    if (container?.$type === "RepeatEachSystem" && containerProperty === "body") {
+      const repeatEach = container as AstNode & { item?: string; index?: string };
+      if (repeatEach.item) {
+        bindings.set(repeatEach.item, { name: repeatEach.item, valueKind: "vec3" });
+      }
+      if (repeatEach.index) {
+        bindings.set(repeatEach.index, { name: repeatEach.index, valueKind: "scalar" });
+      }
     }
 
     current = container;
   }
 
-  return [...names];
+  return [...bindings.values()];
 }
 
 function getAccessMemberDescriptions(
@@ -324,6 +354,14 @@ function getAccessMemberDescriptions(
   const currentIsCall = isCallAccess(currentAccess);
 
   if (isBuiltinScalar(target)) {
+    return [];
+  }
+
+  if (isLocalBindingTarget(target)) {
+    const localBinding = target as LocalBindingTarget & { valueKind?: LocalBindingValueKind };
+    if (localBinding.valueKind === "vec3" && !currentIsCall && prefix.length === 0) {
+      return ["x", "y", "z"].map(createAccessTargetDescription);
+    }
     return [];
   }
 

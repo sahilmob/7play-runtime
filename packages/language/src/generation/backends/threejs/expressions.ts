@@ -165,7 +165,16 @@ export function buildGenericRef(
     }
   }
   if (isLocalBindingTarget(target)) {
-    return ctx.localBindings.get(target.name) ?? "";
+    const local = ctx.localBindings.get(target.name) ?? "";
+    if (access.length === 0) {
+      return local;
+    }
+    const [first] = access;
+    const member = first && isPropertyAccess(first) ? getAccessMemberName(first) : undefined;
+    if (member === "x" || member === "y" || member === "z") {
+      return `${local}.${member}`;
+    }
+    return "";
   }
   if (isEntity(target)) {
     const stateAccess = buildStateAccess(target, access, ctx);

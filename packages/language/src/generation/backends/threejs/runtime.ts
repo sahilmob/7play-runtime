@@ -47,8 +47,12 @@ export function generateRuntimeImports(
     // no-op grouping point; imports above keep generated code on shared runtime registries
   }
 
-  if (features.models) {
-    imports.push(`import { ModelRef } from "@7play/three-runtime/runtime/components/render";`);
+  if (features.models || features.tint) {
+    imports.push(
+      `import { ${[features.models ? "ModelRef" : "", features.tint ? "Tint" : ""]
+        .filter(Boolean)
+        .join(", ")} } from "@7play/three-runtime/runtime/components/render";`,
+    );
   }
   if (features.animation) {
     imports.push(
@@ -60,10 +64,10 @@ export function generateRuntimeImports(
       `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileOwnedEntity as __reconcileOwnedEntityHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
     );
   }
-  if (features.models || features.animation) {
+  if (features.models || features.animation || features.tint) {
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
-  if (features.stringState || features.models || options?.screenSpace) {
+  if (features.stringState || features.models || features.tint || options?.screenSpace) {
     imports.push(
       `import { internRuntimeString as __internRuntimeString, resolveRuntimeString as __resolveRuntimeString } from "@7play/three-runtime/runtime/string-table";`,
     );
@@ -118,7 +122,7 @@ export function generateRuntimeBinding(
   const lines = [`const __runtime = createCoreRuntime({ ${runtimeOptions} });`];
   lines.push(`attachRenderSync(__runtime);`);
 
-  if (features.models || features.animation) {
+  if (features.models || features.animation || features.tint) {
     lines.push(`attachModelAssets(__runtime);`);
   }
   if (options?.motion) {

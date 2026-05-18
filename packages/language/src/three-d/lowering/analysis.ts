@@ -1,6 +1,7 @@
 import type { AstNode } from "langium";
 import {
   type Statement,
+  isTintComponent,
   isProgram3D,
   type Entity,
   type Prefab3D,
@@ -76,10 +77,14 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     repeatedRender: false,
     sound: false,
     stringState: false,
+    tint: false,
     touch: false,
   };
 
-  const visit = (entity: Entity, collectNamedEntities = true) => {
+  const visit = (entity: Entity | undefined, collectNamedEntities = true) => {
+    if (!entity) {
+      return;
+    }
     entities.set(entity, lower3DEntityStandalone(entity));
     if (collectNamedEntities && entity.name) namedEntities.push(entity as NamedEntity);
     if (entities.get(entity)?.interactions.joystick) {
@@ -87,6 +92,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     }
     if (entities.get(entity)?.interactions.animation) {
       features.animation = true;
+    }
+    if ((entity.components ?? []).some((component) => isTintComponent(component))) {
+      features.tint = true;
     }
     if ((entity.states ?? []).some((state) => state.$type === "StringStateBinding")) {
       features.stringState = true;
@@ -116,8 +124,14 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
     if (containsRepeatedRenderSystem(entity.systems)) {
       features.repeatedRender = true;
     }
+    if (containsTintRenderOverride(entity.systems)) {
+      features.tint = true;
+    }
     if (containsRepeatedRenderSystem(getVisualStatements(entity))) {
       features.repeatedRender = true;
+    }
+    if (containsTintRenderOverride(getVisualStatements(entity))) {
+      features.tint = true;
     }
 
     for (const event of entity.events) {
@@ -138,6 +152,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
       if (containsRepeatedRenderSystem(event.callbacks)) {
         features.repeatedRender = true;
       }
+      if (containsTintRenderOverride(event.callbacks)) {
+        features.tint = true;
+      }
     }
 
     for (const child of entity.children) {
@@ -148,7 +165,9 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
   visit(program.root);
   if (isProgram3D(program)) {
     for (const prefab of program.prefabs?.items ?? []) {
-      visit(prefab as Prefab3D, false);
+      if (prefab) {
+        visit(prefab as Prefab3D, false);
+      }
     }
   }
   walkOverlaps(program.root, () => {
@@ -156,14 +175,19 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
   });
   if (isProgram3D(program)) {
     for (const prefab of program.prefabs?.items ?? []) {
-      walkOverlaps(prefab, () => {
-        features.overlap = true;
-      });
+      if (prefab) {
+        walkOverlaps(prefab, () => {
+          features.overlap = true;
+        });
+      }
     }
   }
 
   const analysis = { entities, features, namedEntities, program, soundControllers };
-  const register = (entity: Entity) => {
+  const register = (entity: Entity | undefined) => {
+    if (!entity) {
+      return;
+    }
     analyzed3DEntities.set(entity, analysis);
     for (const child of entity.children) {
       register(child);
@@ -172,13 +196,18 @@ function build3DProgramAnalysis(program: Program): ProgramAnalysis3D {
   register(program.root);
   if (isProgram3D(program)) {
     for (const prefab of program.prefabs?.items ?? []) {
-      register(prefab);
+      if (prefab) {
+        register(prefab);
+      }
     }
   }
   return analysis;
 }
 
-function walkOverlaps(entity: Entity, onOverlap: () => void): void {
+function walkOverlaps(entity: Entity | undefined, onOverlap: () => void): void {
+  if (!entity) {
+    return;
+  }
   walkAst(entity, (node) => {
     if (node.$type === "OverlapExpr") {
       onOverlap();
@@ -204,8 +233,36 @@ function containsRepeatedRenderSystem(systems: readonly Statement[] | undefined)
       }
       continue;
     }
-    if (system.$type === "RepeatSystem") {
+    if (system.$type === "RepeatSystem" || system.$type === "RepeatEachSystem") {
       if (containsRepeatedRenderSystem((system as Statement & { body?: Statement[] }).body)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function containsTintRenderOverride(systems: readonly Statement[] | undefined): boolean {
+  for (const system of systems ?? []) {
+    if (system.$type === "RenderTemplate3DSystem") {
+      const overrides = (system as Statement & { overrides?: Array<{ $type: string }> }).overrides;
+      if ((overrides ?? []).some((component) => component.$type === "TintComponent")) {
+        return true;
+      }
+    }
+    if (system.$type === "IfSystem") {
+      if (
+        containsTintRenderOverride(
+          (system as Statement & { thenBranch?: Statement[] }).thenBranch,
+        ) ||
+        containsTintRenderOverride((system as Statement & { elseBranch?: Statement[] }).elseBranch)
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (system.$type === "RepeatSystem" || system.$type === "RepeatEachSystem") {
+      if (containsTintRenderOverride((system as Statement & { body?: Statement[] }).body)) {
         return true;
       }
     }

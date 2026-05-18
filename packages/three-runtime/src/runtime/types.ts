@@ -21,7 +21,7 @@ export type SoundControllerOptions = {
   volume?: number;
 };
 
-export type ThreeRuntimeViewPreset = "default" | "isometric";
+export type ThreeRuntimeViewPreset = "default" | "front" | "topdown" | "isometric";
 
 export type CameraFollowBounds = {
   minX?: number;

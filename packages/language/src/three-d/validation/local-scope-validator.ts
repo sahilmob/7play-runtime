@@ -7,6 +7,7 @@ import {
   isMoveBy3DSystem,
   isMoveTo3DSystem,
   isPlaySoundOnceSystem,
+  isRepeatEachSystem,
   isRepeatSystem,
   isRotateBy3DSystem,
   isSetSystem,
@@ -107,6 +108,16 @@ function validateSystemLocals(
     validateLocalRefsInNode(system.count, scope, accept);
     const repeatScope = new Set(scope);
     repeatScope.add(system.local || "index");
+    validateSystemBlockLocals(system.body, accept, repeatScope);
+    return;
+  }
+
+  if (isRepeatEachSystem(system)) {
+    const repeatScope = new Set(scope);
+    repeatScope.add(system.item);
+    if (system.index) {
+      repeatScope.add(system.index);
+    }
     validateSystemBlockLocals(system.body, accept, repeatScope);
     return;
   }

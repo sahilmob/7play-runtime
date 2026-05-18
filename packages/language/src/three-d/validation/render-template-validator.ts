@@ -19,6 +19,7 @@ import {
   isScale3DComponent,
   isSubScalarExpr,
   isTouchStart3DEvent,
+  isTintComponent,
   isUpdate3DEvent,
   isVec3LiteralExpr,
   isVisibleComponent,
@@ -50,7 +51,7 @@ export function validateRenderTemplateStatement(
     return;
   }
 
-  if (system.$type === "RepeatSystem") {
+  if (system.$type === "RepeatSystem" || system.$type === "RepeatEachSystem") {
     const repeatSystem = system as Statement & { body?: Statement[] };
     for (const nested of repeatSystem.body ?? []) {
       validateRenderTemplateStatement(nested, accept, loweredProgram);
@@ -178,6 +179,7 @@ function validateRenderTemplateOverrides(
   for (const component of system.overrides ?? []) {
     if (
       isModelComponent(component) ||
+      isTintComponent(component) ||
       isPos3DComponent(component) ||
       isRotate3DComponent(component) ||
       isScale3DComponent(component) ||

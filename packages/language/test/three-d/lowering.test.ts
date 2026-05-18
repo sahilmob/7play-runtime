@@ -314,6 +314,62 @@ describe("three-d/lowering", () => {
     ]);
   });
 
+  test("lowers repeat each vec3 systems with typed locals", async () => {
+    const document = await parse(`
+      models [crate "crate.glb"];
+      positions [
+        boardBlueSlots [
+          vec3(-1.4, 0, 1.4);
+          vec3(-0.84, 0, 1.4);
+        ];
+      ];
+      prefabs [{
+        name marker;
+        components [
+          model crate;
+        ];
+      };];
+      entity {
+        state [
+          scalar stock 2;
+        ];
+        systems [
+          repeat each slot, index in boardBlueSlots {
+            if state.stock > index {
+              render prefab marker with [
+                pos slot;
+              ];
+            };
+          };
+        ];
+      };
+    `);
+
+    const lowered = lower3DEntity(document.parseResult.value.root);
+
+    expect(lowered.executionSystems).toMatchObject([
+      {
+        kind: "repeatEachVec3",
+        itemLocal: "slot",
+        indexLocal: "index",
+        sourceName: "boardBlueSlots",
+        items: [{ $type: "Vec3LiteralExpr" }, { $type: "Vec3LiteralExpr" }],
+        body: [
+          {
+            kind: "if",
+            thenBranch: [
+              {
+                kind: "renderTemplateInstance",
+                targetKind: "prefab",
+                targetName: "marker",
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
   test("lowers 3d call and set helpers before code generation", async () => {
     const document = await parse(`
       models [orb "orb.glb"];

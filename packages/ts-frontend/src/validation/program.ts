@@ -8,9 +8,9 @@ import {
 } from "ts-morph";
 import { createDiagnostic } from "@/lib/diagnostics";
 import { ROOT, TOP_LEVEL_DECLARATION_IDENTIFIERS } from "@/lib/constants";
-import { ValidationCtx } from "@/types";
 import { TopLevelObjectNames } from "@/runtime-types";
 import { validateEntity } from "./entity";
+import { ValidationCtx } from "./shared";
 
 export const validateProgramDeclarations = (nodes: Node<ts.Node>[], ctx: ValidationCtx) => {
   let rootDetected = false;

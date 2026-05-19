@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { Project, ts } from "ts-morph";
+
+import { analyzeProgram } from "@/analysis/program";
+
+describe("analysis/program", () => {
+  it("should collect top-level names and nested entity names", () => {
+    const project = new Project({
+      skipAddingFilesFromTsConfig: true,
+    });
+    const sourceFile = project.createSourceFile(
+      "playable.sp",
+      `
+        const root = {
+          events: {
+            onEnterTree: enter(tree, () => {})
+          },
+          children: {
+            tree: {
+              children: {
+                worker: {}
+              }
+            }
+          }
+        };
+
+        const models = {};
+      `,
+      {
+        scriptKind: ts.ScriptKind.TS,
+        overwrite: true,
+      },
+    );
+
+    const analysis = analyzeProgram(sourceFile.getStatements());
+
+    expect([...analysis.topLevelNames]).toEqual(["root", "models"]);
+    expect([...analysis.entityNames]).toEqual(["root", "tree", "worker"]);
+    expect(analysis.entitiesByName.get("root")).toMatchObject({
+      name: "root",
+      path: "root",
+      childNames: ["tree"],
+    });
+    expect(analysis.entitiesByName.get("tree")).toMatchObject({
+      name: "tree",
+      path: "root.children.tree",
+      parentName: "root",
+      childNames: ["worker"],
+    });
+    expect(analysis.entitiesByName.get("worker")).toMatchObject({
+      name: "worker",
+      path: "root.children.tree.children.worker",
+      parentName: "tree",
+      childNames: [],
+    });
+  });
+});

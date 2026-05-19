@@ -1,7 +1,6 @@
 import { BuiltinEventSpec, EVENT_KEYS_LIST, EVENT_KEY_SET, EVENT_SPECS } from "@/lib/builtins";
 import { createDiagnostic } from "@/lib/diagnostics";
 import { EventKeys } from "@/runtime-types";
-import { ValidationCtx } from "@/types";
 import {
   ArrowFunction,
   CallExpression,
@@ -11,7 +10,8 @@ import {
   PropertyAssignment,
   ts,
 } from "ts-morph";
-import { reportDuplicatePropertyAssignments } from "./shared";
+import { isKnownEntityReference } from "./access";
+import { reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
 import { validateSystemFunctionLike } from "./system";
 
 type FunctionLikeEventCallback = ArrowFunction | FunctionExpression;
@@ -134,6 +134,22 @@ const validateEventHelperCall = (
       ),
     );
     return;
+  }
+
+  if (eventSpec.targetArgs > 0) {
+    for (const targetArg of args.slice(0, eventSpec.targetArgs)) {
+      if (!Node.isExpression(targetArg) || !isKnownEntityReference(targetArg, ctx)) {
+        ctx.diagnostics.push(
+          createDiagnostic(
+            ctx.sourceFile,
+            targetArg,
+            ts.DiagnosticCategory.Error,
+            1000,
+            `${entityName}.events.${eventName}.${eventKind} must target a known entity binding.`,
+          ),
+        );
+      }
+    }
   }
 
   const callbackArg = args.at(-1);

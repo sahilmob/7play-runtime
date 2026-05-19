@@ -1,7 +1,6 @@
 import { createDiagnostic } from "@/lib/diagnostics";
-import { ValidationCtx } from "@/types";
 import { Expression, Node, PropertyAccessExpression, ts } from "ts-morph";
-import { reportDuplicatePropertyAssignments } from "./shared";
+import { reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
 
 export const validateStateObject = (
   entityName: string,

@@ -1,6 +1,5 @@
 import { ALLOWED_FUNCTION_BODY_CALLS } from "@/lib/builtins";
 import { createDiagnostic } from "@/lib/diagnostics";
-import { ValidationCtx } from "@/types";
 import {
   ArrowFunction,
   BinaryExpression,
@@ -27,6 +26,7 @@ import {
   validateExpressionAccess,
 } from "./access";
 import { isAllowedStateMutationTarget } from "./state";
+import { ValidationCtx } from "./shared";
 
 type FunctionLikeSystem = MethodDeclaration | ArrowFunction | FunctionExpression;
 

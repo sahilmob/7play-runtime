@@ -1,6 +1,6 @@
 import { createDiagnostic } from "@/lib/diagnostics";
-import { ValidationCtx } from "@/types";
 import { Expression, Identifier, Node, ts } from "ts-morph";
+import { ValidationCtx } from "./shared";
 
 export type FunctionScope = {
   parent?: FunctionScope;
@@ -46,11 +46,11 @@ const validateIdentifierAccess = (
   }
 
   const name = identifier.getText();
-  if (ALLOWED_GLOBAL_IDENTIFIERS.has(name) || isKnownFunctionScopeBinding(scope, name)) {
-    return;
-  }
-
-  if (isPropertyAccessRoot(identifier)) {
+  if (
+    ALLOWED_GLOBAL_IDENTIFIERS.has(name) ||
+    ctx.analysis.entityNames.has(name) ||
+    isKnownFunctionScopeBinding(scope, name)
+  ) {
     return;
   }
 
@@ -103,10 +103,30 @@ const shouldSkipIdentifierValidation = (identifier: Identifier): boolean => {
     return true;
   }
 
+  if (Node.isPropertyAccessExpression(parent) && isAssignmentTargetExpression(parent)) {
+    return true;
+  }
+
+  if (Node.isBinaryExpression(parent) && parent.getLeft() === identifier) {
+    return true;
+  }
+
   return false;
 };
 
-const isPropertyAccessRoot = (identifier: Identifier): boolean => {
-  const parent = identifier.getParent();
-  return Node.isPropertyAccessExpression(parent) && parent.getExpression() === identifier;
+export const isKnownEntityReference = (expression: Expression, ctx: ValidationCtx): boolean => {
+  if (Node.isIdentifier(expression)) {
+    return ctx.analysis.entityNames.has(expression.getText());
+  }
+
+  return false;
+};
+
+const isAssignmentTargetExpression = (expression: Expression): boolean => {
+  const parent = expression.getParent();
+  if (!parent || !Node.isPropertyAccessExpression(expression)) {
+    return false;
+  }
+
+  return Node.isBinaryExpression(parent) && parent.getLeft() === expression;
 };

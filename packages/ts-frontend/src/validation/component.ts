@@ -6,9 +6,8 @@ import {
 } from "@/lib/builtins";
 import { createDiagnostic } from "@/lib/diagnostics";
 import { ComponentKeys } from "@/runtime-types";
-import { ValidationCtx } from "@/types";
 import { ts, Node, Expression, PropertyAssignment } from "ts-morph";
-import { reportDuplicatePropertyAssignments } from "./shared";
+import { reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
 
 export const validateComponentsObject = (
   entityName: string,

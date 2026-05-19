@@ -1,5 +1,4 @@
 import { createDiagnostic } from "@/lib/diagnostics";
-import { ValidationCtx } from "@/types";
 import {
   ArrowFunction,
   Expression,
@@ -10,6 +9,7 @@ import {
   ts,
 } from "ts-morph";
 import { validateFunctionBody } from "./function-body";
+import { ValidationCtx } from "./shared";
 
 type FunctionLikeSystem = MethodDeclaration | ArrowFunction | FunctionExpression;
 

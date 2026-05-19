@@ -2,9 +2,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Project, ts } from "ts-morph";
 
-import type { SevenPlayTsCompileOptions } from "./types";
-import { validateProgramDeclarations } from "./validation/program";
-import { SOURCEFILE } from "./lib/constants";
+import { analyzeProgram } from "@/analysis/program";
+import type { SevenPlayTsCompileOptions } from "@/types";
+import { validateProgramDeclarations } from "@/validation/program";
+import { SOURCEFILE } from "@/lib/constants";
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
 const runtimeTypesPath = path.resolve(packageDir, "runtime-types.ts");
@@ -25,6 +26,7 @@ export function compileSevenPlayTs(source: string, options: SevenPlayTsCompileOp
     overwrite: true,
   });
   const validationDiagnostics: ts.Diagnostic[] = [];
+  const analysis = analyzeProgram(sourceFile.getStatements());
 
   project.addSourceFileAtPathIfExists(runtimeTypesPath);
   const runtimeTypesFile = sourceFile.getProject().getSourceFileOrThrow("runtime-types.ts");
@@ -33,6 +35,7 @@ export function compileSevenPlayTs(source: string, options: SevenPlayTsCompileOp
     sourceFile,
     runtimeTypes: runtimeTypesFile,
     diagnostics: validationDiagnostics,
+    analysis,
   });
 
   const hasErrors = validationDiagnostics.some(

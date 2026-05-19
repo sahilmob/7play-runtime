@@ -202,6 +202,9 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
+          children: {
+            worker: {}
+          },
           systems: {
             move() {
               state.ready = true;
@@ -306,10 +309,13 @@ describe("validation/system", () => {
     );
   });
 
-  it("should allow foreign state access chains for now", () => {
+  it("should allow foreign state access chains for known entity bindings", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
+          children: {
+            worker: {}
+          },
           systems: {
             move() {
               if (worker.state.ready) {
@@ -325,5 +331,29 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject foreign state access chains for unknown entity bindings", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              if (worker.state.ready) {
+                state.ready = true;
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.move uses unsupported identifier "worker".',
+    );
   });
 });

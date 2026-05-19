@@ -1,6 +1,13 @@
+import { ProgramAnalysis } from "@/analysis/program";
 import { createDiagnostic } from "@/lib/diagnostics";
-import { ValidationCtx } from "@/types";
-import { ObjectLiteralExpression, Node, PropertyAssignment, ts } from "ts-morph";
+import { ObjectLiteralExpression, Node, PropertyAssignment, ts, SourceFile } from "ts-morph";
+
+export type ValidationCtx = {
+  diagnostics: ts.Diagnostic[];
+  sourceFile: SourceFile;
+  runtimeTypes: SourceFile;
+  analysis: ProgramAnalysis;
+};
 
 export const reportDuplicatePropertyAssignments = (
   objectLiteral: ObjectLiteralExpression,

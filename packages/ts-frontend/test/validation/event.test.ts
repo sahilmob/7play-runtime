@@ -100,6 +100,26 @@ describe("validation/event", () => {
     );
   });
 
+  it("should reject unknown event targets", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          events: {
+            onEnter: enter(tree, () => {})
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.events.onEnter.enter must target a known entity binding.",
+    );
+  });
+
   it("should require callback functions as the last helper argument", () => {
     const result = compileSevenPlayTs(
       `
@@ -146,6 +166,9 @@ describe("validation/event", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
+          children: {
+            tree: {}
+          },
           events: {
             onTick: update(() => {
               moveBy(vec3(1, 0, 0));
@@ -153,6 +176,26 @@ describe("validation/event", () => {
             onEnterTree: enter(tree, () => {
               moveTo(vec3(0, 0, 0));
             })
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should resolve children declared after events when validating event targets", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          events: {
+            onEnterTree: enter(tree, () => {})
+          },
+          children: {
+            tree: {}
           }
         };
       `,

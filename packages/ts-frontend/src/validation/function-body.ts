@@ -20,11 +20,22 @@ import {
   WhileStatement,
   ts,
 } from "ts-morph";
+import {
+  createFunctionScope,
+  declareFunctionScopeBinding,
+  FunctionScope,
+  validateExpressionAccess,
+} from "./access";
 import { isAllowedStateMutationTarget } from "./state";
 
 type FunctionLikeSystem = MethodDeclaration | ArrowFunction | FunctionExpression;
 
-type StatementValidator = (systemPath: string, statement: Statement, ctx: ValidationCtx) => void;
+type StatementValidator = (
+  systemPath: string,
+  statement: Statement,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+) => void;
 
 const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
   SyntaxKind.EqualsToken,
@@ -39,36 +50,38 @@ const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
 const STATEMENT_VALIDATORS = new Map<SyntaxKind, StatementValidator>([
   [
     SyntaxKind.Block,
-    (systemPath, statement, ctx) => validateBlock(systemPath, statement as Block, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateBlock(systemPath, statement as Block, ctx, scope),
   ],
   [
     SyntaxKind.IfStatement,
-    (systemPath, statement, ctx) => validateIfStatement(systemPath, statement as IfStatement, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateIfStatement(systemPath, statement as IfStatement, ctx, scope),
   ],
   [
     SyntaxKind.ForStatement,
-    (systemPath, statement, ctx) =>
-      validateForStatement(systemPath, statement as ForStatement, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateForStatement(systemPath, statement as ForStatement, ctx, scope),
   ],
   [
     SyntaxKind.ForOfStatement,
-    (systemPath, statement, ctx) =>
-      validateForOfStatement(systemPath, statement as ForOfStatement, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateForOfStatement(systemPath, statement as ForOfStatement, ctx, scope),
   ],
   [
     SyntaxKind.WhileStatement,
-    (systemPath, statement, ctx) =>
-      validateWhileStatement(systemPath, statement as WhileStatement, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateWhileStatement(systemPath, statement as WhileStatement, ctx, scope),
   ],
   [
     SyntaxKind.VariableStatement,
-    (systemPath, statement, ctx) =>
-      validateVariableStatement(systemPath, statement as VariableStatement, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateVariableStatement(systemPath, statement as VariableStatement, ctx, scope),
   ],
   [
     SyntaxKind.ExpressionStatement,
-    (systemPath, statement, ctx) =>
-      validateExpressionStatement(systemPath, statement as ExpressionStatement, ctx),
+    (systemPath, statement, ctx, scope) =>
+      validateExpressionStatement(systemPath, statement as ExpressionStatement, ctx, scope),
   ],
 ]);
 
@@ -77,31 +90,43 @@ export const validateFunctionBody = (
   fn: FunctionLikeSystem,
   ctx: ValidationCtx,
 ) => {
+  const scope = createFunctionScope();
   const body = fn.getBody();
   if (!body) {
     return;
   }
 
   if (Node.isExpression(body)) {
-    validateExpression(systemPath, body, ctx);
+    validateExpression(systemPath, body, ctx, scope);
     return;
   }
 
   if (Node.isBlock(body)) {
-    validateBlock(systemPath, body, ctx);
+    validateBlock(systemPath, body, ctx, scope);
   }
 };
 
-const validateBlock = (systemPath: string, block: Block, ctx: ValidationCtx) => {
+const validateBlock = (
+  systemPath: string,
+  block: Block,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+) => {
+  const scope = createFunctionScope(parentScope);
   for (const statement of block.getStatements()) {
-    validateStatement(systemPath, statement, ctx);
+    validateStatement(systemPath, statement, ctx, scope);
   }
 };
 
-const validateStatement = (systemPath: string, statement: Statement, ctx: ValidationCtx) => {
+const validateStatement = (
+  systemPath: string,
+  statement: Statement,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+) => {
   const validator = STATEMENT_VALIDATORS.get(statement.getKind());
   if (validator) {
-    validator(systemPath, statement, ctx);
+    validator(systemPath, statement, ctx, scope);
     return;
   }
 
@@ -116,17 +141,28 @@ const validateStatement = (systemPath: string, statement: Statement, ctx: Valida
   );
 };
 
-const validateIfStatement = (systemPath: string, statement: IfStatement, ctx: ValidationCtx) => {
-  validateExpression(systemPath, statement.getExpression(), ctx);
-  validateStatement(systemPath, statement.getThenStatement(), ctx);
+const validateIfStatement = (
+  systemPath: string,
+  statement: IfStatement,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+) => {
+  validateExpression(systemPath, statement.getExpression(), ctx, scope);
+  validateStatement(systemPath, statement.getThenStatement(), ctx, scope);
 
   const elseStatement = statement.getElseStatement();
   if (elseStatement) {
-    validateStatement(systemPath, elseStatement, ctx);
+    validateStatement(systemPath, elseStatement, ctx, scope);
   }
 };
 
-const validateForStatement = (systemPath: string, statement: ForStatement, ctx: ValidationCtx) => {
+const validateForStatement = (
+  systemPath: string,
+  statement: ForStatement,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+) => {
+  const loopScope = createFunctionScope(scope);
   const initializer = statement.getInitializer();
   if (initializer && Node.isVariableDeclarationList(initializer)) {
     if (initializer.getDeclarationKind() !== VariableDeclarationKind.Const) {
@@ -140,28 +176,37 @@ const validateForStatement = (systemPath: string, statement: ForStatement, ctx: 
         ),
       );
     }
+    for (const declaration of initializer.getDeclarations()) {
+      declareFunctionScopeBinding(loopScope, declaration.getName());
+      const declarationInitializer = declaration.getInitializer();
+      if (declarationInitializer) {
+        validateExpression(systemPath, declarationInitializer, ctx, scope);
+      }
+    }
   } else if (initializer) {
-    validateExpression(systemPath, initializer, ctx);
+    validateExpression(systemPath, initializer, ctx, scope);
   }
 
   const condition = statement.getCondition();
   if (condition) {
-    validateExpression(systemPath, condition, ctx);
+    validateExpression(systemPath, condition, ctx, loopScope);
   }
 
   const incrementor = statement.getIncrementor();
   if (incrementor) {
-    validateExpression(systemPath, incrementor, ctx);
+    validateExpression(systemPath, incrementor, ctx, loopScope);
   }
 
-  validateStatement(systemPath, statement.getStatement(), ctx);
+  validateStatement(systemPath, statement.getStatement(), ctx, loopScope);
 };
 
 const validateForOfStatement = (
   systemPath: string,
   statement: ForOfStatement,
   ctx: ValidationCtx,
+  scope: FunctionScope,
 ) => {
+  const loopScope = createFunctionScope(scope);
   const initializer = statement.getInitializer();
   if (Node.isVariableDeclarationList(initializer)) {
     if (initializer.getDeclarationKind() !== VariableDeclarationKind.Const) {
@@ -175,27 +220,36 @@ const validateForOfStatement = (
         ),
       );
     }
+    for (const declaration of initializer.getDeclarations()) {
+      declareFunctionScopeBinding(loopScope, declaration.getName());
+      const declarationInitializer = declaration.getInitializer();
+      if (declarationInitializer) {
+        validateExpression(systemPath, declarationInitializer, ctx, scope);
+      }
+    }
   } else {
-    validateExpression(systemPath, initializer, ctx);
+    validateExpression(systemPath, initializer, ctx, scope);
   }
 
-  validateExpression(systemPath, statement.getExpression(), ctx);
-  validateStatement(systemPath, statement.getStatement(), ctx);
+  validateExpression(systemPath, statement.getExpression(), ctx, scope);
+  validateStatement(systemPath, statement.getStatement(), ctx, loopScope);
 };
 
 const validateWhileStatement = (
   systemPath: string,
   statement: WhileStatement,
   ctx: ValidationCtx,
+  scope: FunctionScope,
 ) => {
-  validateExpression(systemPath, statement.getExpression(), ctx);
-  validateStatement(systemPath, statement.getStatement(), ctx);
+  validateExpression(systemPath, statement.getExpression(), ctx, scope);
+  validateStatement(systemPath, statement.getStatement(), ctx, scope);
 };
 
 const validateVariableStatement = (
   systemPath: string,
   statement: VariableStatement,
   ctx: ValidationCtx,
+  scope: FunctionScope,
 ) => {
   if (statement.getDeclarationKind() !== VariableDeclarationKind.Const) {
     ctx.diagnostics.push(
@@ -210,9 +264,10 @@ const validateVariableStatement = (
   }
 
   for (const declaration of statement.getDeclarations()) {
+    declareFunctionScopeBinding(scope, declaration.getName());
     const initializer = declaration.getInitializer();
     if (initializer) {
-      validateExpression(systemPath, initializer, ctx);
+      validateExpression(systemPath, initializer, ctx, scope);
     }
   }
 };
@@ -221,11 +276,17 @@ const validateExpressionStatement = (
   systemPath: string,
   statement: ExpressionStatement,
   ctx: ValidationCtx,
+  scope: FunctionScope,
 ) => {
-  validateExpression(systemPath, statement.getExpression(), ctx);
+  validateExpression(systemPath, statement.getExpression(), ctx, scope);
 };
 
-const validateExpression = (systemPath: string, expression: Expression, ctx: ValidationCtx) => {
+const validateExpression = (
+  systemPath: string,
+  expression: Expression,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+) => {
   if (Node.isBinaryExpression(expression)) {
     validateBinaryExpression(systemPath, expression, ctx);
   }
@@ -233,6 +294,8 @@ const validateExpression = (systemPath: string, expression: Expression, ctx: Val
   if (Node.isCallExpression(expression)) {
     validateCallExpression(systemPath, expression, ctx);
   }
+
+  validateExpressionAccess(systemPath, expression, scope, ctx);
 
   for (const descendant of expression.getDescendants()) {
     if (Node.isCallExpression(descendant)) {

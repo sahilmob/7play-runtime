@@ -261,4 +261,69 @@ describe("validation/system", () => {
       'root.systems.move contains unsupported statement kind "ReturnStatement".',
     );
   });
+
+  it("should allow const locals inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              const step = vec3(1, 0, 0);
+              moveBy(step);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject unknown standalone identifiers inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              if (ready) {
+                moveBy(vec3(1, 0, 0));
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.move uses unsupported identifier "ready".',
+    );
+  });
+
+  it("should allow foreign state access chains for now", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              if (worker.state.ready) {
+                state.ready = worker.state.ready;
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
 });

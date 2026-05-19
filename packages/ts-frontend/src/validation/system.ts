@@ -113,7 +113,10 @@ export const validateSystemFunctionLike = (
   fn: FunctionLikeSystem,
   ctx: ValidationCtx,
 ) => {
+  let hasSignatureError = false;
+
   if (fn.isAsync()) {
+    hasSignatureError = true;
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
@@ -126,6 +129,7 @@ export const validateSystemFunctionLike = (
   }
 
   if (Node.isMethodDeclaration(fn) && fn.isGenerator()) {
+    hasSignatureError = true;
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
@@ -138,6 +142,7 @@ export const validateSystemFunctionLike = (
   }
 
   if (Node.isFunctionExpression(fn) && fn.isGenerator()) {
+    hasSignatureError = true;
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
@@ -150,6 +155,7 @@ export const validateSystemFunctionLike = (
   }
 
   if (fn.getParameters().length > 0) {
+    hasSignatureError = true;
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
@@ -159,6 +165,10 @@ export const validateSystemFunctionLike = (
         `${systemPath} cannot declare parameters.`,
       ),
     );
+  }
+
+  if (hasSignatureError) {
+    return;
   }
 
   validateFunctionBody(systemPath, fn, ctx);

@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/ts-frontend.tsbuildinfo",
+    "outDir": ".tsbuild",
+    "paths": {
+      "@/*": ["src/*"],
+      "@test/*": ["test/*"],
+      "@7play/ts-frontend": ["src/index.ts"],
+      "@7play/ts-frontend/browser": ["src/browser.ts"],
+      "@7play/ts-frontend/esbuild": ["src/esbuild.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

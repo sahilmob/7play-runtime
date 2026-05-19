@@ -9,6 +9,7 @@
   "references": [
     { "path": "./packages/kaplay-runtime" },
     { "path": "./packages/compiler" },
+    { "path": "./packages/ts-frontend" },
     { "path": "./packages/templates" },
     { "path": "./packages/api" },
     { "path": "./apps/demo" }

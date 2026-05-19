@@ -4,6 +4,7 @@ import {
   ArrowFunction,
   BinaryExpression,
   Block,
+  CallExpression,
   Expression,
   ExpressionStatement,
   ForOfStatement,
@@ -334,7 +335,7 @@ const validateBinaryExpression = (
 
 const validateCallExpression = (
   systemPath: string,
-  expression: import("ts-morph").CallExpression,
+  expression: CallExpression,
   ctx: ValidationCtx,
 ) => {
   const callee = expression.getExpression();
@@ -351,7 +352,10 @@ const validateCallExpression = (
           `${systemPath} uses unsupported helper "${helperName}".`,
         ),
       );
+      return;
     }
+
+    validateHelperCallArguments(systemPath, helperName, expression, ctx);
     return;
   }
 
@@ -368,4 +372,111 @@ const validateCallExpression = (
       `${systemPath} must use named helper calls only.`,
     ),
   );
+};
+
+const validateHelperCallArguments = (
+  systemPath: string,
+  helperName: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+) => {
+  switch (helperName) {
+    case "moveBy":
+    case "moveTo":
+      validateVectorHelperCall(systemPath, helperName, expression, ctx);
+      return;
+    case "rotateBy":
+      validateRotateByCall(systemPath, expression, ctx);
+      return;
+  }
+};
+
+const validateVectorHelperCall = (
+  systemPath: string,
+  helperName: "moveBy" | "moveTo",
+  expression: CallExpression,
+  ctx: ValidationCtx,
+) => {
+  const args = expression.getArguments();
+  if (args.length !== 1) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        expression,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath}.${helperName} must receive exactly 1 argument.`,
+      ),
+    );
+    return;
+  }
+
+  const arg = args[0];
+  if (!Node.isExpression(arg)) {
+    return;
+  }
+
+  if (!Node.isCallExpression(arg)) {
+    return;
+  }
+
+  const vectorCallee = arg.getExpression();
+  if (!Node.isIdentifier(vectorCallee)) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        arg,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath}.${helperName} inline vectors must use vec3(...) or vec2(...).`,
+      ),
+    );
+    return;
+  }
+
+  const vectorHelper = vectorCallee.getText();
+  if (vectorHelper !== "vec3" && vectorHelper !== "vec2") {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        arg,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath}.${helperName} inline vectors must use vec3(...) or vec2(...).`,
+      ),
+    );
+    return;
+  }
+
+  const expectedArgCount = vectorHelper === "vec3" ? 3 : 2;
+  if (arg.getArguments().length !== expectedArgCount) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        arg,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath}.${helperName} ${vectorHelper}(...) must receive exactly ${expectedArgCount} arguments.`,
+      ),
+    );
+  }
+};
+
+const validateRotateByCall = (
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+) => {
+  const args = expression.getArguments();
+  if (args.length !== 1) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        expression,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath}.rotateBy must receive exactly 1 argument.`,
+      ),
+    );
+  }
 };

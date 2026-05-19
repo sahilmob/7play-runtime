@@ -176,6 +176,94 @@ describe("validation/system", () => {
     );
   });
 
+  it("should validate moveBy helper arity", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              moveBy();
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.moveBy must receive exactly 1 argument.",
+    );
+  });
+
+  it("should validate inline vector helper shape for moveTo", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              moveTo(log());
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.moveTo inline vectors must use vec3(...) or vec2(...).",
+    );
+  });
+
+  it("should validate inline vec3 arity for moveBy", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              moveBy(vec3(1, 0));
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.moveBy vec3(...) must receive exactly 3 arguments.",
+    );
+  });
+
+  it("should validate rotateBy helper arity", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              rotateBy(1, 2);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.rotateBy must receive exactly 1 argument.",
+    );
+  });
+
   it("should reject non-state mutations inside systems", () => {
     const result = compileSevenPlayTs(
       `
@@ -273,6 +361,27 @@ describe("validation/system", () => {
             move() {
               const step = vec3(1, 0, 0);
               moveBy(step);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should allow local vector bindings in movement helpers", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              const delta = vec3(1, 0, 0);
+              moveBy(delta);
+              moveTo(delta);
             }
           }
         };

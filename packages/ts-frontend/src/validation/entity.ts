@@ -2,7 +2,7 @@ import { createDiagnostic } from "@/lib/diagnostics";
 import { ValidationCtx } from "@/types";
 import { Expression, Node, ObjectLiteralExpression, PropertyAssignment, ts } from "ts-morph";
 import { EntityKeys, getRuntimeTypeShape, isAssignableToRuntimeType } from "@/runtime-types";
-import { ENTITY_KEY_SET } from "@/lib/constants";
+import { ENTITY_KEYS_LIST, ENTITY_KEY_SET } from "@/lib/constants";
 
 export const validateEntity = (name: string, init: ObjectLiteralExpression, ctx: ValidationCtx) => {
   const diagnosticsBefore = ctx.diagnostics.length;
@@ -70,7 +70,7 @@ const validateEntityProperty = (
         property.getNameNode(),
         ts.DiagnosticCategory.Error,
         1000,
-        `${entityName} contains unsupported key "${key}". Allowed entity keys: ${[ENTITY_KEY_SET].join(", ")}.`,
+        `${entityName} contains unsupported key "${key}". Allowed entity keys: ${ENTITY_KEYS_LIST.join(", ")}.`,
       ),
     );
     return;
@@ -94,17 +94,7 @@ const validateEntityProperty = (
     case "events":
     case "systems":
     case "components":
-      if (!Node.isObjectLiteralExpression(initializer)) {
-        ctx.diagnostics.push(
-          createDiagnostic(
-            ctx.sourceFile,
-            initializer,
-            ts.DiagnosticCategory.Error,
-            1000,
-            `${entityName}.${key} must be an object literal.`,
-          ),
-        );
-      }
+      validateNamedObjectSection(entityName, key, initializer, ctx);
       return;
     case "state":
       validateStateObject(entityName, initializer, ctx);
@@ -112,6 +102,55 @@ const validateEntityProperty = (
     case "children":
       validateChildrenObject(entityName, initializer, ctx);
       return;
+  }
+};
+
+const validateNamedObjectSection = (
+  entityName: string,
+  key: "events" | "systems" | "components",
+  initializer: Expression,
+  ctx: ValidationCtx,
+) => {
+  if (!Node.isObjectLiteralExpression(initializer)) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        initializer,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${entityName}.${key} must be an object literal.`,
+      ),
+    );
+    return;
+  }
+
+  for (const property of initializer.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      ctx.diagnostics.push(
+        createDiagnostic(
+          ctx.sourceFile,
+          property,
+          ts.DiagnosticCategory.Error,
+          1000,
+          `${entityName}.${key} must use plain object properties only.`,
+        ),
+      );
+      continue;
+    }
+
+    const entryName = property.getName();
+    const entryInitializer = property.getInitializer();
+    if (!entryInitializer || !Node.isObjectLiteralExpression(entryInitializer)) {
+      ctx.diagnostics.push(
+        createDiagnostic(
+          ctx.sourceFile,
+          entryInitializer ?? property,
+          ts.DiagnosticCategory.Error,
+          1000,
+          `${entityName}.${key}.${entryName} must be an object literal.`,
+        ),
+      );
+    }
   }
 };
 

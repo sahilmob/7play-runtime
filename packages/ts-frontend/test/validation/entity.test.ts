@@ -77,6 +77,44 @@ describe("validation/enitity", () => {
     );
   });
 
+  it("should reject non-object systems section entries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move: 123
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe("root.systems.move must be an object literal.");
+  });
+
+  it("should reject non-plain object properties in components", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          components: {
+            tile() {}
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.components must use plain object properties only.",
+    );
+  });
+
   it("should validate child entity keys recursively", () => {
     const result = compileSevenPlayTs(
       `

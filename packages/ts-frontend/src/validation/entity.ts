@@ -2,7 +2,7 @@ import { createDiagnostic } from "@/lib/diagnostics";
 import { ValidationCtx } from "@/types";
 import { Expression, Node, ObjectLiteralExpression, PropertyAssignment, ts } from "ts-morph";
 import { EntityKeys, getRuntimeTypeShape, isAssignableToRuntimeType } from "@/runtime-types";
-import { ENTITY_KEYS_LIST, ENTITY_KEY_SET } from "@/lib/constants";
+import { ENTITY_KEYS_LIST, ENTITY_KEY_SET, ROOT } from "@/lib/constants";
 
 export const validateEntity = (name: string, init: ObjectLiteralExpression, ctx: ValidationCtx) => {
   const diagnosticsBefore = ctx.diagnostics.length;
@@ -38,6 +38,8 @@ const validateEntityObjectLiteral = (
   entity: ObjectLiteralExpression,
   ctx: ValidationCtx,
 ) => {
+  reportDuplicatePropertyAssignments(entity, entityName, ctx);
+
   for (const property of entity.getProperties()) {
     if (!Node.isPropertyAssignment(property)) {
       ctx.diagnostics.push(
@@ -124,6 +126,8 @@ const validateNamedObjectSection = (
     return;
   }
 
+  reportDuplicatePropertyAssignments(initializer, `${entityName}.${key}`, ctx);
+
   for (const property of initializer.getProperties()) {
     if (!Node.isPropertyAssignment(property)) {
       ctx.diagnostics.push(
@@ -167,6 +171,8 @@ const validateStateObject = (entityName: string, initializer: Expression, ctx: V
     );
     return;
   }
+
+  reportDuplicatePropertyAssignments(initializer, `${entityName}.state`, ctx);
 
   for (const property of initializer.getProperties()) {
     if (!Node.isPropertyAssignment(property)) {
@@ -216,6 +222,8 @@ const validateChildrenObject = (
     return;
   }
 
+  reportDuplicatePropertyAssignments(initializer, `${entityName}.children`, ctx);
+
   for (const property of initializer.getProperties()) {
     if (!Node.isPropertyAssignment(property)) {
       ctx.diagnostics.push(
@@ -231,6 +239,17 @@ const validateChildrenObject = (
     }
 
     const childName = property.getName();
+    if (childName === ROOT) {
+      ctx.diagnostics.push(
+        createDiagnostic(
+          ctx.sourceFile,
+          property.getNameNode(),
+          ts.DiagnosticCategory.Error,
+          1000,
+          `'${ROOT}' is reserved for the implicit program root entity and cannot be used as a child name.`,
+        ),
+      );
+    }
     const childInitializer = property.getInitializer();
     if (!childInitializer || !Node.isObjectLiteralExpression(childInitializer)) {
       ctx.diagnostics.push(
@@ -246,6 +265,36 @@ const validateChildrenObject = (
     }
 
     validateEntity(`${entityName}.children.${childName}`, childInitializer, ctx);
+  }
+};
+
+const reportDuplicatePropertyAssignments = (
+  objectLiteral: ObjectLiteralExpression,
+  containerName: string,
+  ctx: ValidationCtx,
+) => {
+  const seen = new Map<string, PropertyAssignment>();
+
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const propertyName = property.getName();
+    if (seen.has(propertyName)) {
+      ctx.diagnostics.push(
+        createDiagnostic(
+          ctx.sourceFile,
+          property.getNameNode(),
+          ts.DiagnosticCategory.Error,
+          1000,
+          `${containerName} contains duplicate property "${propertyName}".`,
+        ),
+      );
+      continue;
+    }
+
+    seen.set(propertyName, property);
   }
 };
 

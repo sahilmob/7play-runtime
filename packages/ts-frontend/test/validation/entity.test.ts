@@ -115,6 +115,68 @@ describe("validation/enitity", () => {
     );
   });
 
+  it("should reject duplicate state names", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            score: 1,
+            score: 2
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.state contains duplicate property "score".',
+    );
+  });
+
+  it("should reject duplicate systems names", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move: {},
+            move: {}
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems contains duplicate property "move".',
+    );
+  });
+
+  it("should reject reserved root child names", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          children: {
+            root: {}
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "'root' is reserved for the implicit program root entity and cannot be used as a child name.",
+    );
+  });
+
   it("should validate child entity keys recursively", () => {
     const result = compileSevenPlayTs(
       `

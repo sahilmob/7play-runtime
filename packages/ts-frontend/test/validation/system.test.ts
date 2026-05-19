@@ -333,6 +333,33 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should reject non-state property access on known entity bindings", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          children: {
+            worker: {}
+          },
+          systems: {
+            move() {
+              if (worker.goal) {
+                state.ready = true;
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.move can only access entity bindings through ".state".',
+    );
+  });
+
   it("should reject foreign state access chains for unknown entity bindings", () => {
     const result = compileSevenPlayTs(
       `

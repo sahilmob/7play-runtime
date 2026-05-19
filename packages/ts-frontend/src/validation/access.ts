@@ -1,13 +1,12 @@
 import { createDiagnostic } from "@/lib/diagnostics";
-import { Expression, Identifier, Node, ts } from "ts-morph";
+import { Expression, Identifier, Node, PropertyAccessExpression, ts } from "ts-morph";
 import { ValidationCtx } from "./shared";
+import { ALLOWED_GLOBAL_IDENTIFIERS } from "@/lib/constants";
 
 export type FunctionScope = {
   parent?: FunctionScope;
   locals: Set<string>;
 };
-
-const ALLOWED_GLOBAL_IDENTIFIERS = new Set(["state"]);
 
 export const createFunctionScope = (parent?: FunctionScope): FunctionScope => ({
   parent,
@@ -28,9 +27,18 @@ export const validateExpressionAccess = (
     validateIdentifierAccess(systemPath, expression, scope, ctx);
   }
 
+  if (Node.isPropertyAccessExpression(expression)) {
+    validatePropertyAccessSemantics(systemPath, expression, scope, ctx);
+  }
+
   for (const descendant of expression.getDescendants()) {
     if (Node.isIdentifier(descendant)) {
       validateIdentifierAccess(systemPath, descendant, scope, ctx);
+      continue;
+    }
+
+    if (Node.isPropertyAccessExpression(descendant)) {
+      validatePropertyAccessSemantics(systemPath, descendant, scope, ctx);
     }
   }
 };
@@ -116,10 +124,68 @@ const shouldSkipIdentifierValidation = (identifier: Identifier): boolean => {
 
 export const isKnownEntityReference = (expression: Expression, ctx: ValidationCtx): boolean => {
   if (Node.isIdentifier(expression)) {
-    return ctx.analysis.entityNames.has(expression.getText());
+    return ctx.analysis.entitiesByName.has(expression.getText());
   }
 
   return false;
+};
+
+const validatePropertyAccessSemantics = (
+  systemPath: string,
+  expression: PropertyAccessExpression,
+  scope: FunctionScope,
+  ctx: ValidationCtx,
+) => {
+  if (isAssignmentTargetExpression(expression)) {
+    return;
+  }
+
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return;
+  }
+
+  const [rootName, ...segments] = chain;
+  if (!rootName) {
+    return;
+  }
+
+  if (isKnownFunctionScopeBinding(scope, rootName) || rootName === "state") {
+    return;
+  }
+
+  if (!ctx.analysis.entitiesByName.has(rootName)) {
+    return;
+  }
+
+  if (segments[0] !== "state") {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        expression,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath} can only access entity bindings through ".state".`,
+      ),
+    );
+  }
+};
+
+const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] | null => {
+  const segments: string[] = [expression.getName()];
+  let current = expression.getExpression();
+
+  while (Node.isPropertyAccessExpression(current)) {
+    segments.unshift(current.getName());
+    current = current.getExpression();
+  }
+
+  if (!Node.isIdentifier(current)) {
+    return null;
+  }
+
+  segments.unshift(current.getText());
+  return segments;
 };
 
 const isAssignmentTargetExpression = (expression: Expression): boolean => {

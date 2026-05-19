@@ -1,9 +1,8 @@
 import { createDiagnostic } from "@/lib/diagnostics";
-import { ValidationCtx } from "@/types";
 import { Expression, Node, ObjectLiteralExpression, PropertyAssignment, ts } from "ts-morph";
 import { EntityKeys } from "@/runtime-types";
 import { ENTITY_KEYS_LIST, ENTITY_KEY_SET, ROOT } from "@/lib/constants";
-import { reportDuplicatePropertyAssignments } from "./shared";
+import { reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
 import { validateComponentsObject } from "./component";
 import { validateEventsObject } from "./event";
 import { validateStateObject } from "./state";

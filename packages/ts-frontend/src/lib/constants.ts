@@ -22,3 +22,5 @@ export const TOP_LEVEL_DECLARATION_IDENTIFIERS = new Set(TOP_LEVEL_DECLARATION_I
 export const ENTITY_KEYS_LIST = ["events", "systems", "components", "state", "children"] as const;
 
 export const ENTITY_KEY_SET = new Set(ENTITY_KEYS_LIST);
+
+export const ALLOWED_GLOBAL_IDENTIFIERS = new Set(["state"]);

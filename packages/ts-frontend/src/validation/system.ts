@@ -9,6 +9,7 @@ import {
   PropertyAssignment,
   ts,
 } from "ts-morph";
+import { validateFunctionBody } from "./function-body";
 
 type FunctionLikeSystem = MethodDeclaration | ArrowFunction | FunctionExpression;
 
@@ -159,6 +160,8 @@ export const validateSystemFunctionLike = (
       ),
     );
   }
+
+  validateFunctionBody(systemPath, fn, ctx);
 };
 
 const isFunctionLikeSystem = (

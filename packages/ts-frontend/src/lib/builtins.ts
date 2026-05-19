@@ -88,3 +88,19 @@ export const EVENT_SPECS = {
 
 export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EVENT_SPECS>;
 export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);
+
+export const ALLOWED_FUNCTION_BODY_CALLS = new Set([
+  "log",
+  "moveBy",
+  "moveTo",
+  "pauseSound",
+  "playSoundOnce",
+  "render",
+  "resumeSound",
+  "rotateBy",
+  "setVolume",
+  "soundController",
+  "toggleSound",
+  "vec2",
+  "vec3",
+]);

@@ -163,4 +163,26 @@ describe("validation/event", () => {
 
     expect(result.diagnostics).toHaveLength(0);
   });
+
+  it("should validate callback bodies through the same function-body rules as systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          events: {
+            onTick: update(() => {
+              banana();
+            })
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.events.onTick.update uses unsupported helper "banana".',
+    );
+  });
 });

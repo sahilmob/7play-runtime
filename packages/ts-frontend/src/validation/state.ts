@@ -1,6 +1,6 @@
 import { createDiagnostic } from "@/lib/diagnostics";
 import { ValidationCtx } from "@/types";
-import { Expression, Node, ts } from "ts-morph";
+import { Expression, Node, PropertyAccessExpression, ts } from "ts-morph";
 import { reportDuplicatePropertyAssignments } from "./shared";
 
 export const validateStateObject = (
@@ -72,4 +72,34 @@ const isAllowedStateValue = (node: Expression): boolean => {
   }
 
   return false;
+};
+
+export const isAllowedStateMutationTarget = (expression: Expression): boolean => {
+  if (Node.isIdentifier(expression)) {
+    return expression.getText() === "state";
+  }
+
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return false;
+  }
+
+  return isStateRoot(expression.getExpression());
+};
+
+const isStateRoot = (
+  expression: Expression,
+): expression is import("ts-morph").Identifier | PropertyAccessExpression => {
+  if (Node.isIdentifier(expression)) {
+    return expression.getText() === "state";
+  }
+
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return false;
+  }
+
+  if (expression.getName() === "state") {
+    return true;
+  }
+
+  return isStateRoot(expression.getExpression());
 };

@@ -153,4 +153,112 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot declare parameters.");
   });
+
+  it("should reject unsupported helper calls inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              banana();
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.move uses unsupported helper "banana".',
+    );
+  });
+
+  it("should reject non-state mutations inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              worker.goal = 1;
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move can only mutate state targets.",
+    );
+  });
+
+  it("should accept state mutations inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              state.ready = true;
+              worker.state.goal = vec3(1, 0, 0);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject non-const variable declarations inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              let step = 1;
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move only supports const variable declarations.",
+    );
+  });
+
+  it("should reject unsupported statement kinds inside systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              return;
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.move contains unsupported statement kind "ReturnStatement".',
+    );
+  });
 });

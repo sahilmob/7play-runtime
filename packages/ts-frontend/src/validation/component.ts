@@ -1,9 +1,9 @@
 import {
-  COMPONENT_KEY_SET,
+  BuiltinSurfaceSpec,
   COMPONENT_KEYS_LIST,
-  COMPONENT_OPTION_KEYS,
-  REQUIRED_COMPONENT_OPTION_KEYS,
-} from "@/lib/constants";
+  COMPONENT_KEY_SET,
+  COMPONENT_SPECS,
+} from "@/lib/builtins";
 import { createDiagnostic } from "@/lib/diagnostics";
 import { ComponentKeys } from "@/runtime-types";
 import { ValidationCtx } from "@/types";
@@ -84,8 +84,9 @@ const validateComponentEntry = (
 
   reportDuplicatePropertyAssignments(initializer, `${entityName}.components.${componentKey}`, ctx);
 
-  const allowedOptionKeys = COMPONENT_OPTION_KEYS[componentKey];
-  const requiredOptionKeys = REQUIRED_COMPONENT_OPTION_KEYS[componentKey] ?? [];
+  const componentSpec = COMPONENT_SPECS[componentKey] as BuiltinSurfaceSpec;
+  const allowedOptionKeys = componentSpec.allowedOptions;
+  const requiredOptionKeys = componentSpec.requiredOptions ?? [];
   const seenOptionKeys = new Set<string>();
 
   for (const entry of initializer.getProperties()) {
@@ -132,17 +133,18 @@ const validateComponentEntry = (
     }
   }
 
-  if (componentKey === "scale") {
-    const hasScalar = seenOptionKeys.has("scalar");
-    const hasVec3 = seenOptionKeys.has("vec3");
-    if (hasScalar === hasVec3) {
+  if (componentSpec.exclusiveOptions) {
+    const presentExclusiveOptions = componentSpec.exclusiveOptions.filter((option: string) =>
+      seenOptionKeys.has(option),
+    );
+    if (presentExclusiveOptions.length !== 1) {
       ctx.diagnostics.push(
         createDiagnostic(
           ctx.sourceFile,
           initializer,
           ts.DiagnosticCategory.Error,
           1000,
-          `${entityName}.components.scale must declare exactly one of "scalar" or "vec3".`,
+          `${entityName}.components.${componentKey} must declare exactly one of ${componentSpec.exclusiveOptions.map((option: string) => `"${option}"`).join(" or ")}.`,
         ),
       );
     }

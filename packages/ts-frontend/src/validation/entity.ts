@@ -6,6 +6,7 @@ import { ENTITY_KEYS_LIST, ENTITY_KEY_SET, ROOT } from "@/lib/constants";
 import { reportDuplicatePropertyAssignments } from "./shared";
 import { validateComponentsObject } from "./component";
 import { validateStateObject } from "./state";
+import { validateSystemsObject } from "./system";
 
 export const validateEntity = (name: string, init: ObjectLiteralExpression, ctx: ValidationCtx) => {
   const diagnosticsBefore = ctx.diagnostics.length;
@@ -97,8 +98,10 @@ const validateEntityProperty = (
 
   switch (key) {
     case "events":
-    case "systems":
       validateNamedObjectSection(entityName, key, initializer, ctx);
+      return;
+    case "systems":
+      validateSystemsObject(entityName, initializer, ctx);
       return;
     case "components":
       validateComponentsObject(entityName, initializer, ctx);
@@ -114,7 +117,7 @@ const validateEntityProperty = (
 
 const validateNamedObjectSection = (
   entityName: string,
-  key: "events" | "systems" | "components",
+  key: "events",
   initializer: Expression,
   ctx: ValidationCtx,
 ) => {

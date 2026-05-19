@@ -1,11 +1,8 @@
 import path from "node:path";
 import { Expression, SourceFile, ts, TypeAliasDeclaration } from "ts-morph";
 
-import {
-  COMPONENT_KEYS_LIST,
-  ENTITY_KEYS_LIST,
-  TOP_LEVEL_DECLARATION_IDENTIFIER_LIST,
-} from "@/lib/constants";
+import { COMPONENT_KEYS_LIST, SYSTEM_KEYS_LIST } from "@/lib/builtins";
+import { ENTITY_KEYS_LIST, TOP_LEVEL_DECLARATION_IDENTIFIER_LIST } from "@/lib/constants";
 
 export type System = {};
 export type Event = {};
@@ -25,6 +22,8 @@ export type TopLevelObjectNames = (typeof TOP_LEVEL_DECLARATION_IDENTIFIER_LIST)
 export type EntityKeys = (typeof ENTITY_KEYS_LIST)[number];
 
 export type ComponentKeys = (typeof COMPONENT_KEYS_LIST)[number];
+
+export type SystemKeys = (typeof SYSTEM_KEYS_LIST)[number];
 
 type RuntimeTypeAssignmentCheckOptions = {
   runtimeTypes: SourceFile;

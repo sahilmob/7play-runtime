@@ -1,12 +1,19 @@
-import { BuiltinSurfaceSpec, SYSTEM_KEYS_LIST, SYSTEM_KEY_SET, SYSTEM_SPECS } from "@/lib/builtins";
 import { createDiagnostic } from "@/lib/diagnostics";
-import { SystemKeys } from "@/runtime-types";
 import { ValidationCtx } from "@/types";
-import { Expression, Node, PropertyAssignment, ts } from "ts-morph";
-import { reportDuplicatePropertyAssignments } from "./shared";
+import {
+  ArrowFunction,
+  Expression,
+  FunctionExpression,
+  MethodDeclaration,
+  Node,
+  PropertyAssignment,
+  ts,
+} from "ts-morph";
+
+type FunctionLikeSystem = MethodDeclaration | ArrowFunction | FunctionExpression;
 
 export const validateSystemsObject = (
-  entityName: string,
+  containerName: string,
   initializer: Expression,
   ctx: ValidationCtx,
 ) => {
@@ -17,176 +24,144 @@ export const validateSystemsObject = (
         initializer,
         ts.DiagnosticCategory.Error,
         1000,
-        `${entityName}.systems must be an object literal.`,
+        `${containerName} must be an object literal.`,
       ),
     );
     return;
   }
 
-  reportDuplicatePropertyAssignments(initializer, `${entityName}.systems`, ctx);
   const seenSystemNames = new Set<string>();
 
-  for (const property of initializer.getProperties()) {
-    if (!Node.isPropertyAssignment(property)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          property,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${entityName}.systems must use plain object properties only.`,
-        ),
-      );
+  for (const member of initializer.getProperties()) {
+    if (Node.isMethodDeclaration(member)) {
+      const systemName = member.getName();
+      if (seenSystemNames.has(systemName)) {
+        ctx.diagnostics.push(
+          createDiagnostic(
+            ctx.sourceFile,
+            member.getNameNode(),
+            ts.DiagnosticCategory.Error,
+            1000,
+            `${containerName} contains duplicate property "${systemName}".`,
+          ),
+        );
+        continue;
+      }
+      seenSystemNames.add(systemName);
+      validateSystemFunctionLike(`${containerName}.${systemName}`, member, ctx);
       continue;
     }
 
-    const systemName = property.getName();
-    if (seenSystemNames.has(systemName)) {
+    if (Node.isPropertyAssignment(member)) {
+      const systemName = member.getName();
+      if (seenSystemNames.has(systemName)) {
+        ctx.diagnostics.push(
+          createDiagnostic(
+            ctx.sourceFile,
+            member.getNameNode(),
+            ts.DiagnosticCategory.Error,
+            1000,
+            `${containerName} contains duplicate property "${systemName}".`,
+          ),
+        );
+        continue;
+      }
+      seenSystemNames.add(systemName);
+      validateSystemPropertyAssignment(containerName, member, ctx);
       continue;
     }
-    seenSystemNames.add(systemName);
 
-    validateSystemEntry(entityName, property, ctx);
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        member,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${containerName} must use named functions only.`,
+      ),
+    );
   }
 };
 
-const validateSystemEntry = (
-  entityName: string,
+const validateSystemPropertyAssignment = (
+  containerName: string,
   property: PropertyAssignment,
   ctx: ValidationCtx,
 ) => {
   const systemName = property.getName();
   const initializer = property.getInitializer();
 
-  if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+  if (!initializer || !isFunctionLikeSystem(initializer)) {
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
         initializer ?? property,
         ts.DiagnosticCategory.Error,
         1000,
-        `${entityName}.systems.${systemName} must be an object literal.`,
+        `${containerName}.${systemName} must be a function.`,
       ),
     );
     return;
   }
 
-  reportDuplicatePropertyAssignments(initializer, `${entityName}.systems.${systemName}`, ctx);
+  validateSystemFunctionLike(`${containerName}.${systemName}`, initializer, ctx);
+};
 
-  const kindProperties = initializer.getProperties().filter(Node.isPropertyAssignment);
-
-  if (kindProperties.length !== 1) {
+export const validateSystemFunctionLike = (
+  systemPath: string,
+  fn: FunctionLikeSystem,
+  ctx: ValidationCtx,
+) => {
+  if (fn.isAsync()) {
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
-        initializer,
+        fn,
         ts.DiagnosticCategory.Error,
         1000,
-        `${entityName}.systems.${systemName} must declare exactly one system kind.`,
+        `${systemPath} cannot be async.`,
       ),
     );
-    return;
   }
 
-  const kindProperty = kindProperties[0];
-  const systemKind = kindProperty.getName() as SystemKeys;
-
-  if (!SYSTEM_KEY_SET.has(systemKind)) {
+  if (Node.isMethodDeclaration(fn) && fn.isGenerator()) {
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
-        kindProperty.getNameNode(),
+        fn,
         ts.DiagnosticCategory.Error,
         1000,
-        `${entityName}.systems.${systemName} contains unsupported system kind "${systemKind}". Allowed system kinds: ${SYSTEM_KEYS_LIST.join(", ")}.`,
+        `${systemPath} cannot be a generator.`,
       ),
     );
-    return;
   }
 
-  const kindInitializer = kindProperty.getInitializer();
-  if (!kindInitializer || !Node.isObjectLiteralExpression(kindInitializer)) {
+  if (Node.isFunctionExpression(fn) && fn.isGenerator()) {
     ctx.diagnostics.push(
       createDiagnostic(
         ctx.sourceFile,
-        kindInitializer ?? kindProperty,
+        fn,
         ts.DiagnosticCategory.Error,
         1000,
-        `${entityName}.systems.${systemName}.${systemKind} must be an object literal.`,
+        `${systemPath} cannot be a generator.`,
       ),
     );
-    return;
   }
 
-  reportDuplicatePropertyAssignments(
-    kindInitializer,
-    `${entityName}.systems.${systemName}.${systemKind}`,
-    ctx,
-  );
-
-  const systemSpec = SYSTEM_SPECS[systemKind] as BuiltinSurfaceSpec;
-  const allowedOptionKeys = systemSpec.allowedOptions;
-  const requiredOptionKeys = systemSpec.requiredOptions ?? [];
-  const seenOptionKeys = new Set<string>();
-
-  for (const optionProperty of kindInitializer.getProperties()) {
-    if (!Node.isPropertyAssignment(optionProperty)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          optionProperty,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${entityName}.systems.${systemName}.${systemKind} must use plain object properties only.`,
-        ),
-      );
-      continue;
-    }
-
-    const optionKey = optionProperty.getName();
-    seenOptionKeys.add(optionKey);
-
-    if (!allowedOptionKeys.includes(optionKey)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          optionProperty.getNameNode(),
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${entityName}.systems.${systemName}.${systemKind} contains unsupported option "${optionKey}". Allowed options: ${allowedOptionKeys.join(", ") || "(none)"}.`,
-        ),
-      );
-    }
-  }
-
-  for (const requiredOptionKey of requiredOptionKeys) {
-    if (!seenOptionKeys.has(requiredOptionKey)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          kindInitializer,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${entityName}.systems.${systemName}.${systemKind} must declare "${requiredOptionKey}".`,
-        ),
-      );
-    }
-  }
-
-  if (systemSpec.exclusiveOptions) {
-    const presentExclusiveOptions = systemSpec.exclusiveOptions.filter((option: string) =>
-      seenOptionKeys.has(option),
+  if (fn.getParameters().length > 0) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        fn.getParameters()[0],
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath} cannot declare parameters.`,
+      ),
     );
-    if (presentExclusiveOptions.length !== 1) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          kindInitializer,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${entityName}.systems.${systemName}.${systemKind} must declare exactly one of ${systemSpec.exclusiveOptions.map((option: string) => `"${option}"`).join(" or ")}.`,
-        ),
-      );
-    }
   }
 };
+
+const isFunctionLikeSystem = (
+  expression: Expression,
+): expression is ArrowFunction | FunctionExpression =>
+  Node.isArrowFunction(expression) || Node.isFunctionExpression(expression);

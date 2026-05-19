@@ -4,6 +4,11 @@ export type BuiltinSurfaceSpec = {
   exclusiveOptions?: readonly string[];
 };
 
+export type BuiltinEventSpec = {
+  targetArgs: number;
+  callbackArgs: number;
+};
+
 export const COMPONENT_SPECS = {
   animate: {
     allowedOptions: ["clip", "source", "fade"],
@@ -50,79 +55,36 @@ export const COMPONENT_KEYS_LIST = Object.keys(COMPONENT_SPECS) as Array<
 >;
 export const COMPONENT_KEY_SET = new Set<string>(COMPONENT_KEYS_LIST);
 
-export const SYSTEM_SPECS = {
-  call: {
-    allowedOptions: ["target", "args"],
-    requiredOptions: ["target"],
+export const EVENT_SPECS = {
+  touchStart: {
+    targetArgs: 0,
+    callbackArgs: 1,
   },
-  if: {
-    allowedOptions: ["condition", "then", "else"],
-    requiredOptions: ["condition", "then"],
+  dragStart: {
+    targetArgs: 0,
+    callbackArgs: 1,
   },
-  let: {
-    allowedOptions: ["name", "value"],
-    requiredOptions: ["name", "value"],
+  dragMove: {
+    targetArgs: 0,
+    callbackArgs: 1,
   },
-  log: {
-    allowedOptions: ["args"],
+  dragEnd: {
+    targetArgs: 0,
+    callbackArgs: 1,
   },
-  moveBy: {
-    allowedOptions: ["by"],
-    requiredOptions: ["by"],
+  enter: {
+    targetArgs: 1,
+    callbackArgs: 1,
   },
-  moveTo: {
-    allowedOptions: ["position"],
-    requiredOptions: ["position"],
+  exit: {
+    targetArgs: 1,
+    callbackArgs: 1,
   },
-  pauseSound: {
-    allowedOptions: ["controller"],
-    requiredOptions: ["controller"],
+  update: {
+    targetArgs: 0,
+    callbackArgs: 1,
   },
-  playSoundOnce: {
-    allowedOptions: ["sound", "options"],
-    requiredOptions: ["sound"],
-  },
-  render: {
-    allowedOptions: ["prefab", "entity", "with"],
-    exclusiveOptions: ["prefab", "entity"],
-  },
-  repeat: {
-    allowedOptions: ["count", "local", "body"],
-    requiredOptions: ["count", "body"],
-  },
-  repeatEach: {
-    allowedOptions: ["item", "index", "source", "body"],
-    requiredOptions: ["item", "source", "body"],
-  },
-  resumeSound: {
-    allowedOptions: ["controller"],
-    requiredOptions: ["controller"],
-  },
-  rotateBy: {
-    allowedOptions: ["by"],
-    requiredOptions: ["by"],
-  },
-  set: {
-    allowedOptions: ["target", "value"],
-    requiredOptions: ["target", "value"],
-  },
-  setVolume: {
-    allowedOptions: ["value"],
-    requiredOptions: ["value"],
-  },
-  soundController: {
-    allowedOptions: ["sound", "options"],
-    requiredOptions: ["sound"],
-  },
-  toggleSound: {
-    allowedOptions: ["controller"],
-    requiredOptions: ["controller"],
-  },
-  whileOverlapping: {
-    allowedOptions: ["target", "body"],
-    requiredOptions: ["target", "body"],
-  },
-} as const satisfies Record<string, BuiltinSurfaceSpec>;
+} as const satisfies Record<string, BuiltinEventSpec>;
 
-export const SYSTEM_KEYS_LIST = Object.keys(SYSTEM_SPECS) as Array<keyof typeof SYSTEM_SPECS>;
-export const SYSTEM_KEY_SET = new Set<string>(SYSTEM_KEYS_LIST);
+export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EVENT_SPECS>;
+export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);

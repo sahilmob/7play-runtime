@@ -3,13 +3,11 @@ import { compileSevenPlayTs } from "@7play/ts-frontend";
 import { ROOT } from "@/lib/constants";
 
 describe("validation/system", () => {
-  it("should reject non-object systems section entries", () => {
+  it("should reject non-object systems sections", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
-            move: 123
-          }
+          systems: 123
         };
       `,
       {
@@ -18,7 +16,7 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.systems.move must be an object literal.");
+    expect(result.diagnostics[0].messageText).toBe("root.systems must be an object literal.");
   });
 
   it("should reject duplicate systems names", () => {
@@ -26,12 +24,8 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move: {
-              log: {}
-            },
-            move: {
-              log: {}
-            }
+            move() {},
+            move() {}
           }
         };
       `,
@@ -46,12 +40,12 @@ describe("validation/system", () => {
     );
   });
 
-  it("should require exactly one system kind per system", () => {
+  it("should reject non-function system values", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
           systems: {
-            move: {}
+            move: 123
           }
         };
       `,
@@ -61,63 +55,17 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move must declare exactly one system kind.",
-    );
+    expect(result.diagnostics[0].messageText).toBe("root.systems.move must be a function.");
   });
 
-  it("should reject unsupported system kinds", () => {
+  it("should accept method systems", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
           systems: {
-            move: {
-              banana: {}
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move contains unsupported system kind "banana". Allowed system kinds: call, if, let, log, moveBy, moveTo, pauseSound, playSoundOnce, render, repeat, repeatEach, resumeSound, rotateBy, set, setVolume, soundController, toggleSound, whileOverlapping.',
-    );
-  });
-
-  it("should require system kind object literals", () => {
-    const result = compileSevenPlayTs(
-      `
-        const ${ROOT} = {
-          systems: {
-            move: {
-              moveBy: 123
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.moveBy must be an object literal.",
-    );
-  });
-
-  it("should reject unsupported system options", () => {
-    const result = compileSevenPlayTs(
-      `
-        const ${ROOT} = {
-          systems: {
-            move: {
-              moveBy: {
-                value: 1
+            move() {
+              if (state.ready) {
+                moveBy(vec3(1, 0, 0));
               }
             }
           }
@@ -128,20 +76,16 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(2);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move.moveBy contains unsupported option "value". Allowed options: by.',
-    );
-    expect(result.diagnostics[1].messageText).toBe('root.systems.move.moveBy must declare "by".');
+    expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should require mandatory system options", () => {
+  it("should accept arrow-function systems", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
           systems: {
-            gate: {
-              if: {}
+            move: () => {
+              moveBy(vec3(1, 0, 0));
             }
           }
         };
@@ -151,23 +95,52 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(2);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.gate.if must declare "condition".',
-    );
-    expect(result.diagnostics[1].messageText).toBe('root.systems.gate.if must declare "then".');
+    expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should enforce render target xor options", () => {
+  it("should reject async systems", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
           systems: {
-            show: {
-              render: {
-                prefab: "tree",
-                entity: "worker"
-              }
+            move: async () => {}
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot be async.");
+  });
+
+  it("should reject generator systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            *move() {}
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot be a generator.");
+  });
+
+  it("should reject system parameters", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move(step) {
+              moveBy(step);
             }
           }
         };
@@ -178,8 +151,6 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.show.render must declare exactly one of "prefab" or "entity".',
-    );
+    expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot declare parameters.");
   });
 });

@@ -776,8 +776,8 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const sounds = {
-          hum: {},
-          bell: {}
+          hum: "./hum.mp3",
+          bell: "./bell.mp3"
         };
 
         const ${ROOT} = {
@@ -811,7 +811,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const sounds = {
-          hum: {}
+          hum: "./hum.mp3"
         };
 
         const ${ROOT} = {
@@ -862,6 +862,50 @@ describe("validation/system", () => {
                 }
               });
               render(worker);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should allow pointer vector and scalar access in systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              moveTo(pointer);
+              if (pointer.x > 1) {
+                moveBy(vec3(0, 1, 0));
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should allow dt as a builtin scalar in systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          systems: {
+            tick() {
+              moveBy(vec3(dt * 2, 0, 0));
+              if (dt > 0) {
+                log(dt);
+              }
             }
           }
         };

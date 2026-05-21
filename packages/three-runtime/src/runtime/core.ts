@@ -331,7 +331,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       runtime,
       world,
       entities: () =>
-        getRuntimeQueryEntities(world).map((entity) => ({
+        Array.from(world.registry.objects.keys()).map((entity) => ({
           alive: RuntimeFlags.alive[entity] === 1,
           entity,
           name: world.metadata.entityNames[entity] || "",
@@ -340,7 +340,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         const entity =
           typeof input === "number"
             ? input
-            : getRuntimeQueryEntities(world).find(
+            : Array.from(world.registry.objects.keys()).find(
                 (candidate) => world.metadata.entityNames[candidate] === input,
               );
         if (entity === undefined) {

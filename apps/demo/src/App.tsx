@@ -9,11 +9,7 @@ import * as esbuild from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 import Editor, { type OnMount } from "@monaco-editor/react";
 
-import {
-  createSevenPlayParser,
-  formatDocumentDiagnostics,
-  getDocumentErrorDiagnostics,
-} from "@7play/api";
+import type { CompileResult } from "@7play/api";
 import { createBrowserCompiler } from "@7play/api/browser";
 import AssetsSelect from "./AssetsSelect";
 import { defaultTemplateIds, demoTemplateGroups, type DemoMode } from "./templates";
@@ -33,7 +29,27 @@ const initializeEsbuild = () => {
 
 const SELECTED_MODE_KEY = "selectedDemoMode";
 const SELECTED_TEMPLATE_ID_KEY_PREFIX = "selectedTemplateId:";
-const parser = createSevenPlayParser();
+
+type CompilerDiagnostic = CompileResult["diagnostics"][number];
+
+const formatCompilerDiagnostic = (diagnostic: CompilerDiagnostic) => {
+  const message =
+    typeof diagnostic.messageText === "string"
+      ? diagnostic.messageText
+      : diagnostic.messageText.messageText;
+  const lineAndCharacter =
+    diagnostic.file && typeof diagnostic.start === "number"
+      ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start)
+      : null;
+  const location = lineAndCharacter
+    ? `:${lineAndCharacter.line + 1}:${lineAndCharacter.character + 1}`
+    : "";
+
+  return `${diagnostic.file?.fileName ?? "source"}${location} - ${message}`;
+};
+
+const formatCompilerDiagnostics = (diagnostics: CompilerDiagnostic[]) =>
+  diagnostics.map(formatCompilerDiagnostic).join("\n");
 
 const initialHtmlTemplate = `<!doctype html>
 <html lang="en">
@@ -173,26 +189,19 @@ export function App() {
             restoreEditorViewStateRef.current = editorRef.current.saveViewState();
           }
 
-          const document = await parser.parseProgram(sourceText, {
-            documentUri: currentGroup.documentUri,
-            validation: true,
-          });
-          const parseErrors = document.parseResult.parserErrors;
-          const errorDiagnostics = getDocumentErrorDiagnostics(document);
-
-          if (parseErrors.length > 0) {
-            throw new Error(parseErrors.map((error) => error.message).join("\n"));
-          }
-
-          if (errorDiagnostics.length > 0) {
-            throw new Error(formatDocumentDiagnostics(document));
-          }
-
           const compile = createBrowserCompiler(esbuild);
-          const result = await compile(document.parseResult.value, {
+          const result = await compile(sourceText, {
             htmlTemplate: initialHtmlTemplate,
             backend: currentGroup.backend,
+            fileName: currentGroup.documentUri,
           });
+          const errorDiagnostics = result.diagnostics.filter(
+            (diagnostic) => diagnostic.category === 1,
+          );
+
+          if (errorDiagnostics.length > 0) {
+            throw new Error(formatCompilerDiagnostics(errorDiagnostics));
+          }
 
           setBundledHtml(result.html);
           setStatus("Built");

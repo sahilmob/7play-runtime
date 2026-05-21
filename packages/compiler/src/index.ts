@@ -1,8 +1,9 @@
 import {
-  generate as generateProgramSource,
-  type GenerateOptions as LanguageGenerateOptions,
-  type Program,
-} from "@7play/language";
+  compileSevenPlayTs,
+  type SevenPlayTsCompileOptions,
+  type SevenPlayTsCompileResult,
+  type SevenPlayTsCompiler,
+} from "@7play/ts-frontend";
 import {
   type BuildResult,
   type BundleJsToHtmlInput,
@@ -12,6 +13,8 @@ import {
 
 export type CompileResult = {
   html: string;
+  diagnostics: SevenPlayTsCompileResult["diagnostics"];
+  code: string;
 };
 export type {
   BuildResult,
@@ -21,29 +24,33 @@ export type {
   PublicCompileOptions,
 } from "@/types";
 export { DEFAULT_HTML_TEMPLATE } from "@/types";
+export { compileSevenPlayTs };
+export type { SevenPlayTsCompileOptions, SevenPlayTsCompileResult, SevenPlayTsCompiler };
 
 export const compile = async (
-  program: Program,
-  options: CompileOptions & LanguageGenerateOptions = {},
+  source: string,
+  options: CompileOptions = {},
 ): Promise<CompileResult> => {
   const htmlTemplate = options.htmlTemplate ?? DEFAULT_HTML_TEMPLATE;
   const bundleJsToHtml = options.bundleJsToHtml ?? inlineJsIntoHtml;
-  const jsSource = generateProgramSource(program, "", undefined, {
+  const result = compileSevenPlayTs(source, {
     backend: options.backend,
+    fileName: options.fileName,
   });
 
   return {
+    diagnostics: result.diagnostics,
+    code: result.code,
     html: await bundleJsToHtml({
       backend: options.backend,
       htmlTemplate,
-      jsSource,
+      jsSource: result.code,
     }),
   };
 };
 
-export const inlineJsIntoHtml = ({ backend, htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
-  const htmlWithRuntime = prepareHtmlForBackend(htmlTemplate, backend);
-  return injectScriptIntoHtml(htmlWithRuntime, jsSource);
+export const inlineJsIntoHtml = ({ htmlTemplate, jsSource }: BundleJsToHtmlInput) => {
+  return injectScriptIntoHtml(htmlTemplate, jsSource);
 };
 
 export const getBundledJs = (result: BuildResult) => {
@@ -65,27 +72,3 @@ export const injectScriptIntoHtml = (htmlTemplate: string, jsSource: string) => 
 
   return `${htmlTemplate}${scriptTag}`;
 };
-
-const THREEJS_IMPORT_MAP = `<script type="importmap">{"imports":{"three":"https://esm.sh/three@0.184.0","three/":"https://esm.sh/three@0.184.0/","bitecs":"https://esm.sh/bitecs@0.4.0"}}</script>`;
-
-export function prepareHtmlForBackend(
-  htmlTemplate: string,
-  backend: BundleJsToHtmlInput["backend"],
-): string {
-  if (backend === "threejs") {
-    return injectThreeJsRuntime(htmlTemplate);
-  }
-  return htmlTemplate;
-}
-
-function injectThreeJsRuntime(htmlTemplate: string): string {
-  if (htmlTemplate.includes(THREEJS_IMPORT_MAP)) {
-    return htmlTemplate;
-  }
-
-  if (htmlTemplate.includes("</head>")) {
-    return htmlTemplate.replace("</head>", () => `${THREEJS_IMPORT_MAP}</head>`);
-  }
-
-  return `${THREEJS_IMPORT_MAP}${htmlTemplate}`;
-}

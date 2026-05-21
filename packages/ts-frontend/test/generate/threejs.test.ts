@@ -1,0 +1,1533 @@
+import { describe, expect, it } from "vitest";
+
+import { compileSevenPlayTs } from "@7play/ts-frontend";
+
+describe("generate/threejs", () => {
+  it("should generate the representative threejs subset in the old backend shape", () => {
+    const result = compileSevenPlayTs(
+      `
+        const models = {
+          orb: "./orb.glb"
+        };
+
+        const sounds = {
+          collect: "./collect.mp3",
+          hum: "./hum.mp3"
+        };
+
+        const config = {
+          background: "linen",
+          view: "isometric"
+        };
+
+        const root = {
+          children: {
+            runner: {
+              state: {
+                label: "runner",
+                scored: false,
+                taps: 0
+              },
+              components: {
+                model: {
+                  model: orb
+                },
+                pos: {
+                  pos: vec3(0, 0, 0)
+                },
+                rotate: {
+                  rotation: vec3(0, 0, 0)
+                },
+                visible: {
+                  visible: !state.scored
+                }
+              },
+              systems: {
+                ambience() {
+                  const ambience = soundController(hum, { loop: true, volume: 0.25 });
+                  toggleSound(ambience);
+                },
+                tick() {
+                  moveBy(vec3(0, 0.1, 0));
+                }
+              },
+              events: {
+                tap: touchStart(() => {
+                  if (!state.scored) {
+                    state.scored = true;
+                    state.taps = state.taps + 1;
+                    playSoundOnce(collect, { volume: 1 });
+                  }
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { addRuntimeComponent as addComponent } from "@7play/three-runtime/runtime/bitecs";`,
+    );
+    expect(result.code).toContain(
+      `import { createStoreComponent } from "@7play/three-runtime/runtime/component-store";`,
+    );
+    expect(result.code).toContain(`import { Euler, Group, Vector3 } from "three";`);
+    expect(result.code).toContain(
+      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    );
+    expect(result.code).toContain(
+      `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
+    );
+    expect(result.code).toContain(
+      `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
+    );
+    expect(result.code).toContain(
+      `import { attachSound } from "@7play/three-runtime/runtime/sound";`,
+    );
+    expect(result.code).toContain(
+      `import { attachTouch } from "@7play/three-runtime/runtime/touch";`,
+    );
+    expect(result.code).toContain(`const __modelUrls = {`);
+    expect(result.code).toContain(`orb: "./orb.glb"`);
+    expect(result.code).toContain(`const __soundUrls = {`);
+    expect(result.code).toContain(`collect: "./collect.mp3"`);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "linen", view: "isometric" });`,
+    );
+    expect(result.code).toContain(`attachRenderSync(__runtime);`);
+    expect(result.code).toContain(`attachModelAssets(__runtime);`);
+    expect(result.code).toContain(`attachMotion(__runtime);`);
+    expect(result.code).toContain(`attachSound(__runtime);`);
+    expect(result.code).toContain(`attachTouch(__runtime);`);
+    expect(result.code).toContain(`await __loadModelAssets(__modelUrls);`);
+    expect(result.code).toContain(`await __loadSoundAssets(__soundUrls);`);
+    expect(result.code).toContain(`const root = __createRuntimeEntity(new Group());`);
+    expect(result.code).toContain(`const runner = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(
+      `const runner_state = createStoreComponent({ scored: "ui8", taps: "f32" });`,
+    );
+    expect(result.code).toContain(
+      `const runner_state_strings = createStoreComponent({ label: "ui32" });`,
+    );
+    expect(result.code).toContain(`runner_state.scored[runner] = false;`);
+    expect(result.code).toContain(`runner_state.taps[runner] = 0;`);
+    expect(result.code).toContain(
+      `runner_state_strings.label[runner] = __internRuntimeString(world, "runner");`,
+    );
+    expect(result.code).toContain(`ModelRef.label[runner] = __internRuntimeString(world, "orb");`);
+    expect(result.code).toContain(`addComponent(world, ModelRef, runner);`);
+    expect(result.code).toContain(`Position.x[runner] = 0;`);
+    expect(result.code).toContain(`Rotation.z[runner] = 0;`);
+    expect(result.code).toContain(
+      `RuntimeFlags.visible[runner] = !runner_state.scored[runner] ? 1 : 0;`,
+    );
+    expect(result.code).toContain(`addComponent(world, Touchable, runner);`);
+    expect(result.code).toContain(`addComponent(world, TouchState, runner);`);
+    expect(result.code).toContain(`__registerTouchStartHandler(runner, (__event) => {`);
+    expect(result.code).toContain(`__registerTouchBlock(runner, runner_state.scored, runner);`);
+    expect(result.code).not.toContain(`if (!runner_state.scored[runner]) {`);
+    expect(result.code).toContain(`runner_state.scored[runner] = true;`);
+    expect(result.code).toContain(`runner_state.taps[runner] = runner_state.taps[runner] + 1;`);
+    expect(result.code).toContain(`__createSoundController("collect", { volume: 1 });`);
+    expect(result.code).toContain(`addComponent(world, Updatable, runner);`);
+    expect(result.code).toContain(`__setEntityUpdate(runner, () => {`);
+    expect(result.code).toContain(
+      `const ambience = __createSoundController("hum", { loop: true, volume: 0.25 });`,
+    );
+    expect(result.code).toContain(`ambience.paused = !ambience.paused;`);
+    expect(result.code).toContain(
+      `import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "@7play/three-runtime/runtime/components/motion";`,
+    );
+    expect(result.code).toContain(
+      `import { attachMotion } from "@7play/three-runtime/runtime/motion";`,
+    );
+    expect(result.code).toContain(`addComponent(world, LinearMotion, runner);`);
+    expect(result.code).toContain(`LinearMotion.x[runner] = 0;`);
+    expect(result.code).toContain(`LinearMotion.y[runner] = 0.1;`);
+    expect(result.code).toContain(`LinearMotion.z[runner] = 0;`);
+    expect(result.code).toContain(`__start();`);
+  });
+
+  it("should generate overlap lifecycle registrations from lowered events", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              events: {
+                onEnterZone: enter(zone, () => {
+                  log("enter");
+                  state.active = true;
+                }),
+                onExitZone: exit(zone, () => {
+                  log("exit");
+                  state.active = false;
+                })
+              },
+              state: {
+                active: false
+              }
+            },
+            zone: {}
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result.code).toContain(
+      `import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`,
+    );
+    expect(result.code).toContain(`attachOverlap(__runtime);`);
+    expect(result.code).toContain(
+      `const __registerOverlapEnter = (entity, target, callback) => __registerOverlapEnterHelper(world, entity, target, callback);`,
+    );
+    expect(result.code).toContain(
+      `const __registerOverlapExit = (entity, target, callback) => __registerOverlapExitHelper(world, entity, target, callback);`,
+    );
+    expect(result.code).toContain(
+      `const __registerOverlapBooleanFlag = (entity, target, flagStore, flagIndex, options) => __registerOverlapBooleanFlagHelper(world, entity, target, flagStore, flagIndex, options);`,
+    );
+    expect(result.code).toContain(
+      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
+    );
+    expect(result.code).toContain(`addComponent(world, OverlapLifecycle, runner);`);
+    expect(result.code).toContain(`__registerOverlapEnter(runner, zone, () => {`);
+    expect(result.code).toContain(`__registerOverlapExit(runner, zone, () => {`);
+    expect(result.code).toContain(`console.log("enter");`);
+    expect(result.code).toContain(`console.log("exit");`);
+    expect(result.code).toContain(`runner_state.active[runner] = true;`);
+    expect(result.code).toContain(`runner_state.active[runner] = false;`);
+  });
+
+  it("should register overlap boolean flags from matching enter and exit state flips", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              state: {
+                active: false
+              },
+              events: {
+                onEnterZone: enter(zone, () => {
+                  state.active = true;
+                }),
+                onExitZone: exit(zone, () => {
+                  state.active = false;
+                })
+              }
+            },
+            zone: {}
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result.code).toContain(
+      `const __registerOverlapBooleanFlag = (entity, target, flagStore, flagIndex, options) => __registerOverlapBooleanFlagHelper(world, entity, target, flagStore, flagIndex, options);`,
+    );
+    expect(result.code).toContain(`addComponent(world, OverlapLifecycle, runner);`);
+    expect(result.code).toContain(
+      `__registerOverlapBooleanFlag(runner, zone, runner_state.active, runner);`,
+    );
+    expect(result.code).not.toContain(`__registerOverlapEnter(runner, zone, () => {`);
+    expect(result.code).not.toContain(`__registerOverlapExit(runner, zone, () => {`);
+  });
+
+  it("should register while-overlapping callbacks from native helper calls", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            source: {
+              state: {
+                active: false
+              },
+              systems: {
+                watch() {
+                  whileOverlapping(worker, () => {
+                    state.active = true;
+                    moveBy(vec3(1, 0, 0));
+                  });
+                }
+              }
+            },
+            worker: {}
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result.code).toContain(
+      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
+    );
+    expect(result.code).toContain(`addComponent(world, OverlapLifecycle, source);`);
+    expect(result.code).toContain(`__registerOverlapWhile(source, worker, () => {`);
+    expect(result.code).toContain(`source_state.active[source] = true;`);
+    expect(result.code).toContain(`Position.x[source] += 1;`);
+  });
+
+  it("should register gated overlap boolean flags from enter guards on target state", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              state: {
+                active: false
+              },
+              events: {
+                onEnterZone: enter(zone, () => {
+                  if (zone.state.open) {
+                    state.active = true;
+                  }
+                }),
+                onExitZone: exit(zone, () => {
+                  state.active = false;
+                })
+              }
+            },
+            zone: {
+              state: {
+                open: true
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `__registerOverlapBooleanFlag(runner, zone, runner_state.active, runner, { gateStore: zone_state.open, gateIndex: zone });`,
+    );
+    expect(result.code).not.toContain(`__registerOverlapEnter(runner, zone, () => {`);
+  });
+
+  it("should generate drag and joystick runtime surfaces from lowered data", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              components: {
+                draggable: {},
+                joystick: {
+                  speed: 2
+                }
+              },
+              events: {
+                onDragStart: dragStart(() => {
+                  log("start");
+                }),
+                onDragMove: dragMove(() => {
+                  log("move");
+                }),
+                onDragEnd: dragEnd(() => {
+                  log("end");
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result.code).toContain(
+      `import { JoystickControl, JoystickState } from "@7play/three-runtime/runtime/components/controller";`,
+    );
+    expect(result.code).toContain(
+      `import { attachDrag } from "@7play/three-runtime/runtime/drag";`,
+    );
+    expect(result.code).toContain(
+      `import { attachController } from "@7play/three-runtime/runtime/controller";`,
+    );
+    expect(result.code).toContain(`attachDrag(__runtime);`);
+    expect(result.code).toContain(`attachController(__runtime);`);
+    expect(result.code).toContain(
+      `const __registerDragHandlers = (entity, handlers) => __registerDragHandlersHelper(world, entity, handlers);`,
+    );
+    expect(result.code).toContain(`addComponent(world, Draggable, token);`);
+    expect(result.code).toContain(`addComponent(world, DragState, token);`);
+    expect(result.code).toContain(`addComponent(world, JoystickControl, token);`);
+    expect(result.code).toContain(`addComponent(world, JoystickState, token);`);
+    expect(result.code).toContain(`JoystickControl.speed[token] = 2;`);
+    expect(result.code).toContain(`__registerDragHandlers(token, {`);
+    expect(result.code).toContain(`start: (__event) => {`);
+    expect(result.code).toContain(`move: (__event) => {`);
+    expect(result.code).toContain(`end: (__event) => {`);
+  });
+
+  it("should specialize pointer-follow dragMove into DragFollowPointer", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              events: {
+                onDragStart: dragStart(() => {
+                  log("start");
+                }),
+                onDragMove: dragMove(() => {
+                  moveTo(pointer);
+                }),
+                onDragEnd: dragEnd(() => {
+                  if (pointer.x > 1) {
+                    log("end");
+                  }
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, DragFollowPointer, token);`);
+    expect(result.code).toContain(`if (__runtime.world.input.pointerPosition.x > 1) {`);
+    expect(result.code).toContain(`start: (__event) => {`);
+    expect(result.code).toContain(`end: (__event) => {`);
+    expect(result.code).not.toContain(`move: (__event) => {`);
+  });
+
+  it("should reuse canonical drag and joystick state stores when configured", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                dragging: false,
+                moving: true
+              },
+              components: {
+                draggable: {
+                  dragging: state.dragging
+                },
+                joystick: {
+                  speed: 2,
+                  moving: state.moving
+                }
+              },
+              systems: {
+                tick() {
+                  if (state.dragging) {
+                    state.moving = false;
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).not.toContain(`dragging: "ui8"`);
+    expect(result.code).not.toContain(`moving: "ui8"`);
+    expect(result.code).toContain(`DragState.active[token] = false;`);
+    expect(result.code).toContain(`JoystickState.active[token] = true;`);
+    expect(result.code).toContain(`if (DragState.active[token]) {`);
+    expect(result.code).toContain(`JoystickState.active[token] = false;`);
+  });
+
+  it("should register touch blocking from negated self-state touch guards", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                blocked: false
+              },
+              events: {
+                tap: touchStart(() => {
+                  if (!state.blocked) {
+                    log("tap");
+                  }
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result.code).toContain(
+      `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
+    );
+    expect(result.code).toContain(`__registerTouchBlock(token, token_state.blocked, token);`);
+    expect(result.code).toContain(`__registerTouchStartHandler(token, (__event) => {`);
+    expect(result.code).toContain(`console.log("tap");`);
+    expect(result.code).not.toContain(`if (!token_state.blocked[token]) {`);
+  });
+
+  it("should register drag boolean flags from matching drag start and end state flips", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                dragging: false
+              },
+              events: {
+                onDragStart: dragStart(() => {
+                  state.dragging = true;
+                  log("start");
+                }),
+                onDragEnd: dragEnd(() => {
+                  state.dragging = false;
+                  log("end");
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+    expect(result.code).toContain(
+      `const __registerDragBooleanFlag = (entity, flagStore, flagIndex) => __registerDragBooleanFlagHelper(world, entity, flagStore, flagIndex);`,
+    );
+    expect(result.code).toContain(`__registerDragBooleanFlag(token, token_state.dragging, token);`);
+    expect(result.code).toContain(`start: (__event) => {`);
+    expect(result.code).toContain(`end: (__event) => {`);
+    expect(result.code).toContain(`console.log("start");`);
+    expect(result.code).toContain(`console.log("end");`);
+  });
+
+  it("should keep dynamic motion in update handlers and only lower static motion into ECS motion stores", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                speed: 2
+              },
+              systems: {
+                tick() {
+                  moveBy(vec3(state.speed, 0, 0));
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).not.toContain(`addComponent(world, LinearMotion, token);`);
+    expect(result.code).toContain(`addComponent(world, Updatable, token);`);
+    expect(result.code).toContain(`Position.x[token] += token_state.speed[token];`);
+  });
+
+  it("should lower dt-scaled motion into velocity components", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              systems: {
+                tick() {
+                  moveBy(vec3(dt * 2, 0, 0));
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, LinearVelocity, token);`);
+    expect(result.code).toContain(`LinearVelocity.x[token] = 2;`);
+    expect(result.code).toContain(`LinearVelocity.y[token] = 0;`);
+    expect(result.code).toContain(`LinearVelocity.z[token] = 0;`);
+    expect(result.code).not.toContain(`Position.x[token] += __runtime.world.time.delta * 2;`);
+  });
+
+  it("should preserve native for and for-of control flow in generated system bodies", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          systems: {
+            tick() {
+              const items = [1, 2, 3];
+              const limit = 2;
+              for (const item of items) {
+                log(item);
+              }
+
+              for (const i = 0; i < limit; ) {
+                log(i);
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const items = [1, 2, 3];`);
+    expect(result.code).toContain(`for (const item of items) {`);
+    expect(result.code).toContain(`console.log(item);`);
+    expect(result.code).toContain(`const limit = 2;`);
+    expect(result.code).toContain(`for (const i = 0; i < limit; ) {`);
+    expect(result.code).toContain(`console.log(i);`);
+  });
+
+  it("should compile render calls inside native loops through repeated-render runtime helpers", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          boardPixel: {
+            components: {
+              tint: {
+                color: "blue"
+              }
+            }
+          }
+        };
+
+        const root = {
+          systems: {
+            tick() {
+              const slots = [vec3(0, 0, 0), vec3(1, 0, 0)];
+              for (const slot of slots) {
+                render(boardPixel, {
+                  pos: {
+                    pos: slot
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
+    );
+    expect(result.code).toContain(
+      `const __reconcileRepeatedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileRepeatedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
+    );
+    expect(result.code).toContain(
+      `const __renderTemplate_prefab_boardPixel = (__renderParent) => {`,
+    );
+    expect(result.code).toContain(`for (const slot of slots) {`);
+    expect(result.code).toContain(
+      `__reconcileRepeatedEntity(root, ["__render:render_0", String(slot)].join(":"), "prefab:boardPixel",`,
+    );
+  });
+
+  it("should generate camera follow and bounds from runtime config", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          background: "black",
+          view: "isometric",
+          camera: {
+            target: "worker",
+            minX: -4,
+            maxX: 6,
+            minZ: -3,
+            maxZ: 3
+          }
+        };
+
+        const root = {
+          children: {
+            worker: {}
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "isometric" });`,
+    );
+    expect(result.code).toContain(`CameraFollow.target[__cameraEntity] = worker;`);
+    expect(result.code).toContain(`CameraBounds.enabled[__cameraEntity] = 1;`);
+    expect(result.code).toContain(`CameraBounds.minX[__cameraEntity] = -4;`);
+    expect(result.code).toContain(`CameraBounds.maxX[__cameraEntity] = 6;`);
+    expect(result.code).toContain(`CameraBounds.minZ[__cameraEntity] = -3;`);
+    expect(result.code).toContain(`CameraBounds.maxZ[__cameraEntity] = 3;`);
+  });
+
+  it("should generate debug runtime options and entity names", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          debug: {
+            inspector: true,
+            overlaps: true,
+            overlapsVerbose: true
+          }
+        };
+
+        const root = {
+          children: {
+            worker: {}
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "default", debug: { overlaps: true, overlapsVerbose: true, inspector: true } });`,
+    );
+    expect(result.code).toContain(
+      `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
+    );
+    expect(result.code).toContain(`__setDebugEntityName(worker, "worker");`);
+  });
+
+  it("should generate hud runtime options in the runtime config", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          hud: {
+            joystick: {
+              base: "./joy-base.png",
+              thumb: "./joy-thumb.png",
+              size: 128
+            },
+            tutorial: {
+              sprite: "./swipe-sheet.png",
+              frameWidth: 220,
+              frameHeight: 180,
+              speed: 6,
+              delay: 1.5
+            }
+          }
+        };
+
+        const root = {};
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", view: "default", hud: { joystick: { baseSrc: "./joy-base.png", thumbSrc: "./joy-thumb.png", size: 128 }, tutorial: { spriteSrc: "./swipe-sheet.png", frameWidth: 220, frameHeight: 180, speed: 6, delay: 1.5 } } });`,
+    );
+    expect(result.code).toContain(
+      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
+    );
+    expect(result.code).toContain(
+      `import { attachScreenSpace } from "@7play/three-runtime/runtime/screen-space";`,
+    );
+    expect(result.code).toContain(`attachScreenSpace(__runtime);`);
+  });
+
+  it("should generate joystick hud screen-space entities", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            player: {
+              components: {
+                joystick: {
+                  speed: 1
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
+    );
+    expect(result.code).toContain(
+      `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
+    );
+    expect(result.code).toContain(`attachScreenSpace(__runtime);`);
+    expect(result.code).toContain(
+      `const __joystick_size_player = world.assets.hud?.joystick?.size ?? DEFAULT_JOYSTICK_SIZE;`,
+    );
+    expect(result.code).toContain(
+      `const __joystick_pad_player = __createRuntimeEntity(new Group());`,
+    );
+    expect(result.code).toContain(`addComponent(world, ScreenSpace, __joystick_pad_player);`);
+    expect(result.code).toContain(
+      `ScreenSprite.source[__joystick_base_player] = __internRuntimeString(world, world.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite());`,
+    );
+    expect(result.code).toContain(
+      `ScreenSprite.source[__joystick_thumb_player] = __internRuntimeString(world, world.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite());`,
+    );
+    expect(result.code).toContain(`__setEntityUpdate(__joystick_pad_player, () => {`);
+  });
+
+  it("should generate tutorial hud screen-space entities", () => {
+    const result = compileSevenPlayTs(
+      `
+        const tutorials = [
+          {
+            name: "swipe",
+            target: "player",
+            sprite: "./swipe-sheet.png",
+            frameWidth: 220,
+            frameHeight: 180,
+            speed: 6,
+            initialDelay: 1.5,
+            repeatDelay: 0.75
+          }
+        ];
+
+        const root = {
+          children: {
+            player: {}
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
+    );
+    expect(result.code).toContain(`attachScreenSpace(__runtime);`);
+    expect(result.code).toContain(`const __tutorial_swipe = __createRuntimeEntity(new Group());`);
+    expect(result.code).toContain(`addComponent(world, ScreenSpace, __tutorial_swipe);`);
+    expect(result.code).toContain(
+      `ScreenSprite.source[__tutorial_swipe] = __internRuntimeString(world, "./swipe-sheet.png");`,
+    );
+    expect(result.code).toContain(`ScreenSprite.frameWidth[__tutorial_swipe] = 220;`);
+    expect(result.code).toContain(`ScreenSprite.frameHeight[__tutorial_swipe] = 180;`);
+    expect(result.code).toContain(`ScreenSprite.fps[__tutorial_swipe] = 6;`);
+    expect(result.code).toContain(`const __tutorial_swipe_world = new Vector3();`);
+    expect(result.code).toContain(`const __tutorial_swipe_projected = new Vector3();`);
+    expect(result.code).toContain(
+      `const __tutorial_swipe_object = world.registry.getObject3D(player);`,
+    );
+    expect(result.code).toContain(
+      `__tutorial_swipe_object.getWorldPosition(__tutorial_swipe_world);`,
+    );
+    expect(result.code).toContain(
+      `__tutorial_swipe_projected.copy(__tutorial_swipe_world).project(__runtime.camera);`,
+    );
+    expect(result.code).toContain(
+      `let __tutorial_swipe_hasShown = __tutorial_swipe_initialVisible && 1.5 <= 0;`,
+    );
+    expect(result.code).toContain(`const __delay = __tutorial_swipe_hasShown ? 0.75 : 1.5;`);
+  });
+
+  it("should hoist local state storage for rendered prefab templates", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          woodBundle: {
+            state: {
+              stock: 2,
+              label: "wood"
+            }
+          }
+        };
+
+        const root = {
+          state: {
+            carried: 1
+          },
+          systems: {
+            tick() {
+              for (const index of [0]) {
+                render(woodBundle, {
+                  pos: {
+                    pos: vec3(index, 0, 0)
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __renderRoot_state = createStoreComponent({ stock: "f32" });`,
+    );
+    expect(result.code).toContain(
+      `const __renderRoot_state_strings = createStoreComponent({ label: "ui32" });`,
+    );
+    expect(result.code).toContain(`addComponent(world, __renderRoot_state, __renderRoot);`);
+    expect(result.code).toContain(`__renderRoot_state.stock[__renderRoot] = 2;`);
+    expect(result.code).toContain(
+      `__renderRoot_state_strings.label[__renderRoot] = __internRuntimeString(world, "wood");`,
+    );
+  });
+
+  it("should register update handlers for rendered prefab templates", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          woodBundle: {
+            state: {
+              bob: 0
+            },
+            systems: {
+              tick() {
+                state.bob = state.bob + 1;
+                moveBy(vec3(0, state.bob, 0));
+              }
+            }
+          }
+        };
+
+        const root = {
+          systems: {
+            tick() {
+              for (const index of [0]) {
+                render(woodBundle, {
+                  pos: {
+                    pos: vec3(index, 0, 0)
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, Updatable, __renderRoot);`);
+    expect(result.code).toContain(`__setEntityUpdate(__renderRoot, () => {`);
+    expect(result.code).toContain(
+      `__renderRoot_state.bob[__renderRoot] = __renderRoot_state.bob[__renderRoot] + 1;`,
+    );
+    expect(result.code).toContain(
+      `Position.y[__renderRoot] += __renderRoot_state.bob[__renderRoot];`,
+    );
+  });
+
+  it("should register touch handlers for rendered prefab templates", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          woodBundle: {
+            state: {
+              touched: false
+            },
+            events: {
+              tap: touchStart(() => {
+                state.touched = true;
+              })
+            }
+          }
+        };
+
+        const root = {
+          state: {
+            carried: 1
+          },
+          systems: {
+            tick() {
+              for (const index of [0]) {
+                render(woodBundle, {
+                  pos: {
+                    pos: vec3(index, 0, 0)
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, Touchable, __renderRoot);`);
+    expect(result.code).toContain(`addComponent(world, TouchState, __renderRoot);`);
+    expect(result.code).toContain(`__registerTouchStartHandler(__renderRoot, (__event) => {`);
+    expect(result.code).toContain(`__renderRoot_state.touched[__renderRoot] = true;`);
+  });
+
+  it("should register drag handlers for rendered prefab templates", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          woodBundle: {
+            state: {
+              dragging: false,
+              moves: 0
+            },
+            events: {
+              pick: dragStart(() => {
+                state.dragging = true;
+                state.moves = state.moves + 1;
+              }),
+              move: dragMove(() => {
+                moveTo(pointer);
+              }),
+              drop: dragEnd(() => {
+                state.dragging = false;
+              })
+            }
+          }
+        };
+
+        const root = {
+          state: {
+            carried: 1
+          },
+          systems: {
+            tick() {
+              for (const index of [0]) {
+                render(woodBundle, {
+                  pos: {
+                    pos: vec3(index, 0, 0)
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, Draggable, __renderRoot);`);
+    expect(result.code).toContain(`addComponent(world, DragState, __renderRoot);`);
+    expect(result.code).toContain(`addComponent(world, DragFollowPointer, __renderRoot);`);
+    expect(result.code).toContain(
+      `__registerDragBooleanFlag(__renderRoot, __renderRoot_state.dragging, __renderRoot);`,
+    );
+    expect(result.code).toContain(`__registerDragHandlers(__renderRoot, {`);
+    expect(result.code).toContain(`__renderRoot_state.dragging[__renderRoot] = false;`);
+    expect(result.code).toContain(
+      `__renderRoot_state.moves[__renderRoot] = __renderRoot_state.moves[__renderRoot] + 1;`,
+    );
+  });
+
+  it("should register overlap handlers for rendered prefab templates", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          woodBundle: {
+            state: {
+              visits: 0
+            },
+            events: {
+              entered: enter(targetZone, () => {
+                state.visits = state.visits + 1;
+              }),
+              exited: exit(targetZone, () => {
+                log("left");
+              })
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            targetZone: {}
+          },
+          state: {
+            carried: 1
+          },
+          systems: {
+            tick() {
+              for (const index of [0]) {
+                render(woodBundle, {
+                  pos: {
+                    pos: vec3(index, 0, 0)
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, OverlapLifecycle, __renderRoot);`);
+    expect(result.code).toContain(`__registerOverlapEnter(__renderRoot, targetZone, () => {`);
+    expect(result.code).toContain(`__registerOverlapExit(__renderRoot, targetZone, () => {`);
+    expect(result.code).toContain(
+      `__renderRoot_state.visits[__renderRoot] = __renderRoot_state.visits[__renderRoot] + 1;`,
+    );
+  });
+
+  it("should generate cross-entity state reads", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                placed: false
+              }
+            },
+            indicator: {
+              components: {
+                visible: {
+                  visible: token.state.placed
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
+    expect(result.code).toContain(`token_state.placed[token] = false;`);
+    expect(result.code).toContain(
+      `RuntimeFlags.visible[indicator] = token_state.placed[token] ? 1 : 0;`,
+    );
+  });
+
+  it("should generate cross-entity state writes", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                placed: false
+              }
+            },
+            panel: {
+              systems: {
+                tick() {
+                  token.state.placed = true;
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
+    expect(result.code).toContain(`token_state.placed[token] = false;`);
+    expect(result.code).toContain(`token_state.placed[token] = true;`);
+  });
+
+  it("should prune optional runtime modules for a minimal program", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              components: {
+                pos: {
+                  pos: vec3(0, 0, 0)
+                },
+                rotate: {
+                  rotation: vec3(0, 0, 0)
+                }
+              },
+              systems: {
+                tick() {
+                  moveBy(vec3(0, 0.1, 0));
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/assets`);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/sound`);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/touch`);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/drag`);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/overlap`);
+    expect(result.code).toContain(`@7play/three-runtime/runtime/motion`);
+    expect(result.code).toContain(`attachMotion(__runtime);`);
+    expect(result.code).not.toContain(`attachModelAssets(__runtime);`);
+    expect(result.code).not.toContain(`attachSound(__runtime);`);
+    expect(result.code).not.toContain(`attachTouch(__runtime);`);
+    expect(result.code).not.toContain(`attachDrag(__runtime);`);
+    expect(result.code).not.toContain(`attachOverlap(__runtime);`);
+    expect(result.code).toContain(`addComponent(world, LinearMotion, token);`);
+    expect(result.code).not.toContain(`addComponent(world, Updatable, token);`);
+  });
+
+  it("should import touch without dragging in a touch-only program", () => {
+    const result = compileSevenPlayTs(
+      `
+        const models = {
+          orb: "./orb.glb"
+        };
+
+        const root = {
+          children: {
+            token: {
+              components: {
+                model: {
+                  model: orb
+                },
+                pos: {
+                  pos: vec3(0, 0, 0)
+                }
+              },
+              events: {
+                tap: touchStart(() => {
+                  log("tap");
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`,
+    );
+    expect(result.code).toContain(
+      `import { attachTouch } from "@7play/three-runtime/runtime/touch";`,
+    );
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/sound`);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/drag`);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/overlap`);
+    expect(result.code).toContain(`attachModelAssets(__runtime);`);
+    expect(result.code).toContain(`attachTouch(__runtime);`);
+    expect(result.code).not.toContain(`attachSound(__runtime);`);
+    expect(result.code).not.toContain(`attachDrag(__runtime);`);
+    expect(result.code).not.toContain(`attachOverlap(__runtime);`);
+    expect(result.code).not.toContain(`Draggable`);
+  });
+
+  it("should generate string-state-backed animation selection", () => {
+    const result = compileSevenPlayTs(
+      `
+        const models = {
+          worker: "./worker.glb"
+        };
+
+        const root = {
+          children: {
+            harvester: {
+              state: {
+                animation: "idle"
+              },
+              components: {
+                model: {
+                  model: worker
+                },
+                animate: {
+                  clip: state.animation,
+                  fade: 0.2
+                }
+              },
+              systems: {
+                tick() {
+                  state.animation = "walk";
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { AnimationSelection } from "@7play/three-runtime/runtime/components/animation";`,
+    );
+    expect(result.code).toContain(
+      `const harvester_state_strings = createStoreComponent({ animation: "ui32" });`,
+    );
+    expect(result.code).toContain(
+      `harvester_state_strings.animation[harvester] = __internRuntimeString(world, "idle");`,
+    );
+    expect(result.code).toContain(
+      `AnimationSelection.clip[harvester] = __internRuntimeString(world, __resolveRuntimeString(world, harvester_state_strings.animation[harvester]));`,
+    );
+    expect(result.code).toContain(`addComponent(world, AnimationSelection, harvester);`);
+    expect(result.code).toContain(
+      `harvester_state_strings.animation[harvester] = __internRuntimeString(world, "walk");`,
+    );
+  });
+
+  it("should generate stable nested repeated-render loop keys", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          woodBundle: {}
+        };
+
+        const root = {
+          children: {
+            worker: {
+              state: {
+                carried: 2,
+                layerCount: 2
+              },
+              systems: {
+                tick() {
+                  const stackIndexes = [0, 1];
+                  const rowIndexes = [0, 1];
+                  for (const stackIndex of stackIndexes) {
+                    for (const rowIndex of rowIndexes) {
+                      render(woodBundle, {
+                        pos: {
+                          pos: vec3(stackIndex, rowIndex, 0)
+                        },
+                        scale: {
+                          scalar: 1 - stackIndex / 10
+                        }
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const stackIndexes = [0, 1];`);
+    expect(result.code).toContain(`const rowIndexes = [0, 1];`);
+    expect(result.code).toContain(`for (const stackIndex of stackIndexes) {`);
+    expect(result.code).toContain(`for (const rowIndex of rowIndexes) {`);
+    expect(result.code).toContain(`String(stackIndex)`);
+    expect(result.code).toContain(`String(rowIndex)`);
+    expect(result.code).toContain(`Position.x[__renderEntity] = stackIndex;`);
+    expect(result.code).toContain(`Position.y[__renderEntity] = rowIndex;`);
+    expect(result.code).toContain(`Scale.x[__renderEntity] = 1 - stackIndex / 10;`);
+  });
+
+  it("should generate ringPositions helper loops for repeated render placement", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          treeNode: {}
+        };
+
+        const root = {
+          systems: {
+            tick() {
+              for (const pos of ringPositions(vec3(1, 0, 2), 4, 2, 90)) {
+                render(treeNode, {
+                  pos: { pos }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const ringPositions = (center, radius, count, startAngle = 0) => {`,
+    );
+    expect(result.code).toContain(
+      `for (const pos of ringPositions(new Vector3(1, 0, 2), 4, 2, 90)) {`,
+    );
+    expect(result.code).toContain(`Position.x[__renderEntity] = pos.x;`);
+    expect(result.code).toContain(`Position.y[__renderEntity] = pos.y;`);
+    expect(result.code).toContain(`Position.z[__renderEntity] = pos.z;`);
+  });
+
+  it("should generate gridPositions helper loops for repeated render placement", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          treeNode: {}
+        };
+
+        const root = {
+          systems: {
+            tick() {
+              for (const pos of gridPositions({
+                origin: vec3(-2, 0, -1),
+                cols: 2,
+                rows: 2,
+                step: vec3(3, 0, 4)
+              })) {
+                render(treeNode, {
+                  pos: { pos }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const gridPositions = ({ origin, cols, rows, step }) => {`);
+    expect(result.code).toContain(
+      `for (const pos of gridPositions({ origin: new Vector3(-2, 0, -1), cols: 2, rows: 2, step: new Vector3(3, 0, 4) })) {`,
+    );
+    expect(result.code).toContain(`Position.x[__renderEntity] = pos.x;`);
+    expect(result.code).toContain(`Position.y[__renderEntity] = pos.y;`);
+    expect(result.code).toContain(`Position.z[__renderEntity] = pos.z;`);
+  });
+});

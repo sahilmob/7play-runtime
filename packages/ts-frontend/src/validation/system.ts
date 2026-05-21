@@ -1,5 +1,12 @@
 import { pushDiagnostic } from "@/lib/diagnostics";
-import { ArrowFunction, Expression, FunctionExpression, MethodDeclaration, Node } from "ts-morph";
+import {
+  ArrowFunction,
+  Expression,
+  FunctionExpression,
+  MethodDeclaration,
+  Node,
+  SyntaxKind,
+} from "ts-morph";
 import { validateFunctionBody } from "./function-body";
 import { ValidationCtx } from "./shared";
 
@@ -63,18 +70,7 @@ export const validateSystemFunctionLike = (
     );
   }
 
-  if (Node.isMethodDeclaration(fn) && fn.isGenerator()) {
-    hasSignatureError = true;
-
-    pushDiagnostic(
-      ctx,
-      fn,
-
-      `${systemPath} cannot be a generator.`,
-    );
-  }
-
-  if (Node.isFunctionExpression(fn) && fn.isGenerator()) {
+  if (hasGeneratorMarker(fn)) {
     hasSignatureError = true;
 
     pushDiagnostic(
@@ -96,3 +92,6 @@ const isFunctionLikeSystem = (
   expression: Expression,
 ): expression is ArrowFunction | FunctionExpression =>
   Node.isArrowFunction(expression) || Node.isFunctionExpression(expression);
+
+const hasGeneratorMarker = (fn: FunctionLikeSystem): boolean =>
+  !!fn.getFirstChildByKind(SyntaxKind.AsteriskToken);

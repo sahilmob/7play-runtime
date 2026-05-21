@@ -5,6 +5,7 @@ import {
   BufferGeometry,
   Color,
   LoopRepeat,
+  Material,
   Mesh,
   type AnimationClip,
   type Object3D,
@@ -126,21 +127,12 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     player.currentClip = nextClip;
   };
 
-  const cloneTintMaterial = <
-    T extends {
-      clone?: () => T;
-      color?: { set: (value: Color | string) => void };
-      needsUpdate?: boolean;
-    },
-  >(
-    material: T,
-    tint: string,
-  ): T => {
-    const nextMaterial = tintedMaterials.has(material)
-      ? material
-      : (material.clone?.() ?? material);
+  const cloneTintMaterial = (material: Material, tint: string): Material => {
+    const nextMaterial = tintedMaterials.has(material) ? material : material.clone();
     tintedMaterials.add(nextMaterial);
-    nextMaterial.color?.set(tint);
+    (nextMaterial as Material & { color?: { set: (value: Color | string) => void } }).color?.set(
+      tint,
+    );
     nextMaterial.needsUpdate = true;
     return nextMaterial;
   };
@@ -156,17 +148,7 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
     }
     object.traverse((node: Object3D) => {
       const mesh = node as Mesh & {
-        material?:
-          | {
-              clone?: () => unknown;
-              color?: { set: (value: Color | string) => void };
-              needsUpdate?: boolean;
-            }
-          | Array<{
-              clone?: () => unknown;
-              color?: { set: (value: Color | string) => void };
-              needsUpdate?: boolean;
-            }>;
+        material?: Material | Material[];
       };
       if (!mesh.isMesh || !mesh.material) {
         return;

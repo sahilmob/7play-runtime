@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { Project, ts } from "ts-morph";
+
+import { analyzeProgram } from "@/analysis/program";
+import { buildLoweredProgramModel } from "@/lowered-model";
+import { buildSemanticProgramModel } from "@/semantic-model";
+import { buildSemanticProgram } from "@/semantic-model/program";
+
+describe("lowered-model", () => {
+  it("should lower semantic entities into frontend-owned runtime-oriented features", () => {
+    const project = new Project({
+      skipAddingFilesFromTsConfig: true,
+    });
+    const sourceFile = project.createSourceFile(
+      "playable.sp",
+      `
+        const models = {
+          orb: "./orb.glb"
+        };
+
+        const sounds = {
+          hum: "./hum.mp3"
+        };
+
+        const config = {
+          background: "linen",
+          view: "isometric"
+        };
+
+        const prefabs = {
+          boardPixel: {
+            components: {
+              tint: {
+                color: "blue"
+              }
+            }
+          }
+        };
+
+        const root = {
+          components: {
+            animate: {
+              clip: "idle"
+            },
+            draggable: {},
+            joystick: {
+              speed: 1
+            },
+            model: {
+              model: "orb"
+            },
+            pos: {
+              pos: vec3(0, 0, 0)
+            },
+            rotate: {
+              rotation: vec3(0, 0, 0)
+            },
+            scale: {
+              scalar: 2
+            },
+            visible: {
+              visible: true
+            }
+          },
+          events: {
+            onTouch: touchStart(() => {}),
+            onEnterTree: enter(tree, () => {
+              moveTo(vec3(0, 0, 0));
+            })
+          },
+          systems: {
+            move() {
+              moveBy(vec3(1, 0, 0));
+            }
+          },
+          children: {
+            tree: {
+              components: {
+                droppable: {}
+              }
+            }
+          }
+        };
+      `,
+      {
+        scriptKind: ts.ScriptKind.TS,
+        overwrite: true,
+      },
+    );
+
+    const analysis = analyzeProgram(sourceFile.getStatements());
+    const semanticProgram = buildSemanticProgram(sourceFile, analysis);
+    expect(semanticProgram).toBeDefined();
+
+    const semanticModel = buildSemanticProgramModel(semanticProgram!);
+    const lowered = buildLoweredProgramModel(semanticModel);
+
+    expect(lowered.root.features.transforms).toEqual({
+      pos: true,
+      rotate: true,
+      scale: true,
+    });
+    expect(lowered.root.features.canonicalStateBindings).toEqual({
+      dragActive: undefined,
+      joystickActive: undefined,
+    });
+    expect(lowered.root.features.interactions).toEqual({
+      animation: true,
+      dragSource: true,
+      dropTarget: false,
+      joystick: true,
+      hasPointerTargetEvents: true,
+    });
+    expect(lowered.root.features.render).toEqual({
+      model: true,
+      tint: false,
+      visible: true,
+    });
+
+    expect(lowered.features).toEqual({
+      animation: true,
+      drag: true,
+      joystick: true,
+      model: true,
+      motion: true,
+      repeatedRender: false,
+      sound: true,
+      tint: true,
+      touch: true,
+      overlap: true,
+    });
+
+    expect(lowered.config).toEqual({
+      background: { kind: "string-literal", value: "linen" },
+      view: { kind: "string-literal", value: "isometric" },
+    });
+
+    expect(lowered.prefabs.get("boardPixel")?.features.render.tint).toBe(true);
+    expect(lowered.root.children.get("tree")?.features.interactions.dropTarget).toBe(true);
+    expect(lowered.root.systems).toHaveLength(1);
+    expect(lowered.root.events).toHaveLength(2);
+    expect(lowered.root.systems[0]?.operations.map((operation) => operation.kind)).toEqual([
+      "helper-call",
+    ]);
+    expect(lowered.root.systems[0]?.operations[0]).toMatchObject({
+      kind: "helper-call",
+      helper: "moveBy",
+    });
+    expect(lowered.root.events[1]?.operations[0]).toMatchObject({
+      kind: "helper-call",
+      helper: "moveTo",
+    });
+  });
+});

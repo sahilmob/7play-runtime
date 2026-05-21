@@ -20,6 +20,15 @@ export type FunctionBodyHelperSpec = {
 };
 
 export const FUNCTION_BODY_HELPER_SPECS = {
+  ringPositions: {
+    args: ["vector", "scalar", "scalar", "scalar"],
+    minArgs: 3,
+    maxArgs: 4,
+  },
+  gridPositions: {
+    minArgs: 1,
+    maxArgs: 1,
+  },
   moveBy: {
     args: ["vector"],
   },
@@ -55,6 +64,11 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   render: {
     args: [["prefab", "entity"]],
     minArgs: 1,
+    maxArgs: 2,
+  },
+  whileOverlapping: {
+    args: ["entity"],
+    minArgs: 2,
     maxArgs: 2,
   },
 } as const satisfies Record<string, FunctionBodyHelperSpec>;

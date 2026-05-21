@@ -24,12 +24,16 @@ export default defineConfig({
         replacement: path.resolve(packageDir, "../kaplay-runtime/src/esbuild-plugin.ts"),
       },
       {
-        find: /^@7play\/language$/,
-        replacement: path.resolve(packageDir, "../language/out/index.js"),
+        find: /^@7play\/ts-frontend$/,
+        replacement: path.resolve(packageDir, "../ts-frontend/dist/index.mjs"),
       },
       {
-        find: /^@7play\/templates\/demo$/,
-        replacement: path.resolve(packageDir, "../templates/src/demo.ts"),
+        find: /^@7play\/three-runtime$/,
+        replacement: path.resolve(packageDir, "../three-runtime/src/index.ts"),
+      },
+      {
+        find: /^@7play\/three-runtime\/esbuild-plugin$/,
+        replacement: path.resolve(packageDir, "../three-runtime/src/esbuild-plugin.ts"),
       },
       {
         find: /^@\//,

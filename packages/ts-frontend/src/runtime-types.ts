@@ -11,7 +11,20 @@ import {
 } from "@/lib/constants";
 
 declare global {
+  const dt: number;
   function log(value: unknown): void;
+  function ringPositions(
+    center: Vector,
+    radius: Scalar,
+    count: Scalar,
+    startAngle?: Scalar,
+  ): readonly Vector[];
+  function gridPositions(options: {
+    origin: Vector;
+    cols: Scalar;
+    rows: Scalar;
+    step: Vector;
+  }): readonly Vector[];
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
   function rotateBy(amount: Scalar): void;
@@ -22,6 +35,7 @@ declare global {
   function soundController(sound: unknown, options?: SoundOptions): SoundControllerHandle;
   function playSoundOnce(sound: unknown, options?: SoundOptions): void;
   function render(target: unknown, overrides?: ComponentConfigMap): void;
+  function whileOverlapping(target: unknown, callback: EventCallback): void;
 
   function vec2(
     x: number,
@@ -126,12 +140,16 @@ export const GLOBAL_HELPER_SIGNATURES = {
   dragStart: 'function dragStart(callback: EventCallback): EventDescriptor<"dragStart">',
   enter: 'function enter(target: unknown, callback: EventCallback): EventDescriptor<"enter">',
   exit: 'function exit(target: unknown, callback: EventCallback): EventDescriptor<"exit">',
+  gridPositions:
+    "function gridPositions(options: { origin: Vector; cols: Scalar; rows: Scalar; step: Vector }): readonly Vector[]",
   log: "function log(value: unknown): void",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
   render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
+  ringPositions:
+    "function ringPositions(center: Vector, radius: Scalar, count: Scalar, startAngle?: Scalar): readonly Vector[]",
   resumeSound: "function resumeSound(controller: SoundControllerHandle): void",
   rotateBy: "function rotateBy(amount: Scalar): void",
   setVolume: "function setVolume(amount: Scalar): void",
@@ -142,6 +160,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
   update: 'function update(callback: EventCallback): EventDescriptor<"update">',
   vec2: 'function vec2(x: number, y: number): { readonly __kind: "vec2" }',
   vec3: 'function vec3(x: number, y: number, z: number): { readonly __kind: "vec3" }',
+  whileOverlapping: "function whileOverlapping(target: unknown, callback: EventCallback): void",
 } as const satisfies Record<string, string>;
 
 export const GLOBAL_HELPER_NAMES = Object.keys(GLOBAL_HELPER_SIGNATURES) as Array<
@@ -251,10 +270,54 @@ export type Entity = {
 
 export type PrefabMap = Record<string, Entity>;
 export type SpriteMap = Record<string, Str>;
-export type SoundMap = Record<string, Record<string, never>>;
+export type SoundMap = Record<string, Str>;
 export type ModelMap = Record<string, Str>;
-export type TutorialList = readonly unknown[];
-export type Config = Record<string, unknown>;
+export type Tutorial = {
+  name: Str;
+  target?: Str;
+  sprite?: Str;
+  frameWidth?: Scalar;
+  frameHeight?: Scalar;
+  speed?: Scalar;
+  initialDelay?: Scalar;
+  repeatDelay?: Scalar;
+  delay?: Scalar;
+  anchorJoystick?: Bool;
+  visible?: Bool;
+};
+export type TutorialList = readonly Tutorial[];
+export type Config = {
+  background?: Str;
+  view?: Str;
+  debug?: {
+    overlaps?: Bool;
+    overlapsVerbose?: Bool;
+    inspector?: Bool;
+  };
+  camera?: {
+    target?: Str;
+    minX?: Scalar;
+    maxX?: Scalar;
+    minZ?: Scalar;
+    maxZ?: Scalar;
+  };
+  hud?: {
+    joystick?: {
+      base?: Str;
+      thumb?: Str;
+      size?: Scalar;
+    };
+    tutorial?: {
+      sprite?: Str;
+      frameWidth?: Scalar;
+      frameHeight?: Scalar;
+      speed?: Scalar;
+      initialDelay?: Scalar;
+      repeatDelay?: Scalar;
+      delay?: Scalar;
+    };
+  };
+};
 
 export type TopLevelDeclarationValueMap = {
   [ROOT]: Entity;

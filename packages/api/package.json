@@ -17,7 +17,6 @@
     "typecheck": "tsc -b tsconfig.json"
   },
   "dependencies": {
-    "@7play/compiler": "workspace:*",
-    "@7play/language": "workspace:*"
+    "@7play/compiler": "workspace:*"
   }
 }

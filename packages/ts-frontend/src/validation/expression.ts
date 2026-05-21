@@ -92,6 +92,12 @@ export const inferExpressionCategory = (
     }
 
     const name = expression.getText();
+    if (name === "dt") {
+      return { category: "scalar" };
+    }
+    if (name === "pointer") {
+      return { category: "vector" };
+    }
     if (ctx.analysis.entitiesByName.has(name)) {
       return { category: "entity" };
     }
@@ -320,6 +326,14 @@ const inferPropertyAccessCategory = (
 
     const entityInfo = ctx.analysis.entitiesByName.get(currentEntityName);
     return { category: entityInfo?.stateFields.get(stateKey) ?? "unknown" };
+  }
+
+  if (chain[0] === "pointer") {
+    const member = chain[1];
+    if (member === "x" || member === "y" || member === "z") {
+      return { category: "scalar" };
+    }
+    return { category: "unknown" };
   }
 
   if (chain[1] === "state") {

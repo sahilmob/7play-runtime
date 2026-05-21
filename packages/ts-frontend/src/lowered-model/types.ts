@@ -1,0 +1,213 @@
+import type { NamedValue } from "@/semantic-model/program";
+import type { SemanticProgramModel } from "@/semantic-model";
+import type { RuntimeOperation } from "@/runtime-ops";
+import type { StateFieldCategory } from "@/analysis/program";
+
+export type LoweredExpression =
+  | { kind: "string-literal"; value: string }
+  | { kind: "number-literal"; value: number }
+  | { kind: "boolean-literal"; value: boolean }
+  | { kind: "delta-time" }
+  | { kind: "identifier"; name: string }
+  | { kind: "pointer" }
+  | { kind: "pointer-axis"; axis: "x" | "y" | "z" }
+  | { kind: "resource"; resource: "model" | "prefab" | "sound"; name: string }
+  | { kind: "state-access"; entityName: string; stateKey: string; category?: StateFieldCategory }
+  | { kind: "unary"; operator: "!" | "-"; operand: LoweredExpression }
+  | { kind: "binary"; operator: string; left: LoweredExpression; right: LoweredExpression }
+  | { kind: "vector-constructor"; dimension: 2 | 3; args: LoweredExpression[] }
+  | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
+  | { kind: "object-literal"; entries: Array<{ key: string; value: LoweredExpression }> }
+  | { kind: "raw"; text: string };
+
+export type LoweredStateField = {
+  name: string;
+  category?: StateFieldCategory;
+  initializer: LoweredExpression;
+};
+
+export type LoweredComponentOption = {
+  name: string;
+  value: LoweredExpression;
+};
+
+export type LoweredComponent = {
+  kind: string;
+  options: Map<string, LoweredComponentOption>;
+};
+
+export type LoweredStatement =
+  | {
+      kind: "if";
+      condition: LoweredExpression;
+      thenBody: LoweredStatement[];
+      elseBody?: LoweredStatement[];
+    }
+  | {
+      kind: "for";
+      initializerDeclarations?: Array<{
+        name: string;
+        initializer?: LoweredExpression;
+      }>;
+      initializerText?: string;
+      condition?: LoweredExpression;
+      incrementorText?: string;
+      body: LoweredStatement[];
+    }
+  | {
+      kind: "for-of";
+      itemName: string;
+      iterable: LoweredExpression;
+      body: LoweredStatement[];
+    }
+  | {
+      kind: "const";
+      name: string;
+      initializer: LoweredExpression;
+    }
+  | {
+      kind: "helper-call";
+      helper: string;
+      args: LoweredExpression[];
+    }
+  | {
+      kind: "while-overlapping";
+      target: LoweredExpression;
+      body: LoweredStatement[];
+    }
+  | {
+      kind: "state-assignment";
+      entityName: string;
+      stateKey?: string;
+      category?: StateFieldCategory;
+      operator: string;
+      value: LoweredExpression;
+    };
+
+export type LoweredEntityTransformSurface = {
+  pos: boolean;
+  rotate: boolean;
+  scale: boolean;
+};
+
+export type LoweredEntityInteractionSurface = {
+  animation: boolean;
+  dragSource: boolean;
+  dropTarget: boolean;
+  joystick: boolean;
+  hasPointerTargetEvents: boolean;
+};
+
+export type LoweredEntityCanonicalStateBindings = {
+  dragActive?: string;
+  joystickActive?: string;
+};
+
+export type LoweredEntityRenderSurface = {
+  model: boolean;
+  tint: boolean;
+  visible: boolean;
+};
+
+export type LoweredEntityFeatures = {
+  canonicalStateBindings: LoweredEntityCanonicalStateBindings;
+  transforms: LoweredEntityTransformSurface;
+  interactions: LoweredEntityInteractionSurface;
+  render: LoweredEntityRenderSurface;
+};
+
+export type LoweredSystemModel = {
+  name: string;
+  body: LoweredStatement[];
+  operations: RuntimeOperation[];
+};
+
+export type LoweredEventModel = {
+  name: string;
+  kind: string;
+  targetArgs: LoweredExpression[];
+  body: LoweredStatement[];
+  operations: RuntimeOperation[];
+};
+
+export type LoweredEntityModel = {
+  name: string;
+  path: string;
+  stateFields: LoweredStateField[];
+  components: LoweredComponent[];
+  systems: LoweredSystemModel[];
+  events: LoweredEventModel[];
+  children: Map<string, LoweredEntityModel>;
+  features: LoweredEntityFeatures;
+};
+
+export type LoweredProgramFeatures = {
+  animation: boolean;
+  drag: boolean;
+  joystick: boolean;
+  model: boolean;
+  motion: boolean;
+  repeatedRender: boolean;
+  sound: boolean;
+  tint: boolean;
+  touch: boolean;
+  overlap: boolean;
+};
+
+export type LoweredRuntimeConfig = {
+  background?: LoweredExpression;
+  view?: LoweredExpression;
+  debug?: {
+    overlaps?: boolean;
+    overlapsVerbose?: boolean;
+    inspector?: boolean;
+  };
+  camera?: {
+    target?: string;
+    minX?: number;
+    maxX?: number;
+    minZ?: number;
+    maxZ?: number;
+  };
+  hud?: {
+    joystick?: {
+      base?: string;
+      thumb?: string;
+      size?: number;
+    };
+    tutorial?: {
+      sprite?: string;
+      frameWidth?: number;
+      frameHeight?: number;
+      speed?: number;
+      initialDelay?: number;
+      repeatDelay?: number;
+      delay?: number;
+    };
+  };
+};
+
+export type LoweredTutorial = {
+  name: string;
+  target?: string;
+  sprite?: string;
+  frameWidth?: number;
+  frameHeight?: number;
+  speed?: number;
+  initialDelay?: number;
+  repeatDelay?: number;
+  delay?: number;
+  anchorJoystick?: boolean;
+  visible?: boolean;
+};
+
+export type LoweredProgramModel = {
+  source: SemanticProgramModel;
+  root: LoweredEntityModel;
+  prefabs: Map<string, LoweredEntityModel>;
+  models: Map<string, NamedValue>;
+  sounds: Map<string, NamedValue>;
+  tutorials: LoweredTutorial[];
+  config?: LoweredRuntimeConfig;
+  features: LoweredProgramFeatures;
+};

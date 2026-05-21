@@ -29,7 +29,7 @@ describe("analysis/program", () => {
           boardPixel: {}
         };
         const sounds = {
-          hum: {}
+          hum: "./hum.mp3"
         };
       `,
       {

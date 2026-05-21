@@ -1,0 +1,73 @@
+import type { LoweredEntityModel, LoweredProgramModel, LoweredStatement } from "@/lowered-model";
+
+export type GeneratorNames = {
+  modelNames: ReadonlySet<string>;
+  soundNames: ReadonlySet<string>;
+};
+
+export type GeneratorState = {
+  nextRenderStatementId: number;
+  program: LoweredProgramModel;
+  renderTemplateDeclarations: string[];
+  renderTemplateKeys: Set<string>;
+};
+
+export type EmitStatementsFn = (
+  statements: LoweredStatement[],
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  locals?: Map<string, string>,
+  loopBindings?: string[],
+) => string;
+
+export function hasScreenSpace(program: LoweredProgramModel): boolean {
+  return (
+    program.features.joystick || !!program.config?.hud?.tutorial || program.tutorials.length > 0
+  );
+}
+
+export function collectEntityBindings(entity: LoweredEntityModel, bindingMap: Map<string, string>) {
+  bindingMap.set(entity.path, entity.name);
+  bindingMap.set(entity.name, entity.name);
+  for (const child of entity.children.values()) {
+    collectEntityBindings(child, bindingMap);
+  }
+}
+
+export function sanitizeRenderName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9_]/g, "_");
+}
+
+export function findEntity(
+  entity: LoweredEntityModel,
+  entityName: string,
+): LoweredEntityModel | undefined {
+  if (entity.name === entityName) {
+    return entity;
+  }
+  for (const child of entity.children.values()) {
+    const found = findEntity(child, entityName);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+export function hasStringState(entity: LoweredEntityModel): boolean {
+  if (entity.stateFields.some((field) => field.category === "string")) {
+    return true;
+  }
+  return [...entity.children.values()].some(hasStringState);
+}
+
+export function indent(source: string): string {
+  if (!source) return "  ";
+  return source
+    .split("\n")
+    .map((line) => `  ${line}`)
+    .join("\n");
+}

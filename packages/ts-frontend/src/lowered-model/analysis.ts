@@ -1,0 +1,228 @@
+import type { SemanticProgramModel } from "@/semantic-model";
+
+import type {
+  LoweredEntityModel,
+  LoweredEventModel,
+  LoweredExpression,
+  LoweredProgramFeatures,
+  LoweredStatement,
+  LoweredSystemModel,
+} from "./types";
+
+export function collectProgramFeatures(
+  root: LoweredEntityModel,
+  prefabs: Map<string, LoweredEntityModel>,
+  program: SemanticProgramModel,
+): LoweredProgramFeatures {
+  const features: LoweredProgramFeatures = {
+    animation: false,
+    drag: false,
+    joystick: false,
+    model: program.models.size > 0,
+    motion: false,
+    repeatedRender: false,
+    sound: program.sounds.size > 0,
+    tint: false,
+    touch: false,
+    overlap: false,
+  };
+
+  const visit = (entity: LoweredEntityModel) => {
+    features.animation ||= entity.features.interactions.animation;
+    features.drag ||=
+      entity.features.interactions.dragSource ||
+      entity.events.some(
+        (event) =>
+          event.kind === "dragStart" || event.kind === "dragMove" || event.kind === "dragEnd",
+      );
+    features.joystick ||= entity.features.interactions.joystick;
+    features.model ||= entity.features.render.model;
+    features.motion ||= hasStaticMotionStatements(entity);
+    features.repeatedRender ||=
+      hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);
+    features.tint ||= entity.features.render.tint;
+    features.touch ||= entity.events.some((event) => event.kind === "touchStart");
+    features.overlap ||=
+      entity.events.some((event) => event.kind === "enter" || event.kind === "exit") ||
+      hasWhileOverlappingStatements(entity);
+
+    for (const child of entity.children.values()) {
+      visit(child);
+    }
+  };
+
+  visit(root);
+  for (const prefab of prefabs.values()) {
+    visit(prefab);
+  }
+
+  return features;
+}
+
+function hasStaticMotionStatements(entity: LoweredEntityModel): boolean {
+  return entity.systems.some((system) => system.body.some(isStaticMotionStatement));
+}
+
+function hasRenderEventStatements(events: LoweredEventModel[]): boolean {
+  return events.some((event) => hasRenderStatementsInBody(event.body));
+}
+
+function hasRenderStatements(systems: LoweredSystemModel[]): boolean {
+  return systems.some((system) => hasRenderStatementsInBody(system.body));
+}
+
+function hasRenderStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "helper-call") {
+      return statement.helper === "render";
+    }
+    if (statement.kind === "if") {
+      return (
+        hasRenderStatementsInBody(statement.thenBody) ||
+        hasRenderStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (
+      statement.kind === "for" ||
+      statement.kind === "for-of" ||
+      statement.kind === "while-overlapping"
+    ) {
+      return hasRenderStatementsInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function hasWhileOverlappingStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.systems.some((system) => hasWhileOverlappingStatementsInBody(system.body)) ||
+    entity.events.some((event) => hasWhileOverlappingStatementsInBody(event.body))
+  );
+}
+
+function hasWhileOverlappingStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "while-overlapping") {
+      return true;
+    }
+    if (statement.kind === "if") {
+      return (
+        hasWhileOverlappingStatementsInBody(statement.thenBody) ||
+        hasWhileOverlappingStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (statement.kind === "for" || statement.kind === "for-of") {
+      return hasWhileOverlappingStatementsInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function isMotionStatement(
+  statement: LoweredStatement,
+): statement is Extract<LoweredStatement, { kind: "helper-call" }> {
+  return (
+    statement.kind === "helper-call" &&
+    (statement.helper === "moveBy" ||
+      statement.helper === "moveTo" ||
+      statement.helper === "rotateBy")
+  );
+}
+
+function isStaticMotionStatement(statement: LoweredStatement): boolean {
+  if (!isMotionStatement(statement)) {
+    return false;
+  }
+
+  return statement.helper === "rotateBy"
+    ? isStaticScalarExpression(statement.args[0] ?? { kind: "raw", text: "undefined" })
+    : isStaticMotionVector(statement.args[0]);
+}
+
+function isStaticMotionVector(expression: LoweredExpression | undefined): boolean {
+  return classifyMotionVector(expression) !== undefined;
+}
+
+function isStaticScalarExpression(expression: LoweredExpression): boolean {
+  return classifyMotionScalarExpression(expression) !== undefined;
+}
+
+function classifyMotionVector(
+  expression: LoweredExpression | undefined,
+): "perFrame" | "deltaScaled" | undefined {
+  if (!expression || expression.kind !== "vector-constructor") {
+    return undefined;
+  }
+
+  let sawDeltaScaled = false;
+  for (const axis of expression.args) {
+    const classification = classifyMotionScalarExpression(axis);
+    if (!classification) {
+      return undefined;
+    }
+    if (classification === "deltaScaled") {
+      sawDeltaScaled = true;
+    }
+  }
+
+  return sawDeltaScaled ? "deltaScaled" : "perFrame";
+}
+
+function classifyMotionScalarExpression(
+  expression: LoweredExpression,
+): "perFrame" | "deltaScaled" | undefined {
+  switch (expression.kind) {
+    case "number-literal":
+      return "perFrame";
+    case "delta-time":
+      return "deltaScaled";
+    case "unary":
+      return expression.operator === "-"
+        ? classifyMotionScalarExpression(expression.operand)
+        : undefined;
+    case "binary":
+      return classifyMotionBinaryExpression(expression);
+    default:
+      return undefined;
+  }
+}
+
+function classifyMotionBinaryExpression(
+  expression: Extract<LoweredExpression, { kind: "binary" }>,
+): "perFrame" | "deltaScaled" | undefined {
+  const left = classifyMotionScalarExpression(expression.left);
+  const right = classifyMotionScalarExpression(expression.right);
+
+  if (expression.operator === "+" || expression.operator === "-") {
+    if (!left || !right || left !== right) {
+      return undefined;
+    }
+    return left;
+  }
+
+  if (expression.operator === "*" || expression.operator === "/" || expression.operator === "%") {
+    if (!left || !right) {
+      return undefined;
+    }
+    if (left === "deltaScaled" && right === "deltaScaled") {
+      return undefined;
+    }
+    if (left === "deltaScaled" || right === "deltaScaled") {
+      return "deltaScaled";
+    }
+    return "perFrame";
+  }
+
+  if (
+    expression.operator === "**" ||
+    expression.operator === "<<" ||
+    expression.operator === ">>" ||
+    expression.operator === ">>>"
+  ) {
+    return left && right && left !== "deltaScaled" && right !== "deltaScaled"
+      ? "perFrame"
+      : undefined;
+  }
+
+  return undefined;
+}

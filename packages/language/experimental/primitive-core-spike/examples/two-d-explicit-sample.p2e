@@ -1,3 +1,0 @@
-entity player.x + width * 2
-controllerBool music.paused && !(local counter > dt)
-concat ["speed: ", fixed (controller music.speed) 2, if controllerBool music.paused " paused" " playing"]

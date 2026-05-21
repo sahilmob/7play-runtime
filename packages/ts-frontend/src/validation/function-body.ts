@@ -524,6 +524,11 @@ const validateHelperCallArguments = (
     return;
   }
 
+  if (helperName === "whileOverlapping") {
+    validateWhileOverlappingHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
   if (helperName === "soundController" || helperName === "playSoundOnce") {
     validateSoundPlaybackHelperCall(
       systemPath,
@@ -580,6 +585,74 @@ const validateHelperCallArguments = (
       );
     }
   }
+};
+
+const validateWhileOverlappingHelperCall = (
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+) => {
+  const args = expression.getArguments();
+  if (args.length !== 2) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.whileOverlapping must receive exactly 2 arguments.`,
+    );
+    return;
+  }
+
+  const targetArg = args[0];
+  if (targetArg && Node.isExpression(targetArg)) {
+    const inferred = inferExpressionCategory(systemPath, targetArg, ctx, {
+      scope,
+      currentEntityName,
+    });
+    if (isCategoryMismatch("entity", inferred.category)) {
+      pushDiagnostic(
+        ctx,
+        targetArg,
+        `${systemPath}.whileOverlapping argument 1 must be an entity expression.`,
+      );
+    }
+  }
+
+  const callbackArg = args[1];
+  if (
+    !callbackArg ||
+    (!Node.isArrowFunction(callbackArg) && !Node.isFunctionExpression(callbackArg))
+  ) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.whileOverlapping argument 2 must be a function callback.`,
+    );
+    return;
+  }
+
+  if (callbackArg.isAsync()) {
+    pushDiagnostic(ctx, callbackArg, `${systemPath}.whileOverlapping callbacks cannot be async.`);
+  }
+
+  if (callbackArg.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
+    pushDiagnostic(
+      ctx,
+      callbackArg,
+      `${systemPath}.whileOverlapping callbacks cannot be generators.`,
+    );
+  }
+
+  if (callbackArg.getParameters().length > 0) {
+    pushDiagnostic(
+      ctx,
+      callbackArg,
+      `${systemPath}.whileOverlapping callbacks cannot declare parameters.`,
+    );
+  }
+
+  validateFunctionBody(systemPath, callbackArg, ctx, `${currentEntityName}`);
 };
 
 const validateSoundPlaybackHelperCall = (

@@ -1,0 +1,335 @@
+import type { LoweredExpression, LoweredProgramModel } from "@/lowered-model";
+
+export function generateRuntimeImports(
+  program: LoweredProgramModel,
+  options?: {
+    screenSpace?: boolean;
+    stringState?: boolean;
+  },
+): string[] {
+  const features = program.features;
+  const imports = [
+    `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
+    `import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
+    `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
+    `import { attachRenderSync } from "@7play/three-runtime/runtime/render-sync";`,
+  ];
+
+  if (features.touch || features.drag || features.joystick) {
+    imports.push(
+      `import { ${[
+        features.touch
+          ? "Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper"
+          : "",
+        features.drag || features.joystick
+          ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+  }
+
+  if (features.joystick) {
+    imports.push(
+      `import { JoystickControl, JoystickState } from "@7play/three-runtime/runtime/components/controller";`,
+    );
+    imports.push(`import { attachController } from "@7play/three-runtime/runtime/controller";`);
+  }
+
+  if (features.overlap) {
+    imports.push(
+      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+    );
+  }
+
+  if (features.model || features.tint) {
+    imports.push(
+      `import { ${[features.model ? "ModelRef" : "", features.tint ? "Tint" : ""]
+        .filter(Boolean)
+        .join(", ")} } from "@7play/three-runtime/runtime/components/render";`,
+    );
+  }
+
+  if (features.animation) {
+    imports.push(
+      `import { AnimationSelection } from "@7play/three-runtime/runtime/components/animation";`,
+    );
+  }
+
+  if (features.model || features.animation || features.tint) {
+    imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
+  }
+
+  if (features.model || features.tint || options?.stringState || options?.screenSpace) {
+    imports.push(
+      `import { internRuntimeString as __internRuntimeString, resolveRuntimeString as __resolveRuntimeString } from "@7play/three-runtime/runtime/string-table";`,
+    );
+  }
+
+  if (features.motion) {
+    imports.push(
+      `import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "@7play/three-runtime/runtime/components/motion";`,
+    );
+    imports.push(`import { attachMotion } from "@7play/three-runtime/runtime/motion";`);
+  }
+
+  if (features.repeatedRender) {
+    imports.push(
+      `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
+    );
+  }
+
+  if (features.sound) {
+    imports.push(`import { attachSound } from "@7play/three-runtime/runtime/sound";`);
+  }
+
+  if (features.touch) {
+    imports.push(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
+  }
+
+  if (features.drag || features.joystick) {
+    imports.push(`import { attachDrag } from "@7play/three-runtime/runtime/drag";`);
+  }
+
+  if (features.overlap) {
+    imports.push(`import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`);
+  }
+
+  if (options?.screenSpace) {
+    imports.push(
+      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
+    );
+    imports.push(`import { attachScreenSpace } from "@7play/three-runtime/runtime/screen-space";`);
+    imports.push(
+      `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
+    );
+  }
+
+  return imports;
+}
+
+export function generateRuntimeBinding(
+  program: LoweredProgramModel,
+  options?: {
+    screenSpace?: boolean;
+  },
+): string {
+  const features = program.features;
+  const runtimeOptions = [
+    `background: ${emitRuntimeConfigExpression(program.config?.background, `"black"`)}`,
+    `view: ${emitRuntimeConfigExpression(program.config?.view, `"default"`)}`,
+    generateDebugRuntimeOption(program.config),
+    generateHudRuntimeOption(program.config),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const lines = [`const __runtime = createCoreRuntime({ ${runtimeOptions} });`];
+  lines.push(`attachRenderSync(__runtime);`);
+
+  if (features.model || features.animation || features.tint) {
+    lines.push(`attachModelAssets(__runtime);`);
+  }
+  if (features.motion) {
+    lines.push(`attachMotion(__runtime);`);
+  }
+  if (features.sound) {
+    lines.push(`attachSound(__runtime);`);
+  }
+  if (features.touch) {
+    lines.push(`attachTouch(__runtime);`);
+  }
+  if (features.drag || features.joystick) {
+    lines.push(`attachDrag(__runtime);`);
+  }
+  if (features.joystick) {
+    lines.push(`attachController(__runtime);`);
+  }
+  if (features.overlap) {
+    lines.push(`attachOverlap(__runtime);`);
+  }
+  if (options?.screenSpace) {
+    lines.push(`attachScreenSpace(__runtime);`);
+  }
+
+  lines.push(`const {`);
+  lines.push(`  world,`);
+  lines.push(`  renderer,`);
+  lines.push(`  start: __start,`);
+  lines.push(`} = __runtime;`);
+  if (features.sound || features.model || features.animation) {
+    lines.push(`const {`);
+    if (features.sound) {
+      lines.push(`  audioListener,`);
+      lines.push(`  createSoundController: __createSoundController,`);
+      lines.push(`  loadSoundAssets: __loadSoundAssets,`);
+    }
+    if (features.model || features.animation) {
+      lines.push(`  loadModelAssets: __loadModelAssets,`);
+    }
+    lines.push(`} = world.assets;`);
+  }
+  lines.push(
+    `const __createRuntimeEntity = (object, parentEntity) => __createRuntimeEntityHelper(__runtime, object, parentEntity);`,
+  );
+  lines.push(
+    `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
+  );
+  lines.push(
+    `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
+  );
+  lines.push(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
+  lines.push(`const __addFrameSystem = (system) => __addFrameSystemHelper(__runtime, system);`);
+  lines.push(
+    `const __setEntityUpdate = (entity, handler) => __setRuntimeEntityUpdateHelper(__runtime, entity, handler);`,
+  );
+  lines.push(
+    `const __runEntityUpdateSystem = (entity) => __runRuntimeEntityUpdateHelper(__runtime, entity);`,
+  );
+  if (features.touch) {
+    lines.push(
+      `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
+    );
+    lines.push(
+      `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
+    );
+  }
+  if (features.drag || features.joystick) {
+    lines.push(
+      `const __registerDragHandlers = (entity, handlers) => __registerDragHandlersHelper(world, entity, handlers);`,
+    );
+    lines.push(
+      `const __registerDragBooleanFlag = (entity, flagStore, flagIndex) => __registerDragBooleanFlagHelper(world, entity, flagStore, flagIndex);`,
+    );
+  }
+  if (features.overlap) {
+    lines.push(
+      `const __registerOverlapEnter = (entity, target, callback) => __registerOverlapEnterHelper(world, entity, target, callback);`,
+    );
+    lines.push(
+      `const __registerOverlapExit = (entity, target, callback) => __registerOverlapExitHelper(world, entity, target, callback);`,
+    );
+    lines.push(
+      `const __registerOverlapBooleanFlag = (entity, target, flagStore, flagIndex, options) => __registerOverlapBooleanFlagHelper(world, entity, target, flagStore, flagIndex, options);`,
+    );
+    lines.push(
+      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
+    );
+  }
+  if (features.repeatedRender) {
+    lines.push(
+      `const __beginRepeatedRenderFrame = (entity) => __beginRepeatedRenderFrameHelper(__runtime, entity);`,
+    );
+    lines.push(
+      `const __reconcileRepeatedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileRepeatedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
+    );
+    lines.push(
+      `const __endRepeatedRenderFrame = (entity) => __endRepeatedRenderFrameHelper(__runtime, entity);`,
+    );
+  }
+
+  return lines.join("\n");
+}
+
+export function generateCameraSetup(program: LoweredProgramModel): string {
+  const camera = program.config?.camera;
+  if (!camera?.target) {
+    return "";
+  }
+
+  const lines = [`CameraFollow.target[__cameraEntity] = ${camera.target};`];
+  if (
+    camera.minX !== undefined &&
+    camera.maxX !== undefined &&
+    camera.minZ !== undefined &&
+    camera.maxZ !== undefined
+  ) {
+    lines.push(
+      `CameraBounds.enabled[__cameraEntity] = 1;`,
+      `CameraBounds.minX[__cameraEntity] = ${camera.minX};`,
+      `CameraBounds.maxX[__cameraEntity] = ${camera.maxX};`,
+      `CameraBounds.minZ[__cameraEntity] = ${camera.minZ};`,
+      `CameraBounds.maxZ[__cameraEntity] = ${camera.maxZ};`,
+    );
+  }
+
+  return lines.join("\n");
+}
+
+function emitRuntimeConfigExpression(
+  expression: LoweredExpression | undefined,
+  fallback: string,
+): string {
+  if (!expression) {
+    return fallback;
+  }
+
+  switch (expression.kind) {
+    case "string-literal":
+      return JSON.stringify(expression.value);
+    case "number-literal":
+      return String(expression.value);
+    case "boolean-literal":
+      return expression.value ? "true" : "false";
+    case "identifier":
+      return expression.name;
+    case "raw":
+      return expression.text;
+    default:
+      return fallback;
+  }
+}
+
+function generateDebugRuntimeOption(config: LoweredProgramModel["config"]): string {
+  const debug = config?.debug;
+  if (!debug) {
+    return "";
+  }
+
+  const fields = [
+    debug.overlaps !== undefined ? `overlaps: ${debug.overlaps ? "true" : "false"}` : "",
+    debug.overlapsVerbose !== undefined
+      ? `overlapsVerbose: ${debug.overlapsVerbose ? "true" : "false"}`
+      : "",
+    debug.inspector !== undefined ? `inspector: ${debug.inspector ? "true" : "false"}` : "",
+  ].filter(Boolean);
+
+  return fields.length > 0 ? `debug: { ${fields.join(", ")} }` : "";
+}
+
+function generateHudRuntimeOption(config: LoweredProgramModel["config"]): string {
+  const hud = config?.hud;
+  if (!hud) {
+    return "";
+  }
+
+  const joystick = hud.joystick
+    ? `joystick: { ${[
+        hud.joystick.base !== undefined ? `baseSrc: ${JSON.stringify(hud.joystick.base)}` : "",
+        hud.joystick.thumb !== undefined ? `thumbSrc: ${JSON.stringify(hud.joystick.thumb)}` : "",
+        hud.joystick.size !== undefined ? `size: ${hud.joystick.size}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} }`
+    : "";
+
+  const tutorial = hud.tutorial
+    ? `tutorial: { ${[
+        hud.tutorial.sprite !== undefined
+          ? `spriteSrc: ${JSON.stringify(hud.tutorial.sprite)}`
+          : "",
+        hud.tutorial.frameWidth !== undefined ? `frameWidth: ${hud.tutorial.frameWidth}` : "",
+        hud.tutorial.frameHeight !== undefined ? `frameHeight: ${hud.tutorial.frameHeight}` : "",
+        hud.tutorial.speed !== undefined ? `speed: ${hud.tutorial.speed}` : "",
+        hud.tutorial.delay !== undefined ? `delay: ${hud.tutorial.delay}` : "",
+        hud.tutorial.initialDelay !== undefined ? `initialDelay: ${hud.tutorial.initialDelay}` : "",
+        hud.tutorial.repeatDelay !== undefined ? `repeatDelay: ${hud.tutorial.repeatDelay}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} }`
+    : "";
+
+  const fields = [joystick, tutorial].filter(Boolean);
+  return fields.length > 0 ? `hud: { ${fields.join(", ")} }` : "";
+}

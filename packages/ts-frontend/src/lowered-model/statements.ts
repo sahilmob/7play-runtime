@@ -1,0 +1,258 @@
+import {
+  Node,
+  SyntaxKind,
+  type ArrowFunction,
+  type Expression,
+  type ForOfStatement,
+  type ForStatement,
+  type FunctionExpression,
+  type MethodDeclaration,
+  type Statement,
+} from "ts-morph";
+
+import type { SemanticEntityModel } from "@/semantic-model";
+
+import { getStateAssignmentTarget, lowerExpression } from "./expressions";
+import type { LoweringNames } from "./shared";
+import type { LoweredStatement } from "./types";
+
+const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
+  SyntaxKind.EqualsToken,
+  SyntaxKind.PlusEqualsToken,
+  SyntaxKind.MinusEqualsToken,
+  SyntaxKind.AsteriskEqualsToken,
+  SyntaxKind.AsteriskAsteriskEqualsToken,
+  SyntaxKind.SlashEqualsToken,
+  SyntaxKind.PercentEqualsToken,
+]);
+
+export function lowerFunctionBody(
+  fn: MethodDeclaration | FunctionExpression | ArrowFunction | undefined,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement[] {
+  const body = fn?.getBody();
+  if (!body) {
+    return [];
+  }
+
+  if (Node.isBlock(body)) {
+    return lowerStatements(body.getStatements(), entity, names);
+  }
+
+  if (Node.isExpression(body)) {
+    const statement = lowerExpressionStatement(body, entity, names);
+    return statement ? [statement] : [];
+  }
+
+  return [];
+}
+
+function lowerStatements(
+  statements: Statement[],
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement[] {
+  const lowered: LoweredStatement[] = [];
+
+  for (const statement of statements) {
+    const next = lowerStatement(statement, entity, names);
+    if (!next) {
+      continue;
+    }
+    if (Array.isArray(next)) {
+      lowered.push(...next);
+    } else {
+      lowered.push(next);
+    }
+  }
+
+  return lowered;
+}
+
+function lowerStatement(
+  statement: Statement,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement | LoweredStatement[] | null {
+  if (Node.isIfStatement(statement)) {
+    return {
+      kind: "if",
+      condition: lowerExpression(statement.getExpression(), entity, names),
+      thenBody: lowerNestedStatement(statement.getThenStatement(), entity, names),
+      elseBody: statement.getElseStatement()
+        ? lowerNestedStatement(statement.getElseStatement()!, entity, names)
+        : undefined,
+    };
+  }
+
+  if (Node.isForStatement(statement)) {
+    return lowerForStatement(statement, entity, names);
+  }
+
+  if (Node.isForOfStatement(statement)) {
+    return lowerForOfStatement(statement, entity, names);
+  }
+
+  if (Node.isVariableStatement(statement)) {
+    const declarations: LoweredStatement[] = [];
+    for (const declaration of statement.getDeclarations()) {
+      const initializer = declaration.getInitializer();
+      if (!initializer) {
+        continue;
+      }
+
+      declarations.push({
+        kind: "const",
+        name: declaration.getName(),
+        initializer: lowerExpression(initializer, entity, names),
+      });
+    }
+    return declarations;
+  }
+
+  if (Node.isExpressionStatement(statement)) {
+    return lowerExpressionStatement(statement.getExpression(), entity, names);
+  }
+
+  return null;
+}
+
+function lowerForStatement(
+  statement: ForStatement,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement {
+  const initializer = statement.getInitializer();
+  const initializerDeclarations =
+    initializer && Node.isVariableDeclarationList(initializer)
+      ? initializer.getDeclarations().map((declaration) => ({
+          name: declaration.getName(),
+          initializer: declaration.getInitializer()
+            ? lowerExpression(declaration.getInitializerOrThrow(), entity, names)
+            : undefined,
+        }))
+      : undefined;
+
+  return {
+    kind: "for",
+    initializerDeclarations,
+    initializerText:
+      initializer && !Node.isVariableDeclarationList(initializer)
+        ? initializer.getText()
+        : undefined,
+    condition: statement.getCondition()
+      ? lowerExpression(statement.getConditionOrThrow(), entity, names)
+      : undefined,
+    incrementorText: statement.getIncrementor()?.getText(),
+    body: lowerNestedStatement(statement.getStatement(), entity, names),
+  };
+}
+
+function lowerForOfStatement(
+  statement: ForOfStatement,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement | null {
+  const initializer = statement.getInitializer();
+  if (!Node.isVariableDeclarationList(initializer)) {
+    return null;
+  }
+
+  const [declaration] = initializer.getDeclarations();
+  if (!declaration) {
+    return null;
+  }
+
+  return {
+    kind: "for-of",
+    itemName: declaration.getName(),
+    iterable: lowerExpression(statement.getExpression(), entity, names),
+    body: lowerNestedStatement(statement.getStatement(), entity, names),
+  };
+}
+
+function lowerNestedStatement(
+  statement: Statement,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement[] {
+  if (Node.isBlock(statement)) {
+    return lowerStatements(statement.getStatements(), entity, names);
+  }
+
+  const lowered = lowerStatement(statement, entity, names);
+  if (!lowered) {
+    return [];
+  }
+
+  return Array.isArray(lowered) ? lowered : [lowered];
+}
+
+function lowerExpressionStatement(
+  expression: Expression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement | null {
+  if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
+    const helperName = expression.getExpression().getText();
+    if (helperName === "whileOverlapping") {
+      return lowerWhileOverlappingStatement(expression, entity, names);
+    }
+  }
+
+  if (
+    Node.isBinaryExpression(expression) &&
+    ASSIGNMENT_OPERATORS.has(expression.getOperatorToken().getKind())
+  ) {
+    const target = getStateAssignmentTarget(expression.getLeft(), entity, names);
+    if (!target) {
+      return null;
+    }
+
+    return {
+      kind: "state-assignment",
+      entityName: target.entityName,
+      stateKey: target.stateKey,
+      category: target.category,
+      operator: expression.getOperatorToken().getText(),
+      value: lowerExpression(expression.getRight(), entity, names),
+    };
+  }
+
+  if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
+    return {
+      kind: "helper-call",
+      helper: expression.getExpression().getText(),
+      args: expression
+        .getArguments()
+        .filter(Node.isExpression)
+        .map((arg) => lowerExpression(arg, entity, names)),
+    };
+  }
+
+  return null;
+}
+
+function lowerWhileOverlappingStatement(
+  expression: import("ts-morph").CallExpression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement | null {
+  const args = expression.getArguments().filter(Node.isExpression);
+  const target = args[0];
+  const callback = args[1];
+  if (
+    !target ||
+    !callback ||
+    (!Node.isArrowFunction(callback) && !Node.isFunctionExpression(callback))
+  ) {
+    return null;
+  }
+
+  return {
+    kind: "while-overlapping",
+    target: lowerExpression(target, entity, names),
+    body: lowerFunctionBody(callback, entity, names),
+  };
+}

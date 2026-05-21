@@ -12,14 +12,6 @@ export default defineConfig({
         replacement: path.resolve(packageDir, "src/index.ts"),
       },
       {
-        find: /^@7play\/ts-frontend\/browser$/,
-        replacement: path.resolve(packageDir, "src/browser.ts"),
-      },
-      {
-        find: /^@7play\/ts-frontend\/esbuild$/,
-        replacement: path.resolve(packageDir, "src/esbuild.ts"),
-      },
-      {
         find: /^@\//,
         replacement: `${path.resolve(packageDir, "src")}/`,
       },

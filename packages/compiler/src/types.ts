@@ -1,7 +1,9 @@
-import type { GenerationBackendKind } from "@7play/language";
+import type { SevenPlayTsCompileOptions } from "@7play/ts-frontend";
+
+export type CompilerBackend = SevenPlayTsCompileOptions["backend"];
 
 export type BundleJsToHtmlInput = {
-  backend?: GenerationBackendKind;
+  backend?: CompilerBackend;
   htmlTemplate: string;
   jsSource: string;
 };
@@ -17,9 +19,10 @@ export type BuildResult = {
 export type BundleJsToHtml = (input: BundleJsToHtmlInput) => Promise<string> | string;
 
 export type CompileOptions = {
-  backend?: GenerationBackendKind;
+  backend?: CompilerBackend;
   bundleJsToHtml?: BundleJsToHtml;
   htmlTemplate?: string;
+  fileName?: string;
 };
 
 export type PublicCompileOptions = Pick<CompileOptions, "backend" | "htmlTemplate">;

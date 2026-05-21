@@ -17,15 +17,17 @@ Packages:
 - [packages/kaplay-runtime](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime)
   Embedded KAPLAY runtime source and virtual-module esbuild plugin.
 - [packages/compiler](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/compiler)
-  Compiler and KAPLAY code generation.
+  Compiler facade and backend bundling.
 - [packages/api](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/api)
   Public facade package with scoped entrypoints.
+- [packages/ts-frontend](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/ts-frontend)
+  TypeScript-native 7play language front end and `threejs` generation path.
 - [packages/templates](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/templates)
   Shared playable-ad templates.
-- [packages/language](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language)
-  Future language frontend scaffold.
-- [packages/language-server](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language-server)
-  Future language server scaffold.
+- [packages/language-service](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language-service)
+  Tooling adapter layer over the TS frontend.
+- [packages/language-extension](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language-extension)
+  Thin VS Code extension wiring.
 
 The intended dependency direction is:
 

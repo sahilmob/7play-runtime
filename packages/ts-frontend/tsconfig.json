@@ -8,10 +8,9 @@
     "paths": {
       "@/*": ["src/*"],
       "@test/*": ["test/*"],
-      "@7play/ts-frontend": ["src/index.ts"],
-      "@7play/ts-frontend/browser": ["src/browser.ts"],
-      "@7play/ts-frontend/esbuild": ["src/esbuild.ts"]
+      "@7play/ts-frontend": ["src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "exclude": ["src/generated/**"]
 }

@@ -13,16 +13,15 @@
       "@7play/compiler/esbuild": ["src/esbuild.ts"],
       "@7play/kaplay-runtime": ["../kaplay-runtime/src/index.ts"],
       "@7play/kaplay-runtime/esbuild-plugin": ["../kaplay-runtime/src/esbuild-plugin.ts"],
+      "@7play/ts-frontend": ["../ts-frontend/src/index.ts"],
       "@7play/three-runtime": ["../three-runtime/src/index.ts"],
-      "@7play/three-runtime/esbuild-plugin": ["../three-runtime/src/esbuild-plugin.ts"],
-      "@7play/language": ["../language/out/index.d.ts"],
-      "@7play/templates/demo": ["../templates/.tsbuild/src/demo.d.ts"]
+      "@7play/three-runtime/esbuild-plugin": ["../three-runtime/src/esbuild-plugin.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
   "references": [
     { "path": "../kaplay-runtime" },
-    { "path": "../three-runtime" },
-    { "path": "../templates" }
+    { "path": "../ts-frontend" },
+    { "path": "../three-runtime" }
   ]
 }

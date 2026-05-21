@@ -5,8 +5,8 @@
   "description": "Demo app for the 7play runtime workspace",
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter @7play/language langium:generate && vite build",
-    "dev": "pnpm --filter @7play/language langium:generate && vite",
+    "build": "vite build",
+    "dev": "vite",
     "test": "echo \"@7play/demo has no tests yet\"",
     "typecheck": "echo \"@7play/demo scaffold: no typecheck yet\""
   },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createWorld } from "bitecs";
+import { Vector3 } from "three";
 
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { OwnedInstance } from "@/runtime/components/instances";
@@ -9,6 +10,7 @@ import type {
   RuntimeAnimationRegistry,
   RuntimeAssets,
   RuntimeCleanupRegistry,
+  RuntimeDebugRegistry,
   RuntimeInteractionRegistry,
   RuntimeInstanceRegistry,
   RuntimeMetadataRegistry,
@@ -22,7 +24,17 @@ import type {
 function createTestWorld() {
   const world = createWorld<{
     time: RuntimeClock;
-    input: never;
+    input: {
+      pointerPosition: Vector3;
+      pointerScreenX: number;
+      pointerScreenY: number;
+      pointerDown: boolean;
+      pointerPressed: boolean;
+      pointerReleased: boolean;
+      moveX: number;
+      moveZ: number;
+      moveActive: boolean;
+    };
     interaction: RuntimeInteractionRegistry;
     registry: RuntimeRegistry;
     assets: RuntimeAssets;
@@ -33,9 +45,20 @@ function createTestWorld() {
     metadata: RuntimeMetadataRegistry;
     repeatedRender: RuntimeRepeatedRenderRegistry;
     animation: RuntimeAnimationRegistry;
+    debug: RuntimeDebugRegistry;
   }>({
     time: { delta: 0, elapsed: 0 },
-    input: undefined as never,
+    input: {
+      pointerPosition: new Vector3(),
+      pointerScreenX: 0,
+      pointerScreenY: 0,
+      pointerDown: false,
+      pointerPressed: false,
+      pointerReleased: false,
+      moveX: 0,
+      moveZ: 0,
+      moveActive: false,
+    },
     interaction: {
       touchStartHandlers: [],
       touchBlockRules: [],
@@ -70,6 +93,7 @@ function createTestWorld() {
     },
     instances: undefined as never,
     metadata: {
+      entityNames: [],
       stringValues: [""],
       stringIds: new Map([["", 0]]),
     },
@@ -79,6 +103,11 @@ function createTestWorld() {
     },
     animation: {
       players: new Map(),
+    },
+    debug: {
+      inspector: false,
+      overlaps: false,
+      overlapsVerbose: false,
     },
   });
   world.instances = createRuntimeInstanceRegistry(world);

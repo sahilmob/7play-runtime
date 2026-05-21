@@ -13,15 +13,14 @@
   "scripts": {
     "build": "tsdown --config tsdown.config.ts",
     "dev": "tsdown --config tsdown.config.ts --watch",
-    "test": "pnpm --filter @7play/language build && vitest run --config vitest.config.ts",
-    "test:watch": "pnpm --filter @7play/language build && vitest --config vitest.config.ts",
+    "test": "pnpm --filter @7play/ts-frontend build && vitest run --config vitest.config.ts",
+    "test:watch": "pnpm --filter @7play/ts-frontend build && vitest --config vitest.config.ts",
     "typecheck": "tsc -b tsconfig.json"
   },
   "dependencies": {
     "@7play/kaplay-runtime": "workspace:*",
-    "@7play/language": "workspace:*",
-    "@7play/templates": "workspace:*",
     "@7play/three-runtime": "workspace:*",
+    "@7play/ts-frontend": "workspace:*",
     "bitecs": "^0.4.0",
     "kaplay": "^3001.0.19",
     "three": "^0.184.0",

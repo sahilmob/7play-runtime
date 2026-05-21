@@ -6,14 +6,18 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.mjs",
+    "./browser": "./dist/browser.mjs",
     "./plugin": "./dist/plugin.mjs",
     "./service": "./dist/service.mjs",
     "./package.json": "./package.json"
   },
   "scripts": {
+    "prebuild": "pnpm --filter @7play/ts-frontend build",
     "build": "tsdown --config tsdown.config.ts",
+    "predev": "pnpm --filter @7play/ts-frontend build",
     "dev": "tsdown --config tsdown.config.ts --watch",
     "test": "echo \"@7play/language-service has no tests yet\"",
+    "pretypecheck": "pnpm --filter @7play/ts-frontend build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

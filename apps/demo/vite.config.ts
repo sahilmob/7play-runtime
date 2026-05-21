@@ -42,6 +42,14 @@ export default defineConfig({
         replacement: path.resolve(demoDir, "../../packages/ts-frontend/src/index.ts"),
       },
       {
+        find: /^@7play\/language-service$/,
+        replacement: path.resolve(demoDir, "../../packages/language-service/src/index.ts"),
+      },
+      {
+        find: /^@7play\/language-service\/browser$/,
+        replacement: path.resolve(demoDir, "../../packages/language-service/src/service.ts"),
+      },
+      {
         find: /^@7play\/templates\/demo$/,
         replacement: path.resolve(demoDir, "../../packages/templates/src/demo.ts"),
       },

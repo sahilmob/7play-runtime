@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.mjs",
+    "./generated/runtime-types-source": "./dist/generated/runtime-types-source.mjs",
     "./native-view": "./dist/native-view.mjs",
     "./runtime-types": "./dist/runtime-types.mjs",
     "./package.json": "./package.json"

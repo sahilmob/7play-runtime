@@ -43,5 +43,10 @@ export type {
   SevenPlayTsCompileResult,
   SevenPlayTsCompiler,
 } from "./types";
+export {
+  RUNTIME_TYPES_SOURCE_TEXT,
+  RUNTIME_TYPES_VIRTUAL_FILE_NAME,
+  RUNTIME_TYPES_VIRTUAL_MODULE_SPECIFIER,
+} from "./generated/runtime-types-source.generated";
 export { collectSevenPlaySemanticDiagnostics } from "./validation/semantic";
 export { collectSevenPlayStructuralDiagnostics } from "./validation/structural";

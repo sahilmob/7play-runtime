@@ -4,13 +4,7 @@
     "baseUrl": ".",
     "composite": true,
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/language-service.tsbuildinfo",
-    "outDir": ".tsbuild",
-    "paths": {
-      "@7play/ts-frontend": ["../ts-frontend/src/index.ts"],
-      "@7play/ts-frontend/native-view": ["../ts-frontend/src/native-view/index.ts"],
-      "@7play/ts-frontend/runtime-types": ["../ts-frontend/src/runtime-types.ts"]
-    }
+    "outDir": ".tsbuild"
   },
-  "include": ["src/**/*.ts"],
-  "references": [{ "path": "../ts-frontend/tsconfig.json" }]
+  "include": ["src/**/*.ts"]
 }

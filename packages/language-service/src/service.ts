@@ -1,8 +1,9 @@
-import fs from "node:fs";
-import { createRequire } from "node:module";
 import {
   collectSevenPlaySemanticDiagnostics,
   collectSevenPlayStructuralDiagnostics,
+  RUNTIME_TYPES_SOURCE_TEXT,
+  RUNTIME_TYPES_VIRTUAL_FILE_NAME,
+  RUNTIME_TYPES_VIRTUAL_MODULE_SPECIFIER,
 } from "@7play/ts-frontend";
 import {
   buildSyntheticDeclarativeModule,
@@ -16,10 +17,6 @@ import { GLOBAL_HELPER_NAMES, GLOBAL_HELPER_SIGNATURES } from "@7play/ts-fronten
 import { Project, ts } from "ts-morph";
 
 export const DEFAULT_SEVEN_PLAY_FILE_NAME = "playable.sp";
-const TS_FRONTEND_RUNTIME_TYPES_MODULE = "@7play/ts-frontend/runtime-types";
-const packageRequire = createRequire(
-  typeof __filename === "string" ? __filename : `${process.cwd()}/__7play-language-service__.cjs`,
-);
 
 export type SevenPlayLanguageServiceOptions = {
   fileName?: string;
@@ -39,49 +36,50 @@ type SevenPlaySyntheticLanguageServiceContext = SevenPlaySyntheticView & {
 
 type InternalSevenPlayLanguageServiceOptions = SevenPlayLanguageServiceOptions & {
   preserveFunctionBodies?: boolean;
-  runtimeTypesModuleSpecifier?: string;
-  runtimeTypesPath?: string;
 };
 
 const DSL_GLOBAL_NAMES = new Set<string>(GLOBAL_HELPER_NAMES);
 const FILTERED_COMPLETION_KINDS = new Set(["class", "enum", "interface", "module", "type"]);
+const SYNTHETIC_CONTEXT_CACHE = new Map<string, SevenPlaySyntheticLanguageServiceContext | null>();
 
 const createProject = (options: InternalSevenPlayLanguageServiceOptions = {}) => {
-  const resolvedOptions = resolveRuntimeTypesOptions(options);
-
-  return new Project({
+  const fileName = normalizeFilePath(options.fileName ?? DEFAULT_SEVEN_PLAY_FILE_NAME);
+  const project = new Project({
     skipAddingFilesFromTsConfig: true,
+    useInMemoryFileSystem: true,
     compilerOptions: {
       lib: ["lib.es2022.d.ts"],
       module: ts.ModuleKind.ESNext,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       target: ts.ScriptTarget.ES2022,
       types: [],
-      ...(resolvedOptions.runtimeTypesPath
-        ? {
-            paths: {
-              [resolvedOptions.runtimeTypesModuleSpecifier]: [resolvedOptions.runtimeTypesPath],
-            },
-          }
-        : {}),
     },
   });
+  const runtimeTypesPath = resolveSiblingVirtualFilePath(fileName, RUNTIME_TYPES_VIRTUAL_FILE_NAME);
+
+  project.createSourceFile(runtimeTypesPath, RUNTIME_TYPES_SOURCE_TEXT, {
+    scriptKind: ts.ScriptKind.TS,
+    overwrite: true,
+  });
+
+  return {
+    fileName,
+    project,
+  };
 };
 
 export const buildSevenPlaySyntheticView = (
   source: string,
-  options: SevenPlayLanguageServiceOptions = {},
+  options: InternalSevenPlayLanguageServiceOptions = {},
 ): SevenPlaySyntheticView => {
-  const resolvedOptions = resolveRuntimeTypesOptions(options);
-  const project = createProject(resolvedOptions);
-  const fileName = options.fileName ?? DEFAULT_SEVEN_PLAY_FILE_NAME;
+  const { fileName, project } = createProject(options);
   const sourceFile = project.createSourceFile(fileName, source, {
     scriptKind: ts.ScriptKind.TS,
     overwrite: true,
   });
   const syntheticModule = buildSyntheticDeclarativeModule(sourceFile, {
-    preserveFunctionBodies: resolvedOptions.preserveFunctionBodies ?? false,
-    runtimeTypesModuleSpecifier: resolvedOptions.runtimeTypesModuleSpecifier,
+    preserveFunctionBodies: options.preserveFunctionBodies ?? false,
+    runtimeTypesModuleSpecifier: RUNTIME_TYPES_VIRTUAL_MODULE_SPECIFIER,
   });
   const syntheticFilePath = resolveSyntheticDeclarativeFilePath(fileName);
 
@@ -98,8 +96,19 @@ const createSevenPlaySyntheticLanguageServiceContext = (
   source: string,
   options: InternalSevenPlayLanguageServiceOptions = {},
 ): SevenPlaySyntheticLanguageServiceContext | null => {
+  const cacheKey = JSON.stringify({
+    source,
+    fileName: normalizeFilePath(options.fileName ?? DEFAULT_SEVEN_PLAY_FILE_NAME),
+    preserveFunctionBodies: options.preserveFunctionBodies ?? false,
+  });
+  const cached = SYNTHETIC_CONTEXT_CACHE.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
+  }
+
   const view = buildSevenPlaySyntheticView(source, options);
   if (!view.syntheticModule.text) {
+    SYNTHETIC_CONTEXT_CACHE.set(cacheKey, null);
     return null;
   }
 
@@ -112,10 +121,15 @@ const createSevenPlaySyntheticLanguageServiceContext = (
     },
   );
 
-  return {
+  const context = {
     ...view,
     syntheticSourceFilePath: syntheticSourceFile.getFilePath(),
   };
+
+  SYNTHETIC_CONTEXT_CACHE.clear();
+  SYNTHETIC_CONTEXT_CACHE.set(cacheKey, context);
+
+  return context;
 };
 
 export const collectSevenPlayNativeTypeDiagnostics = (
@@ -329,23 +343,28 @@ const isUnresolvedQuickInfo = (quickInfo: ts.QuickInfo) => {
   return signature === "" || signature === "any";
 };
 
-const resolveRuntimeTypesOptions = (
-  options: InternalSevenPlayLanguageServiceOptions,
-): Required<Pick<InternalSevenPlayLanguageServiceOptions, "runtimeTypesModuleSpecifier">> &
-  InternalSevenPlayLanguageServiceOptions => ({
-  ...options,
-  runtimeTypesModuleSpecifier:
-    options.runtimeTypesModuleSpecifier ?? TS_FRONTEND_RUNTIME_TYPES_MODULE,
-  runtimeTypesPath: options.runtimeTypesPath ?? resolveDefaultRuntimeTypesPath(),
-});
+function normalizeFilePath(fileName: string): string {
+  const trimmed = fileName.trim();
+  const schemeMatch = /^([a-zA-Z][a-zA-Z\d+\-.]*):\/\/(.*)$/u.exec(trimmed);
 
-const resolveDefaultRuntimeTypesPath = () => {
-  const resolvedModulePath = packageRequire.resolve(TS_FRONTEND_RUNTIME_TYPES_MODULE);
-  const declarationCandidates = [
-    resolvedModulePath.replace(/\.mjs$/u, ".d.mts"),
-    resolvedModulePath.replace(/\.js$/u, ".d.ts"),
-    resolvedModulePath,
-  ];
+  if (!schemeMatch) {
+    return trimmed;
+  }
 
-  return declarationCandidates.find((candidate) => fs.existsSync(candidate)) ?? resolvedModulePath;
-};
+  const [, , rest] = schemeMatch;
+  const normalizedRest = rest.replace(/\\/gu, "/").replace(/^\/+/u, "");
+
+  return `/${normalizedRest}`;
+}
+
+function resolveSiblingVirtualFilePath(filePath: string, siblingFileName: string): string {
+  const unixIndex = filePath.lastIndexOf("/");
+  const windowsIndex = filePath.lastIndexOf("\\");
+  const separatorIndex = Math.max(unixIndex, windowsIndex);
+
+  if (separatorIndex === -1) {
+    return siblingFileName;
+  }
+
+  return `${filePath.slice(0, separatorIndex + 1)}${siblingFileName}`;
+}

@@ -11,6 +11,8 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 
 import type { CompileResult } from "@7play/api";
 import { createBrowserCompiler } from "@7play/api/browser";
+import { ensureSevenPlayMonacoLanguage } from "./sevenPlayMonaco";
+import { DemoLanguageServiceClient } from "./languageServiceClient";
 import AssetsSelect from "./AssetsSelect";
 import {
   defaultTemplateId,
@@ -19,6 +21,7 @@ import {
   demoLanguageId,
   demoTemplates,
 } from "./templates";
+import type { WorkerDiagnostic } from "./languageServiceProtocol";
 
 let esbuildInitialization: Promise<void> | null = null;
 
@@ -36,6 +39,11 @@ const initializeEsbuild = () => {
 const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
 
 type CompilerDiagnostic = CompileResult["diagnostics"][number];
+type MonacoInstance = Parameters<OnMount>[1];
+type BundleFailure = {
+  message: string;
+  kind: "internal" | "diagnostics";
+};
 
 const formatCompilerDiagnostic = (diagnostic: CompilerDiagnostic) => {
   const message =
@@ -88,13 +96,13 @@ const initialHtmlTemplate = `<!doctype html>
 function SourceEditor({
   language,
   path,
-  value,
+  initialValue,
   onChange,
   onMount,
 }: {
   language: "seven-play";
   path: string;
-  value: string;
+  initialValue: string;
   onChange: (value: string) => void;
   onMount: OnMount;
 }) {
@@ -102,6 +110,7 @@ function SourceEditor({
     <Editor
       language={language}
       defaultLanguage={language}
+      defaultValue={initialValue}
       onChange={(next) => onChange(next ?? "")}
       onMount={onMount}
       options={{
@@ -115,7 +124,6 @@ function SourceEditor({
       }}
       path={path}
       theme="vs-dark"
-      value={value}
     />
   );
 }
@@ -123,7 +131,16 @@ function SourceEditor({
 export function App() {
   const workspaceRef = useRef<HTMLElement | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  const monacoRef = useRef<MonacoInstance | null>(null);
   const previewFrameRef = useRef<HTMLIFrameElement | null>(null);
+  const languageServiceDisposablesRef = useRef<Array<{ dispose(): void }>>([]);
+  const languageServiceClientRef = useRef<DemoLanguageServiceClient | null>(null);
+  const sourceTextRef = useRef(
+    demoTemplates[sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? defaultTemplateId]?.src ??
+      demoTemplates[defaultTemplateId]!.src,
+  );
+  const sourceSyncTimeoutRef = useRef<number | null>(null);
+  const diagnosticsRequestIdRef = useRef(0);
   const restoreEditorViewStateRef = useRef<ReturnType<
     NonNullable<Parameters<OnMount>[0]["saveViewState"]>
   > | null>(null);
@@ -131,9 +148,7 @@ export function App() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
     sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? defaultTemplateId,
   );
-  const [sourceText, setSourceText] = useState(
-    demoTemplates[selectedTemplateId]?.src ?? demoTemplates[defaultTemplateId]!.src,
-  );
+  const [sourceText, setSourceText] = useState(sourceTextRef.current);
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
   const [statusTone, setStatusTone] = useState<"green" | "orange" | "red">("orange");
@@ -149,8 +164,11 @@ export function App() {
     const initialize = async () => {
       try {
         await initializeEsbuild();
+        languageServiceClientRef.current = new DemoLanguageServiceClient();
 
         if (cancelled) {
+          languageServiceClientRef.current?.dispose();
+          languageServiceClientRef.current = null;
           return;
         }
 
@@ -172,6 +190,8 @@ export function App() {
 
     return () => {
       cancelled = true;
+      languageServiceClientRef.current?.dispose();
+      languageServiceClientRef.current = null;
     };
   }, []);
 
@@ -189,7 +209,7 @@ export function App() {
           }
 
           const compile = createBrowserCompiler(esbuild);
-          const result = await compile(sourceText, {
+          const result = await compile(sourceTextRef.current, {
             htmlTemplate: initialHtmlTemplate,
             backend: demoBackend,
             fileName: demoDocumentUri,
@@ -199,13 +219,23 @@ export function App() {
           );
 
           if (errorDiagnostics.length > 0) {
-            throw new Error(formatCompilerDiagnostics(errorDiagnostics));
+            const diagnosticFailure: BundleFailure = {
+              kind: "diagnostics",
+              message: formatCompilerDiagnostics(errorDiagnostics),
+            };
+            throw diagnosticFailure;
           }
 
           setBundledHtml(result.html);
           setStatus("Built");
           setStatusTone("green");
         } catch (bundleError) {
+          if (isBundleFailure(bundleError) && bundleError.kind === "diagnostics") {
+            setStatus("Diagnostics");
+            setStatusTone("orange");
+            return;
+          }
+
           setBundledHtml("");
           setStatus("Failed");
           setStatusTone("red");
@@ -289,7 +319,7 @@ export function App() {
 
     const timeoutId = window.setTimeout(() => {
       bundle();
-    }, 250);
+    }, 400);
 
     return () => {
       window.clearTimeout(timeoutId);
@@ -298,12 +328,73 @@ export function App() {
   }, [ready, sourceText]);
 
   useEffect(() => {
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    const model = editor?.getModel();
+    const client = languageServiceClientRef.current;
+
+    if (!editor || !monaco || !model || !client) {
+      return;
+    }
+
+    const requestId = ++diagnosticsRequestIdRef.current;
+    const timeoutId = window.setTimeout(() => {
+      void client
+        .collectDiagnostics(sourceText, demoDocumentUri)
+        .then((diagnostics) => {
+          if (diagnosticsRequestIdRef.current !== requestId) {
+            return;
+          }
+
+          monaco.editor.setModelMarkers(
+            model,
+            "7play-language-service",
+            diagnostics.map((diagnostic) => toMonacoMarker(diagnostic, model, monaco)),
+          );
+        })
+        .catch(() => {
+          if (diagnosticsRequestIdRef.current !== requestId) {
+            return;
+          }
+          monaco.editor.setModelMarkers(model, "7play-language-service", []);
+        });
+    }, 150);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (diagnosticsRequestIdRef.current === requestId) {
+        monaco.editor.setModelMarkers(model, "7play-language-service", []);
+      }
+    };
+  }, [sourceText]);
+
+  useEffect(
+    () => () => {
+      for (const disposable of languageServiceDisposablesRef.current) {
+        disposable.dispose();
+      }
+      languageServiceDisposablesRef.current = [];
+    },
+    [],
+  );
+
+  useEffect(() => {
     const nextTemplateId = sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? defaultTemplateId;
     const nextTemplate = demoTemplates[nextTemplateId] ?? demoTemplates[defaultTemplateId]!;
 
     setSelectedTemplateId(nextTemplateId);
+    sourceTextRef.current = nextTemplate.src;
     setSourceText(nextTemplate.src);
   }, []);
+
+  useEffect(
+    () => () => {
+      if (sourceSyncTimeoutRef.current != null) {
+        window.clearTimeout(sourceSyncTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const workspace = workspaceRef.current;
@@ -373,7 +464,9 @@ export function App() {
               const templateId = e.target.value;
               const template = demoTemplates[templateId] ?? demoTemplates[defaultTemplateId]!;
               setSelectedTemplateId(templateId);
+              sourceTextRef.current = template.src;
               setSourceText(template.src);
+              editorRef.current?.getModel()?.setValue(template.src);
               sessionStorage.setItem(SELECTED_TEMPLATE_ID_KEY, templateId);
             }}
           >
@@ -397,12 +490,86 @@ export function App() {
           <div className="editor-host">
             <SourceEditor
               language={demoLanguageId}
-              onChange={setSourceText}
-              onMount={(editor) => {
+              initialValue={sourceText}
+              onChange={(next) => {
+                sourceTextRef.current = next;
+
+                if (sourceSyncTimeoutRef.current != null) {
+                  window.clearTimeout(sourceSyncTimeoutRef.current);
+                }
+
+                sourceSyncTimeoutRef.current = window.setTimeout(() => {
+                  setSourceText(sourceTextRef.current);
+                }, 120);
+              }}
+              onMount={(editor, monaco) => {
                 editorRef.current = editor;
+                monacoRef.current = monaco;
+                ensureSevenPlayMonacoLanguage(monaco, demoLanguageId);
+
+                const completionProvider = monaco.languages.registerCompletionItemProvider(
+                  demoLanguageId,
+                  {
+                    async provideCompletionItems(model, position) {
+                      const entries = await languageServiceClientRef.current?.getCompletions(
+                        model.getValue(),
+                        model.uri.toString(),
+                        model.getOffsetAt(position),
+                      );
+                      if (!entries) {
+                        return { suggestions: [] };
+                      }
+
+                      return {
+                        suggestions: entries.map((entry) => ({
+                          label: entry.name,
+                          kind: toMonacoCompletionKind(entry.kind, monaco),
+                          insertText: entry.insertText ?? entry.name,
+                          sortText: entry.sortText,
+                          detail: entry.kind,
+                        })),
+                      };
+                    },
+                  },
+                );
+
+                const hoverProvider = monaco.languages.registerHoverProvider(demoLanguageId, {
+                  async provideHover(model, position) {
+                    const quickInfo = await languageServiceClientRef.current?.getHover(
+                      model.getValue(),
+                      model.uri.toString(),
+                      model.getOffsetAt(position),
+                    );
+                    if (!quickInfo) {
+                      return null;
+                    }
+
+                    const startPosition = model.getPositionAt(quickInfo.textSpan.start);
+                    const endPosition = model.getPositionAt(
+                      quickInfo.textSpan.start + quickInfo.textSpan.length,
+                    );
+                    return {
+                      range: new monaco.Range(
+                        startPosition.lineNumber,
+                        startPosition.column,
+                        endPosition.lineNumber,
+                        endPosition.column,
+                      ),
+                      contents: [
+                        {
+                          value: quickInfo.signature
+                            ? ["```ts", quickInfo.signature, "```"].join("\n")
+                            : "",
+                        },
+                        ...(quickInfo.documentation ? [{ value: quickInfo.documentation }] : []),
+                      ].filter((entry) => entry.value),
+                    };
+                  },
+                });
+
+                languageServiceDisposablesRef.current.push(completionProvider, hoverProvider);
               }}
               path={demoDocumentUri}
-              value={sourceText}
             />
           </div>
         </section>
@@ -431,5 +598,57 @@ export function App() {
         {isResizing ? <div className="resize-overlay" /> : null}
       </section>
     </main>
+  );
+}
+
+function toMonacoCompletionKind(kind: string, monaco: MonacoInstance) {
+  switch (kind) {
+    case "function":
+    case "method":
+      return monaco.languages.CompletionItemKind.Function;
+    case "const":
+    case "let":
+    case "var":
+    case "local var":
+      return monaco.languages.CompletionItemKind.Variable;
+    case "keyword":
+      return monaco.languages.CompletionItemKind.Keyword;
+    case "property":
+      return monaco.languages.CompletionItemKind.Property;
+    default:
+      return monaco.languages.CompletionItemKind.Text;
+  }
+}
+
+function toMonacoMarker(
+  diagnostic: WorkerDiagnostic,
+  model: Parameters<NonNullable<Parameters<OnMount>[0]["getModel"]>>[0],
+  monaco: MonacoInstance,
+) {
+  const start = typeof diagnostic.start === "number" ? diagnostic.start : 0;
+  const length = typeof diagnostic.length === "number" ? diagnostic.length : 1;
+  const startPosition = model.getPositionAt(start);
+  const endPosition = model.getPositionAt(start + Math.max(length, 1));
+
+  return {
+    startLineNumber: startPosition.lineNumber,
+    startColumn: startPosition.column,
+    endLineNumber: endPosition.lineNumber,
+    endColumn: endPosition.column,
+    message: diagnostic.messageText,
+    severity:
+      diagnostic.category === 0 ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
+    source: diagnostic.source ?? "7play",
+  };
+}
+
+function isBundleFailure(value: unknown): value is BundleFailure {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    "message" in value &&
+    ((value as BundleFailure).kind === "internal" ||
+      (value as BundleFailure).kind === "diagnostics")
   );
 }

@@ -11,8 +11,7 @@
       "@7play/api": ["../../packages/api/src/index.ts"],
       "@7play/api/browser": ["../../packages/api/src/browser.ts"],
       "@7play/api/esbuild": ["../../packages/api/src/esbuild.ts"],
-      "@7play/templates/demo": ["../../packages/templates/src/demo.ts"],
-      "@7play/templates/demo-3d": ["../../packages/templates/src/demo-3d.ts"]
+      "@7play/templates/demo": ["../../packages/templates/src/demo.ts"]
     }
   },
   "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite.config.ts"],

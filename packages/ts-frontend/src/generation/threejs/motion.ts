@@ -3,6 +3,10 @@ import type { LoweredEntityModel, LoweredExpression, LoweredStatement } from "@/
 import type { GeneratorNames } from "./shared";
 import { emitExpression, emitVectorAxisExpression } from "./expressions";
 
+type MotionStatement = Extract<LoweredStatement, { kind: "helper-call" }>;
+type MoveByStatement = MotionStatement & { helper: "moveBy" };
+type RotateByStatement = MotionStatement & { helper: "rotateBy" };
+
 export function emitMotionStatements(
   binding: string,
   statements: LoweredStatement[],
@@ -11,26 +15,26 @@ export function emitMotionStatements(
   names: GeneratorNames,
 ): string {
   const linear = statements.filter(
-    (statement): statement is Extract<LoweredStatement, { kind: "helper-call" }> =>
+    (statement): statement is MoveByStatement =>
       statement.kind === "helper-call" && statement.helper === "moveBy",
   );
   const angular = statements.filter(
-    (statement): statement is Extract<LoweredStatement, { kind: "helper-call" }> =>
+    (statement): statement is RotateByStatement =>
       statement.kind === "helper-call" && statement.helper === "rotateBy",
   );
 
   const lines: string[] = [];
   const linearPerFrame = linear.filter(
-    (statement) => classifyMotionVector(statement.args[0]) === "perFrame",
+    (statement) => classifyMotionValue(statement.helper, statement.args[0]) === "perFrame",
   );
   const linearDelta = linear.filter(
-    (statement) => classifyMotionVector(statement.args[0]) === "delta",
+    (statement) => classifyMotionValue(statement.helper, statement.args[0]) === "delta",
   );
   const angularPerFrame = angular.filter(
-    (statement) => classifyMotionVector(statement.args[0]) === "perFrame",
+    (statement) => classifyMotionValue(statement.helper, statement.args[0]) === "perFrame",
   );
   const angularDelta = angular.filter(
-    (statement) => classifyMotionVector(statement.args[0]) === "delta",
+    (statement) => classifyMotionValue(statement.helper, statement.args[0]) === "delta",
   );
 
   if (linearPerFrame.length > 0) {
@@ -39,6 +43,7 @@ export function emitMotionStatements(
       ...emitMotionAxisAssignments(
         "LinearMotion",
         binding,
+        "moveBy",
         linearPerFrame,
         entity,
         bindingMap,
@@ -55,6 +60,7 @@ export function emitMotionStatements(
       ...emitMotionAxisAssignments(
         "LinearVelocity",
         binding,
+        "moveBy",
         linearDelta,
         entity,
         bindingMap,
@@ -71,6 +77,7 @@ export function emitMotionStatements(
       ...emitMotionAxisAssignments(
         "AngularMotion",
         binding,
+        "rotateBy",
         angularPerFrame,
         entity,
         bindingMap,
@@ -87,6 +94,7 @@ export function emitMotionStatements(
       ...emitMotionAxisAssignments(
         "AngularVelocity",
         binding,
+        "rotateBy",
         angularDelta,
         entity,
         bindingMap,
@@ -104,7 +112,8 @@ export function emitMotionStatements(
 function emitMotionAxisAssignments(
   store: "LinearMotion" | "LinearVelocity" | "AngularMotion" | "AngularVelocity",
   binding: string,
-  statements: Extract<LoweredStatement, { kind: "helper-call" }>[],
+  helper: "moveBy" | "rotateBy",
+  statements: MotionStatement[],
   entity: LoweredEntityModel,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
@@ -114,13 +123,23 @@ function emitMotionAxisAssignments(
 ): string[] {
   return (["x", "y", "z"] as const).map((axis, index) => {
     const terms = statements.map((statement) =>
-      emitStaticMotionAxis(statement.args[0], index, entity, binding, bindingMap, names, options),
+      emitStaticMotionAxis(
+        helper,
+        statement.args[0],
+        index,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        options,
+      ),
     );
     return `${store}.${axis}[${binding}] = ${terms.join(" + ")};`;
   });
 }
 
 function emitStaticMotionAxis(
+  helper: "moveBy" | "rotateBy",
   expression: LoweredExpression | undefined,
   axisIndex: number,
   entity: LoweredEntityModel,
@@ -131,6 +150,15 @@ function emitStaticMotionAxis(
     stripDelta: boolean;
   },
 ): string {
+  if (helper === "rotateBy") {
+    if (axisIndex !== 1 || !expression) {
+      return "0";
+    }
+
+    const emitted = emitExpression(expression, entity, binding, bindingMap, names);
+    return options.stripDelta ? stripDeltaFactor(emitted) : emitted;
+  }
+
   if (!expression || expression.kind !== "vector-constructor") {
     return "0";
   }
@@ -157,6 +185,16 @@ export function emitMoveLike(
   if (!vector) {
     return "";
   }
+
+  if (store === "Rotation") {
+    const amount = emitExpression(vector, entity, binding, bindingMap, names, locals);
+    return [
+      `${store}.x[${binding}] ${operator} 0;`,
+      `${store}.y[${binding}] ${operator} ${amount};`,
+      `${store}.z[${binding}] ${operator} 0;`,
+    ].join("\n");
+  }
+
   const x = emitVectorAxisExpression(vector, "x", entity, binding, bindingMap, names, locals);
   const y = emitVectorAxisExpression(vector, "y", entity, binding, bindingMap, names, locals);
   const z = emitVectorAxisExpression(vector, "z", entity, binding, bindingMap, names, locals);
@@ -207,12 +245,17 @@ export function isStaticMotionStatement(statement: LoweredStatement): boolean {
     return false;
   }
 
-  return classifyMotionVector(statement.args[0]) !== undefined;
+  return classifyMotionValue(statement.helper, statement.args[0]) !== undefined;
 }
 
-function classifyMotionVector(
+function classifyMotionValue(
+  helper: "moveBy" | "rotateBy",
   expression: LoweredExpression | undefined,
 ): "perFrame" | "delta" | undefined {
+  if (helper === "rotateBy") {
+    return expression ? classifyMotionScalarExpression(expression) : undefined;
+  }
+
   if (!expression || expression.kind !== "vector-constructor") {
     return undefined;
   }

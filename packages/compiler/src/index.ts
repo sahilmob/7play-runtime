@@ -54,10 +54,18 @@ export const inlineJsIntoHtml = ({ htmlTemplate, jsSource }: BundleJsToHtmlInput
 };
 
 export const getBundledJs = (result: BuildResult) => {
-  const js = result.outputFiles?.[0]?.text;
+  const outputFile = result.outputFiles?.[0];
+  const js =
+    outputFile?.text ??
+    (outputFile?.contents ? new TextDecoder().decode(outputFile.contents) : undefined);
 
-  if (!js) {
-    throw new Error("Failed to generate bundled JavaScript");
+  if (js === undefined) {
+    const outputFiles = result.outputFiles ?? [];
+    const firstFileKeys = outputFile ? Object.keys(outputFile).join(", ") : "none";
+
+    throw new Error(
+      `Failed to generate bundled JavaScript (outputFiles=${outputFiles.length}, firstFileKeys=${firstFileKeys}, errors=${result.errors?.length ?? 0}, warnings=${result.warnings?.length ?? 0})`,
+    );
   }
 
   return js;

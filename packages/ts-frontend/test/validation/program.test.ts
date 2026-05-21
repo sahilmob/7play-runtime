@@ -187,4 +187,23 @@ describe("validation/program", () => {
     );
     expect(result.code).toBe("");
   });
+
+  it("should support URL-like virtual file names during structural validation", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              moveBy(vec3(1, 0, 0));
+            },
+          },
+        };
+      `,
+      {
+        fileName: "inmemory://model/demo.playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
 });

@@ -12,7 +12,13 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import type { CompileResult } from "@7play/api";
 import { createBrowserCompiler } from "@7play/api/browser";
 import AssetsSelect from "./AssetsSelect";
-import { defaultTemplateIds, demoTemplateGroups, type DemoMode } from "./templates";
+import {
+  defaultTemplateId,
+  demoBackend,
+  demoDocumentUri,
+  demoLanguageId,
+  demoTemplates,
+} from "./templates";
 
 let esbuildInitialization: Promise<void> | null = null;
 
@@ -27,8 +33,7 @@ const initializeEsbuild = () => {
   return esbuildInitialization;
 };
 
-const SELECTED_MODE_KEY = "selectedDemoMode";
-const SELECTED_TEMPLATE_ID_KEY_PREFIX = "selectedTemplateId:";
+const SELECTED_TEMPLATE_ID_KEY = "selectedTemplateId";
 
 type CompilerDiagnostic = CompileResult["diagnostics"][number];
 
@@ -123,17 +128,11 @@ export function App() {
     NonNullable<Parameters<OnMount>[0]["saveViewState"]>
   > | null>(null);
   const shouldRefocusEditorRef = useRef(false);
-  const [mode, setMode] = useState<DemoMode>(
-    (sessionStorage.getItem(SELECTED_MODE_KEY) as DemoMode) ?? "2d",
-  );
-  const currentGroup = demoTemplateGroups[mode];
-  const selectedTemplateStorageKey = `${SELECTED_TEMPLATE_ID_KEY_PREFIX}${mode}`;
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
-    sessionStorage.getItem(selectedTemplateStorageKey) ?? defaultTemplateIds[mode],
+    sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? defaultTemplateId,
   );
   const [sourceText, setSourceText] = useState(
-    currentGroup.templates[selectedTemplateId]?.src ??
-      currentGroup.templates[defaultTemplateIds[mode]]!.src,
+    demoTemplates[selectedTemplateId]?.src ?? demoTemplates[defaultTemplateId]!.src,
   );
   const [bundledHtml, setBundledHtml] = useState("");
   const [status, setStatus] = useState("Initializing");
@@ -192,8 +191,8 @@ export function App() {
           const compile = createBrowserCompiler(esbuild);
           const result = await compile(sourceText, {
             htmlTemplate: initialHtmlTemplate,
-            backend: currentGroup.backend,
-            fileName: currentGroup.documentUri,
+            backend: demoBackend,
+            fileName: demoDocumentUri,
           });
           const errorDiagnostics = result.diagnostics.filter(
             (diagnostic) => diagnostic.category === 1,
@@ -296,19 +295,15 @@ export function App() {
       window.clearTimeout(timeoutId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentGroup, ready, sourceText]);
+  }, [ready, sourceText]);
 
   useEffect(() => {
-    const nextStorageKey = `${SELECTED_TEMPLATE_ID_KEY_PREFIX}${mode}`;
-    const nextTemplateId = sessionStorage.getItem(nextStorageKey) ?? defaultTemplateIds[mode];
-    const nextTemplate =
-      demoTemplateGroups[mode].templates[nextTemplateId] ??
-      demoTemplateGroups[mode].templates[defaultTemplateIds[mode]]!;
+    const nextTemplateId = sessionStorage.getItem(SELECTED_TEMPLATE_ID_KEY) ?? defaultTemplateId;
+    const nextTemplate = demoTemplates[nextTemplateId] ?? demoTemplates[defaultTemplateId]!;
 
     setSelectedTemplateId(nextTemplateId);
     setSourceText(nextTemplate.src);
-    sessionStorage.setItem(SELECTED_MODE_KEY, mode);
-  }, [mode]);
+  }, []);
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const workspace = workspaceRef.current;
@@ -373,27 +368,16 @@ export function App() {
         </div>
         <div className="status-bar-group status-bar-group__right">
           <select
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value as DemoMode);
-            }}
-          >
-            <option value="2d">2D / Kaplay</option>
-            <option value="3d">3D / Three.js + bitECS</option>
-          </select>
-          <select
             value={selectedTemplateId}
             onChange={(e) => {
               const templateId = e.target.value;
-              const template =
-                demoTemplateGroups[mode].templates[templateId] ??
-                demoTemplateGroups[mode].templates[defaultTemplateIds[mode]]!;
+              const template = demoTemplates[templateId] ?? demoTemplates[defaultTemplateId]!;
               setSelectedTemplateId(templateId);
               setSourceText(template.src);
-              sessionStorage.setItem(selectedTemplateStorageKey, templateId);
+              sessionStorage.setItem(SELECTED_TEMPLATE_ID_KEY, templateId);
             }}
           >
-            {Object.entries(currentGroup.templates).map(([k, v]) => (
+            {Object.entries(demoTemplates).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.title}
               </option>
@@ -412,12 +396,12 @@ export function App() {
         >
           <div className="editor-host">
             <SourceEditor
-              language={currentGroup.languageId}
+              language={demoLanguageId}
               onChange={setSourceText}
               onMount={(editor) => {
                 editorRef.current = editor;
               }}
-              path={currentGroup.documentUri}
+              path={demoDocumentUri}
               value={sourceText}
             />
           </div>

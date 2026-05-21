@@ -65,6 +65,15 @@ export function lowerExpression(
     };
   }
 
+  if (Node.isConditionalExpression(expression)) {
+    return {
+      kind: "conditional",
+      condition: lowerExpression(expression.getCondition(), entity, names),
+      whenTrue: lowerExpression(expression.getWhenTrue(), entity, names),
+      whenFalse: lowerExpression(expression.getWhenFalse(), entity, names),
+    };
+  }
+
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
     if (chain?.[0] === "pointer") {

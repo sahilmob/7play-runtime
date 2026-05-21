@@ -1,8 +1,4 @@
-import {
-  type SevenPlayTsCompileContext,
-  createSevenPlayTsCompileContext,
-  runtimeTypesPath,
-} from "@/context";
+import { type SevenPlayTsCompileContext, createSevenPlayTsCompileContext } from "@/context";
 import { collectNativeDeclarativeDiagnostics } from "@/validation/native";
 import type { SevenPlayTsCompileOptions } from "@/types";
 import { ts } from "ts-morph";
@@ -17,7 +13,8 @@ export const collectSevenPlayStructuralDiagnosticsFromContext = (
   const nativeDeclarativeDiagnostics = collectNativeDeclarativeDiagnostics(
     context.project,
     context.sourceFile,
-    runtimeTypesPath,
+    context.runtimeTypesFilePath,
+    context.runtimeTypesModuleSpecifier,
   );
 
   return [...sourceDiagnostics, ...nativeDeclarativeDiagnostics];

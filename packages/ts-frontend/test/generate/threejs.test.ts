@@ -623,6 +623,37 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`Position.x[token] += __runtime.world.time.delta * 2;`);
   });
 
+  it("should generate scalar rotateBy calls on the rotation y axis", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            collectible: {
+              systems: {
+                tick() {
+                  rotateBy(45);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`addComponent(world, AngularMotion, collectible);`);
+    expect(result.code).toContain(`AngularMotion.x[collectible] = 0;`);
+    expect(result.code).toContain(`AngularMotion.y[collectible] = 45;`);
+    expect(result.code).toContain(`AngularMotion.z[collectible] = 0;`);
+    expect(result.code).not.toContain(`45.x`);
+    expect(result.code).not.toContain(`45.y`);
+    expect(result.code).not.toContain(`45.z`);
+  });
+
   it("should preserve native for and for-of control flow in generated system bodies", () => {
     const result = compileSevenPlayTs(
       `
@@ -1398,6 +1429,38 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(
       `harvester_state_strings.animation[harvester] = __internRuntimeString(world, "walk");`,
     );
+  });
+
+  it("should lower ternary state access inside generated expressions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            worker: {
+              state: {
+                dragging: false,
+                animation: "idle",
+              },
+              systems: {
+                tick() {
+                  state.animation = state.dragging ? "walk" : "idle";
+                },
+              },
+            },
+          },
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `worker_state_strings.animation[worker] = __internRuntimeString(world, worker_state.dragging[worker] ? "walk" : "idle");`,
+    );
+    expect(result.code).not.toMatch(/\bstate\.dragging\b/u);
   });
 
   it("should generate stable nested repeated-render loop keys", () => {

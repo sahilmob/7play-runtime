@@ -8,6 +8,9 @@ const demoDir = fileURLToPath(new URL(".", import.meta.url));
 export default defineConfig({
   root: demoDir,
   plugins: [react()],
+  optimizeDeps: {
+    exclude: ["@7play/api", "@7play/compiler", "@7play/ts-frontend"],
+  },
   resolve: {
     alias: [
       {
@@ -35,12 +38,12 @@ export default defineConfig({
         replacement: path.resolve(demoDir, "../../packages/compiler/src/esbuild.ts"),
       },
       {
-        find: /^@7play\/templates\/demo$/,
-        replacement: path.resolve(demoDir, "../../packages/templates/src/demo.ts"),
+        find: /^@7play\/ts-frontend$/,
+        replacement: path.resolve(demoDir, "../../packages/ts-frontend/src/index.ts"),
       },
       {
-        find: /^@7play\/templates\/demo-3d$/,
-        replacement: path.resolve(demoDir, "../../packages/templates/src/demo-3d.ts"),
+        find: /^@7play\/templates\/demo$/,
+        replacement: path.resolve(demoDir, "../../packages/templates/src/demo.ts"),
       },
     ],
     tsconfigPaths: true,

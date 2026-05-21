@@ -1,5 +1,4 @@
 import { Project, SourceFile, ts } from "ts-morph";
-import path from "node:path";
 
 import {
   buildSyntheticDeclarativeModule,
@@ -10,16 +9,17 @@ import {
 export const collectNativeDeclarativeDiagnostics = (
   project: Project,
   sourceFile: SourceFile,
-  runtimeTypesPath: string,
+  runtimeTypesFilePath: string,
+  runtimeTypesModuleSpecifier: string,
 ): ts.Diagnostic[] => {
   const { text, mappings } = buildSyntheticDeclarativeModule(sourceFile, {
-    runtimeTypesModuleSpecifier: resolveRuntimeTypesModuleSpecifier(runtimeTypesPath),
+    runtimeTypesModuleSpecifier,
   });
   if (!text) {
     return [];
   }
 
-  const syntheticFilePath = resolveSyntheticDeclarativeFilePath(runtimeTypesPath);
+  const syntheticFilePath = resolveSyntheticDeclarativeFilePath(runtimeTypesFilePath);
   const syntheticFile = project.createSourceFile(syntheticFilePath, text, {
     scriptKind: ts.ScriptKind.TS,
     overwrite: true,
@@ -33,14 +33,3 @@ export const collectNativeDeclarativeDiagnostics = (
     mappings,
   );
 };
-
-function resolveRuntimeTypesModuleSpecifier(runtimeTypesPath: string): string {
-  const fileName = path.basename(runtimeTypesPath);
-  if (fileName === "runtime-types.d.mts") {
-    return "./runtime-types.d.mts";
-  }
-  if (fileName === "runtime-types.mjs") {
-    return "./runtime-types.mjs";
-  }
-  return "./runtime-types";
-}

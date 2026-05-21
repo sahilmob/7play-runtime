@@ -1,5 +1,4 @@
-import twoDTemplates from "@7play/templates/demo";
-import threeDTemplateSource from "@7play/templates/demo-3d";
+import demoTemplateSource from "@7play/templates/demo";
 import orbModelUrl from "./assets/models/orb.glb?url";
 import pedestalModelUrl from "./assets/models/pedestal.glb?url";
 import whiteoutCampModelUrl from "./assets/whiteout/camp/building_lumbermill_green.gltf?url";
@@ -9,34 +8,27 @@ import whiteoutTreeStumpModelUrl from "./assets/whiteout/nature/Tree_Bare_1_A_Co
 import whiteoutTreeModelUrl from "./assets/whiteout/nature/Tree_4_A_Color1.gltf?url";
 import whiteoutWorkerModelUrl from "./assets/whiteout/worker/Superhero_Male_FullBody.gltf?url";
 import burpSoundUrl from "./assets/sound/burp.mp3";
-import humSoundUrl from "./assets/sound/OtherworldlyFoe.mp3";
 
-export type DemoMode = "2d" | "3d";
-
-type DemoTemplate = {
+export type DemoTemplate = {
   title: string;
   src: string;
 };
 
-type DemoTemplateGroup = {
-  backend: "kaplay" | "threejs";
-  documentUri: string;
-  languageId: "seven-play";
-  templates: Record<string, DemoTemplate>;
-};
+export const demoBackend = "threejs";
+export const demoDocumentUri = "inmemory://model/demo.playable.sp";
+export const demoLanguageId = "seven-play";
 
 const assetReplacements: ReadonlyArray<[string, string]> = [
   ["./orb.glb", orbModelUrl],
   ["./pedestal.glb", pedestalModelUrl],
   ["./collect.mp3", burpSoundUrl],
-  ["./hum.mp3", humSoundUrl],
   ["./whiteout-worker.gltf", whiteoutWorkerModelUrl],
   ["./whiteout-worker-clips.glb", whiteoutWorkerClipsUrl],
   ["./whiteout-tree.gltf", whiteoutTreeModelUrl],
   ["./whiteout-tree-stump.gltf", whiteoutTreeStumpModelUrl],
   ["./whiteout-camp.gltf", whiteoutCampModelUrl],
   ["./whiteout-lumber.gltf", whiteoutLumberModelUrl],
-];
+] as const;
 
 function injectAssetUrls(src: string): string {
   let next = src;
@@ -46,8 +38,8 @@ function injectAssetUrls(src: string): string {
   return next;
 }
 
-const threeDTemplates = Object.fromEntries(
-  Object.entries(threeDTemplateSource).map(([templateId, template]) => [
+export const demoTemplates = Object.fromEntries(
+  Object.entries(demoTemplateSource).map(([templateId, template]) => [
     templateId,
     {
       ...template,
@@ -56,22 +48,4 @@ const threeDTemplates = Object.fromEntries(
   ]),
 ) as Record<string, DemoTemplate>;
 
-export const demoTemplateGroups: Record<DemoMode, DemoTemplateGroup> = {
-  "2d": {
-    backend: "kaplay",
-    documentUri: "inmemory://model/demo.sp2",
-    languageId: "seven-play",
-    templates: twoDTemplates,
-  },
-  "3d": {
-    backend: "threejs",
-    documentUri: "inmemory://model/demo.sp3",
-    languageId: "seven-play",
-    templates: threeDTemplates,
-  },
-};
-
-export const defaultTemplateIds: Record<DemoMode, string> = {
-  "2d": "firstGame",
-  "3d": "tapCollectPrototype",
-};
+export const defaultTemplateId = "whiteoutSurvivalPrototype";

@@ -15,6 +15,12 @@ export type LoweredExpression =
   | { kind: "state-access"; entityName: string; stateKey: string; category?: StateFieldCategory }
   | { kind: "unary"; operator: "!" | "-"; operand: LoweredExpression }
   | { kind: "binary"; operator: string; left: LoweredExpression; right: LoweredExpression }
+  | {
+      kind: "conditional";
+      condition: LoweredExpression;
+      whenTrue: LoweredExpression;
+      whenFalse: LoweredExpression;
+    }
   | { kind: "vector-constructor"; dimension: 2 | 3; args: LoweredExpression[] }
   | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
   | { kind: "object-literal"; entries: Array<{ key: string; value: LoweredExpression }> }

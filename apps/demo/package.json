@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite",
+    "dev": "vite --force",
     "test": "echo \"@7play/demo has no tests yet\"",
     "typecheck": "echo \"@7play/demo scaffold: no typecheck yet\""
   },

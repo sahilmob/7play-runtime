@@ -11,6 +11,5 @@
       "@7play/ts-frontend": ["src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["src/generated/**"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

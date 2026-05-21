@@ -1,39 +1,69 @@
-import beanSpriteUrl from "./assets/sprites/bean.png";
-import beanVoiceUrl from "./assets/sound/bean_voice.wav";
+import orbModelUrl from "./assets/models/orb.glb?url";
+import pedestalModelUrl from "./assets/models/pedestal.glb?url";
 import burpSoundUrl from "./assets/sound/burp.mp3";
-import markVoiceUrl from "./assets/sound/mark_voice.wav";
+import whiteoutCampModelUrl from "./assets/whiteout/camp/building_lumbermill_green.gltf?url";
+import whiteoutLumberModelUrl from "./assets/whiteout/camp/resource_lumber.gltf?url";
+import whiteoutWorkerClipsUrl from "./assets/whiteout/animation/UAL1_Standard.glb?url";
+import whiteoutTreeStumpModelUrl from "./assets/whiteout/nature/Tree_Bare_1_A_Color1.gltf?url";
+import whiteoutTreeModelUrl from "./assets/whiteout/nature/Tree_4_A_Color1.gltf?url";
+import whiteoutWorkerModelUrl from "./assets/whiteout/worker/Superhero_Male_FullBody.gltf?url";
 import { useState } from "react";
 
 type DemoAsset = {
-  kind: "sound" | "sprite";
+  kind: "sound" | "model";
   name: string;
   src: string;
 };
 
 const demoAssets: DemoAsset[] = [
   {
-    kind: "sprite",
-    name: "bean",
-    src: beanSpriteUrl,
+    kind: "model",
+    name: "orb",
+    src: orbModelUrl,
+  },
+  {
+    kind: "model",
+    name: "pedestal",
+    src: pedestalModelUrl,
   },
   {
     kind: "sound",
-    name: "beanVoice",
-    src: beanVoiceUrl,
-  },
-  {
-    kind: "sound",
-    name: "burp",
+    name: "collect",
     src: burpSoundUrl,
   },
   {
-    kind: "sound",
-    name: "markVoice",
-    src: markVoiceUrl,
+    kind: "model",
+    name: "worker",
+    src: whiteoutWorkerModelUrl,
+  },
+  {
+    kind: "model",
+    name: "workerClips",
+    src: whiteoutWorkerClipsUrl,
+  },
+  {
+    kind: "model",
+    name: "tree",
+    src: whiteoutTreeModelUrl,
+  },
+  {
+    kind: "model",
+    name: "treeStump",
+    src: whiteoutTreeStumpModelUrl,
+  },
+  {
+    kind: "model",
+    name: "camp",
+    src: whiteoutCampModelUrl,
+  },
+  {
+    kind: "model",
+    name: "lumber",
+    src: whiteoutLumberModelUrl,
   },
 ];
 
-const spriteAssets = demoAssets.filter((asset) => asset.kind === "sprite");
+const modelAssets = demoAssets.filter((asset) => asset.kind === "model");
 const soundAssets = demoAssets.filter((asset) => asset.kind === "sound");
 
 const copyText = async (text: string) => {
@@ -73,9 +103,9 @@ const AssetsSelect = () => {
     }
 
     const clipboardValue =
-      asset.kind === "sprite"
-        ? `sprites [${asset.name} "${asset.src}"];`
-        : `sounds [${asset.name} "${asset.src}"];`;
+      asset.kind === "model"
+        ? `const models = {\n  ${asset.name}: "${asset.src}",\n};`
+        : `const sounds = {\n  ${asset.name}: "${asset.src}",\n};`;
 
     void copyText(clipboardValue)
       .then(() => {
@@ -97,8 +127,8 @@ const AssetsSelect = () => {
         value={assetPickerValue}
       >
         <option value="">Copy asset source...</option>
-        <optgroup label="Sprites">
-          {spriteAssets.map((asset) => (
+        <optgroup label="Models">
+          {modelAssets.map((asset) => (
             <option key={`${asset.kind}:${asset.name}`} value={`${asset.kind}:${asset.name}`}>
               {asset.name}
             </option>

@@ -9,11 +9,14 @@ export type BundleJsToHtmlInput = {
 };
 
 export type BuildOutputFile = {
-  text: string;
+  text?: string;
+  contents?: Uint8Array;
 };
 
 export type BuildResult = {
   outputFiles?: BuildOutputFile[];
+  errors?: unknown[];
+  warnings?: unknown[];
 };
 
 export type BundleJsToHtml = (input: BundleJsToHtmlInput) => Promise<string> | string;

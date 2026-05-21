@@ -52,6 +52,8 @@ export function emitExpression(
       return `${expression.operator}${emitExpression(expression.operand, entity, binding, bindingMap, names, locals)}`;
     case "binary":
       return `${emitExpression(expression.left, entity, binding, bindingMap, names, locals)} ${expression.operator} ${emitExpression(expression.right, entity, binding, bindingMap, names, locals)}`;
+    case "conditional":
+      return `${emitExpression(expression.condition, entity, binding, bindingMap, names, locals)} ? ${emitExpression(expression.whenTrue, entity, binding, bindingMap, names, locals)} : ${emitExpression(expression.whenFalse, entity, binding, bindingMap, names, locals)}`;
     case "vector-constructor":
       return `new Vector3(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals)).join(", ")})`;
     case "helper-call":

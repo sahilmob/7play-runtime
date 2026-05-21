@@ -1,5 +1,5 @@
 import { ROOT } from "@/lib/constants";
-import { createDiagnostic } from "@/lib/diagnostics";
+import { pushDiagnostic } from "@/lib/diagnostics";
 import {
   Expression,
   Node,
@@ -11,7 +11,16 @@ import {
 import { FunctionScope, getKnownFunctionScopeCategory } from "./access";
 import { ValidationCtx } from "./shared";
 
-export type ExpressionCategory = "scalar" | "vector" | "boolean" | "string" | "unknown";
+export type ExpressionCategory =
+  | "scalar"
+  | "vector"
+  | "boolean"
+  | "string"
+  | "sound"
+  | "soundController"
+  | "prefab"
+  | "entity"
+  | "unknown";
 
 export type ExpressionCategoryResult = {
   category: ExpressionCategory;
@@ -42,8 +51,28 @@ export const inferExpressionCategory = (
     return inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
   }
 
+  if (Node.isAsExpression(expression)) {
+    return inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
+  }
+
+  if (Node.isSatisfiesExpression(expression)) {
+    return inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
+  }
+
+  if (Node.isNonNullExpression(expression)) {
+    return inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
+  }
+
+  if (Node.isTemplateExpression(expression)) {
+    return { category: "string" };
+  }
+
+  if (Node.isConditionalExpression(expression)) {
+    return inferConditionalExpressionCategory(systemPath, expression, ctx, options);
+  }
+
   if (Node.isCallExpression(expression)) {
-    return inferCallExpressionCategory(systemPath, expression, ctx);
+    return inferCallExpressionCategory(systemPath, expression, ctx, options);
   }
 
   if (Node.isBinaryExpression(expression)) {
@@ -58,7 +87,24 @@ export const inferExpressionCategory = (
     const scopeCategory = options.scope
       ? getKnownFunctionScopeCategory(options.scope, expression.getText())
       : undefined;
-    return { category: scopeCategory ?? "unknown" };
+    if (scopeCategory) {
+      return { category: scopeCategory };
+    }
+
+    const name = expression.getText();
+    if (ctx.analysis.entitiesByName.has(name)) {
+      return { category: "entity" };
+    }
+
+    if (ctx.analysis.prefabNames.has(name)) {
+      return { category: "prefab" };
+    }
+
+    if (ctx.analysis.soundNames.has(name)) {
+      return { category: "sound" };
+    }
+
+    return { category: "unknown" };
   }
 
   if (Node.isPropertyAccessExpression(expression)) {
@@ -81,15 +127,7 @@ export const validateExpectedExpressionCategory = (
 ) => {
   const inferred = inferExpressionCategory(systemPath, expression, ctx, options);
   if (inferred.category !== "unknown" && inferred.category !== expected) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        expression,
-        ts.DiagnosticCategory.Error,
-        1000,
-        `${systemPath}.${label} must be a ${expected} expression.`,
-      ),
-    );
+    pushDiagnostic(ctx, expression, `${systemPath}.${label} must be a ${expected} expression.`);
   }
 };
 
@@ -97,6 +135,10 @@ const inferCallExpressionCategory = (
   systemPath: string,
   expression: import("ts-morph").CallExpression,
   ctx: ValidationCtx,
+  _options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  },
 ): ExpressionCategoryResult => {
   const callee = expression.getExpression();
   if (!Node.isIdentifier(callee)) {
@@ -107,18 +149,18 @@ const inferCallExpressionCategory = (
   if (helperName === "vec2" || helperName === "vec3") {
     const expectedArgCount = helperName === "vec3" ? 3 : 2;
     if (expression.getArguments().length !== expectedArgCount) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          expression,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${systemPath}.${helperName} must receive exactly ${expectedArgCount} arguments.`,
-        ),
+      pushDiagnostic(
+        ctx,
+        expression,
+        `${systemPath}.${helperName} must receive exactly ${expectedArgCount} arguments.`,
       );
     }
 
     return { category: "vector" };
+  }
+
+  if (helperName === "soundController") {
+    return { category: "soundController" };
   }
 
   return { category: "unknown" };
@@ -135,8 +177,6 @@ const inferBinaryExpressionCategory = (
 ): ExpressionCategoryResult => {
   const operator = expression.getOperatorToken().getKind();
   if (
-    operator === SyntaxKind.AmpersandAmpersandToken ||
-    operator === SyntaxKind.BarBarToken ||
     operator === SyntaxKind.EqualsEqualsToken ||
     operator === SyntaxKind.EqualsEqualsEqualsToken ||
     operator === SyntaxKind.ExclamationEqualsToken ||
@@ -147,6 +187,24 @@ const inferBinaryExpressionCategory = (
     operator === SyntaxKind.LessThanEqualsToken
   ) {
     return { category: "boolean" };
+  }
+
+  if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) {
+    const left = inferExpressionCategory(systemPath, expression.getLeft(), ctx, options);
+    const right = inferExpressionCategory(systemPath, expression.getRight(), ctx, options);
+    if (left.category === "boolean" && right.category === "boolean") {
+      return { category: "boolean" };
+    }
+    return { category: "unknown" };
+  }
+
+  if (operator === SyntaxKind.QuestionQuestionToken) {
+    const left = inferExpressionCategory(systemPath, expression.getLeft(), ctx, options);
+    const right = inferExpressionCategory(systemPath, expression.getRight(), ctx, options);
+    if (left.category !== "unknown" && left.category === right.category) {
+      return { category: left.category };
+    }
+    return { category: "unknown" };
   }
 
   if (operator === SyntaxKind.PlusToken) {
@@ -174,6 +232,24 @@ const inferBinaryExpressionCategory = (
   const right = inferExpressionCategory(systemPath, expression.getRight(), ctx, options);
   if (left.category === "scalar" && right.category === "scalar") {
     return { category: "scalar" };
+  }
+
+  return { category: "unknown" };
+};
+
+const inferConditionalExpressionCategory = (
+  systemPath: string,
+  expression: import("ts-morph").ConditionalExpression,
+  ctx: ValidationCtx,
+  options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  },
+): ExpressionCategoryResult => {
+  const whenTrue = inferExpressionCategory(systemPath, expression.getWhenTrue(), ctx, options);
+  const whenFalse = inferExpressionCategory(systemPath, expression.getWhenFalse(), ctx, options);
+  if (whenTrue.category !== "unknown" && whenTrue.category === whenFalse.category) {
+    return { category: whenTrue.category };
   }
 
   return { category: "unknown" };

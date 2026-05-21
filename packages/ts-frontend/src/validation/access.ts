@@ -62,6 +62,8 @@ const validateIdentifierAccess = (
   if (
     ALLOWED_GLOBAL_IDENTIFIERS.has(name) ||
     ctx.analysis.entityNames.has(name) ||
+    ctx.analysis.prefabNames.has(name) ||
+    ctx.analysis.soundNames.has(name) ||
     getKnownFunctionScopeCategory(scope, name) !== undefined
   ) {
     return;

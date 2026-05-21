@@ -623,6 +623,51 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should infer matching ternary vector categories", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            ready: true
+          },
+          systems: {
+            move() {
+              const delta = state.ready ? vec3(1, 0, 0) : vec3(0, 0, 0);
+              moveBy(delta);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should infer string template expressions for component-backed values", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            color: "red"
+          },
+          components: {
+            tint: {
+              color: \`theme-\${state.color}\`
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
   it("should reject unknown standalone identifiers inside systems", () => {
     const result = compileSevenPlayTs(
       `
@@ -719,6 +764,144 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
       'root.systems.move uses unsupported identifier "worker".',
+    );
+  });
+
+  it("should validate sound helper categories and option categories", () => {
+    const result = compileSevenPlayTs(
+      `
+        const sounds = {
+          hum: {},
+          bell: {}
+        };
+
+        const ${ROOT} = {
+          state: {
+            volume: 0.5,
+            looping: true
+          },
+          systems: {
+            audio() {
+              const ambience = soundController(hum, {
+                volume: state.volume,
+                loop: state.looping
+              });
+              playSoundOnce(bell, {
+                speed: 1
+              });
+              toggleSound(ambience);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject invalid sound helper usage", () => {
+    const result = compileSevenPlayTs(
+      `
+        const sounds = {
+          hum: {}
+        };
+
+        const ${ROOT} = {
+          systems: {
+            audio() {
+              const ambience = soundController(hum, {
+                volume: "loud"
+              });
+              toggleSound(hum);
+              playSoundOnce(hum, 1);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(3);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.audio.soundController.volume must be a scalar expression.",
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "root.systems.audio.toggleSound argument 1 must be a soundController expression.",
+    );
+    expect(result.diagnostics[2].messageText).toBe(
+      "root.systems.audio.playSoundOnce argument 2 must be an object literal.",
+    );
+  });
+
+  it("should validate render targets and component-style overrides", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          boardPixel: {}
+        };
+
+        const ${ROOT} = {
+          state: {
+            ready: true
+          },
+          children: {
+            worker: {}
+          },
+          systems: {
+            draw() {
+              render(boardPixel, {
+                visible: {
+                  visible: state.ready
+                }
+              });
+              render(worker);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject invalid render targets and overrides", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          boardPixel: {}
+        };
+
+        const ${ROOT} = {
+          systems: {
+            draw() {
+              render(1, {
+                pos: {
+                  pos: 1
+                }
+              });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(2);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.draw.render argument 1 must be "prefab" or "entity".',
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "root.systems.draw.render.pos.pos must be a vector expression.",
     );
   });
 });

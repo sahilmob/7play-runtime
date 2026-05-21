@@ -1,9 +1,11 @@
 import {
   ALLOWED_FUNCTION_BODY_CALLS,
   FUNCTION_BODY_HELPER_SPECS,
-  FunctionBodyArgCategory,
+  FunctionBodyArgExpectation,
+  FunctionBodyHelperSpec,
+  SOUND_OPTION_SPECS,
 } from "@/lib/builtins";
-import { createDiagnostic } from "@/lib/diagnostics";
+import { pushDiagnostic } from "@/lib/diagnostics";
 import {
   ArrowFunction,
   BinaryExpression,
@@ -17,12 +19,12 @@ import {
   IfStatement,
   MethodDeclaration,
   Node,
+  ObjectLiteralExpression,
   Statement,
   SyntaxKind,
   VariableDeclarationKind,
   VariableStatement,
   WhileStatement,
-  ts,
 } from "ts-morph";
 import {
   createFunctionScope,
@@ -30,6 +32,7 @@ import {
   FunctionScope,
   validateExpressionAccess,
 } from "./access";
+import { validateComponentOverrideObject } from "./component";
 import { inferExpressionCategory, validateExpectedExpressionCategory } from "./expression";
 import { getStateMutationTargetInfo, isAllowedStateMutationTarget } from "./state";
 import { getEntityBindingName, ValidationCtx } from "./shared";
@@ -165,14 +168,10 @@ const validateStatement = (
     return;
   }
 
-  ctx.diagnostics.push(
-    createDiagnostic(
-      ctx.sourceFile,
-      statement,
-      ts.DiagnosticCategory.Error,
-      1000,
-      `${systemPath} contains unsupported statement kind "${statement.getKindName()}".`,
-    ),
+  pushDiagnostic(
+    ctx,
+    statement,
+    `${systemPath} contains unsupported statement kind "${statement.getKindName()}".`,
   );
 };
 
@@ -207,15 +206,7 @@ const validateForStatement = (
   const initializer = statement.getInitializer();
   if (initializer && Node.isVariableDeclarationList(initializer)) {
     if (initializer.getDeclarationKind() !== VariableDeclarationKind.Const) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          initializer,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${systemPath} only supports const loop initializers.`,
-        ),
-      );
+      pushDiagnostic(ctx, initializer, `${systemPath} only supports const loop initializers.`);
     }
 
     for (const declaration of initializer.getDeclarations()) {
@@ -262,15 +253,7 @@ const validateForOfStatement = (
   const initializer = statement.getInitializer();
   if (Node.isVariableDeclarationList(initializer)) {
     if (initializer.getDeclarationKind() !== VariableDeclarationKind.Const) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          initializer,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${systemPath} only supports const for-of bindings.`,
-        ),
-      );
+      pushDiagnostic(ctx, initializer, `${systemPath} only supports const for-of bindings.`);
     }
 
     for (const declaration of initializer.getDeclarations()) {
@@ -320,15 +303,7 @@ const validateVariableStatement = (
   currentEntityName: string,
 ) => {
   if (statement.getDeclarationKind() !== VariableDeclarationKind.Const) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        statement,
-        ts.DiagnosticCategory.Error,
-        1000,
-        `${systemPath} only supports const variable declarations.`,
-      ),
-    );
+    pushDiagnostic(ctx, statement, `${systemPath} only supports const variable declarations.`);
   }
 
   for (const declaration of statement.getDeclarations()) {
@@ -397,15 +372,7 @@ const validateBinaryExpression = (
   }
 
   if (!isAllowedStateMutationTarget(expression.getLeft())) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        expression.getLeft(),
-        ts.DiagnosticCategory.Error,
-        1000,
-        `${systemPath} can only mutate state targets.`,
-      ),
-    );
+    pushDiagnostic(ctx, expression.getLeft(), `${systemPath} can only mutate state targets.`);
     return;
   }
 
@@ -442,15 +409,7 @@ const validateCallExpression = (
   if (Node.isIdentifier(callee)) {
     const helperName = callee.getText();
     if (!ALLOWED_FUNCTION_BODY_CALLS.has(helperName)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          callee,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${systemPath} uses unsupported helper "${helperName}".`,
-        ),
-      );
+      pushDiagnostic(ctx, callee, `${systemPath} uses unsupported helper "${helperName}".`);
       return;
     }
 
@@ -462,15 +421,7 @@ const validateCallExpression = (
     return;
   }
 
-  ctx.diagnostics.push(
-    createDiagnostic(
-      ctx.sourceFile,
-      callee,
-      ts.DiagnosticCategory.Error,
-      1000,
-      `${systemPath} must use named helper calls only.`,
-    ),
-  );
+  pushDiagnostic(ctx, callee, `${systemPath} must use named helper calls only.`);
 };
 
 const validateHelperCallArguments = (
@@ -481,22 +432,41 @@ const validateHelperCallArguments = (
   scope: FunctionScope,
   currentEntityName: string,
 ) => {
-  const helperSpec =
-    FUNCTION_BODY_HELPER_SPECS[helperName as keyof typeof FUNCTION_BODY_HELPER_SPECS];
+  if (helperName === "render") {
+    validateRenderHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
+  if (helperName === "soundController" || helperName === "playSoundOnce") {
+    validateSoundPlaybackHelperCall(
+      systemPath,
+      helperName,
+      expression,
+      ctx,
+      scope,
+      currentEntityName,
+    );
+    return;
+  }
+
+  const helperSpec = FUNCTION_BODY_HELPER_SPECS[
+    helperName as keyof typeof FUNCTION_BODY_HELPER_SPECS
+  ] as FunctionBodyHelperSpec | undefined;
   if (!helperSpec) {
     return;
   }
 
   const args = expression.getArguments();
-  if (args.length !== helperSpec.args.length) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        expression,
-        ts.DiagnosticCategory.Error,
-        1000,
-        `${systemPath}.${helperName} must receive exactly ${helperSpec.args.length} argument${helperSpec.args.length === 1 ? "" : "s"}.`,
-      ),
+  const expectedArgs = helperSpec.args ?? [];
+  const minArgs = helperSpec.minArgs ?? expectedArgs.length;
+  const maxArgs = helperSpec.maxArgs ?? expectedArgs.length;
+  if (args.length < minArgs || args.length > maxArgs) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      minArgs === maxArgs
+        ? `${systemPath}.${helperName} must receive exactly ${minArgs} argument${minArgs === 1 ? "" : "s"}.`
+        : `${systemPath}.${helperName} must receive between ${minArgs} and ${maxArgs} arguments.`,
     );
     return;
   }
@@ -506,26 +476,186 @@ const validateHelperCallArguments = (
       continue;
     }
 
+    const expectedCategory = expectedArgs[index];
+    if (!expectedCategory) {
+      continue;
+    }
+
     const inferred = inferExpressionCategory(systemPath, arg, ctx, {
       scope,
       currentEntityName,
     });
-    const expectedCategory = helperSpec.args[index];
-    if (expectedCategory && isCategoryMismatch(expectedCategory, inferred.category)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          arg,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${systemPath}.${helperName} argument ${index + 1} must be a ${expectedCategory} expression.`,
-        ),
+    if (isCategoryMismatch(expectedCategory, inferred.category)) {
+      pushDiagnostic(
+        ctx,
+        arg,
+        `${systemPath}.${helperName} argument ${index + 1} must be ${formatExpectedCategory(expectedCategory)}.`,
+      );
+    }
+  }
+};
+
+const validateSoundPlaybackHelperCall = (
+  systemPath: string,
+  helperName: "soundController" | "playSoundOnce",
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+) => {
+  const helperSpec = FUNCTION_BODY_HELPER_SPECS[helperName] as FunctionBodyHelperSpec;
+  const args = expression.getArguments();
+  const minArgs = helperSpec.minArgs ?? 1;
+  const maxArgs = helperSpec.maxArgs ?? 2;
+  if (args.length < minArgs || args.length > maxArgs) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.${helperName} must receive between ${minArgs} and ${maxArgs} arguments.`,
+    );
+    return;
+  }
+
+  const soundArg = args[0];
+  if (soundArg && Node.isExpression(soundArg)) {
+    const inferred = inferExpressionCategory(systemPath, soundArg, ctx, {
+      scope,
+      currentEntityName,
+    });
+    if (isCategoryMismatch("sound", inferred.category)) {
+      pushDiagnostic(
+        ctx,
+        soundArg,
+        `${systemPath}.${helperName} argument 1 must be a sound expression.`,
+      );
+    }
+  }
+
+  const optionsArg = args[1];
+  if (!optionsArg) {
+    return;
+  }
+
+  if (!Node.isObjectLiteralExpression(optionsArg)) {
+    pushDiagnostic(
+      ctx,
+      optionsArg,
+      `${systemPath}.${helperName} argument 2 must be an object literal.`,
+    );
+    return;
+  }
+
+  validateSoundOptionsObject(
+    `${systemPath}.${helperName}`,
+    optionsArg,
+    ctx,
+    scope,
+    currentEntityName,
+  );
+};
+
+const validateRenderHelperCall = (
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+) => {
+  const helperSpec = FUNCTION_BODY_HELPER_SPECS.render as FunctionBodyHelperSpec;
+  const args = expression.getArguments();
+  const minArgs = helperSpec.minArgs ?? 1;
+  const maxArgs = helperSpec.maxArgs ?? 2;
+  if (args.length < minArgs || args.length > maxArgs) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.render must receive between ${minArgs} and ${maxArgs} arguments.`,
+    );
+    return;
+  }
+
+  const targetArg = args[0];
+  if (targetArg && Node.isExpression(targetArg)) {
+    const inferred = inferExpressionCategory(systemPath, targetArg, ctx, {
+      scope,
+      currentEntityName,
+    });
+    const expectedCategory = helperSpec.args?.[0] ?? ["prefab", "entity"];
+    if (isCategoryMismatch(expectedCategory, inferred.category)) {
+      pushDiagnostic(
+        ctx,
+        targetArg,
+        `${systemPath}.render argument 1 must be ${formatExpectedCategory(expectedCategory)}.`,
+      );
+    }
+  }
+
+  const overridesArg = args[1];
+  if (!overridesArg) {
+    return;
+  }
+
+  if (!Node.isExpression(overridesArg)) {
+    pushDiagnostic(ctx, overridesArg, `${systemPath}.render argument 2 must be an object literal.`);
+    return;
+  }
+
+  validateComponentOverrideObject(`${systemPath}.render`, overridesArg, ctx, currentEntityName);
+};
+
+const validateSoundOptionsObject = (
+  systemPath: string,
+  options: ObjectLiteralExpression,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+) => {
+  for (const property of options.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      pushDiagnostic(ctx, property, `${systemPath} must use plain object properties only.`);
+      continue;
+    }
+
+    const optionKey = property.getName() as keyof typeof SOUND_OPTION_SPECS;
+    const expectedCategory = SOUND_OPTION_SPECS[optionKey];
+    if (!expectedCategory) {
+      pushDiagnostic(
+        ctx,
+        property.getNameNode(),
+        `${systemPath} contains unsupported option "${optionKey}". Allowed options: ${Object.keys(SOUND_OPTION_SPECS).join(", ")}.`,
+      );
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (initializer && Node.isExpression(initializer)) {
+      validateExpectedExpressionCategory(
+        systemPath,
+        optionKey,
+        initializer,
+        expectedCategory,
+        ctx,
+        {
+          scope,
+          currentEntityName,
+        },
       );
     }
   }
 };
 
 const isCategoryMismatch = (
-  expected: FunctionBodyArgCategory,
+  expected: FunctionBodyArgExpectation,
   actual: ReturnType<typeof inferExpressionCategory>["category"],
-): boolean => actual !== "unknown" && actual !== expected;
+): boolean => {
+  if (actual === "unknown") {
+    return false;
+  }
+
+  return Array.isArray(expected) ? !expected.includes(actual) : actual !== expected;
+};
+
+const formatExpectedCategory = (expected: FunctionBodyArgExpectation): string =>
+  Array.isArray(expected)
+    ? expected.map((category) => `"${category}"`).join(" or ")
+    : `a ${expected} expression`;

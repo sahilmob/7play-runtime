@@ -10,10 +10,25 @@ export type BuiltinEventSpec = {
   callbackArgs: number;
 };
 
-export type FunctionBodyArgCategory = "scalar" | "vector";
+export type FunctionBodyArgCategory =
+  | "scalar"
+  | "vector"
+  | "boolean"
+  | "string"
+  | "sound"
+  | "soundController"
+  | "prefab"
+  | "entity";
+
+export type FunctionBodyArgExpectation =
+  | FunctionBodyArgCategory
+  | readonly FunctionBodyArgCategory[];
 
 export type FunctionBodyHelperSpec = {
-  args: readonly FunctionBodyArgCategory[];
+  args?: readonly FunctionBodyArgExpectation[];
+  minArgs?: number;
+  maxArgs?: number;
+  returnCategory?: FunctionBodyArgCategory;
 };
 
 export const COMPONENT_SPECS = {
@@ -153,4 +168,40 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   rotateBy: {
     args: ["scalar"],
   },
+  setVolume: {
+    args: ["scalar"],
+  },
+  pauseSound: {
+    args: ["soundController"],
+  },
+  resumeSound: {
+    args: ["soundController"],
+  },
+  toggleSound: {
+    args: ["soundController"],
+  },
+  soundController: {
+    args: ["sound"],
+    minArgs: 1,
+    maxArgs: 2,
+    returnCategory: "soundController",
+  },
+  playSoundOnce: {
+    args: ["sound"],
+    minArgs: 1,
+    maxArgs: 2,
+  },
+  render: {
+    args: [["prefab", "entity"]],
+    minArgs: 1,
+    maxArgs: 2,
+  },
 } as const satisfies Record<string, FunctionBodyHelperSpec>;
+
+export const SOUND_OPTION_SPECS = {
+  loop: "boolean",
+  detune: "scalar",
+  paused: "boolean",
+  volume: "scalar",
+  speed: "scalar",
+} as const satisfies Record<string, "boolean" | "scalar">;

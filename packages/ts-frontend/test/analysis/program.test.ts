@@ -25,6 +25,12 @@ describe("analysis/program", () => {
         };
 
         const models = {};
+        const prefabs = {
+          boardPixel: {}
+        };
+        const sounds = {
+          hum: {}
+        };
       `,
       {
         scriptKind: ts.ScriptKind.TS,
@@ -34,8 +40,10 @@ describe("analysis/program", () => {
 
     const analysis = analyzeProgram(sourceFile.getStatements());
 
-    expect([...analysis.topLevelNames]).toEqual(["root", "models"]);
+    expect([...analysis.topLevelNames]).toEqual(["root", "models", "prefabs", "sounds"]);
     expect([...analysis.entityNames]).toEqual(["root", "tree", "worker"]);
+    expect([...analysis.prefabNames]).toEqual(["boardPixel"]);
+    expect([...analysis.soundNames]).toEqual(["hum"]);
     expect(analysis.entitiesByName.get("root")).toMatchObject({
       name: "root",
       path: "root",

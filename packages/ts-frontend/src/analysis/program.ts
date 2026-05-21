@@ -1,4 +1,4 @@
-import { ROOT } from "@/lib/constants";
+import { PREFABS, ROOT, SOUNDS } from "@/lib/constants";
 import {
   Expression,
   Node,
@@ -25,6 +25,8 @@ export type ProgramAnalysis = {
   entityNames: Set<string>;
   topLevelNames: Set<string>;
   entitiesByName: Map<string, EntityInfo>;
+  prefabNames: Set<string>;
+  soundNames: Set<string>;
 };
 
 export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
@@ -32,6 +34,8 @@ export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
     entityNames: new Set([ROOT]),
     topLevelNames: new Set(),
     entitiesByName: new Map(),
+    prefabNames: new Set(),
+    soundNames: new Set(),
   };
 
   for (const node of nodes) {
@@ -61,13 +65,31 @@ const analyzeTopLevelInitializer = (
     return;
   }
 
-  if (declaration.getName() === ROOT) {
-    collectEntityInfo({
-      entity: initializer,
-      name: ROOT,
-      path: ROOT,
-      analysis,
-    });
+  switch (declaration.getName()) {
+    case ROOT:
+      collectEntityInfo({
+        entity: initializer,
+        name: ROOT,
+        path: ROOT,
+        analysis,
+      });
+      return;
+    case PREFABS:
+      collectNamedObjectEntries(initializer, analysis.prefabNames);
+      return;
+    case SOUNDS:
+      collectNamedObjectEntries(initializer, analysis.soundNames);
+      return;
+  }
+};
+
+const collectNamedObjectEntries = (objectLiteral: ObjectLiteralExpression, target: Set<string>) => {
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    target.add(property.getName());
   }
 };
 

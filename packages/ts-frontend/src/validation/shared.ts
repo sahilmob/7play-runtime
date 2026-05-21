@@ -1,5 +1,5 @@
 import { ProgramAnalysis } from "@/analysis/program";
-import { createDiagnostic } from "@/lib/diagnostics";
+import { pushDiagnostic } from "@/lib/diagnostics";
 import { ObjectLiteralExpression, Node, PropertyAssignment, ts, SourceFile } from "ts-morph";
 
 export type ValidationCtx = {
@@ -23,14 +23,10 @@ export const reportDuplicatePropertyAssignments = (
 
     const propertyName = property.getName();
     if (seen.has(propertyName)) {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          property.getNameNode(),
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${containerName} contains duplicate property "${propertyName}".`,
-        ),
+      pushDiagnostic(
+        ctx,
+        property.getNameNode(),
+        `${containerName} contains duplicate property "${propertyName}".`,
       );
       continue;
     }

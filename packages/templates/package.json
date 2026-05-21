@@ -11,7 +11,10 @@
   "scripts": {
     "build": "echo \"@7play/templates scaffold: wire build after migration\"",
     "dev": "echo \"@7play/templates scaffold: wire dev after migration\"",
-    "test": "pnpm --filter @7play/ts-frontend build && vitest run --config vitest.config.ts",
+    "test": "vitest run --config vitest.config.ts",
     "typecheck": "tsc -b tsconfig.json"
+  },
+  "devDependencies": {
+    "@7play/ts-frontend": "workspace:*"
   }
 }

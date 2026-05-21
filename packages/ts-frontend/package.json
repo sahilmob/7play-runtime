@@ -12,15 +12,11 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "prebuild": "node ./scripts/generate-runtime-types-source.mjs",
+    "codegen": "node ./scripts/generate-runtime-types-source.mjs",
     "build": "tsdown --config tsdown.config.ts",
-    "predev": "node ./scripts/generate-runtime-types-source.mjs",
     "dev": "tsdown --config tsdown.config.ts --watch",
-    "pretest": "node ./scripts/generate-runtime-types-source.mjs",
     "test": "vitest run --config vitest.config.ts",
-    "pretest:watch": "node ./scripts/generate-runtime-types-source.mjs",
     "test:watch": "vitest --config vitest.config.ts",
-    "pretypecheck": "node ./scripts/generate-runtime-types-source.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

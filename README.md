@@ -1,41 +1,66 @@
 # 7play Runtime Workspace
 
-This repository is a `pnpm` monorepo for the 7play runtime, compiler, templates, and future language tooling.
+This repository is the 7play monorepo for:
+
+- the TypeScript-native 7play frontend compiler
+- runtime backends
+- the public compiler API
+- the Monaco / VS Code language-service layer
+- demo templates and the local demo app
+
+The old Langium compiler path has been removed. The active language/compiler stack is:
+
+- `@7play/ts-frontend`
+- `@7play/language-service`
+- `@7play/compiler`
 
 ## Workspace Layout
 
 Apps:
 
 - [apps/demo](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/apps/demo)
+  Local playground for the browser compiler, Monaco integration, templates, and runtime preview.
 
 Packages:
 
-- [packages/types](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/types)
-  Domain schema and shared type contracts.
-- [packages/core](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/core)
-  Validation, normalization, and entity-tree traversal.
-- [packages/kaplay-runtime](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime)
-  Embedded KAPLAY runtime source and virtual-module esbuild plugin.
-- [packages/compiler](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/compiler)
-  Compiler facade and backend bundling.
-- [packages/api](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/api)
-  Public facade package with scoped entrypoints.
 - [packages/ts-frontend](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/ts-frontend)
-  TypeScript-native 7play language front end and `threejs` generation path.
-- [packages/templates](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/templates)
-  Shared playable-ad templates.
+  TypeScript-native 7play language frontend:
+  parsing, analysis, validation, lowering, and `threejs` generation.
 - [packages/language-service](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language-service)
-  Tooling adapter layer over the TS frontend.
+  Tooling adapter layer over `ts-frontend` for diagnostics, completions, and hover.
 - [packages/language-extension](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language-extension)
   Thin VS Code extension wiring.
+- [packages/compiler](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/compiler)
+  Public compiler entrypoints for Node, browser, and esbuild integration.
+- [packages/api](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/api)
+  Public facade over the compiler package.
+- [packages/three-runtime](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/three-runtime)
+  Three.js + bitECS runtime and browser virtual-module tooling.
+- [packages/kaplay-runtime](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime)
+  Embedded KAPLAY runtime source and virtual-module tooling.
+- [packages/templates](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/templates)
+  Shared demo templates in the new TS DSL.
 
-The intended dependency direction is:
+High-level dependency direction:
 
-`@7play/types -> @7play/core -> @7play/compiler -> @7play/api -> apps/demo`
+`ts-frontend -> language-service -> compiler -> api -> demo`
 
-with `@7play/kaplay-runtime` consumed by `@7play/compiler` for browser/runtime bundling.
+with runtime packages consumed by `compiler`.
 
-## Common Commands
+## Tooling Model
+
+The workspace uses:
+
+- `pnpm` for workspaces and package management
+- `turbo` for task orchestration, dependency-aware execution, and caching
+- TypeScript project references where relevant
+- `tsdown` for package builds
+
+Important: generated files are now treated as first-class tasks.
+
+You should not need to remember ad hoc generate commands before building. Use the workspace tasks below and Turbo will run `codegen` where needed.
+
+## Setup
 
 Install dependencies:
 
@@ -43,22 +68,50 @@ Install dependencies:
 pnpm install
 ```
 
-Build the main packages:
+## Common Commands
+
+Run code generation across the workspace:
 
 ```bash
-pnpm build
+pnpm codegen:workspace
 ```
 
-Run workspace typecheck:
+Run code generation only for affected packages:
+
+```bash
+pnpm codegen:affected
+```
+
+Build the workspace:
+
+```bash
+pnpm build:workspace
+```
+
+Typecheck the workspace:
 
 ```bash
 pnpm typecheck:workspace
 ```
 
-Run tests:
+Test the workspace:
 
 ```bash
-pnpm test
+pnpm test:workspace
+```
+
+Run the workspace dev graph:
+
+```bash
+pnpm dev:workspace
+```
+
+Run only affected tasks through Turbo:
+
+```bash
+turbo run build --affected
+turbo run test --affected
+turbo run typecheck --affected
 ```
 
 Run the demo app:
@@ -67,70 +120,96 @@ Run the demo app:
 pnpm demo:dev
 ```
 
+This runs workspace codegen first, then starts the demo app.
+
 Build the demo app:
 
 ```bash
 pnpm demo:build
 ```
 
-Run lint and format checks:
+Run style checks:
 
 ```bash
 pnpm check:style
 ```
 
-Auto-fix lint and formatting issues:
+Auto-fix style issues:
 
 ```bash
 pnpm fix
 ```
 
-## Public Package Entry Points
+## Package-Level Commands
 
-Consumer-facing imports should stay scoped to package entrypoints, for example:
+Examples:
+
+```bash
+pnpm --filter @7play/ts-frontend build
+pnpm --filter @7play/language-service build
+pnpm --filter @7play/compiler test
+pnpm --filter @7play/demo dev
+```
+
+Turbo can also scope by package:
+
+```bash
+turbo run build --filter=@7play/language-service
+turbo run typecheck --filter=@7play/compiler
+```
+
+## Codegen
+
+The following packages currently have explicit code generation:
+
+- [packages/ts-frontend](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/ts-frontend)
+  - generates [src/generated/runtime-types-source.generated.ts](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/ts-frontend/src/generated/runtime-types-source.generated.ts)
+- [packages/three-runtime](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/three-runtime)
+  - generates files under [src/generated](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/three-runtime/src/generated)
+- [packages/kaplay-runtime](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime)
+  - generates [src/generated/kaplay-source.ts](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime/src/generated/kaplay-source.ts)
+
+You can still run them directly if needed:
+
+```bash
+pnpm --filter @7play/ts-frontend codegen
+pnpm --filter @7play/three-runtime codegen
+pnpm --filter @7play/kaplay-runtime codegen
+```
+
+But the normal path should be through Turbo-backed workspace tasks.
+
+## Public Entry Points
+
+Consumer-facing imports should go through package exports, for example:
 
 ```ts
 import { createBrowserCompiler } from "@7play/api/browser";
 import { compileWithEsbuild } from "@7play/api/esbuild";
-import { Schema } from "@7play/api/schema";
+import { compileSevenPlayTs } from "@7play/compiler";
 ```
 
-Internal packages should avoid deep imports into other packages unless the subpath is explicitly exported and intended.
+Avoid deep imports into another package unless that subpath is explicitly exported.
 
-## Embedded KAPLAY Runtime
+## Demo Notes
 
-The embedded KAPLAY source and virtual-module esbuild integration live in:
+- The demo embeds the browser compiler, Monaco, `esbuild-wasm`, and a worker-backed language service.
+- The demo build currently emits large-chunk warnings because the browser compiler stack is heavy. The build still succeeds.
+- Monaco language-service features in the demo now run off the main thread, but preview compilation is still expensive compared to a normal app.
 
-- [packages/kaplay-runtime/src/generated/kaplay-source.ts](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime/src/generated/kaplay-source.ts)
-- [packages/kaplay-runtime/src/kaplay/virtual-kaplay-plugin.ts](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/kaplay-runtime/src/kaplay/virtual-kaplay-plugin.ts)
+## VS Code Extension
 
-The source blob is generated from the installed `kaplay` package.
+The extension package is:
 
-Regenerate it manually:
+- [packages/language-extension](/Users/sahilmobaidin/Desktop/myprojects/7play-runtime/packages/language-extension)
+
+Build it with:
 
 ```bash
-pnpm generate:kaplay-source
+pnpm --filter @7play/language-extension build
 ```
 
-Or directly through the package:
-
-```bash
-pnpm --filter @7play/kaplay-runtime sync:source
-```
-
-`@7play/kaplay-runtime` also supports:
-
-```bash
-pnpm --filter @7play/kaplay-runtime build
-pnpm --filter @7play/kaplay-runtime dev
-pnpm --filter @7play/kaplay-runtime dev:sync
-```
-
-- `build` regenerates the embedded KAPLAY source before building.
-- `dev` watches the package TypeScript source.
-- `dev:sync` watches the generator script workflow for KAPLAY source regeneration.
-
-## Tooling
+## Style Tooling
 
 Linting and formatting use:
 
@@ -139,18 +218,4 @@ Linting and formatting use:
 - `lint-staged`
 - `simple-git-hooks`
 
-Pre-commit runs on staged files automatically through:
-
-```bash
-pnpm lint-staged
-```
-
-The repository also uses:
-
-- `turbo` for workspace task orchestration
-- TypeScript project references for cross-package typechecking
-
-## Notes
-
-- The demo build currently emits a Vite large-chunk warning because of the embedded browser compiler and `esbuild-wasm`. The build still succeeds.
-- Generated files and build caches are ignored by lint/format checks where appropriate.
+Pre-commit runs automatically on staged files.

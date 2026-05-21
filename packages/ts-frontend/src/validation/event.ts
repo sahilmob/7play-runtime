@@ -170,7 +170,12 @@ const validateEventHelperCall = (
     return;
   }
 
-  validateSystemFunctionLike(`${entityName}.events.${eventName}.${eventKind}`, callbackArg, ctx);
+  validateSystemFunctionLike(
+    `${entityName}.events.${eventName}.${eventKind}`,
+    callbackArg,
+    ctx,
+    entityName,
+  );
 };
 
 const isFunctionLikeEventCallback = (

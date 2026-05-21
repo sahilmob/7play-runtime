@@ -18,6 +18,7 @@ export const validateSystemsObject = (
   initializer: Expression,
   ctx: ValidationCtx,
 ) => {
+  const ownerEntityPath = containerName.replace(/\.systems$/, "");
   if (!Node.isObjectLiteralExpression(initializer)) {
     ctx.diagnostics.push(
       createDiagnostic(
@@ -49,7 +50,7 @@ export const validateSystemsObject = (
         continue;
       }
       seenSystemNames.add(systemName);
-      validateSystemFunctionLike(`${containerName}.${systemName}`, member, ctx);
+      validateSystemFunctionLike(`${containerName}.${systemName}`, member, ctx, ownerEntityPath);
       continue;
     }
 
@@ -68,7 +69,7 @@ export const validateSystemsObject = (
         continue;
       }
       seenSystemNames.add(systemName);
-      validateSystemPropertyAssignment(containerName, member, ctx);
+      validateSystemPropertyAssignment(containerName, member, ctx, ownerEntityPath);
       continue;
     }
 
@@ -88,6 +89,7 @@ const validateSystemPropertyAssignment = (
   containerName: string,
   property: PropertyAssignment,
   ctx: ValidationCtx,
+  ownerEntityPath: string,
 ) => {
   const systemName = property.getName();
   const initializer = property.getInitializer();
@@ -105,13 +107,14 @@ const validateSystemPropertyAssignment = (
     return;
   }
 
-  validateSystemFunctionLike(`${containerName}.${systemName}`, initializer, ctx);
+  validateSystemFunctionLike(`${containerName}.${systemName}`, initializer, ctx, ownerEntityPath);
 };
 
 export const validateSystemFunctionLike = (
   systemPath: string,
   fn: FunctionLikeSystem,
   ctx: ValidationCtx,
+  ownerEntityPath: string,
 ) => {
   let hasSignatureError = false;
 
@@ -171,7 +174,7 @@ export const validateSystemFunctionLike = (
     return;
   }
 
-  validateFunctionBody(systemPath, fn, ctx);
+  validateFunctionBody(systemPath, fn, ctx, ownerEntityPath);
 };
 
 const isFunctionLikeSystem = (

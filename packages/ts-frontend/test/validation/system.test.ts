@@ -79,6 +79,130 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should reject scalar if conditions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              if (1) {
+                moveBy(vec3(1, 0, 0));
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.if must be a boolean expression.",
+    );
+  });
+
+  it("should reject string while conditions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              while ("nope") {
+                moveBy(vec3(1, 0, 0));
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.while must be a boolean expression.",
+    );
+  });
+
+  it("should accept inferred boolean conditions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              if (1 < 2 && !false) {
+                moveBy(vec3(1, 0, 0));
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject scalar state conditions once state categories are known", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            speed: 1
+          },
+          systems: {
+            move() {
+              if (state.speed) {
+                moveBy(vec3(1, 0, 0));
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.if must be a boolean expression.",
+    );
+  });
+
+  it("should accept foreign boolean state conditions once categories are known", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          children: {
+            worker: {
+              state: {
+                ready: true
+              },
+              systems: {
+                move() {
+                  if (state.ready && worker.state.ready) {
+                    moveBy(vec3(1, 0, 0));
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
   it("should accept arrow-function systems", () => {
     const result = compileSevenPlayTs(
       `
@@ -198,13 +322,13 @@ describe("validation/system", () => {
     );
   });
 
-  it("should validate inline vector helper shape for moveTo", () => {
+  it("should reject scalar expressions where vector expressions are required", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
           systems: {
             move() {
-              moveTo(log());
+              moveTo(1);
             }
           }
         };
@@ -216,11 +340,11 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.moveTo inline vectors must use vec3(...) or vec2(...).",
+      "root.systems.move.moveTo argument 1 must be a vector expression.",
     );
   });
 
-  it("should validate inline vec3 arity for moveBy", () => {
+  it("should validate vector constructor arity", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -238,7 +362,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.moveBy vec3(...) must receive exactly 3 arguments.",
+      "root.systems.move.vec3 must receive exactly 3 arguments.",
     );
   });
 
@@ -261,6 +385,28 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
       "root.systems.move.rotateBy must receive exactly 1 argument.",
+    );
+  });
+
+  it("should reject vector expressions where scalar expressions are required", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              rotateBy(vec3(1, 0, 0));
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.rotateBy argument 1 must be a scalar expression.",
     );
   });
 
@@ -297,6 +443,89 @@ describe("validation/system", () => {
             move() {
               state.ready = true;
               worker.state.goal = vec3(1, 0, 0);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject mismatched root state assignment categories", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            ready: true,
+            label: "idle",
+            speed: 1
+          },
+          systems: {
+            move() {
+              state.ready = 1;
+              state.label = false;
+              state.speed = "fast";
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(3);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.root.state.ready must be a boolean expression.",
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "root.systems.move.root.state.label must be a string expression.",
+    );
+    expect(result.diagnostics[2].messageText).toBe(
+      "root.systems.move.root.state.speed must be a scalar expression.",
+    );
+  });
+
+  it("should reject mismatched foreign state assignment categories", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          children: {
+            worker: {
+              state: {
+                ready: true
+              }
+            }
+          },
+          systems: {
+            move() {
+              worker.state.ready = 1;
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move.worker.state.ready must be a boolean expression.",
+    );
+  });
+
+  it("should keep undeclared state slots permissive for now", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move() {
+              state.missing = vec3(1, 0, 0);
             }
           }
         };

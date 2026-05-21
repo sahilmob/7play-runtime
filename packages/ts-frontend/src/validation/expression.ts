@@ -1,0 +1,277 @@
+import { ROOT } from "@/lib/constants";
+import { createDiagnostic } from "@/lib/diagnostics";
+import {
+  Expression,
+  Node,
+  PrefixUnaryExpression,
+  PropertyAccessExpression,
+  SyntaxKind,
+  ts,
+} from "ts-morph";
+import { FunctionScope, getKnownFunctionScopeCategory } from "./access";
+import { ValidationCtx } from "./shared";
+
+export type ExpressionCategory = "scalar" | "vector" | "boolean" | "string" | "unknown";
+
+export type ExpressionCategoryResult = {
+  category: ExpressionCategory;
+};
+
+export const inferExpressionCategory = (
+  systemPath: string,
+  expression: Expression,
+  ctx: ValidationCtx,
+  options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  } = {},
+): ExpressionCategoryResult => {
+  if (Node.isStringLiteral(expression) || Node.isNoSubstitutionTemplateLiteral(expression)) {
+    return { category: "string" };
+  }
+
+  if (isBooleanLiteralExpression(expression)) {
+    return { category: "boolean" };
+  }
+
+  if (isScalarLiteralExpression(expression)) {
+    return { category: "scalar" };
+  }
+
+  if (Node.isParenthesizedExpression(expression)) {
+    return inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
+  }
+
+  if (Node.isCallExpression(expression)) {
+    return inferCallExpressionCategory(systemPath, expression, ctx);
+  }
+
+  if (Node.isBinaryExpression(expression)) {
+    return inferBinaryExpressionCategory(systemPath, expression, ctx, options);
+  }
+
+  if (Node.isPrefixUnaryExpression(expression)) {
+    return inferPrefixUnaryExpressionCategory(systemPath, expression, ctx, options);
+  }
+
+  if (Node.isIdentifier(expression)) {
+    const scopeCategory = options.scope
+      ? getKnownFunctionScopeCategory(options.scope, expression.getText())
+      : undefined;
+    return { category: scopeCategory ?? "unknown" };
+  }
+
+  if (Node.isPropertyAccessExpression(expression)) {
+    return inferPropertyAccessCategory(expression, ctx, options.currentEntityName);
+  }
+
+  return { category: "unknown" };
+};
+
+export const validateExpectedExpressionCategory = (
+  systemPath: string,
+  label: string,
+  expression: Expression,
+  expected: ExpressionCategory,
+  ctx: ValidationCtx,
+  options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  } = {},
+) => {
+  const inferred = inferExpressionCategory(systemPath, expression, ctx, options);
+  if (inferred.category !== "unknown" && inferred.category !== expected) {
+    ctx.diagnostics.push(
+      createDiagnostic(
+        ctx.sourceFile,
+        expression,
+        ts.DiagnosticCategory.Error,
+        1000,
+        `${systemPath}.${label} must be a ${expected} expression.`,
+      ),
+    );
+  }
+};
+
+const inferCallExpressionCategory = (
+  systemPath: string,
+  expression: import("ts-morph").CallExpression,
+  ctx: ValidationCtx,
+): ExpressionCategoryResult => {
+  const callee = expression.getExpression();
+  if (!Node.isIdentifier(callee)) {
+    return { category: "unknown" };
+  }
+
+  const helperName = callee.getText();
+  if (helperName === "vec2" || helperName === "vec3") {
+    const expectedArgCount = helperName === "vec3" ? 3 : 2;
+    if (expression.getArguments().length !== expectedArgCount) {
+      ctx.diagnostics.push(
+        createDiagnostic(
+          ctx.sourceFile,
+          expression,
+          ts.DiagnosticCategory.Error,
+          1000,
+          `${systemPath}.${helperName} must receive exactly ${expectedArgCount} arguments.`,
+        ),
+      );
+    }
+
+    return { category: "vector" };
+  }
+
+  return { category: "unknown" };
+};
+
+const inferBinaryExpressionCategory = (
+  systemPath: string,
+  expression: import("ts-morph").BinaryExpression,
+  ctx: ValidationCtx,
+  options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  },
+): ExpressionCategoryResult => {
+  const operator = expression.getOperatorToken().getKind();
+  if (
+    operator === SyntaxKind.AmpersandAmpersandToken ||
+    operator === SyntaxKind.BarBarToken ||
+    operator === SyntaxKind.EqualsEqualsToken ||
+    operator === SyntaxKind.EqualsEqualsEqualsToken ||
+    operator === SyntaxKind.ExclamationEqualsToken ||
+    operator === SyntaxKind.ExclamationEqualsEqualsToken ||
+    operator === SyntaxKind.GreaterThanToken ||
+    operator === SyntaxKind.GreaterThanEqualsToken ||
+    operator === SyntaxKind.LessThanToken ||
+    operator === SyntaxKind.LessThanEqualsToken
+  ) {
+    return { category: "boolean" };
+  }
+
+  if (operator === SyntaxKind.PlusToken) {
+    const left = inferExpressionCategory(systemPath, expression.getLeft(), ctx, options);
+    const right = inferExpressionCategory(systemPath, expression.getRight(), ctx, options);
+    if (left.category === "string" || right.category === "string") {
+      return { category: "string" };
+    }
+    if (left.category === "scalar" && right.category === "scalar") {
+      return { category: "scalar" };
+    }
+    return { category: "unknown" };
+  }
+
+  if (
+    operator !== SyntaxKind.MinusToken &&
+    operator !== SyntaxKind.AsteriskToken &&
+    operator !== SyntaxKind.SlashToken &&
+    operator !== SyntaxKind.PercentToken
+  ) {
+    return { category: "unknown" };
+  }
+
+  const left = inferExpressionCategory(systemPath, expression.getLeft(), ctx, options);
+  const right = inferExpressionCategory(systemPath, expression.getRight(), ctx, options);
+  if (left.category === "scalar" && right.category === "scalar") {
+    return { category: "scalar" };
+  }
+
+  return { category: "unknown" };
+};
+
+const inferPrefixUnaryExpressionCategory = (
+  systemPath: string,
+  expression: PrefixUnaryExpression,
+  ctx: ValidationCtx,
+  options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  },
+): ExpressionCategoryResult => {
+  if (expression.getOperatorToken() === SyntaxKind.ExclamationToken) {
+    return { category: "boolean" };
+  }
+
+  if (expression.getOperatorToken() === SyntaxKind.MinusToken) {
+    if (Node.isNumericLiteral(expression.getOperand())) {
+      return { category: "scalar" };
+    }
+
+    return inferExpressionCategory(systemPath, expression.getOperand(), ctx, options).category ===
+      "scalar"
+      ? { category: "scalar" }
+      : { category: "unknown" };
+  }
+
+  return { category: "unknown" };
+};
+
+const isBooleanLiteralExpression = (expression: Expression): boolean =>
+  expression.getKind() === ts.SyntaxKind.TrueKeyword ||
+  expression.getKind() === ts.SyntaxKind.FalseKeyword;
+
+const isScalarLiteralExpression = (expression: Expression): boolean => {
+  if (Node.isNumericLiteral(expression)) {
+    return true;
+  }
+
+  if (!Node.isPrefixUnaryExpression(expression)) {
+    return false;
+  }
+
+  return isNegativeNumericLiteral(expression);
+};
+
+const isNegativeNumericLiteral = (expression: PrefixUnaryExpression): boolean =>
+  expression.getOperatorToken() === ts.SyntaxKind.MinusToken &&
+  Node.isNumericLiteral(expression.getOperand());
+
+const inferPropertyAccessCategory = (
+  expression: PropertyAccessExpression,
+  ctx: ValidationCtx,
+  currentEntityName = ROOT,
+): ExpressionCategoryResult => {
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return { category: "unknown" };
+  }
+
+  if (chain[0] === "state") {
+    const stateKey = chain[1];
+    if (!stateKey) {
+      return { category: "unknown" };
+    }
+
+    const entityInfo = ctx.analysis.entitiesByName.get(currentEntityName);
+    return { category: entityInfo?.stateFields.get(stateKey) ?? "unknown" };
+  }
+
+  if (chain[1] === "state") {
+    const entityInfo = ctx.analysis.entitiesByName.get(chain[0]);
+    const stateKey = chain[2];
+    if (!entityInfo || !stateKey) {
+      return { category: "unknown" };
+    }
+
+    return { category: entityInfo.stateFields.get(stateKey) ?? "unknown" };
+  }
+
+  return { category: "unknown" };
+};
+
+const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] | null => {
+  const segments: string[] = [expression.getName()];
+  let current = expression.getExpression();
+
+  while (Node.isPropertyAccessExpression(current)) {
+    segments.unshift(current.getName());
+    current = current.getExpression();
+  }
+
+  if (!Node.isIdentifier(current)) {
+    return null;
+  }
+
+  segments.unshift(current.getText());
+  return segments;
+};

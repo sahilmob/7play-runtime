@@ -105,4 +105,73 @@ describe("validation/component", () => {
       'root.components.joystick must declare "speed".',
     );
   });
+
+  it("should validate component option expression categories", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            visible: true,
+            speed: 1,
+            color: "red"
+          },
+          components: {
+            visible: {
+              visible: state.speed
+            },
+            joystick: {
+              speed: state.color
+            },
+            tint: {
+              color: state.visible
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(3);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.components.visible.visible must be a boolean expression.",
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "root.components.joystick.speed must be a scalar expression.",
+    );
+    expect(result.diagnostics[2].messageText).toBe(
+      "root.components.tint.color must be a string expression.",
+    );
+  });
+
+  it("should allow component options that match inferred state categories", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            dragging: false,
+            speed: 1,
+            color: "red"
+          },
+          components: {
+            draggable: {
+              dragging: state.dragging
+            },
+            joystick: {
+              speed: state.speed
+            },
+            tint: {
+              color: state.color
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
 });

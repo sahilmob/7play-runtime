@@ -2,6 +2,7 @@ export type BuiltinSurfaceSpec = {
   allowedOptions: readonly string[];
   requiredOptions?: readonly string[];
   exclusiveOptions?: readonly string[];
+  optionCategories?: Partial<Record<string, FunctionBodyArgCategory | "boolean" | "string">>;
 };
 
 export type BuiltinEventSpec = {
@@ -9,17 +10,35 @@ export type BuiltinEventSpec = {
   callbackArgs: number;
 };
 
+export type FunctionBodyArgCategory = "scalar" | "vector";
+
+export type FunctionBodyHelperSpec = {
+  args: readonly FunctionBodyArgCategory[];
+};
+
 export const COMPONENT_SPECS = {
   animate: {
     allowedOptions: ["clip", "source", "fade"],
     requiredOptions: ["clip"],
+    optionCategories: {
+      clip: "string",
+      source: "string",
+      fade: "scalar",
+    },
   },
   draggable: {
     allowedOptions: ["dragging"],
+    optionCategories: {
+      dragging: "boolean",
+    },
   },
   joystick: {
     allowedOptions: ["speed", "moving"],
     requiredOptions: ["speed"],
+    optionCategories: {
+      speed: "scalar",
+      moving: "boolean",
+    },
   },
   droppable: {
     allowedOptions: [],
@@ -27,26 +46,45 @@ export const COMPONENT_SPECS = {
   model: {
     allowedOptions: ["model"],
     requiredOptions: ["model"],
+    optionCategories: {
+      model: "string",
+    },
   },
   tint: {
     allowedOptions: ["color"],
     requiredOptions: ["color"],
+    optionCategories: {
+      color: "string",
+    },
   },
   pos: {
     allowedOptions: ["pos"],
     requiredOptions: ["pos"],
+    optionCategories: {
+      pos: "vector",
+    },
   },
   rotate: {
     allowedOptions: ["rotation"],
     requiredOptions: ["rotation"],
+    optionCategories: {
+      rotation: "vector",
+    },
   },
   scale: {
     allowedOptions: ["scalar", "vec3"],
     exclusiveOptions: ["scalar", "vec3"],
+    optionCategories: {
+      scalar: "scalar",
+      vec3: "vector",
+    },
   },
   visible: {
     allowedOptions: ["visible"],
     requiredOptions: ["visible"],
+    optionCategories: {
+      visible: "boolean",
+    },
   },
 } as const satisfies Record<string, BuiltinSurfaceSpec>;
 
@@ -104,3 +142,15 @@ export const ALLOWED_FUNCTION_BODY_CALLS = new Set([
   "vec2",
   "vec3",
 ]);
+
+export const FUNCTION_BODY_HELPER_SPECS = {
+  moveBy: {
+    args: ["vector"],
+  },
+  moveTo: {
+    args: ["vector"],
+  },
+  rotateBy: {
+    args: ["scalar"],
+  },
+} as const satisfies Record<string, FunctionBodyHelperSpec>;

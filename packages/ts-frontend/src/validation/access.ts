@@ -1,20 +1,25 @@
 import { createDiagnostic } from "@/lib/diagnostics";
 import { Expression, Identifier, Node, PropertyAccessExpression, ts } from "ts-morph";
+import type { ExpressionCategory } from "./expression";
 import { ValidationCtx } from "./shared";
 import { ALLOWED_GLOBAL_IDENTIFIERS } from "@/lib/constants";
 
 export type FunctionScope = {
   parent?: FunctionScope;
-  locals: Set<string>;
+  locals: Map<string, ExpressionCategory>;
 };
 
 export const createFunctionScope = (parent?: FunctionScope): FunctionScope => ({
   parent,
-  locals: new Set<string>(),
+  locals: new Map<string, ExpressionCategory>(),
 });
 
-export const declareFunctionScopeBinding = (scope: FunctionScope, name: string) => {
-  scope.locals.add(name);
+export const declareFunctionScopeBinding = (
+  scope: FunctionScope,
+  name: string,
+  category: ExpressionCategory = "unknown",
+) => {
+  scope.locals.set(name, category);
 };
 
 export const validateExpressionAccess = (
@@ -57,7 +62,7 @@ const validateIdentifierAccess = (
   if (
     ALLOWED_GLOBAL_IDENTIFIERS.has(name) ||
     ctx.analysis.entityNames.has(name) ||
-    isKnownFunctionScopeBinding(scope, name)
+    getKnownFunctionScopeCategory(scope, name) !== undefined
   ) {
     return;
   }
@@ -73,16 +78,20 @@ const validateIdentifierAccess = (
   );
 };
 
-const isKnownFunctionScopeBinding = (scope: FunctionScope, name: string): boolean => {
-  if (scope.locals.has(name)) {
-    return true;
+export const getKnownFunctionScopeCategory = (
+  scope: FunctionScope,
+  name: string,
+): ExpressionCategory | undefined => {
+  const category = scope.locals.get(name);
+  if (category !== undefined) {
+    return category;
   }
 
   if (!scope.parent) {
-    return false;
+    return undefined;
   }
 
-  return isKnownFunctionScopeBinding(scope.parent, name);
+  return getKnownFunctionScopeCategory(scope.parent, name);
 };
 
 const shouldSkipIdentifierValidation = (identifier: Identifier): boolean => {
@@ -150,7 +159,7 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
-  if (isKnownFunctionScopeBinding(scope, rootName) || rootName === "state") {
+  if (getKnownFunctionScopeCategory(scope, rootName) !== undefined || rootName === "state") {
     return;
   }
 

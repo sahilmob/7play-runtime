@@ -1,3 +1,4 @@
+import { ROOT } from "@/lib/constants";
 import { createDiagnostic } from "@/lib/diagnostics";
 import { Expression, Node, PropertyAccessExpression, ts } from "ts-morph";
 import { reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
@@ -85,6 +86,45 @@ export const isAllowedStateMutationTarget = (expression: Expression): boolean =>
   return isStateRoot(expression.getExpression());
 };
 
+export type StateMutationTargetInfo = {
+  entityName: string;
+  stateKey?: string;
+};
+
+export const getStateMutationTargetInfo = (
+  expression: Expression,
+  currentEntityName = ROOT,
+): StateMutationTargetInfo | null => {
+  if (Node.isIdentifier(expression)) {
+    return expression.getText() === "state" ? { entityName: currentEntityName } : null;
+  }
+
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return null;
+  }
+
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return null;
+  }
+
+  if (chain[0] === "state") {
+    return {
+      entityName: currentEntityName,
+      stateKey: chain[1],
+    };
+  }
+
+  if (chain[1] === "state") {
+    return {
+      entityName: chain[0],
+      stateKey: chain[2],
+    };
+  }
+
+  return null;
+};
+
 const isStateRoot = (
   expression: Expression,
 ): expression is import("ts-morph").Identifier | PropertyAccessExpression => {
@@ -101,4 +141,21 @@ const isStateRoot = (
   }
 
   return isStateRoot(expression.getExpression());
+};
+
+const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] | null => {
+  const segments: string[] = [expression.getName()];
+  let current = expression.getExpression();
+
+  while (Node.isPropertyAccessExpression(current)) {
+    segments.unshift(current.getName());
+    current = current.getExpression();
+  }
+
+  if (!Node.isIdentifier(current)) {
+    return null;
+  }
+
+  segments.unshift(current.getText());
+  return segments;
 };

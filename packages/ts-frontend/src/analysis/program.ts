@@ -1,12 +1,16 @@
 import { ROOT } from "@/lib/constants";
 import {
+  Expression,
   Node,
   ObjectLiteralExpression,
   PropertyAssignment,
+  SyntaxKind,
   ts,
   VariableDeclaration,
   VariableStatement,
 } from "ts-morph";
+
+export type StateFieldCategory = "scalar" | "boolean" | "string";
 
 export type EntityInfo = {
   name: string;
@@ -14,6 +18,7 @@ export type EntityInfo = {
   node: ObjectLiteralExpression;
   parentName?: string;
   childNames: string[];
+  stateFields: Map<string, StateFieldCategory>;
 };
 
 export type ProgramAnalysis = {
@@ -80,6 +85,7 @@ const collectEntityInfo = ({
   parentName?: string;
 }) => {
   const childNames: string[] = [];
+  const stateFields = collectStateFieldCategories(entity);
 
   analysis.entityNames.add(name);
   analysis.entitiesByName.set(name, {
@@ -88,6 +94,7 @@ const collectEntityInfo = ({
     node: entity,
     parentName,
     childNames,
+    stateFields,
   });
 
   const childrenProperty = entity
@@ -121,4 +128,59 @@ const collectEntityInfo = ({
       });
     }
   }
+};
+
+const collectStateFieldCategories = (
+  entity: ObjectLiteralExpression,
+): Map<string, StateFieldCategory> => {
+  const stateFields = new Map<string, StateFieldCategory>();
+  const stateProperty = entity
+    .getChildrenOfKind(SyntaxKind.PropertyAssignment)
+    .find((property) => property.getName() === "state");
+
+  const stateInitializer = stateProperty?.getInitializer();
+  if (!stateInitializer || !Node.isObjectLiteralExpression(stateInitializer)) {
+    return stateFields;
+  }
+
+  for (const property of stateInitializer.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    const category = initializer ? inferStateFieldCategory(initializer) : null;
+    if (category) {
+      stateFields.set(property.getName(), category);
+    }
+  }
+
+  return stateFields;
+};
+
+const inferStateFieldCategory = (expression: Expression): StateFieldCategory | null => {
+  if (Node.isStringLiteral(expression) || Node.isNoSubstitutionTemplateLiteral(expression)) {
+    return "string";
+  }
+
+  if (
+    expression.getKind() === ts.SyntaxKind.TrueKeyword ||
+    expression.getKind() === ts.SyntaxKind.FalseKeyword
+  ) {
+    return "boolean";
+  }
+
+  if (Node.isNumericLiteral(expression)) {
+    return "scalar";
+  }
+
+  if (
+    Node.isPrefixUnaryExpression(expression) &&
+    expression.getOperatorToken() === ts.SyntaxKind.MinusToken &&
+    Node.isNumericLiteral(expression.getOperand())
+  ) {
+    return "scalar";
+  }
+
+  return null;
 };

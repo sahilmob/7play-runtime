@@ -38,3 +38,6 @@ export const reportDuplicatePropertyAssignments = (
     seen.set(propertyName, property);
   }
 };
+
+export const getEntityBindingName = (entityPath: string): string =>
+  entityPath.split(".").at(-1) ?? entityPath;

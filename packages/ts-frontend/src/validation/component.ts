@@ -7,7 +7,8 @@ import {
 import { createDiagnostic } from "@/lib/diagnostics";
 import { ComponentKeys } from "@/runtime-types";
 import { ts, Node, Expression, PropertyAssignment } from "ts-morph";
-import { reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
+import { validateExpectedExpressionCategory } from "./expression";
+import { getEntityBindingName, reportDuplicatePropertyAssignments, ValidationCtx } from "./shared";
 
 export const validateComponentsObject = (
   entityName: string,
@@ -52,6 +53,7 @@ const validateComponentEntry = (
   property: PropertyAssignment,
   ctx: ValidationCtx,
 ) => {
+  const currentEntityName = getEntityBindingName(entityName);
   const componentKey = property.getName() as ComponentKeys;
 
   if (!COMPONENT_KEY_SET.has(componentKey)) {
@@ -114,6 +116,20 @@ const validateComponentEntry = (
           1000,
           `${entityName}.components.${componentKey} contains unsupported option "${optionKey}". Allowed options: ${allowedOptionKeys.join(", ") || "(none)"}.`,
         ),
+      );
+      continue;
+    }
+
+    const optionValue = entry.getInitializer();
+    const expectedCategory = componentSpec.optionCategories?.[optionKey];
+    if (optionValue && expectedCategory) {
+      validateExpectedExpressionCategory(
+        `${entityName}.components.${componentKey}`,
+        optionKey,
+        optionValue,
+        expectedCategory,
+        ctx,
+        { currentEntityName },
       );
     }
   }

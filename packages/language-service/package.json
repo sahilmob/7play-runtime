@@ -1,0 +1,23 @@
+{
+  "name": "@7play/language-service",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Language-service primitives for 7play .sp integration",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./plugin": "./dist/plugin.mjs",
+    "./service": "./dist/service.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "dev": "tsdown --config tsdown.config.ts --watch",
+    "test": "echo \"@7play/language-service has no tests yet\"",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@7play/ts-frontend": "workspace:*",
+    "ts-morph": "^28.0.0"
+  }
+}

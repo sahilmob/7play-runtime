@@ -1,5 +1,5 @@
-import { createDiagnostic } from "@/lib/diagnostics";
-import { Expression, Identifier, Node, PropertyAccessExpression, ts } from "ts-morph";
+import { pushDiagnostic } from "@/lib/diagnostics";
+import { Expression, Identifier, Node, PropertyAccessExpression } from "ts-morph";
 import type { ExpressionCategory } from "./expression";
 import { ValidationCtx } from "./shared";
 import { ALLOWED_GLOBAL_IDENTIFIERS } from "@/lib/constants";
@@ -69,14 +69,11 @@ const validateIdentifierAccess = (
     return;
   }
 
-  ctx.diagnostics.push(
-    createDiagnostic(
-      ctx.sourceFile,
-      identifier,
-      ts.DiagnosticCategory.Error,
-      1000,
-      `${systemPath} uses unsupported identifier "${name}".`,
-    ),
+  pushDiagnostic(
+    ctx,
+    identifier,
+
+    `${systemPath} uses unsupported identifier "${name}".`,
   );
 };
 
@@ -170,14 +167,11 @@ const validatePropertyAccessSemantics = (
   }
 
   if (segments[0] !== "state") {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        expression,
-        ts.DiagnosticCategory.Error,
-        1000,
-        `${systemPath} can only access entity bindings through ".state".`,
-      ),
+    pushDiagnostic(
+      ctx,
+      expression,
+
+      `${systemPath} can only access entity bindings through ".state".`,
     );
   }
 };

@@ -71,7 +71,7 @@ function SourceEditor({
   onChange,
   onMount,
 }: {
-  language: "seven-play-2d" | "seven-play-3d";
+  language: "seven-play";
   path: string;
   value: string;
   onChange: (value: string) => void;

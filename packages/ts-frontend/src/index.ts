@@ -6,6 +6,7 @@ import { analyzeProgram } from "@/analysis/program";
 import type { SevenPlayTsCompileOptions } from "@/types";
 import { validateProgramDeclarations } from "@/validation/program";
 import { SOURCEFILE } from "@/lib/constants";
+import { collectNativeDeclarativeDiagnostics } from "@/native-validation";
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
 const runtimeTypesPath = path.resolve(packageDir, "runtime-types.ts");
@@ -29,21 +30,34 @@ export function compileSevenPlayTs(source: string, options: SevenPlayTsCompileOp
   const analysis = analyzeProgram(sourceFile.getStatements());
 
   project.addSourceFileAtPathIfExists(runtimeTypesPath);
-  const runtimeTypesFile = sourceFile.getProject().getSourceFileOrThrow("runtime-types.ts");
 
   validateProgramDeclarations(sourceFile.getStatements(), {
     sourceFile,
-    runtimeTypes: runtimeTypesFile,
     diagnostics: validationDiagnostics,
     analysis,
   });
 
-  const hasErrors = validationDiagnostics.some(
+  const sourceDiagnostics = project
+    .getPreEmitDiagnostics()
+    .map((diagnostic) => diagnostic.compilerObject)
+    .filter((diagnostic) => diagnostic.file?.fileName === sourceFile.getFilePath());
+  const nativeDeclarativeDiagnostics = collectNativeDeclarativeDiagnostics(
+    project,
+    sourceFile,
+    runtimeTypesPath,
+  );
+  const diagnostics = [
+    ...sourceDiagnostics,
+    ...nativeDeclarativeDiagnostics,
+    ...validationDiagnostics,
+  ];
+
+  const hasErrors = diagnostics.some(
     (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
   );
 
   return {
-    diagnostics: validationDiagnostics,
+    diagnostics,
     code: hasErrors ? "" : source,
   };
 }

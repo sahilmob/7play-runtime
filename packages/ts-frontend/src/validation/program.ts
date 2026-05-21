@@ -1,13 +1,12 @@
 import {
   Node,
-  ObjectLiteralExpression,
   ts,
   VariableDeclarationKind,
   VariableDeclaration,
   VariableStatement,
 } from "ts-morph";
-import { createDiagnostic } from "@/lib/diagnostics";
-import { ROOT, TOP_LEVEL_DECLARATION_IDENTIFIERS } from "@/lib/constants";
+import { pushDiagnostic } from "@/lib/diagnostics";
+import { ROOT, TOP_LEVEL_DECLARATION_IDENTIFIERS, TUTORIALS } from "@/lib/constants";
 import { TopLevelObjectNames } from "@/runtime-types";
 import { validateEntity } from "./entity";
 import { ValidationCtx } from "./shared";
@@ -20,57 +19,42 @@ export const validateProgramDeclarations = (nodes: Node<ts.Node>[], ctx: Validat
       for (const decl of node.getDeclarations()) {
         const name = decl.getName();
         if (!isTopLevelObjectName(name)) {
-          ctx.diagnostics.push(
-            createDiagnostic(
-              ctx.sourceFile,
-              node,
-              ts.DiagnosticCategory.Error,
-              1000,
-              `${name} isn't allowed as a top level node. Allowed top level nodes are variable declarations with the following names: ${[...TOP_LEVEL_DECLARATION_IDENTIFIERS].join(", ")}.`,
-            ),
+          pushDiagnostic(
+            ctx,
+            node,
+            `${name} isn't allowed as a top level node. Allowed top level nodes are variable declarations with the following names: ${[...TOP_LEVEL_DECLARATION_IDENTIFIERS].join(", ")}.`,
           );
           continue;
-        } else {
-          validateTopLevelInitializer(decl, ctx);
         }
+
+        validateTopLevelInitializer(decl, ctx);
         if (name === ROOT) rootDetected = true;
       }
     } else {
-      ctx.diagnostics.push(
-        createDiagnostic(
-          ctx.sourceFile,
-          node,
-          ts.DiagnosticCategory.Error,
-          1000,
-          `${node.getKindName()} isn't allowed as a top level node. Allowed top level nodes are variable declarations with the following names: ${[...TOP_LEVEL_DECLARATION_IDENTIFIERS].join(", ")}.`,
-        ),
+      pushDiagnostic(
+        ctx,
+        node,
+        `${node.getKindName()} isn't supported at the top level. Use const variable declarations only.`,
       );
     }
   }
 
   if (!rootDetected) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        ctx.sourceFile,
-        ts.DiagnosticCategory.Error,
-        1000,
-        `Root entity is required. Declare it using const ${ROOT} = ...`,
-      ),
+    pushDiagnostic(
+      ctx,
+      ctx.sourceFile,
+      `Root entity is required. Declare it using const ${ROOT} = ...`,
     );
   }
 };
 
 const validateTopLevelVariableStatement = (node: VariableStatement, ctx: ValidationCtx) => {
   if (node.getDeclarationKind() !== VariableDeclarationKind.Const) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        node,
-        ts.DiagnosticCategory.Error,
-        1000,
-        "Top level declarations must use const.",
-      ),
+    pushDiagnostic(
+      ctx,
+      node,
+
+      "Top level declarations must use const.",
     );
   }
 };
@@ -79,62 +63,30 @@ const validateTopLevelInitializer = (node: VariableDeclaration, ctx: ValidationC
   const name = node.getName() as TopLevelObjectNames;
   const initializer = node.getInitializer();
   if (!initializer) {
-    ctx.diagnostics.push(
-      createDiagnostic(
-        ctx.sourceFile,
-        node,
-        ts.DiagnosticCategory.Error,
-        1000,
-        `${name} must have an initializer.`,
-      ),
+    pushDiagnostic(
+      ctx,
+      node,
+
+      `${name} must have an initializer.`,
     );
     return;
   }
 
-  switch (name) {
-    case "tutorials":
-      if (!Node.isArrayLiteralExpression(initializer)) {
-        ctx.diagnostics.push(
-          createDiagnostic(
-            ctx.sourceFile,
-            node,
-            ts.DiagnosticCategory.Error,
-            1000,
-            `${name} must be an array.`,
-          ),
-        );
-      } else {
-        // TODO
-      }
-      break;
-    default:
-      if (!Node.isObjectLiteralExpression(initializer)) {
-        ctx.diagnostics.push(
-          createDiagnostic(
-            ctx.sourceFile,
-            node,
-            ts.DiagnosticCategory.Error,
-            1000,
-            `${name} must be an object.`,
-          ),
-        );
-      } else {
-        validateTopLevelObjectLiteralExpression(name, initializer, ctx);
-      }
-      break;
+  if (name === TUTORIALS && !Node.isArrayLiteralExpression(initializer)) {
+    pushDiagnostic(ctx, node, `${name} must be an array.`);
+    return;
   }
-};
 
-const validateTopLevelObjectLiteralExpression = (
-  name: TopLevelObjectNames,
-  init: ObjectLiteralExpression,
-  ctx: ValidationCtx,
-) => {
-  switch (name) {
-    case "root":
-      validateEntity(name, init, ctx);
-      break;
+  if (name !== ROOT) {
+    return;
   }
+
+  if (!Node.isObjectLiteralExpression(initializer)) {
+    pushDiagnostic(ctx, node, `${name} must be an object.`);
+    return;
+  }
+
+  validateEntity(name, initializer, ctx);
 };
 
 export function isTopLevelObjectName(value: string): value is TopLevelObjectNames {

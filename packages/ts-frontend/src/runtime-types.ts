@@ -1,71 +1,276 @@
-import path from "node:path";
-import { Expression, SourceFile, ts, TypeAliasDeclaration } from "ts-morph";
+import {
+  CONFIG,
+  ENTITY_KEYS_LIST,
+  MODELS,
+  PREFABS,
+  ROOT,
+  SOUNDS,
+  SPRITES,
+  TOP_LEVEL_DECLARATION_IDENTIFIER_LIST,
+  TUTORIALS,
+} from "@/lib/constants";
 
-import { COMPONENT_KEYS_LIST, EVENT_KEYS_LIST } from "@/lib/builtins";
-import { ENTITY_KEYS_LIST, TOP_LEVEL_DECLARATION_IDENTIFIER_LIST } from "@/lib/constants";
+declare global {
+  function log(value: unknown): void;
+  function moveBy(offset: Vector): void;
+  function moveTo(position: Vector): void;
+  function rotateBy(amount: Scalar): void;
+  function setVolume(amount: Scalar): void;
+  function pauseSound(controller: SoundControllerHandle): void;
+  function resumeSound(controller: SoundControllerHandle): void;
+  function toggleSound(controller: SoundControllerHandle): void;
+  function soundController(sound: unknown, options?: SoundOptions): SoundControllerHandle;
+  function playSoundOnce(sound: unknown, options?: SoundOptions): void;
+  function render(target: unknown, overrides?: ComponentConfigMap): void;
 
-export type System = {};
-export type Event = {};
-export type Component = {};
+  function vec2(
+    x: number,
+    y: number,
+  ): {
+    readonly __kind: "vec2";
+  };
+  function vec3(
+    x: number,
+    y: number,
+    z: number,
+  ): {
+    readonly __kind: "vec3";
+  };
+
+  function touchStart(callback: EventCallback): EventDescriptor<"touchStart">;
+  function dragStart(callback: EventCallback): EventDescriptor<"dragStart">;
+  function dragMove(callback: EventCallback): EventDescriptor<"dragMove">;
+  function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">;
+  function update(callback: EventCallback): EventDescriptor<"update">;
+  function enter(target: unknown, callback: EventCallback): EventDescriptor<"enter">;
+  function exit(target: unknown, callback: EventCallback): EventDescriptor<"exit">;
+}
+
+export const COMPONENT_OPTION_CATEGORIES = {
+  animate: {
+    clip: "string",
+    source: "string",
+    fade: "scalar",
+  },
+  draggable: {
+    dragging: "boolean",
+  },
+  joystick: {
+    speed: "scalar",
+    moving: "boolean",
+  },
+  droppable: {},
+  model: {
+    model: "string",
+  },
+  tint: {
+    color: "string",
+  },
+  pos: {
+    pos: "vector",
+  },
+  rotate: {
+    rotation: "vector",
+  },
+  scale: {
+    scalar: "scalar",
+    vec3: "vector",
+  },
+  visible: {
+    visible: "boolean",
+  },
+} as const;
+
+export const COMPONENT_KEYS_LIST = Object.keys(COMPONENT_OPTION_CATEGORIES) as Array<
+  keyof typeof COMPONENT_OPTION_CATEGORIES
+>;
+export const COMPONENT_KEY_SET = new Set<string>(COMPONENT_KEYS_LIST);
+
+export const EVENT_SPECS = {
+  touchStart: {
+    targetArgs: 0,
+    callbackArgs: 1,
+  },
+  dragStart: {
+    targetArgs: 0,
+    callbackArgs: 1,
+  },
+  dragMove: {
+    targetArgs: 0,
+    callbackArgs: 1,
+  },
+  dragEnd: {
+    targetArgs: 0,
+    callbackArgs: 1,
+  },
+  enter: {
+    targetArgs: 1,
+    callbackArgs: 1,
+  },
+  exit: {
+    targetArgs: 1,
+    callbackArgs: 1,
+  },
+  update: {
+    targetArgs: 0,
+    callbackArgs: 1,
+  },
+} as const;
+
+export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EVENT_SPECS>;
+export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);
+
+export const GLOBAL_HELPER_SIGNATURES = {
+  dragEnd: 'function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">',
+  dragMove: 'function dragMove(callback: EventCallback): EventDescriptor<"dragMove">',
+  dragStart: 'function dragStart(callback: EventCallback): EventDescriptor<"dragStart">',
+  enter: 'function enter(target: unknown, callback: EventCallback): EventDescriptor<"enter">',
+  exit: 'function exit(target: unknown, callback: EventCallback): EventDescriptor<"exit">',
+  log: "function log(value: unknown): void",
+  moveBy: "function moveBy(offset: Vector): void",
+  moveTo: "function moveTo(position: Vector): void",
+  pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
+  playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
+  render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
+  resumeSound: "function resumeSound(controller: SoundControllerHandle): void",
+  rotateBy: "function rotateBy(amount: Scalar): void",
+  setVolume: "function setVolume(amount: Scalar): void",
+  soundController:
+    "function soundController(sound: unknown, options?: SoundOptions): SoundControllerHandle",
+  toggleSound: "function toggleSound(controller: SoundControllerHandle): void",
+  touchStart: 'function touchStart(callback: EventCallback): EventDescriptor<"touchStart">',
+  update: 'function update(callback: EventCallback): EventDescriptor<"update">',
+  vec2: 'function vec2(x: number, y: number): { readonly __kind: "vec2" }',
+  vec3: 'function vec3(x: number, y: number, z: number): { readonly __kind: "vec3" }',
+} as const satisfies Record<string, string>;
+
+export const GLOBAL_HELPER_NAMES = Object.keys(GLOBAL_HELPER_SIGNATURES) as Array<
+  keyof typeof GLOBAL_HELPER_SIGNATURES
+>;
+
+export const ENTITY_FIELD_SCHEMA = {
+  children: "entity-map",
+  state: "state-map",
+  components: "component-map",
+  events: "event-map",
+  systems: "system-map",
+} as const;
+
+export const TOP_LEVEL_DECLARATIVE_SCHEMA = {
+  [ROOT]: "entity",
+  [PREFABS]: "entity-map",
+  [SPRITES]: "raw",
+  [SOUNDS]: "raw",
+  [TUTORIALS]: "raw",
+  [MODELS]: "raw",
+  [CONFIG]: "raw",
+} as const;
+
+export type Scalar = number;
+export type Bool = boolean;
+export type Str = string;
+export type Vector = ReturnType<typeof vec2> | ReturnType<typeof vec3>;
+
 export type State = string | boolean | number;
+export type StateMap = Record<string, State>;
+export type SoundControllerHandle = {
+  readonly __kind: "soundController";
+};
+export type SoundOptions = {
+  loop?: Bool;
+  detune?: Scalar;
+  paused?: Bool;
+  volume?: Scalar;
+  speed?: Scalar;
+};
+
+export type System = () => unknown;
+export type EventCallback = () => unknown;
+export type EventDescriptor<Name extends string> = {
+  readonly __event: Name;
+};
+
+export type Event =
+  | EventDescriptor<"touchStart">
+  | EventDescriptor<"dragStart">
+  | EventDescriptor<"dragMove">
+  | EventDescriptor<"dragEnd">
+  | EventDescriptor<"update">
+  | EventDescriptor<"enter">
+  | EventDescriptor<"exit">;
+
+export type ComponentConfigMap = {
+  animate?: {
+    clip: Str;
+    source?: Str;
+    fade?: Scalar;
+  };
+  draggable?: {
+    dragging?: Bool;
+  };
+  joystick?: {
+    speed: Scalar;
+    moving?: Bool;
+  };
+  droppable?: Record<never, never>;
+  model?: {
+    model: Str;
+  };
+  tint?: {
+    color: Str;
+  };
+  pos?: {
+    pos: Vector;
+  };
+  rotate?: {
+    rotation: Vector;
+  };
+  scale?:
+    | {
+        scalar: Scalar;
+        vec3?: never;
+      }
+    | {
+        vec3: Vector;
+        scalar?: never;
+      };
+  visible?: {
+    visible: Bool;
+  };
+};
+
+export type Component = ComponentConfigMap[keyof ComponentConfigMap];
 
 export type Entity = {
   events?: Record<string, Event>;
   systems?: Record<string, System>;
-  components?: Record<string, Component>;
-  state?: Record<string, State>;
+  components?: ComponentConfigMap;
+  state?: StateMap;
   children?: Record<string, Entity>;
 };
 
+export type PrefabMap = Record<string, Entity>;
+export type SpriteMap = Record<string, Str>;
+export type SoundMap = Record<string, Record<string, never>>;
+export type ModelMap = Record<string, Str>;
+export type TutorialList = readonly unknown[];
+export type Config = Record<string, unknown>;
+
+export type TopLevelDeclarationValueMap = {
+  [ROOT]: Entity;
+  [PREFABS]: PrefabMap;
+  [SPRITES]: SpriteMap;
+  [SOUNDS]: SoundMap;
+  [TUTORIALS]: TutorialList;
+  [MODELS]: ModelMap;
+  [CONFIG]: Config;
+};
+
+export type DeclarativeProgram = {
+  [ROOT]: Entity;
+} & Partial<Omit<TopLevelDeclarationValueMap, typeof ROOT>>;
+
 export type TopLevelObjectNames = (typeof TOP_LEVEL_DECLARATION_IDENTIFIER_LIST)[number];
-
 export type EntityKeys = (typeof ENTITY_KEYS_LIST)[number];
-
 export type ComponentKeys = (typeof COMPONENT_KEYS_LIST)[number];
-
 export type EventKeys = (typeof EVENT_KEYS_LIST)[number];
-
-type RuntimeTypeAssignmentCheckOptions = {
-  runtimeTypes: SourceFile;
-  expression: Expression;
-  typeName: string;
-  bindingName?: string;
-  checkFileName?: string;
-};
-
-export const getRuntimeTypeAlias = (
-  runtimeTypes: SourceFile,
-  typeName: string,
-): TypeAliasDeclaration => runtimeTypes.getTypeAliasOrThrow(typeName);
-
-export const getRuntimeTypeShape = (runtimeTypes: SourceFile, typeName: string): string =>
-  getRuntimeTypeAlias(runtimeTypes, typeName).getTypeNodeOrThrow().getText();
-
-export const isAssignableToRuntimeType = ({
-  runtimeTypes,
-  expression,
-  typeName,
-  bindingName = "__value__",
-  checkFileName = `__${typeName.toLowerCase()}-check__.ts`,
-}: RuntimeTypeAssignmentCheckOptions): boolean => {
-  const runtimeTypesDir = runtimeTypes.getDirectoryPath();
-  const runtimeTypesBaseName = path.basename(runtimeTypes.getBaseName(), ".ts");
-  const checkFilePath = path.join(runtimeTypesDir, checkFileName);
-  const checkSource = `
-      import type { ${typeName} } from "./${runtimeTypesBaseName}";
-
-      const ${bindingName}: ${typeName} = ${expression.getText()};
-    `;
-
-  const project = expression.getProject();
-  const checkFile = project.createSourceFile(checkFilePath, checkSource, {
-    scriptKind: ts.ScriptKind.TS,
-    overwrite: true,
-  });
-  const checkDiagnostics = project
-    .getPreEmitDiagnostics()
-    .map((diagnostic) => diagnostic.compilerObject)
-    .filter((diagnostic) => diagnostic.file?.fileName === checkFile.getFilePath());
-
-  return checkDiagnostics.length === 0;
-};

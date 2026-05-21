@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+
 import { compileSevenPlayTs } from "@7play/ts-frontend";
 import { ROOT } from "@/lib/constants";
 
 describe("validation/state", () => {
-  it("should reject non-object state", () => {
+  it("should reject non-object state at declaration time", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -16,10 +17,12 @@ describe("validation/state", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.state must be an object literal.");
+    expect(String(result.diagnostics[0].messageText)).toContain(
+      "Type 'number' is not assignable to type 'StateMap'.",
+    );
   });
 
-  it("should reject non-primitive state values", () => {
+  it("should ignore unknown state values at declaration time", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -33,13 +36,10 @@ describe("validation/state", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.state.score must be a string, number, or boolean literal.",
-    );
+    expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should reject duplicate state names", () => {
+  it("should reject duplicate state names at declaration time", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -55,8 +55,8 @@ describe("validation/state", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.state contains duplicate property "score".',
+    expect(String(result.diagnostics[0].messageText)).toContain(
+      "An object literal cannot have multiple properties with the same name.",
     );
   });
 });

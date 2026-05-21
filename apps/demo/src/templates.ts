@@ -21,7 +21,7 @@ type DemoTemplate = {
 type DemoTemplateGroup = {
   backend: "kaplay" | "threejs";
   documentUri: string;
-  languageId: "seven-play-2d" | "seven-play-3d";
+  languageId: "seven-play";
   templates: Record<string, DemoTemplate>;
 };
 
@@ -60,13 +60,13 @@ export const demoTemplateGroups: Record<DemoMode, DemoTemplateGroup> = {
   "2d": {
     backend: "kaplay",
     documentUri: "inmemory://model/demo.sp2",
-    languageId: "seven-play-2d",
+    languageId: "seven-play",
     templates: twoDTemplates,
   },
   "3d": {
     backend: "threejs",
     documentUri: "inmemory://model/demo.sp3",
-    languageId: "seven-play-3d",
+    languageId: "seven-play",
     templates: threeDTemplates,
   },
 };

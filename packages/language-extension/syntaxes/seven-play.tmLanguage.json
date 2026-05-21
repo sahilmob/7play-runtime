@@ -1,14 +1,14 @@
 {
   "name": "seven-play",
   "scopeName": "source.seven-play",
-  "fileTypes": ["sp"],
+  "fileTypes": ["sp", "sp2", "sp3"],
   "patterns": [
     {
       "include": "#comments"
     },
     {
       "name": "keyword.control.seven-play",
-      "match": "\\b(Hello|person)\\b"
+      "match": "\\b(animate|as|boolean|children|clip|color|components|config|const|detune|dragEnd|dragMove|dragStart|draggable|dragging|droppable|else|enter|events|exit|fade|false|for|function|if|joystick|log|loop|model|models|moveBy|moveTo|moving|of|pauseSound|paused|playSoundOnce|pos|prefabs|render|resumeSound|root|rotate|rotateBy|rotation|scalar|scale|setVolume|soundController|sounds|source|speed|sprites|state|systems|tint|touchStart|true|tutorials|toggleSound|update|vec2|vec3|visible|volume|while)\\b"
     },
     {
       "name": "string.quoted.double.seven-play",

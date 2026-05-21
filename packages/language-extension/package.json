@@ -10,19 +10,18 @@
   "type": "module",
   "main": "./out/extension/main.cjs",
   "scripts": {
-    "clean": "rm -rf *.tsbuildinfo out syntaxes",
+    "clean": "rm -rf *.tsbuildinfo out",
     "vscode:prepublish": "pnpm build",
-    "build:prepare": "mkdir -p ./syntaxes && cp -f ../language/syntaxes/seven-play-core.tmLanguage.json ./syntaxes/seven-play-core.tmLanguage.json && cp -f ../language/syntaxes/seven-play-2d.tmLanguage.json ./syntaxes/seven-play-2d.tmLanguage.json && cp -f ../language/syntaxes/seven-play-3d.tmLanguage.json ./syntaxes/seven-play-3d.tmLanguage.json",
-    "build": "pnpm --filter @7play/language build && pnpm build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
+    "build": "pnpm --filter @7play/language-service build && tsc -b tsconfig.json && node esbuild.mjs",
     "build:clean": "pnpm clean && pnpm build",
-    "typecheck": "echo \"@7play/language-extension scaffold: no typecheck yet\"",
-    "watch": "pnpm build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
+    "typecheck": "tsc -b tsconfig.json",
+    "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
   },
   "dependencies": {
-    "@7play/language": "workspace:*",
-    "langium": "~4.2.0",
+    "@7play/language-service": "workspace:*",
     "vscode-languageclient": "~9.0.1",
-    "vscode-languageserver": "~9.0.1"
+    "vscode-languageserver": "~9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12"
   },
   "devDependencies": {
     "@types/vscode": "~1.67.0",
@@ -32,34 +31,15 @@
   "contributes": {
     "languages": [
       {
-        "id": "seven-play-core",
+        "id": "seven-play",
         "aliases": [
-          "SevenPlayCore",
-          "seven-play-core"
+          "7play",
+          "SevenPlay",
+          "seven-play"
         ],
         "extensions": [
-          ".sp"
-        ],
-        "configuration": "./language-configuration.json"
-      },
-      {
-        "id": "seven-play-2d",
-        "aliases": [
-          "SevenPlay2D",
-          "seven-play-2d"
-        ],
-        "extensions": [
-          ".sp2"
-        ],
-        "configuration": "./language-configuration.json"
-      },
-      {
-        "id": "seven-play-3d",
-        "aliases": [
-          "SevenPlay3D",
-          "seven-play-3d"
-        ],
-        "extensions": [
+          ".sp",
+          ".sp2",
           ".sp3"
         ],
         "configuration": "./language-configuration.json"
@@ -67,26 +47,14 @@
     ],
     "grammars": [
       {
-        "language": "seven-play-core",
-        "scopeName": "source.seven-play-core",
-        "path": "syntaxes/seven-play-core.tmLanguage.json"
-      },
-      {
-        "language": "seven-play-2d",
-        "scopeName": "source.seven-play-2d",
-        "path": "syntaxes/seven-play-2d.tmLanguage.json"
-      },
-      {
-        "language": "seven-play-3d",
-        "scopeName": "source.seven-play-3d",
-        "path": "syntaxes/seven-play-3d.tmLanguage.json"
+        "language": "seven-play",
+        "scopeName": "source.seven-play",
+        "path": "syntaxes/seven-play.tmLanguage.json"
       }
     ]
   },
   "activationEvents": [
-    "onLanguage:seven-play-2d",
-    "onLanguage:seven-play-3d",
-    "onLanguage:seven-play-core"
+    "onLanguage:seven-play"
   ],
   "engines": {
     "vscode": "^1.67.0"

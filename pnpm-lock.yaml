@@ -181,6 +181,9 @@ importers:
       '@7play/language':
         specifier: workspace:*
         version: link:../language
+      '@7play/language-service':
+        specifier: workspace:*
+        version: link:../language-service
       langium:
         specifier: ~4.2.0
         version: 4.2.3
@@ -190,6 +193,9 @@ importers:
       vscode-languageserver:
         specifier: ~9.0.1
         version: 9.0.1
+      vscode-languageserver-textdocument:
+        specifier: ^1.0.12
+        version: 1.0.12
     devDependencies:
       '@types/vscode':
         specifier: ~1.67.0
@@ -206,6 +212,15 @@ importers:
       '@7play/language':
         specifier: workspace:*
         version: link:../language
+
+  packages/language-service:
+    dependencies:
+      '@7play/ts-frontend':
+        specifier: workspace:*
+        version: link:../ts-frontend
+      ts-morph:
+        specifier: ^28.0.0
+        version: 28.0.0
 
   packages/templates: {}
 

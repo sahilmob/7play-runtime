@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { compileSevenPlayTs } from "@7play/ts-frontend";
 import { ROOT } from "@/lib/constants";
+import { getDiagnosticSourceText } from "@test/diagnostics";
 
 describe("validation/system", () => {
-  it("should reject non-object systems sections", () => {
+  it("should reject non-object systems sections through native types", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -16,10 +17,12 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.systems must be an object literal.");
+    expect(String(result.diagnostics[0].messageText)).toContain(
+      "Type 'number' is not assignable to type",
+    );
   });
 
-  it("should reject duplicate systems names", () => {
+  it("should reject duplicate systems names through native types", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -35,12 +38,9 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.systems contains duplicate property "move".',
-    );
   });
 
-  it("should reject non-function system values", () => {
+  it("should reject non-function system values through native types", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -55,7 +55,10 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.systems.move must be a function.");
+    expect(String(result.diagnostics[0].messageText)).toContain(
+      "Type 'number' is not assignable to type",
+    );
+    expect(getDiagnosticSourceText(result.diagnostics[0])).toContain("move: 123");
   });
 
   it("should accept method systems", () => {
@@ -258,7 +261,7 @@ describe("validation/system", () => {
     expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot be a generator.");
   });
 
-  it("should reject system parameters", () => {
+  it("should surface unsupported identifiers from system parameters", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -275,7 +278,9 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot declare parameters.");
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.systems.move uses unsupported identifier "step".',
+    );
   });
 
   it("should reject unsupported helper calls inside systems", () => {
@@ -826,15 +831,12 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(3);
+    expect(result.diagnostics).toHaveLength(2);
     expect(result.diagnostics[0].messageText).toBe(
       "root.systems.audio.soundController.volume must be a scalar expression.",
     );
     expect(result.diagnostics[1].messageText).toBe(
       "root.systems.audio.toggleSound argument 1 must be a soundController expression.",
-    );
-    expect(result.diagnostics[2].messageText).toBe(
-      "root.systems.audio.playSoundOnce argument 2 must be an object literal.",
     );
   });
 

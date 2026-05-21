@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+
 import { compileSevenPlayTs } from "@7play/ts-frontend";
 import { ROOT } from "@/lib/constants";
 
 describe("validation/enitity", () => {
-  it("should reject unsupported entity keys", () => {
+  it("should reject unsupported entity keys at declaration time", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -16,12 +17,10 @@ describe("validation/enitity", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root contains unsupported key "test". Allowed entity keys: events, systems, components, state, children.',
-    );
+    expect(String(result.diagnostics[0].messageText)).toContain("'test' does not exist");
   });
 
-  it("should reject non-object child entities", () => {
+  it("should reject non-object child entities at declaration time", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -36,12 +35,12 @@ describe("validation/enitity", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.children.worker must be an entity object literal.",
+    expect(String(result.diagnostics[0].messageText)).toContain(
+      "Type 'number' has no properties in common with type",
     );
   });
 
-  it("should reject non-plain object properties in components", () => {
+  it("should reject nested structural component declaration errors", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -56,9 +55,7 @@ describe("validation/enitity", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.components must use plain object properties only.",
-    );
+    expect(String(result.diagnostics[0].messageText)).toContain("'tile' does not exist");
   });
 
   it("should reject reserved root child names", () => {
@@ -81,7 +78,7 @@ describe("validation/enitity", () => {
     );
   });
 
-  it("should validate child entity keys recursively", () => {
+  it("should reject unsupported child entity keys at declaration time", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -98,8 +95,6 @@ describe("validation/enitity", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      'root.children.worker contains unsupported key "test". Allowed entity keys: events, systems, components, state, children.',
-    );
+    expect(String(result.diagnostics[0].messageText)).toContain("'test' does not exist");
   });
 });

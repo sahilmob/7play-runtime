@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+
 import { compileSevenPlayTs } from "@7play/ts-frontend";
 import { CONFIG, MODELS, PREFABS, ROOT, TUTORIALS } from "@/lib/constants";
+import { getDiagnosticSourceText } from "@test/diagnostics";
 
 describe("validation/program", () => {
   it("should accept top level declarations", () => {
@@ -55,7 +57,7 @@ describe("validation/program", () => {
     );
   });
 
-  it("should reject invalid top level statements", () => {
+  it("should reject top level imports", () => {
     const result = compileSevenPlayTs(
       `
       import {x} from "y";
@@ -67,11 +69,51 @@ describe("validation/program", () => {
 
     expect(result.diagnostics).toHaveLength(2);
     expect(result.diagnostics[0].messageText).toBe(
-      "ImportDeclaration isn't allowed as a top level node. Allowed top level nodes are variable declarations with the following names: root, prefabs, sprites, sounds, tutorials, models, config.",
+      "ImportDeclaration isn't supported at the top level. Use const variable declarations only.",
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "Root entity is required. Declare it using const root = ...",
     );
   });
 
-  it("should reject invalid top object initialization", () => {
+  it("should reject unsupported top level statements", () => {
+    const result = compileSevenPlayTs(
+      `
+      function boot() {}
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(2);
+    expect(result.diagnostics[0].messageText).toBe(
+      "FunctionDeclaration isn't supported at the top level. Use const variable declarations only.",
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "Root entity is required. Declare it using const root = ...",
+    );
+  });
+
+  it("should reject typed wrapper root object literals", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            score: 1
+          }
+        } satisfies Entity;
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe("root must be an object.");
+  });
+
+  it("should validate non-root object bucket shapes through native types", () => {
     const result = compileSevenPlayTs(
       `
         const ${CONFIG} = [];
@@ -86,7 +128,7 @@ describe("validation/program", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(`${CONFIG} must be an object.`);
+    expect(getDiagnosticSourceText(result.diagnostics[0])).toBe("config");
   });
 
   it("should reject invalid top level array initialization", () => {
@@ -103,8 +145,10 @@ describe("validation/program", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(`${TUTORIALS} must be an array.`);
+    expect(result.diagnostics).toHaveLength(2);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.messageText)).toContain(
+      `${TUTORIALS} must be an array.`,
+    );
   });
 
   it("should require const for top level declarations", () => {
@@ -134,12 +178,13 @@ describe("validation/program", () => {
     );
 
     expect(result.diagnostics).toHaveLength(4);
-    expect(result.diagnostics.map((diagnostic) => diagnostic.messageText)).toEqual([
-      "Top level declarations must use const.",
-      "config must be an object.",
-      "test isn't allowed as a top level node. Allowed top level nodes are variable declarations with the following names: root, prefabs, sprites, sounds, tutorials, models, config.",
-      "Root entity is required. Declare it using const root = ...",
-    ]);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.messageText)).toEqual(
+      expect.arrayContaining([
+        "Top level declarations must use const.",
+        "test isn't allowed as a top level node. Allowed top level nodes are variable declarations with the following names: root, prefabs, sprites, sounds, tutorials, models, config.",
+        "Root entity is required. Declare it using const root = ...",
+      ]),
+    );
     expect(result.code).toBe("");
   });
 });

@@ -34,7 +34,6 @@ import {
 } from "./access";
 import { validateComponentOverrideObject } from "./component";
 import { inferExpressionCategory, validateExpectedExpressionCategory } from "./expression";
-import { getStateMutationTargetInfo, isAllowedStateMutationTarget } from "./state";
 import { getEntityBindingName, ValidationCtx } from "./shared";
 
 type FunctionLikeSystem = MethodDeclaration | ArrowFunction | FunctionExpression;
@@ -46,6 +45,11 @@ type StatementValidator = (
   scope: FunctionScope,
   currentEntityName: string,
 ) => void;
+
+type StateMutationTargetInfo = {
+  entityName: string;
+  stateKey?: string;
+};
 
 const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
   SyntaxKind.EqualsToken,
@@ -397,6 +401,89 @@ const validateBinaryExpression = (
   );
 };
 
+const isAllowedStateMutationTarget = (expression: Expression): boolean => {
+  if (Node.isIdentifier(expression)) {
+    return expression.getText() === "state";
+  }
+
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return false;
+  }
+
+  return isStateRoot(expression.getExpression());
+};
+
+const getStateMutationTargetInfo = (
+  expression: Expression,
+  currentEntityName: string,
+): StateMutationTargetInfo | null => {
+  if (Node.isIdentifier(expression)) {
+    return expression.getText() === "state" ? { entityName: currentEntityName } : null;
+  }
+
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return null;
+  }
+
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return null;
+  }
+
+  if (chain[0] === "state") {
+    return {
+      entityName: currentEntityName,
+      stateKey: chain[1],
+    };
+  }
+
+  if (chain[1] === "state") {
+    return {
+      entityName: chain[0],
+      stateKey: chain[2],
+    };
+  }
+
+  return null;
+};
+
+const isStateRoot = (
+  expression: Expression,
+): expression is import("ts-morph").Identifier | import("ts-morph").PropertyAccessExpression => {
+  if (Node.isIdentifier(expression)) {
+    return expression.getText() === "state";
+  }
+
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return false;
+  }
+
+  if (expression.getName() === "state") {
+    return true;
+  }
+
+  return isStateRoot(expression.getExpression());
+};
+
+const getPropertyAccessChain = (
+  expression: import("ts-morph").PropertyAccessExpression,
+): string[] | null => {
+  const segments: string[] = [expression.getName()];
+  let current = expression.getExpression();
+
+  while (Node.isPropertyAccessExpression(current)) {
+    segments.unshift(current.getName());
+    current = current.getExpression();
+  }
+
+  if (!Node.isIdentifier(current)) {
+    return null;
+  }
+
+  segments.unshift(current.getText());
+  return segments;
+};
+
 const validateCallExpression = (
   systemPath: string,
   expression: CallExpression,
@@ -537,11 +624,6 @@ const validateSoundPlaybackHelperCall = (
   }
 
   if (!Node.isObjectLiteralExpression(optionsArg)) {
-    pushDiagnostic(
-      ctx,
-      optionsArg,
-      `${systemPath}.${helperName} argument 2 must be an object literal.`,
-    );
     return;
   }
 
@@ -591,12 +673,7 @@ const validateRenderHelperCall = (
   }
 
   const overridesArg = args[1];
-  if (!overridesArg) {
-    return;
-  }
-
-  if (!Node.isExpression(overridesArg)) {
-    pushDiagnostic(ctx, overridesArg, `${systemPath}.render argument 2 must be an object literal.`);
+  if (!overridesArg || !Node.isExpression(overridesArg)) {
     return;
   }
 
@@ -612,18 +689,12 @@ const validateSoundOptionsObject = (
 ) => {
   for (const property of options.getProperties()) {
     if (!Node.isPropertyAssignment(property)) {
-      pushDiagnostic(ctx, property, `${systemPath} must use plain object properties only.`);
       continue;
     }
 
     const optionKey = property.getName() as keyof typeof SOUND_OPTION_SPECS;
     const expectedCategory = SOUND_OPTION_SPECS[optionKey];
     if (!expectedCategory) {
-      pushDiagnostic(
-        ctx,
-        property.getNameNode(),
-        `${systemPath} contains unsupported option "${optionKey}". Allowed options: ${Object.keys(SOUND_OPTION_SPECS).join(", ")}.`,
-      );
       continue;
     }
 

@@ -14,7 +14,7 @@
     "vscode:prepublish": "pnpm build",
     "build": "pnpm --filter @7play/language-service build && tsc -b tsconfig.json && node esbuild.mjs",
     "build:clean": "pnpm clean && pnpm build",
-    "typecheck": "tsc -b tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
   },
   "dependencies": {

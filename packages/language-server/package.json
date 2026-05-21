@@ -2,7 +2,7 @@
   "name": "@7play/language-server",
   "version": "0.0.0",
   "private": true,
-  "description": "Language server scaffold",
+  "description": "Language-server scaffold for future tooling wrappers over @7play/language-service",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -14,6 +14,6 @@
     "typecheck": "echo \"@7play/language-server scaffold: no typecheck yet\""
   },
   "dependencies": {
-    "@7play/language": "workspace:*"
+    "@7play/language-service": "workspace:*"
   }
 }

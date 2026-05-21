@@ -2,16 +2,19 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "baseUrl": ".",
+    "paths": {
+      "@7play/language-service/service": ["../language-service/src/service.ts"],
+      "@7play/ts-frontend": ["../ts-frontend/src/index.ts"],
+      "@7play/ts-frontend/native-view": ["../ts-frontend/src/native-view/index.ts"],
+      "@7play/ts-frontend/runtime-types": ["../ts-frontend/src/runtime-types.ts"]
+    },
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": ["ES2022"],
     "sourceMap": true,
-    "composite": true,
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/language-extension.tsbuildinfo",
-    "noEmit": true,
-    "rootDir": "."
+    "noEmit": true
   },
-  "include": ["src/**/*.ts"],
-  "references": [{ "path": "../language/tsconfig.build.json" }]
+  "include": ["src/**/*.ts", "../language-service/src/service.ts"]
 }

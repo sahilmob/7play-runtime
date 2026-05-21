@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import {
+  collectSevenPlaySemanticDiagnostics,
+  collectSevenPlayStructuralDiagnostics,
+} from "@7play/ts-frontend";
+import {
   buildSyntheticDeclarativeModule,
   mapSourceOffsetToSyntheticOffset,
   remapSyntheticDiagnostics,
@@ -130,6 +134,14 @@ export const collectSevenPlayNativeTypeDiagnostics = (
 
   return remapSyntheticDiagnostics(diagnostics, context.syntheticModule.mappings);
 };
+
+export const collectSevenPlayDiagnostics = (
+  source: string,
+  options: SevenPlayLanguageServiceOptions = {},
+): ts.Diagnostic[] => [
+  ...collectSevenPlayStructuralDiagnostics(source, options),
+  ...collectSevenPlaySemanticDiagnostics(source, options),
+];
 
 export const getSevenPlaySyntheticCompletionsAtPosition = (
   source: string,

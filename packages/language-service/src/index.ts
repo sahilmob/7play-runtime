@@ -1,4 +1,5 @@
 export {
+  collectSevenPlayDiagnostics,
   buildSevenPlaySyntheticView,
   collectSevenPlayNativeTypeDiagnostics,
   DEFAULT_SEVEN_PLAY_FILE_NAME,

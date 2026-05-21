@@ -13,8 +13,9 @@ import {
 } from "vscode-languageserver/node.js";
 import { TextDocuments } from "vscode-languageserver/node.js";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import type { CompletionEntry, Diagnostic as TsDiagnostic } from "typescript";
 import {
-  collectSevenPlayNativeTypeDiagnostics,
+  collectSevenPlayDiagnostics,
   getSevenPlaySyntheticCompletionsAtPosition,
   getSevenPlaySyntheticQuickInfoAtPosition,
 } from "@7play/language-service/service";
@@ -61,7 +62,7 @@ connection.onCompletion((params) => {
     return [];
   }
 
-  return completions.entries.map<CompletionItem>((entry) => ({
+  return completions.entries.map<CompletionItem>((entry: CompletionEntry) => ({
     label: entry.name,
     kind: completionItemKind(entry.kind),
     detail: entry.kindModifiers || undefined,
@@ -103,9 +104,9 @@ documents.listen(connection);
 connection.listen();
 
 function validateDocument(document: TextDocument) {
-  const diagnostics = collectSevenPlayNativeTypeDiagnostics(document.getText(), {
+  const diagnostics = collectSevenPlayDiagnostics(document.getText(), {
     fileName: uriToFileName(document.uri),
-  }).map((diagnostic) => toLspDiagnostic(document, diagnostic));
+  }).map((diagnostic: TsDiagnostic) => toLspDiagnostic(document, diagnostic));
 
   connection.sendDiagnostics({
     uri: document.uri,

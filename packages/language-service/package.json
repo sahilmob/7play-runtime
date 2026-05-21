@@ -14,7 +14,7 @@
     "build": "tsdown --config tsdown.config.ts",
     "dev": "tsdown --config tsdown.config.ts --watch",
     "test": "echo \"@7play/language-service has no tests yet\"",
-    "typecheck": "tsc -b tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@7play/ts-frontend": "workspace:*",

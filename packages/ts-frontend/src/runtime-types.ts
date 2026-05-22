@@ -39,6 +39,8 @@ declare global {
   function render(target: unknown, overrides?: ComponentConfigMap): void;
   function whileOverlapping(target: unknown, callback: EventCallback): void;
   function destroy(target: Entity): void;
+  function activate(target: Entity): void;
+  function deactivate(target: Entity): void;
 
   function vec2(
     x: number,
@@ -151,6 +153,8 @@ export const GLOBAL_HELPER_SIGNATURES = {
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
   destroy: "function destroy(target: Entity): void",
+  activate: "function activate(target: Entity): void",
+  deactivate: "function deactivate(target: Entity): void",
   render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
   ringPositions:
     "function ringPositions(center: Vector, radius: Scalar, count: Scalar, startAngle?: Scalar): readonly Vector[]",

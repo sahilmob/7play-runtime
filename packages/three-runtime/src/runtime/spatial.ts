@@ -33,7 +33,12 @@ export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRayca
 
   const eventHitsEntity = (event: PointerEvent, entity: number) => {
     if (hasRuntimeComponent(runtime.world, entity, ScreenSpace)) {
-      if (RuntimeFlags.visible[entity] !== 1) return false;
+      if (
+        RuntimeFlags.alive[entity] !== 1 ||
+        RuntimeFlags.active[entity] !== 1 ||
+        RuntimeFlags.visible[entity] !== 1
+      )
+        return false;
       const rect = runtime.renderer.domElement.getBoundingClientRect();
       const localX = event.clientX - rect.left;
       const localY = event.clientY - rect.top;
@@ -44,7 +49,14 @@ export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRayca
       return localX >= left && localX <= left + width && localY >= top && localY <= top + height;
     }
     const object = getRuntimeObject3D(runtime, entity);
-    if (!object || RuntimeFlags.visible[entity] !== 1) return false;
+    if (
+      !object ||
+      RuntimeFlags.alive[entity] !== 1 ||
+      RuntimeFlags.active[entity] !== 1 ||
+      RuntimeFlags.visible[entity] !== 1
+    ) {
+      return false;
+    }
     setRayFromEvent(event);
     const hits: Intersection[] = raycaster.intersectObject(object, true);
     return hits.length > 0;
@@ -71,6 +83,10 @@ export function createEntityOverlapChecker(
     if (
       !leftObject ||
       !rightObject ||
+      RuntimeFlags.alive[left] !== 1 ||
+      RuntimeFlags.alive[right] !== 1 ||
+      RuntimeFlags.active[left] !== 1 ||
+      RuntimeFlags.active[right] !== 1 ||
       RuntimeFlags.visible[left] !== 1 ||
       RuntimeFlags.visible[right] !== 1
     ) {

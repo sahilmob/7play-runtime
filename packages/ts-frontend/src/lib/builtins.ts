@@ -66,6 +66,16 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     minArgs: 1,
     maxArgs: 1,
   },
+  activate: {
+    args: ["entity"],
+    minArgs: 1,
+    maxArgs: 1,
+  },
+  deactivate: {
+    args: ["entity"],
+    minArgs: 1,
+    maxArgs: 1,
+  },
   render: {
     args: [["prefab", "entity"]],
     minArgs: 1,

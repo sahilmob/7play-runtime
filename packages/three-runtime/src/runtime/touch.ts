@@ -38,7 +38,7 @@ export function attachTouch(runtime: ThreeRuntime): void {
   addFrameSystem(runtime, () => {
     if (runtime.world.input.pointerPressed && pendingPointerDownEvent) {
       for (const entity of touchableQuery(runtime.world)) {
-        if (RuntimeFlags.alive[entity] !== 1) continue;
+        if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
         if (!eventHitsEntity(pendingPointerDownEvent, entity)) continue;
         const blocked = (runtime.world.interaction.touchBlockRules[entity] ?? []).some(
           (rule) => rule.blockStore[rule.blockIndex] === 1,
@@ -51,7 +51,12 @@ export function attachTouch(runtime: ThreeRuntime): void {
     }
 
     for (const entity of touchableQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1 || TouchState.queuedStart[entity] !== 1) continue;
+      if (
+        RuntimeFlags.alive[entity] !== 1 ||
+        RuntimeFlags.active[entity] !== 1 ||
+        TouchState.queuedStart[entity] !== 1
+      )
+        continue;
       TouchState.queuedStart[entity] = 0;
       const event = queuedTouchEvents[entity];
       queuedTouchEvents[entity] = undefined;

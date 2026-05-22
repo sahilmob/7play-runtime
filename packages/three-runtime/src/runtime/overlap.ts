@@ -14,7 +14,7 @@ export function attachOverlap(runtime: ThreeRuntime): void {
 
   addFrameSystem(runtime, () => {
     for (const entity of overlapLifecycleQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) continue;
+      if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
 
       for (const rule of runtime.world.interaction.overlapBooleanFlagRules[entity] ?? []) {
         const isOverlapping = entitiesOverlap(entity, rule.target);

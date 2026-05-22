@@ -140,6 +140,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   Position.y[cameraEntity] = camera.position.y;
   Position.z[cameraEntity] = camera.position.z;
   RuntimeFlags.alive[cameraEntity] = 1;
+  RuntimeFlags.active[cameraEntity] = 1;
   RuntimeFlags.visible[cameraEntity] = 1;
 
   const runtime: ThreeRuntime = {
@@ -158,7 +159,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       world.time.delta = 0;
       world.time.elapsed = timer.getElapsed();
       for (const entity of updatableQuery(world)) {
-        if (RuntimeFlags.alive[entity] !== 1) continue;
+        if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
         runRuntimeEntityUpdate(runtime, entity);
       }
       runRuntimeFrameSystems(runtime);
@@ -171,7 +172,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         world.time.delta = timer.getDelta();
         world.time.elapsed = timer.getElapsed();
         for (const entity of updatableQuery(world)) {
-          if (RuntimeFlags.alive[entity] !== 1) continue;
+          if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
           runRuntimeEntityUpdate(runtime, entity);
         }
         runRuntimeFrameSystems(runtime);
@@ -198,10 +199,12 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       entities: () =>
         Array.from(world.registry.objects.keys()).map((entity) => ({
           alive: RuntimeFlags.alive[entity] === 1,
+          active: RuntimeFlags.active[entity] === 1,
           entity,
           name: world.metadata.entityNames[entity] || "",
         })),
       entity(input: number | string) {
+        // TODO: Change data structure to avoid find
         const entity =
           typeof input === "number"
             ? input
@@ -212,8 +215,9 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
           return undefined;
         }
         return {
-          alive: RuntimeFlags.alive[entity] === 1,
           entity,
+          alive: RuntimeFlags.alive[entity] === 1,
+          active: RuntimeFlags.active[entity] === 1,
           name: world.metadata.entityNames[entity] || "",
           position: {
             x: Position.x[entity] ?? 0,
@@ -289,9 +293,24 @@ export function createRuntimeEntity(
   Scale.y[entity] = 1;
   Scale.z[entity] = 1;
   RuntimeFlags.alive[entity] = 1;
+  RuntimeFlags.active[entity] = 1;
   RuntimeFlags.visible[entity] = 1;
   addRuntimeComponent(runtime.world, Transform, entity);
   return entity;
+}
+
+export function activateRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
+  if (RuntimeFlags.alive[entity] !== 1) {
+    return;
+  }
+  RuntimeFlags.active[entity] = 1;
+}
+
+export function deactivateRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
+  if (RuntimeFlags.alive[entity] !== 1) {
+    return;
+  }
+  RuntimeFlags.active[entity] = 0;
 }
 
 export function destroyRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
@@ -399,5 +418,7 @@ function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   runtime.world.instances.clearOwner(entity);
   runtime.world.instances.deleteEntity(entity);
   RuntimeFlags.alive[entity] = 0;
+  RuntimeFlags.active[entity] = 0;
+  RuntimeFlags.visible[entity] = 0;
   removeRuntimeEntity(runtime.world, entity);
 }

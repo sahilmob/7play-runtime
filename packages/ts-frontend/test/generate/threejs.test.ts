@@ -79,7 +79,7 @@ describe("generate/threejs", () => {
     );
     expect(result.code).toContain(`import { Euler, Group, Vector3 } from "three";`);
     expect(result.code).toContain(
-      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper, queueRuntimeEntityDestroy as __queueRuntimeEntityDestroyHelper } from "@7play/three-runtime/runtime/core";`,
+      `import { activateRuntimeEntity as __activateRuntimeEntityHelper, createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, deactivateRuntimeEntity as __deactivateRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper, queueRuntimeEntityDestroy as __queueRuntimeEntityDestroyHelper } from "@7play/three-runtime/runtime/core";`,
     );
     expect(result.code).toContain(
       `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
@@ -187,6 +187,39 @@ describe("generate/threejs", () => {
     );
     expect(result.code).toContain(`runner_state.removed[runner] = true;`);
     expect(result.code).toContain(`__queueDestroyEntity(runner);`);
+  });
+
+  it("should lower activate and deactivate helper calls into runtime activation helpers", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            worker: {
+              systems: {
+                toggle(self, world) {
+                  deactivate(self);
+                  activate(world.worker);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __activateEntity = (entity) => __activateRuntimeEntityHelper(__runtime, entity);`,
+    );
+    expect(result.code).toContain(
+      `const __deactivateEntity = (entity) => __deactivateRuntimeEntityHelper(__runtime, entity);`,
+    );
+    expect(result.code).toContain(`__deactivateEntity(worker);`);
+    expect(result.code).toContain(`__activateEntity(worker);`);
   });
 
   it("should generate overlap lifecycle registrations from lowered events", () => {

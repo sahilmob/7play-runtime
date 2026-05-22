@@ -222,6 +222,10 @@ function emitHelperCall(
       return `__createSoundController(${emitExpression(args[0], entity, binding, bindingMap, names, locals)}, ${emitSoundOptions(args[1], entity, binding, bindingMap, names, locals)});`;
     case "destroy":
       return `__queueDestroyEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
+    case "activate":
+      return `__activateEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
+    case "deactivate":
+      return `__deactivateEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
     case "render":
       return emitRenderCall(
         args,

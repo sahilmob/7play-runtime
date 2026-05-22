@@ -87,7 +87,7 @@ export function attachController(runtime: ThreeRuntime): void {
         : undefined;
 
     for (const entity of controlledQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) {
+      if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) {
         continue;
       }
 

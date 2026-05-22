@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { addRuntimeComponent, addRuntimeEntity, getRuntimeQueryEntities } from "@/runtime/bitecs";
 import { RuntimeFlags, Transform, Updatable } from "@/runtime/components/core";
 import {
+  activateRuntimeEntity,
+  deactivateRuntimeEntity,
   destroyRuntimeEntity,
   flushQueuedRuntimeEntityDestroy,
   queueRuntimeEntityDestroy,
@@ -145,6 +147,7 @@ function createAliveEntity(runtime: ThreeRuntime): number {
   addRuntimeComponent(runtime.world, Transform, entity);
   addRuntimeComponent(runtime.world, Updatable, entity);
   RuntimeFlags.alive[entity] = 1;
+  RuntimeFlags.active[entity] = 1;
   RuntimeFlags.visible[entity] = 1;
   return entity;
 }
@@ -189,6 +192,21 @@ describe("three-runtime/destroy-runtime", () => {
 
     expect(RuntimeFlags.alive[entity]).toBe(0);
     expect(runtime.world.destroy.queued.size).toBe(0);
+  });
+
+  it("supports activation and deactivation without destroying the entity", () => {
+    const runtime = createTestRuntime();
+    const entity = createAliveEntity(runtime);
+
+    deactivateRuntimeEntity(runtime, entity);
+    expect(RuntimeFlags.alive[entity]).toBe(1);
+    expect(RuntimeFlags.active[entity]).toBe(0);
+    expect(RuntimeFlags.visible[entity]).toBe(1);
+
+    activateRuntimeEntity(runtime, entity);
+    expect(RuntimeFlags.alive[entity]).toBe(1);
+    expect(RuntimeFlags.active[entity]).toBe(1);
+    expect(RuntimeFlags.visible[entity]).toBe(1);
   });
 
   it("removes destroyed entities from ECS queries and clears runtime handlers", () => {

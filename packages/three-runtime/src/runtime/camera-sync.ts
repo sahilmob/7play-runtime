@@ -13,7 +13,7 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
 
   addFrameSystem(runtime, () => {
     for (const entity of cameraQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) continue;
+      if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
       const targetEntity = CameraFollow.target[entity];
       if (targetEntity === 0) continue;
       resolveEntityWorldPosition(runtime, targetEntity, cameraTarget);

@@ -73,7 +73,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
 
   const getDragCandidate = (event: PointerEvent): number | undefined => {
     for (const entity of draggableQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) continue;
+      if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
       if (!eventHitsEntity(event, entity)) continue;
       return entity;
     }
@@ -163,6 +163,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
     if (
       draggedEntity !== undefined &&
       RuntimeFlags.alive[draggedEntity] === 1 &&
+      RuntimeFlags.active[draggedEntity] === 1 &&
       pendingPointerMoveEvent
     ) {
       if (updatePointerPosition(pendingPointerMoveEvent, draggedEntity)) {
@@ -192,13 +193,18 @@ export function attachDrag(runtime: ThreeRuntime): void {
     }
 
     for (const entity of dragFollowQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1 || DragState.active[entity] !== 1) continue;
+      if (
+        RuntimeFlags.alive[entity] !== 1 ||
+        RuntimeFlags.active[entity] !== 1 ||
+        DragState.active[entity] !== 1
+      )
+        continue;
       Position.x[entity] = pointerPosition.x;
       Position.y[entity] = pointerPosition.y;
       Position.z[entity] = pointerPosition.z;
     }
     for (const entity of draggableQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) continue;
+      if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
       if (DragState.queuedStart[entity] === 1) {
         DragState.queuedStart[entity] = 0;
         const event = queuedDragStartEvents[entity];

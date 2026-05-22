@@ -11,7 +11,7 @@ export function attachCameraProjection(runtime: ThreeRuntime): void {
 
   addFrameSystem(runtime, () => {
     for (const entity of cameraQuery(runtime.world)) {
-      if (RuntimeFlags.alive[entity] !== 1) continue;
+      if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
 
       runtime.camera.position.set(Position.x[entity], Position.y[entity], Position.z[entity]);
       lookTarget.set(

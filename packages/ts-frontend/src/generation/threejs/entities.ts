@@ -14,7 +14,7 @@ import {
   resolveCanonicalStateStore,
 } from "./state";
 import type { EmitStatementsFn, GeneratorNames, GeneratorState } from "./shared";
-import { indent, sanitizeRenderName } from "./shared";
+import { indent, sanitizeRenderName, wrapRepeatedRenderFrame } from "./shared";
 import {
   collectOverlapBooleanFlagPairs,
   collectWhileOverlappingStatements,
@@ -328,7 +328,9 @@ function emitInteractionAndMotionSetup(
 
   if (updateBodies.length > 0) {
     lines.push(`addComponent(world, Updatable, ${binding});`);
-    lines.push(`__setEntityUpdate(${binding}, () => {\n${indent(updateBodies.join("\n"))}\n});`);
+    lines.push(
+      `__setEntityUpdate(${binding}, () => {\n${indent(wrapRepeatedRenderFrame(binding, updateBodies.join("\n")))}\n});`,
+    );
   }
 }
 

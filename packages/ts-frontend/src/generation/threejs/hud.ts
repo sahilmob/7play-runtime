@@ -1,4 +1,5 @@
 import type { LoweredEntityModel, LoweredProgramModel, LoweredTutorial } from "@/lowered-model";
+import { wrapRepeatedRenderFrame } from "./shared";
 
 const JOYSTICK_DEADZONE = 0.18;
 
@@ -98,35 +99,40 @@ function generateJoystickEntities(binding: string): string {
     `  world.input.moveActive = Math.hypot(__moveX, __moveZ) > ${JOYSTICK_DEADZONE};`,
     `};`,
     `addComponent(world, Updatable, ${pad});`,
-    `__setEntityUpdate(${pad}, () => {`,
-    `  ScreenRect.x[${pad}] = renderer.domElement.clientWidth / 2;`,
-    `  ScreenRect.y[${pad}] = renderer.domElement.clientHeight / 2;`,
-    `  ScreenRect.width[${pad}] = renderer.domElement.clientWidth;`,
-    `  ScreenRect.height[${pad}] = renderer.domElement.clientHeight;`,
-    `  if (world.input.pointerPressed) {`,
-    `    ${active} = true;`,
-    `    ${originX} = world.input.pointerScreenX;`,
-    `    ${originY} = world.input.pointerScreenY;`,
-    `    ScreenRect.x[${base}] = ${originX};`,
-    `    ScreenRect.y[${base}] = ${originY};`,
-    `    ScreenRect.x[${thumb}] = ${originX};`,
-    `    ScreenRect.y[${thumb}] = ${originY};`,
-    `    RuntimeFlags.visible[${base}] = 1;`,
-    `    RuntimeFlags.visible[${thumb}] = 1;`,
-    `    ${setIntent}(0, 0);`,
-    `  }`,
-    `  if (${active} && world.input.pointerDown) {`,
-    `    ${setIntent}(world.input.pointerScreenX - ${originX}, world.input.pointerScreenY - ${originY});`,
-    `  }`,
-    `  if (${active} && world.input.pointerReleased) {`,
-    `    ${active} = false;`,
-    `    RuntimeFlags.visible[${base}] = 0;`,
-    `    RuntimeFlags.visible[${thumb}] = 0;`,
-    `    world.input.moveX = 0;`,
-    `    world.input.moveZ = 0;`,
-    `    world.input.moveActive = false;`,
-    `  }`,
-    `});`,
+    `__setEntityUpdate(${pad}, () => {\n${indentLines(
+      wrapRepeatedRenderFrame(
+        pad,
+        [
+          `ScreenRect.x[${pad}] = renderer.domElement.clientWidth / 2;`,
+          `ScreenRect.y[${pad}] = renderer.domElement.clientHeight / 2;`,
+          `ScreenRect.width[${pad}] = renderer.domElement.clientWidth;`,
+          `ScreenRect.height[${pad}] = renderer.domElement.clientHeight;`,
+          `if (world.input.pointerPressed) {`,
+          `  ${active} = true;`,
+          `  ${originX} = world.input.pointerScreenX;`,
+          `  ${originY} = world.input.pointerScreenY;`,
+          `  ScreenRect.x[${base}] = ${originX};`,
+          `  ScreenRect.y[${base}] = ${originY};`,
+          `  ScreenRect.x[${thumb}] = ${originX};`,
+          `  ScreenRect.y[${thumb}] = ${originY};`,
+          `  RuntimeFlags.visible[${base}] = 1;`,
+          `  RuntimeFlags.visible[${thumb}] = 1;`,
+          `  ${setIntent}(0, 0);`,
+          `}`,
+          `if (${active} && world.input.pointerDown) {`,
+          `  ${setIntent}(world.input.pointerScreenX - ${originX}, world.input.pointerScreenY - ${originY});`,
+          `}`,
+          `if (${active} && world.input.pointerReleased) {`,
+          `  ${active} = false;`,
+          `  RuntimeFlags.visible[${base}] = 0;`,
+          `  RuntimeFlags.visible[${thumb}] = 0;`,
+          `  world.input.moveX = 0;`,
+          `  world.input.moveZ = 0;`,
+          `  world.input.moveActive = false;`,
+          `}`,
+        ].join("\n"),
+      ),
+    )}\n});`,
   ].join("\n");
 }
 
@@ -175,22 +181,27 @@ function generateTutorialEntity(
     `RuntimeFlags.alive[${binding}] = 1;`,
     `RuntimeFlags.visible[${binding}] = ${binding}_initialVisible && ${initialDelay} <= 0 ? 1 : 0;`,
     `addComponent(world, Updatable, ${binding});`,
-    `__setEntityUpdate(${binding}, () => {`,
-    `  const __visible = ${visible ? "true" : "false"};`,
-    `  if (!__visible) {`,
-    `    ${binding}_visibleSince = undefined;`,
-    `    RuntimeFlags.visible[${binding}] = 0;`,
-    `  } else {`,
-    `    ${binding}_visibleSince ??= world.time.elapsed;`,
-    `    const __delay = ${binding}_hasShown ? ${repeatDelay} : ${initialDelay};`,
-    `    const __alreadyVisible = RuntimeFlags.visible[${binding}] === 1;`,
-    `    RuntimeFlags.visible[${binding}] = __alreadyVisible || world.time.elapsed - ${binding}_visibleSince >= __delay ? 1 : 0;`,
-    `    if (RuntimeFlags.visible[${binding}] === 1) {`,
-    `      ${binding}_hasShown = true;`,
-    `    }`,
-    `  }`,
-    ...indent(positionLines, 2),
-    `});`,
+    `__setEntityUpdate(${binding}, () => {\n${indentLines(
+      wrapRepeatedRenderFrame(
+        binding,
+        [
+          `const __visible = ${visible ? "true" : "false"};`,
+          `if (!__visible) {`,
+          `  ${binding}_visibleSince = undefined;`,
+          `  RuntimeFlags.visible[${binding}] = 0;`,
+          `} else {`,
+          `  ${binding}_visibleSince ??= world.time.elapsed;`,
+          `  const __delay = ${binding}_hasShown ? ${repeatDelay} : ${initialDelay};`,
+          `  const __alreadyVisible = RuntimeFlags.visible[${binding}] === 1;`,
+          `  RuntimeFlags.visible[${binding}] = __alreadyVisible || world.time.elapsed - ${binding}_visibleSince >= __delay ? 1 : 0;`,
+          `  if (RuntimeFlags.visible[${binding}] === 1) {`,
+          `    ${binding}_hasShown = true;`,
+          `  }`,
+          `}`,
+          ...positionLines,
+        ].join("\n"),
+      ),
+    )}\n});`,
   ].join("\n");
 }
 
@@ -256,7 +267,9 @@ function sanitizeTutorialName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "_");
 }
 
-function indent(lines: string[], spaces: number): string[] {
-  const prefix = " ".repeat(spaces);
-  return lines.map((line) => `${prefix}${line}`);
+function indentLines(source: string): string {
+  return source
+    .split("\n")
+    .map((line) => `  ${line}`)
+    .join("\n");
 }

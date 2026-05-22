@@ -467,9 +467,11 @@ function applyCameraPreset(
       break;
     case "topdown":
       camera.up.set(0, 0, 1);
-      offset.set(0, 12.5, -1.8);
+      camera.fov = 60;
+      camera.updateProjectionMatrix();
+      offset.set(0, 16, -1.4);
       camera.position.copy(offset);
-      camera.lookAt(0, 0, -1.8);
+      camera.lookAt(0, 0, -1.4);
       break;
     case "isometric":
       camera.up.set(0, 1, 0);

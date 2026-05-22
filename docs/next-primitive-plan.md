@@ -2,148 +2,128 @@
 
 ## Goal
 
-Progress the language using the lower-level surface we now have, without reintroducing family-specific Whiteout helpers.
+Continue evolving the TS-native DSL by extracting primitives from real prototype pressure, without drifting back into:
 
-The working rule is:
+- family-specific helpers
+- object-literal control-flow mini-grammars
+- old `spawns` / `visuals` style surfaces
 
-1. add the smallest justified language surface
-2. lower it into normalized IR / analysis
-3. validate on lowered facts
-4. keep generator/runtime logic primitive, reusable, and ECS-friendly
+The rule now is:
 
-## Current State
+1. keep JS/TS syntax for control flow and local composition
+2. add helpers only for real reusable domain semantics
+3. validate and lower those helpers through the existing TS frontend
+4. prove each primitive on multiple prototype needs before expanding it
 
-The language now has the more generic core we were aiming for:
+## Current Pixel View Pressure
 
-- state
-- `if`
-- `repeat`
-- `set`
-- `let`
-- overlap lifecycle
-  - `enter`
-  - `exit`
-  - `while overlapping`
-- drag / touch lifecycle
-- prefabs
-- spawn layouts
-- repeated template instancing
-  - `render prefab ...`
-  - `render entity ...`
-  - repeated instances go through the runtime entity pipeline
+`pixelFlowPrototype` is useful because it is stressing the language in a different way than Whiteout:
 
-The earlier Whiteout-specific helpers have been removed:
+- board-like layout instead of freeform world traversal
+- repeated slot rendering
+- repeated token definitions with mostly shared logic
+- path/queue progression
+- variant dispatch by color / goal / slot kind
 
-- `sourceZone`
-- `buildZone`
-- `goalZone`
-- `collectFor`
-- `receiveFrom`
-- `completeBuild`
-- `unlockOnComplete`
-- `revealOnComplete`
-- `regrow`
+The important correction is:
 
-That means the language is now proving Whiteout-style mechanics through primitives instead of helper-specific syntax.
+- Pixel View should read like a **board game**
+- not an isometric scene
+- not a pseudo-3D traversal game
 
-## What The Whiteout-Style Gap Is Now
+So the prototype should remain:
 
-The remaining gaps are no longer about resource transfer syntax.
+- `threejs` runtime-backed
+- top-down / planar in presentation
+- board-slot oriented in gameplay
 
-They are more structural:
+## What We Already Decided
 
-- how to express larger board layouts cleanly
-- how to express repeated entity composition ergonomically
-- how to express progression/state changes readably without helper APIs
-- how to keep repeated gameplay visuals and repeated gameplay entities conceptually aligned
+These are no longer open questions:
 
-So the next primitive work should stay focused on:
+- use native TS control flow inside systems/events
+- use `render(...)` plus loops instead of a dedicated repeated-render authoring surface
+- retire `visuals` for the current DSL
+- do not port `spawns`
+- use layout helpers instead of a spawn section
+  - `ringPositions(...)`
+  - `gridPositions(...)`
 
-- layout
-- composition
-- progression ergonomics
+## What Pixel View Is Actually Asking For
 
-not on reintroducing mechanic-specific helpers.
+The remaining pressure points are mostly about **data-driven board authoring**, not mechanic-specific helpers.
 
-## Next Phases
+### 1. Authored data collections
 
-### Phase 1: Repeated composition ergonomics
+We currently hardcode repeated board definitions in host TS strings while generating the template.
 
-We already have repeated template instancing, but the authored surface is still fairly explicit.
+The language pressure is really:
 
-The next worthwhile direction is to improve ergonomics around:
+- arrays / records as first-class authored data
+- iterate over them inside systems
 
-- repeated child/entity composition
-- repeated stack-like visuals
-- repeated board props
+This is more valuable than another family helper because it also helps:
 
-without collapsing back into render-only shortcuts.
+- repeated props
+- repeated conveyor slots
+- repeated board groups
+- repeated HUD/layout elements
 
-The key constraint is:
+### 2. Cleaner board layout data
 
-- keep `repeat` as the core control-flow primitive
-- build nicer composition/forms above it only if repetition patterns clearly stabilize
+`gridPositions(...)` already helps, but Pixel View wants more readable author intent for:
 
-### Phase 2: Board/layout semantics
+- slot lists
+- lane paths
+- board anchors / regions
 
-We now have spawn layouts, but the authored surface for larger board composition can still get noisy.
+The next step should still stay helper-sized and data-sized, not become a board mini-language.
 
-The next reusable layer should likely be about:
+### 3. Variant readability
 
-- named anchors
-- reusable placement semantics
-- clearer board-area intent
+The current goal/color dispatch is still too index-heavy.
 
-not about Whiteout-specific “resource site” or “build site” helpers.
+The real language pressure is:
 
-### Phase 3: Progression readability
+- symbolic variants
+- at minimum, cleaner authored constants / tags
+- later maybe enums if they prove broadly useful
 
-Whiteout-style flows still need:
+### 4. Path traversal
 
-- unlock/reveal sequencing
-- milestone-driven capability upgrades
-- clearer next-objective readability
+Conveyor logic is still explicit.
 
-But these should remain expressed through:
+That suggests eventual pressure for:
 
-- state
-- visibility
-- normal systems/events
+- authored path arrays
+- reusable traversal logic
 
-until a genuinely reusable pattern emerges across more than one family.
+But this should come after better authored data, not before.
 
-## What We Should Not Do Yet
+## Recommended Primitive Order
 
-Do not jump back to:
+1. authored arrays / records in the DSL
+2. smoother iteration over authored data with normal TS loops
+3. better symbolic variant handling
+4. path data / traversal helpers only if still justified
 
-- family-specific zone helpers
-- family-specific transfer helpers
-- family-specific regrowth helpers
-- one-off progression sugar
+## What We Should Not Add Yet
 
-Those were useful probes, but they are no longer the desired direction.
+Do not introduce:
 
-We also should not jump too early to:
+- `pixelBoard(...)`
+- `conveyor(...)`
+- `propRack(...)`
+- family-specific queue helpers
+- family-specific perimeter helpers
 
-- mandatory grid-based world modeling
-- generic inventory/resource taxonomies
-- heavyweight runtime procedural generation
-
-unless multiple families justify those abstractions.
-
-## Immediate Next Step
-
-The next implementation step should be one of:
-
-1. improve repeated composition ergonomics on top of `repeat`
-2. improve board/layout authoring on top of `spawn` + prefabs
-3. improve progression readability using state/visibility/event primitives only
+Those might feel convenient for one prototype, but they are too narrow to be good language primitives yet.
 
 ## Success Criteria
 
 This phase is successful if:
 
-1. Whiteout-style authored flows stay expressible without helper-specific APIs
-2. repeated composition feels like normal entity authoring, not a special render side path
-3. new abstractions are justified by repeated usage across families, not one prototype
-4. the runtime continues moving toward ECS-owned entity behavior and world-owned context
+1. Pixel View stays expressible as a board-game prototype in the current TS-native model
+2. new primitives improve data-driven authoring, not special-case mechanics
+3. the next helpers are reusable outside Pixel View
+4. the runtime continues consuming lowered semantics rather than bespoke family surfaces

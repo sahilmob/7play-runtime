@@ -2,234 +2,325 @@
 
 ## Goal
 
-Build a first playable prototype for **Pixel View** using the current language primitives, starting in **Three.js** with a flat 2D-like presentation.
+Build the first playable **Pixel View** prototype in the current TS-native 7play DSL and `threejs` runtime.
 
-This prototype should stress:
+This prototype should behave like a **board game**:
+
+- top-down presentation
+- discrete slots
+- no isometric camera
+- no world traversal feeling
+
+The prototype is about:
 
 - drag/drop scheduling
-- queueing
-- conveyor progression
-- perimeter-based matching/removal
-- item return/parking
+- conveyor timing
+- perimeter-based pixel removal
+- prop depletion / return flow
 
-It should avoid introducing new family-specific helpers up front.
+## Core Board Layout
 
-## Decision: Three.js-backed flat presentation
+The game board has four major zones:
 
-Start in the 3D language/runtime, but present the game as effectively 2D.
+1. a central pixel grid
+2. a conveyor belt shaped like a flipped `U`
+3. a drop zone below the board
+4. a prop rack below the drop zone
 
-Reasons:
+### Central pixel grid
 
-- long-term direction is a single Three.js-backed language/runtime
-- this reduces maintenance compared to keeping a parallel 2D stack
-- the game is still fundamentally grid- and slot-based, so gameplay should remain planar and forward-facing
+Inside the hollow area of the `U`, there is a rectangular grid of pixels.
 
-This means:
+Initial target shape:
 
-- use the 3D language surface
-- place gameplay on a flat plane
-- use a forward-facing or otherwise non-rotating camera setup
-- avoid depth as a meaningful gameplay dimension
+- `5 x 7` pixel grid
 
-This is not a “3D game” design decision so much as a rendering/runtime architecture decision.
+Conceptually:
 
-## First prototype scope
+```txt
+---------------
+| p p p p p p p |
+| p p p p p p p |
+| p p p p p p p |
+| p p p p p p p |
+| p p p p p p p |
+```
 
-The first prototype should include:
+Each pixel:
 
-- central pixel drawing
-- 4 props
-- 3 conveyor plates
-- 1 waiting/drop zone
-- automatic plate pickup from the waiting zone
-- color-matching perimeter popping
-- return of partially used props to their home slot
+- has one of 4 colors
+- starts alive
+- can be removed
 
-The first prototype should **not** include:
+Only pixels on the **current perimeter** are eligible to be removed.
 
-- polished art
-- full raycasting
-- animation-heavy presentation
-- advanced power-ups or special rules
+### Conveyor belt
 
-## Board layout
+The conveyor is a flipped `U` around the top and sides of the board.
 
-### Central drawing
+Important rules:
 
-- A rectangular pixel grid in the middle of the screen
-- Suggested first size: `6 x 6` or `8 x 8`
-- Each pixel has one of 4 colors
-- Initial colors are random
-- Rendered as flat tiles/sprites/planes on a shared board plane
+- movement direction is **anti-clockwise**
+- movement is discrete by slot
+- the conveyor has a start side and an end side
+- plates move one slot at a time
 
-### Conveyor
+This is not a decorative path.  
+It is the main gameplay timing structure.
 
-- A fixed inverted-U conveyor around the drawing
-- Conveyor path is discrete, not continuous
-- Plates move along path slots over time
+### Drop zone
 
-Suggested conceptual shape:
+Below the board there is a single square drop zone:
 
-- left vertical lane up
-- top horizontal lane across
-- right vertical lane down
+```txt
+-------
+|  DZ |
+-------
+```
 
-The conveyor should be modeled as:
+Rules:
 
-- a sequence of slots
-- each slot has a 2D position
-- each plate advances one slot at a time on a timer
-
-Even in Three.js, these positions should still be treated as planar board coordinates.
+- only one prop can occupy it at a time
+- player drags props into it
+- it acts as the waiting buffer for the conveyor
 
 ### Prop rack
 
-- 4 home slots
-- arranged in a `2 x 2` grid near the lower screen area
-- each slot is assigned one prop/color
+Below the drop zone there are 4 props in fixed home positions:
 
-### Waiting/drop zone
+```txt
+R              G
+B              Y
+```
 
-- single slot above the prop rack
-- accepts at most one prop at a time
+Where:
 
-## Game entities/state
+- `R` = red prop
+- `G` = green prop
+- `B` = blue prop
+- `Y` = yellow prop
 
-### Pixels
+Each prop has:
 
-Each pixel should have:
+- a color
+- a counter
+- a home slot
 
-- grid position
-- color
-- alive/removed boolean
-
-Derived concept:
-
-- a pixel is eligible only if it is on the current perimeter of the remaining shape
+## Pieces
 
 ### Props
 
-There are 4 props total, one per color.
+There are exactly 4 props, one per color.
 
-Each prop should have:
+Each prop has:
 
-- color
-- remaining count
-- home slot id
-- lifecycle state
+- `color`
+- `count`
+- `home slot`
+- `scheduled` / `waiting` / `loaded` / `returning` / `removed` style lifecycle state
 
-Suggested lifecycle states:
+Rules:
 
-- `home`
-- `waiting`
-- `loaded`
-- `returning` or direct transition back to `home`
-- `empty`
-
-A prop can only be scheduled once at a time:
-
-- if in waiting zone or on a plate, its home slot should appear empty
+- player can drag one prop at a time into the drop zone
+- while a prop is scheduled or loaded, its home slot should appear empty
+- if a prop’s counter reaches `0`, it is removed from the game
+- if a prop reaches the end of the belt with counter still above `0`, it returns to its home slot
 
 ### Plates
 
-There are 3 plates.
+There are exactly 3 plates.
 
-Each plate should have:
+Each plate has:
 
-- conveyor slot index
-- occupied boolean
-- loaded prop id or empty
+- current conveyor slot
+- occupied / empty
+- loaded prop or empty
+- cycle state
 
-## Core loop
+Rules:
 
-1. Player drags a prop from its home slot into the waiting zone
-2. If a plate is empty, it picks up the waiting prop
-3. Plate moves along the conveyor path
-4. While traveling, the loaded prop tries to pop matching perimeter pixels
-5. Each popped pixel:
+- plates move around the conveyor
+- if a plate is empty and a prop is waiting in the drop zone, it picks it up
+- if a plate completes its cycle and no prop is waiting, it should rack/park on the side instead of acting loaded
 
-- removes one pixel
-- reduces prop count by 1
+### Pixels
 
-6. If prop count reaches 0, the prop is exhausted
-7. If the plate reaches the conveyor end and prop count is still `> 0`, return the prop to its home slot
+Each pixel has:
 
-## Perimeter rule
+- grid position
+- color
+- alive / removed
 
-For the first prototype, do **not** implement true geometric raycasting.
+Derived rule:
+
+- only perimeter pixels are valid targets
+
+## Main Loop
+
+### 1. Schedule a prop
+
+The player drags one prop from its home slot into the drop zone.
+
+Rules:
+
+- drop zone must be empty
+- only one prop can wait there at a time
+
+### 2. Plate pickup
+
+If any plate is empty and a prop is in the drop zone:
+
+- that prop is picked up
+- the drop zone becomes empty
+- the prop begins moving with the plate on the conveyor
+
+### 3. Conveyor motion
+
+The loaded plate moves anti-clockwise along the flipped-`U` conveyor.
+
+Motion is:
+
+- discrete
+- timer-driven
+- slot-by-slot
+
+### 4. Pixel killing
+
+While the prop is moving along the conveyor:
+
+- if a perimeter pixel matches the prop color
+- the prop may kill that pixel
+- killing a pixel reduces the prop counter by `1`
+- the pixel becomes removed
+
+This process continues until either:
+
+- the prop reaches the end of the belt
+- or the prop counter reaches `0`
+
+### 5. End of cycle resolution
+
+If the prop counter reaches `0`:
+
+- the prop is removed from the game
+- it does not return to the rack
+
+If the prop reaches the end of the belt and counter is still above `0`:
+
+- the prop returns to its original home slot
+- the home slot becomes occupied again
+
+### 6. Plate continuation
+
+When a plate completes its cycle:
+
+- if a prop is waiting in the drop zone, it can load again
+- otherwise it should park/rack on the side in its idle state
+
+## Matching Rule
+
+For the first prototype:
+
+- do not implement physical raycasting
+- do not implement continuous aim
 
 Instead:
 
-- treat each side/lane of the conveyor as scanning toward the center
-- choose the first eligible perimeter pixel in the relevant scan direction
-- if its color matches the loaded prop, pop it
+- derive a valid perimeter target from the board state
+- use conveyor progress / side context to decide scan direction if needed
+- remove the first valid matching perimeter pixel
 
-This keeps the first version discrete and testable.
+The rule should stay discrete and deterministic.
 
-## Timing model
+## Presentation Rules
 
-Use explicit timers/state, not overlap-driven interaction.
+This prototype must visually read as:
 
-Suggested timing:
+- a board game
+- a puzzle surface
+- a discrete scheduling game
 
-- conveyor step timer
-- optional fire cooldown per plate
+It must **not** read as:
 
-Behavior should be driven by:
+- an isometric scene
+- a miniature diorama
+- a character/world traversal game
 
-- update systems
-- discrete slot progression
-- explicit selection of target pixels
+Required presentation direction:
 
-## Visual behavior
+- `view: "topdown"`
 
-Minimum required visual clarity:
+Visual clarity requirements:
 
-- visible central pixel grid
-- visible U-shaped conveyor
-- visible moving plates
-- visible props in rack
-- visible waiting zone occupancy
-- visible empty home slot when a prop is scheduled
-- visible pixel removal
+- clear pixel board
+- clear flipped-`U` conveyor
+- clear plate positions
+- clear drop zone
+- clear prop rack
+- clear remaining count for each prop
+- clear removed pixels
 
-The first version does not require full 3D depth cues. Flat planes, flat sprites, or shallow 3D props are acceptable as long as the board reads clearly.
+## State Model To Preserve
 
-## Likely primitive pressure points
+At minimum the prototype needs state for:
 
-This family is likely to test:
+### Global / board state
 
-- discrete path/slot progression
-- adjacency/perimeter detection
-- selection/query ergonomics
-- queue/buffer state modeling
-- drag/drop ownership transitions
-- flat scene composition in the Three.js-backed language/runtime
+- pixel colors
+- pixel alive/removed flags
+- perimeter eligibility
 
-Potential future primitive candidates, only if needed:
+### Drop zone state
 
-- adjacency/grid helpers
-- slot/path helpers
-- query helpers for nearest/first eligible target
+- occupied / empty
+- waiting prop id
 
-## Recommended implementation order
+### Prop state
 
-1. Static board layout
-2. Pixel grid with random colors
-3. Prop rack + waiting zone
-4. Drag/drop into waiting zone
-5. Plates moving on discrete conveyor slots
-6. Auto-loading from waiting zone into first free plate
-7. Perimeter matching/removal
-8. Prop count depletion and return-to-home
+- count
+- home slot
+- scheduled / waiting / loaded / removed
 
-## Success criteria for first prototype
+### Plate state
 
-The first prototype is successful if:
+- slot index
+- loaded prop id
+- occupied / empty
+- active / parked
+- step cooldown
 
-- player can schedule props
-- plates carry props around the conveyor
-- matching perimeter pixels get removed
-- counts decrement correctly
-- props return to their home slot when partially used
-- the scheduling decision feels meaningful with only 3 plates and 4 props
+## Primitive Pressure This Prototype Creates
+
+This prototype is useful because it stresses:
+
+- board-shaped layout
+- repeated slot data
+- repeated token data
+- path/slot progression
+- data-driven authoring
+
+The most likely future language pressure from this family is:
+
+1. authored arrays / records
+2. stronger iteration over authored data
+3. symbolic variants
+4. path data / traversal helpers
+
+It does **not** justify adding:
+
+- pixel-family helper primitives
+- board-specific DSL sections
+- conveyor-specific syntax
+
+## Success Criteria
+
+The prototype is successful if:
+
+1. the player can drag a prop into the drop zone
+2. an empty plate picks it up
+3. plates move anti-clockwise around the flipped `U`
+4. matching perimeter pixels are removed
+5. prop count decreases correctly
+6. props return home if count remains
+7. props disappear if count reaches `0`
+8. the whole game reads clearly as a top-down board game

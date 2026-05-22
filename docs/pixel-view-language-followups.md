@@ -2,157 +2,213 @@
 
 ### Why this exists
 
-`pixelViewPrototype` is now exposing repetition that is unacceptable at the authoring level, even though the runtime can express it.
+`pixelFlowPrototype` is now stressing the TS-native DSL in ways that are useful for primitive design.
 
-The problem is not lack of looping in general.  
-The problem is lack of **data-driven authoring**.
+The problem is not lack of control flow.
 
-### Repetition categories
+We already chose to rely on normal TS for:
 
-#### 1. Variant dispatch
+- `if`
+- `for`
+- `const`
+- arrays / objects once we expose them cleanly
 
-Current shape:
+The real gap is **authored data ergonomics**.
 
-- `if state.goal == 0 ...`
-- `if state.goal == 1 ...`
-- `if state.goal == 2 ...`
-- `if state.goal == 3 ...`
+## Pressure Categories
 
-Used for:
+### 1. Variant dispatch
 
-- tint choice
-- board target choice
-- return target choice
+Current pressure:
 
-This suggests:
+- goal/color variant switching
+- board target switching
+- return target switching
 
-- enums / symbolic variants
+Today this often turns into integer dispatch or repeated `if/else`.
 
-#### 2. Same structure, different constants
+What this suggests:
 
-Current shape:
+- symbolic constants or enum-like authored variants
+- at minimum, better named data records instead of raw numeric ladders
 
-- 4 props
-- 3 plates
-- 4 board color groups
+### 2. Same structure, different constants
+
+Current pressure:
+
+- four props
+- three plates
+- many conveyor slots
+- many pixel slots
 
 Each has the same logic shape with different values.
 
-This suggests:
+What this suggests:
 
-- authored data records
-- iteration over authored data
+- authored arrays / records
+- data-first iteration inside systems
 
-#### 3. Counted rendering over fixed authored slots
+### 3. Counted rendering over fixed slots
 
-Current shape:
+Current pressure:
 
-- `if state.stock > 0 render slot0`
-- `if state.stock > 1 render slot1`
-- ...
-
-Used for:
-
-- board pixels
-- rack count bars
-- plate payload bars
-
-This suggests:
-
-- position lists
-- `repeat each value, index in list`
-
-#### 4. Path stepping
-
-Current shape:
-
-- `if progress == 9 -> 8`
-- `if progress == 8 -> 7`
-- ...
+- render slot 0 if count > 0
+- render slot 1 if count > 1
+- render slot 2 if count > 2
 
 Used for:
 
-- conveyor movement
+- prop count display
+- rack occupancy
+- plate payload display
 
-This suggests:
+What this suggests:
 
-- path data
-- generic path traversal
+- lists of positions
+- normal `for...of` iteration with index access
 
-### Candidate primitives
+The direction should stay:
 
-#### A. Authored lists / records
+- TS loops
+- helper-produced position arrays
+- `render(...)`
+
+not a dedicated repeated-render language surface
+
+### 4. Path stepping
+
+Current pressure:
+
+- conveyor progress through a discrete slot sequence
+
+What this suggests:
+
+- authored path arrays
+- reusable traversal logic later
+
+But this should come after better authored data primitives.
+
+## Recommended Language Direction
+
+### A. Authored arrays / records
 
 Example direction:
 
-```txt
-data propDefs [
-  { color red; stock 7; home vec3(-1.08, 0.18, -3.35); }
-  { color blue; stock 6; home vec3(1.08, 0.18, -3.35); }
+```ts
+const boardDefs = [
+  {
+    name: "boardRed",
+    tint: "#ea6658",
+    stock: 7,
+    home: vec3(-3.15, 0.18, -2.85),
+    origin: vec3(0.34, 0.18, 1.4),
+  },
+  {
+    name: "boardBlue",
+    tint: "#5f84f2",
+    stock: 6,
+    home: vec3(3.15, 0.18, -2.85),
+    origin: vec3(-1.46, 0.18, 1.4),
+  },
 ];
 ```
 
-#### B. Data iteration
+This is the biggest immediate win.
+
+### B. Iteration over authored data
 
 Example direction:
 
-```txt
-repeat each propDef in propDefs {
-  ...
-};
+```ts
+systems: {
+  renderBoards() {
+    for (const def of boardDefs) {
+      const slots = gridPositions({
+        origin: def.origin,
+        cols: 3,
+        rows: 3,
+        step: vec3(0.56, 0, -0.56),
+      });
+
+      for (const [index, pos] of slots.entries()) {
+        if (state.stock > index) {
+          render(boardPixel, {
+            pos: { pos },
+            tint: { color: def.tint },
+          });
+        }
+      }
+    }
+  },
+}
 ```
 
-Or with index:
+The important point is:
 
-```txt
-repeat each pos, index in boardSlots {
-  if state.stock > index {
-    render prefab boardPixel with [pos pos;];
-  };
-};
+- keep normal TS loops
+- improve the data model they iterate over
+
+### C. Symbolic variants
+
+Eventually Pixel View likely wants:
+
+- goal/color tags
+- cleaner authored symbolic state
+
+Possible direction later:
+
+```ts
+const Goal = {
+  red: "red",
+  blue: "blue",
+  green: "green",
+  yellow: "yellow",
+} as const;
 ```
 
-#### C. Enums
+Whether this becomes true first-class enum syntax should depend on broader reuse.
+
+### D. Path data
 
 Example direction:
 
-```txt
-enum Color [red blue green yellow];
-```
-
-Then:
-
-```txt
-state [
-  Color goal red;
+```ts
+const conveyorStops = [
+  vec3(-4.2, 0.18, 3.1),
+  vec3(-4.2, 0.18, 1.9),
+  vec3(-4.2, 0.18, 0.7),
+  vec3(-4.2, 0.18, -0.5),
+  vec3(-4.2, 0.18, -1.7),
+  vec3(-2.8, 0.18, -2.8),
+  vec3(-1.2, 0.18, -2.8),
+  vec3(0.4, 0.18, -2.8),
+  vec3(2.0, 0.18, -2.8),
+  vec3(3.6, 0.18, -2.8),
+  vec3(4.8, 0.18, -1.7),
+  vec3(4.8, 0.18, -0.5),
+  vec3(4.8, 0.18, 0.7),
+  vec3(4.8, 0.18, 1.9),
+  vec3(4.8, 0.18, 3.1),
 ];
 ```
 
-This should replace numeric `goal == 0/1/2/3` dispatch.
+Then traversal helpers can be considered later if hand-written progression remains too noisy.
 
-#### D. Path data + traversal
+## Recommended Order
 
-Example direction:
+1. authored arrays / records
+2. stronger use of TS iteration over those records
+3. symbolic variants
+4. path traversal helpers only if still needed
 
-```txt
-path conveyorPath [
-  vec3(2.7, 0.02, -2.48);
-  vec3(2.7, 0.02, -1.22);
-  ...
-];
-```
+## What Not To Do
 
-Then some generic movement form should traverse that path without hand-written `progress == N` ladders.
+Do not respond to Pixel View by adding:
 
-### Recommended order
+- `pixelBoard(...)`
+- `conveyor(...)`
+- `propRack(...)`
+- family-specific queue helpers
+- family-specific pop/match helpers
 
-1. authored lists / records
-2. `repeat each`
-3. enums
-4. generic path traversal
-
-### Why this order
-
-- lists + `repeat each` collapse the most authoring noise immediately
-- enums clean up readability and dispatch next
-- path traversal is valuable, but more opinionated and easier to design after the data model is stronger
+Those are implementation conveniences, not good language primitives yet.

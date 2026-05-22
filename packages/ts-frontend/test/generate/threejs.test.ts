@@ -1593,4 +1593,82 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`Position.y[__renderEntity] = pos.y;`);
     expect(result.code).toContain(`Position.z[__renderEntity] = pos.z;`);
   });
+
+  it("should bracket conditional render owners with repeated-render frame boundaries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          token: {}
+        };
+
+        const root = {
+          state: {
+            show: true
+          },
+          systems: {
+            tick() {
+              if (state.show) {
+                render(token, {
+                  pos: {
+                    pos: vec3(0, 0, 0)
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`__setEntityUpdate(root, () => {`);
+    expect(result.code).toContain(`__beginRepeatedRenderFrame(root);`);
+    expect(result.code).toContain(
+      `__reconcileRepeatedEntity(root, "__render:render_0", "prefab:token",`,
+    );
+    expect(result.code).toContain(`__endRepeatedRenderFrame(root);`);
+  });
+
+  it("should bracket loop render owners with repeated-render frame boundaries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          token: {}
+        };
+
+        const root = {
+          systems: {
+            tick() {
+              const items = [0, 1, 2];
+              for (const item of items) {
+                if (item < 2) {
+                  render(token, {
+                    pos: {
+                      pos: vec3(item, 0, 0)
+                    }
+                  });
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`__setEntityUpdate(root, () => {`);
+    expect(result.code).toContain(`__beginRepeatedRenderFrame(root);`);
+    expect(result.code).toContain(
+      `__reconcileRepeatedEntity(root, ["__render:render_0", String(item)].join(":"), "prefab:token",`,
+    );
+    expect(result.code).toContain(`__endRepeatedRenderFrame(root);`);
+  });
 });

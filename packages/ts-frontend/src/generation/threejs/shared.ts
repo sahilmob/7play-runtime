@@ -71,3 +71,7 @@ export function indent(source: string): string {
     .map((line) => `  ${line}`)
     .join("\n");
 }
+
+export function wrapRepeatedRenderFrame(binding: string, body: string): string {
+  return `__beginRepeatedRenderFrame(${binding});\n${body}\n__endRepeatedRenderFrame(${binding});`;
+}

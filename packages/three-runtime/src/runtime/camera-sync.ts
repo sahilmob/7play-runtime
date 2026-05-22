@@ -61,7 +61,7 @@ function createCameraOffset(view: ThreeRuntimeViewPreset): Vector3 {
     case "front":
       return new Vector3(0, 0.6, 8.5);
     case "topdown":
-      return new Vector3(0, 12.5, -1.8);
+      return new Vector3(0, 16, -1.4);
     case "isometric":
       return new Vector3(7, 7, 7);
     default:

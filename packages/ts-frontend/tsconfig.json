@@ -3,6 +3,7 @@
   "compilerOptions": {
     "baseUrl": ".",
     "composite": true,
+    "lib": ["ES2022"],
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/ts-frontend.tsbuildinfo",
     "outDir": ".tsbuild",
     "paths": {

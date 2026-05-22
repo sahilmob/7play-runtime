@@ -1629,6 +1629,117 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`Position.z[__renderEntity] = pos.z;`);
   });
 
+  it("should lower local vector arrays and indexed path access in systems", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            token: {
+              state: {
+                progress: 1
+              },
+              systems: {
+                follow(self, world) {
+                  const pathStops = [vec3(0, 0, 0), vec3(1, 0, 2)];
+                  moveTo(pathStops[self.state.progress]);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const pathStops = [new Vector3(0, 0, 0), new Vector3(1, 0, 2)];`,
+    );
+    expect(result.code).toContain(`Position.x[token] = pathStops[token_state.progress[token]].x;`);
+    expect(result.code).toContain(`Position.y[token] = pathStops[token_state.progress[token]].y;`);
+    expect(result.code).toContain(`Position.z[token] = pathStops[token_state.progress[token]].z;`);
+  });
+
+  it("should generate structured state object stores and local nested mutation", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          state: {
+            plates: [
+              { active: false, progress: 0 },
+              { active: false, progress: 0 }
+            ]
+          },
+          systems: {
+            tick(self, world) {
+              const plates = self.state.plates;
+              const plate = plates[0];
+              plate.active = true;
+              plate.progress = plate.progress + 1;
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { createStoreComponent, createObjectStoreComponent } from "@7play/three-runtime/runtime/component-store";`,
+    );
+    expect(result.code).toContain(
+      `const root_state_objects = createObjectStoreComponent({ plates: true });`,
+    );
+    expect(result.code).toContain(
+      `root_state_objects.plates[root] = [{ active: false, progress: 0 }, { active: false, progress: 0 }];`,
+    );
+    expect(result.code).toContain(`const plates = root_state_objects.plates[root];`);
+    expect(result.code).toContain(`const plate = plates[0];`);
+    expect(result.code).toContain(`plate.active = true;`);
+    expect(result.code).toContain(`plate.progress = plate.progress + 1;`);
+  });
+
+  it("should generate structured collection item replacement with implicit object merge", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          state: {
+            plates: [
+              { active: false, progress: 0, cooldown: 0, propId: -1 }
+            ]
+          },
+          systems: {
+            tick(self, world) {
+              const plates = self.state.plates;
+              plates[0] = {
+                active: true,
+                progress: 0,
+                cooldown: 0.42,
+                propId: 3,
+              };
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const plates = root_state_objects.plates[root];`);
+    expect(result.code).toContain(
+      `plates[0] = Object.assign({}, plates[0], { active: true, progress: 0, cooldown: 0.42, propId: 3 });`,
+    );
+  });
+
   it("should bracket conditional render owners with repeated-render frame boundaries", () => {
     const result = compileSevenPlayTs(
       `

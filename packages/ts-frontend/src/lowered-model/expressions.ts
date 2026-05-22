@@ -104,7 +104,11 @@ export function lowerExpression(
         category: stateTarget.category,
       };
     }
-    return { kind: "raw", text: expression.getText() };
+    return {
+      kind: "property-access",
+      target: lowerExpression(expression.getExpression(), entity, names),
+      property: expression.getName(),
+    };
   }
 
   if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
@@ -124,6 +128,24 @@ export function lowerExpression(
       kind: "helper-call",
       helper,
       args,
+    };
+  }
+
+  if (Node.isArrayLiteralExpression(expression)) {
+    return {
+      kind: "array-literal",
+      items: expression
+        .getElements()
+        .filter(Node.isExpression)
+        .map((item) => lowerExpression(item, entity, names)),
+    };
+  }
+
+  if (Node.isElementAccessExpression(expression)) {
+    return {
+      kind: "element-access",
+      target: lowerExpression(expression.getExpression(), entity, names),
+      index: lowerExpression(expression.getArgumentExpressionOrThrow(), entity, names),
     };
   }
 

@@ -21,9 +21,13 @@ export function buildStateStorageDeclarations(
   binding: string,
 ): string[] {
   const numericFields = entity.stateFields.filter(
-    (field) => field.category !== "string" && !isCanonicalNumericStateField(entity, field.name),
+    (field) =>
+      field.category !== "string" &&
+      field.category !== "structured" &&
+      !isCanonicalNumericStateField(entity, field.name),
   );
   const stringFields = entity.stateFields.filter((field) => field.category === "string");
+  const objectFields = entity.stateFields.filter((field) => field.category === "structured");
   const lines: string[] = [];
 
   if (numericFields.length > 0) {
@@ -42,6 +46,14 @@ export function buildStateStorageDeclarations(
     );
   }
 
+  if (objectFields.length > 0) {
+    lines.push(
+      `const ${binding}_state_objects = createObjectStoreComponent({ ${objectFields
+        .map((field) => `${field.name}: true`)
+        .join(", ")} });`,
+    );
+  }
+
   return lines;
 }
 
@@ -52,9 +64,13 @@ export function buildStateStorageInitialization(
   names: GeneratorNames,
 ): string[] {
   const numericFields = entity.stateFields.filter(
-    (field) => field.category !== "string" && !isCanonicalNumericStateField(entity, field.name),
+    (field) =>
+      field.category !== "string" &&
+      field.category !== "structured" &&
+      !isCanonicalNumericStateField(entity, field.name),
   );
   const stringFields = entity.stateFields.filter((field) => field.category === "string");
+  const objectFields = entity.stateFields.filter((field) => field.category === "structured");
   const lines: string[] = [];
 
   if (numericFields.length > 0) {
@@ -71,6 +87,15 @@ export function buildStateStorageInitialization(
     for (const field of stringFields) {
       lines.push(
         `${binding}_state_strings.${field.name}[${binding}] = __internRuntimeString(world, ${emitExpression(field.initializer, entity, binding, bindingMap, names)});`,
+      );
+    }
+  }
+
+  if (objectFields.length > 0) {
+    lines.push(`addComponent(world, ${binding}_state_objects, ${binding});`);
+    for (const field of objectFields) {
+      lines.push(
+        `${binding}_state_objects.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
       );
     }
   }

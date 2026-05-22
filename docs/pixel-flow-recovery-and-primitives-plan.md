@@ -269,6 +269,138 @@ Expected result:
 - a clean, understandable board-game prototype
 - less template-specific workaround logic
 
+### Phase 2 Step-By-Step
+
+The next problem is no longer “render cleanup is broken”.
+It is that Pixel Flow is still authored in an exploded style:
+
+- many individually named pixels
+- many individually named plates
+- repeated `else if` chains for path stops
+- scalar-by-scalar state mutation where structured data would be clearer
+
+That is not the authoring shape we want to normalize.
+
+#### Step 1. Move repeated gameplay data into collections
+
+Goal:
+
+- stop encoding board and conveyor structure as many separately named entities and branches
+
+Tasks:
+
+- represent pixels, props, plates, and conveyor stops as authored collections where possible
+- prefer array/record state over many repeated top-level names
+- keep the world shape narrow and game-facing, not runtime-facing
+
+Examples of the pressure we want to remove:
+
+- `pixel_4_3`, `pixel_4_4`, ...
+- `plate1`, `plate2`, `plate3` as fully duplicated logic
+- hardcoded per-stop `if/else if` movement ladders
+
+Exit condition:
+
+- the next rewrite can express board and conveyor data as collections instead of exploded siblings
+
+#### Step 2. Use repeated render as normal TS iteration, not manual expansion
+
+Goal:
+
+- make repeated render do real work for the template
+
+Tasks:
+
+- render pixels by iterating a grid/list instead of naming every pixel explicitly
+- render plates/markers through iteration where identity is repeated and data-driven
+- keep the authored surface as:
+  - normal loops
+  - `render(...)`
+  - layout helpers
+
+Important constraint:
+
+- do not reintroduce a special repeated-render DSL surface
+- the proving form should stay TS-native
+
+Exit condition:
+
+- at least one meaningful section of Pixel Flow uses loop + `render(...)` instead of manual duplication
+
+#### Step 3. Add object/collection-friendly state update patterns
+
+Goal:
+
+- reduce verbose scalar-by-scalar state mutation when the real meaning is structured state replacement or structured update
+
+Tasks:
+
+- evaluate whether local/system-scope structured values and object-literal updates materially improve Pixel Flow
+- test whether patterns like:
+  - `self.state = { ... }`
+  - collection item update
+  - derived local records
+    are justified and lower cleanly
+- reject this if it only creates syntax sugar without reducing real duplication
+
+Important note:
+
+- this should be proven by simpler authored logic, not by copying JS habits mechanically
+
+Exit condition:
+
+- we know whether structured/object-style state update is a real missing feature or just a readability preference
+
+#### Step 4. Introduce collection-first path helpers
+
+Goal:
+
+- replace manual conveyor step ladders with data-driven path traversal and path distribution
+
+Tasks:
+
+- design path helpers so authored path data can be:
+  - traversed for movement
+  - projected/distributed for rendering
+- keep the helper family composable with:
+  - `gridPositions(...)`
+  - `ringPositions(...)`
+  - `shuffle(...)`
+- prefer outputs that can participate in the same collection algebra:
+  - ideally `List<Vec3>` for layout/distribution
+
+This is the part that should eliminate code like:
+
+- `if progress === 0 moveTo(...) else if progress === 1 moveTo(...) ...`
+
+Exit condition:
+
+- conveyor movement or distribution is expressed from path data rather than hardcoded step ladders
+
+#### Step 5. Rewrite Pixel Flow around data + iteration
+
+Goal:
+
+- prove that the language/runtime direction leads to a materially better authored game architecture
+
+Tasks:
+
+- rebuild the template using:
+  - collections
+  - loop + `render(...)`
+  - collection-friendly layout helpers
+  - path-driven movement/distribution
+- compare the rewritten version against the current one on:
+  - authored size
+  - repeated logic
+  - clarity of state transitions
+  - generated/runtime complexity
+
+Exit condition:
+
+- Pixel Flow no longer reads like hand-expanded ECS boilerplate
+- the rewrite demonstrates at least one clear language/runtime improvement worth keeping
+
 ### Phase 3: Extract Repeated Authoring Patterns
 
 Goal:
@@ -856,40 +988,131 @@ Expected backend shape:
 - runtime overlap systems and query helpers
 - generated event/condition wiring over those systems
 
-## 7. Ray Casting
+## 7. Directional Spatial Queries / Ray-Like Queries
 
 ### Recommendation
 
-Not yet as a core next primitive.
+Yes, this is now a real candidate primitive family.
 
-Ray casting is useful, but it is not the same priority as collision/overlap.
+Pixel Flow exposed a genuine need for a generic spatial query that behaves like raycasting:
 
-Reason:
+- start from an origin
+- move in a direction
+- consider many possible hits along that direction
+- return the closest valid hit
 
-- collision/overlap is a broad gameplay primitive
-- ray casting is more of a spatial query primitive
-- many playable ads can get far with:
-  - touch
-  - drag
-  - overlap/collision
-  - simple hit targets
+But the first version should **not** be raw Three.js mesh raycasting.
 
-### When to introduce it
+The primitive should be:
 
-Ray casting should move up only when real templates require:
+- generic
+- accurate
+- directional
+- composable
+- driven by gameplay space first
 
-- world picking beyond current touch targeting
-- directional spatial queries
-- line-of-sight style logic
-- aiming/selection mechanics that cannot be expressed cleanly with existing target models
+That means the first design target is a logical/query primitive with raycasting semantics, not a renderer-coupled helper.
+
+### Why this is needed
+
+The current Pixel Flow perimeter approach is the wrong foundation:
+
+- perimeter membership is being computed and stored manually
+- candidate attack order is generated manually from belt progress
+- the authored logic is describing spatial selection indirectly instead of asking the runtime a direct spatial question
+
+What the game actually wants is:
+
+- "from this prop or plate position, toward the board center, what is the first occupied cell I hit?"
+
+That is a general spatial query, not a Pixel Flow-specific mechanic.
+
+### Primitive direction
+
+The primitive family should support semantics like:
+
+- cast from origin
+- use a direction
+- inspect an ordered hit sequence
+- return the nearest matching hit
+
+The exact API can vary later, but the conceptual model should be close to:
+
+- `raycast(...)`
+- `firstHitAlong(...)`
+- `queryAlongRay(...)`
+
+What matters is that the language surface expresses:
+
+- origin
+- direction
+- candidate set / participation set
+- first-hit semantics
+- optional filtering
+
+### Pixel Flow proof
+
+Pixel Flow is a strong proof case for this primitive.
+
+The replacement target is:
+
+- no stored `perimeter` field
+- no manually expanded candidate lists based on plate progress
+- no cell-by-cell generated `if / else if` chains
+
+Instead, the template should be able to say, in effect:
+
+- cast toward the board center
+- ignore non-occupied cells
+- take the first hit
+- if the color matches, clear that cell and decrement stock
+
+That is a materially cleaner authoring model, and it proves this is not a one-off helper request.
+
+### Relationship to ECS and cell lifecycle
+
+This should work hand in hand with bitECS and collection-backed board state.
+
+Important constraint:
+
+- board cells that represent logical board state should not need to be destroyed
+- spatial queries should ignore cells whose state says they are empty / dead / not occupied
+
+So the first query behavior should be:
+
+- skip cells that are not currently participating according to gameplay state
+
+not:
+
+- require authors to manually filter candidate lists every time
 
 ### bitECS integration
 
-If introduced later, ray casting should likely stay:
+The first backend shape should be logical and data-driven:
+
+- candidate participation derived from ECS-backed state or collection-backed state
+- spatial query execution in runtime helpers
+- no requirement to raycast against Three.js meshes
+
+Expected initial backend shape:
 
 - helper/query oriented
 - backend-powered
-- not necessarily ECS-stored state by default
+- works over authored board/entity data
+- returns the nearest matching participant
+
+Later, if other templates justify it, this family can widen to true world-space / mesh-aware raycasting.
+
+### Long-term widening
+
+If later templates justify it, this primitive family can grow into broader capabilities:
+
+- world picking
+- line-of-sight
+- aim-based selection
+- true scene/world raycasts
+
+But those should be treated as expansions of the same spatial-query family, not as the initial requirement.
 
 ## Feature Admission Rule
 

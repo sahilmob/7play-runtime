@@ -10,7 +10,7 @@ import {
   VariableStatement,
 } from "ts-morph";
 
-export type StateFieldCategory = "scalar" | "boolean" | "string";
+export type StateFieldCategory = "scalar" | "boolean" | "string" | "structured";
 
 export type EntityInfo = {
   name: string;
@@ -202,6 +202,19 @@ const inferStateFieldCategory = (expression: Expression): StateFieldCategory | n
     Node.isNumericLiteral(expression.getOperand())
   ) {
     return "scalar";
+  }
+
+  if (Node.isArrayLiteralExpression(expression) || Node.isObjectLiteralExpression(expression)) {
+    return "structured";
+  }
+
+  if (
+    Node.isCallExpression(expression) &&
+    Node.isIdentifier(expression.getExpression()) &&
+    (expression.getExpression().getText() === "vec2" ||
+      expression.getExpression().getText() === "vec3")
+  ) {
+    return "structured";
   }
 
   return null;

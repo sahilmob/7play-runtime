@@ -194,8 +194,8 @@ export type Bool = boolean;
 export type Str = string;
 export type Vector = ReturnType<typeof vec2> | ReturnType<typeof vec3>;
 
-export type State = string | boolean | number;
-export type StateMap = Record<string, State>;
+export type State = string | boolean | number | Vector | { [key: string]: State } | State[];
+export type StateMap = Record<string, any>;
 export type SoundControllerHandle = {
   readonly __kind: "soundController";
 };
@@ -208,7 +208,7 @@ export type SoundOptions = {
 };
 
 export type RuntimeEntityBinding = {
-  state: StateMap;
+  state: Record<string, any>;
 };
 
 export type RuntimeWorldBinding = Record<string, RuntimeEntityBinding>;

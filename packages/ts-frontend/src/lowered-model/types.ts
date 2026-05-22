@@ -13,6 +13,7 @@ export type LoweredExpression =
   | { kind: "pointer-axis"; axis: "x" | "y" | "z" }
   | { kind: "resource"; resource: "model" | "prefab" | "sound"; name: string }
   | { kind: "state-access"; entityName: string; stateKey: string; category?: StateFieldCategory }
+  | { kind: "property-access"; target: LoweredExpression; property: string }
   | { kind: "unary"; operator: "!" | "-"; operand: LoweredExpression }
   | { kind: "binary"; operator: string; left: LoweredExpression; right: LoweredExpression }
   | {
@@ -22,8 +23,13 @@ export type LoweredExpression =
       whenFalse: LoweredExpression;
     }
   | { kind: "vector-constructor"; dimension: 2 | 3; args: LoweredExpression[] }
+  | { kind: "array-literal"; items: LoweredExpression[] }
+  | { kind: "element-access"; target: LoweredExpression; index: LoweredExpression }
   | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
-  | { kind: "object-literal"; entries: Array<{ key: string; value: LoweredExpression }> }
+  | {
+      kind: "object-literal";
+      entries: Array<{ key: string; value: LoweredExpression }>;
+    }
   | { kind: "raw"; text: string };
 
 export type LoweredStateField = {
@@ -88,6 +94,10 @@ export type LoweredStatement =
       category?: StateFieldCategory;
       operator: string;
       value: LoweredExpression;
+    }
+  | {
+      kind: "expression";
+      expression: LoweredExpression;
     };
 
 export type LoweredEntityTransformSurface = {

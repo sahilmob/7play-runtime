@@ -207,7 +207,10 @@ function lowerExpressionStatement(
   ) {
     const target = getStateAssignmentTarget(expression.getLeft(), entity, names);
     if (!target) {
-      return null;
+      return {
+        kind: "expression",
+        expression: lowerExpression(expression, entity, names),
+      };
     }
 
     return {
@@ -231,7 +234,10 @@ function lowerExpressionStatement(
     };
   }
 
-  return null;
+  return {
+    kind: "expression",
+    expression: lowerExpression(expression, entity, names),
+  };
 }
 
 function lowerWhileOverlappingStatement(

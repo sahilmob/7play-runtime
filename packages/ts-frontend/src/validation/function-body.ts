@@ -354,6 +354,15 @@ const validateExpression = (
   validateExpressionAccess(systemPath, expression, scope, ctx);
 
   for (const descendant of expression.getDescendants()) {
+    if (Node.isSpreadAssignment(descendant)) {
+      pushDiagnostic(
+        ctx,
+        descendant,
+        `${systemPath} does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.`,
+      );
+      continue;
+    }
+
     if (Node.isCallExpression(descendant)) {
       validateCallExpression(systemPath, descendant, ctx, scope, currentEntityName);
       continue;
@@ -377,7 +386,16 @@ const validateBinaryExpression = (
     return;
   }
 
-  if (!isAllowedStateMutationTarget(expression.getLeft())) {
+  if (
+    !isAllowedStateMutationTarget(expression.getLeft()) &&
+    !isAllowedStructuredMutationTarget(
+      systemPath,
+      expression.getLeft(),
+      ctx,
+      scope,
+      currentEntityName,
+    )
+  ) {
     pushDiagnostic(ctx, expression.getLeft(), `${systemPath} can only mutate state targets.`);
     return;
   }
@@ -401,6 +419,36 @@ const validateBinaryExpression = (
     ctx,
     { scope, currentEntityName },
   );
+};
+
+const isAllowedStructuredMutationTarget = (
+  systemPath: string,
+  expression: Expression,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+): boolean => {
+  const root = getStructuredMutationRoot(expression);
+  if (!root) {
+    return false;
+  }
+
+  return (
+    inferExpressionCategory(systemPath, root, ctx, {
+      scope,
+      currentEntityName,
+    }).category === "structured"
+  );
+};
+
+const getStructuredMutationRoot = (expression: Expression): Expression | null => {
+  let current: Expression = expression;
+
+  while (Node.isPropertyAccessExpression(current) || Node.isElementAccessExpression(current)) {
+    current = current.getExpression();
+  }
+
+  return current;
 };
 
 const isAllowedStateMutationTarget = (expression: Expression): boolean => {
@@ -784,6 +832,10 @@ const isCategoryMismatch = (
   actual: ReturnType<typeof inferExpressionCategory>["category"],
 ): boolean => {
   if (actual === "unknown") {
+    return false;
+  }
+
+  if (expected === "vector" && actual === "structured") {
     return false;
   }
 

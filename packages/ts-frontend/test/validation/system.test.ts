@@ -460,6 +460,34 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should accept structured state locals and nested collection mutation", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            plates: [
+              { active: false, progress: 0 },
+              { active: false, progress: 0 }
+            ]
+          },
+          systems: {
+            move(self, world) {
+              const plates = self.state.plates;
+              const plate = plates[0];
+              plate.active = true;
+              plate.progress = plate.progress + 1;
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
   it("should reject mismatched root state assignment categories", () => {
     const result = compileSevenPlayTs(
       `
@@ -948,6 +976,37 @@ describe("validation/system", () => {
     );
     expect(result.diagnostics[1].messageText).toBe(
       "root.systems.draw.render.pos.pos must be a vector expression.",
+    );
+  });
+
+  it("should reject object spread syntax in function bodies", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          state: {
+            plates: [
+              { active: false, progress: 0 }
+            ]
+          },
+          systems: {
+            move(self, world) {
+              const plates = self.state.plates;
+              plates[0] = {
+                ...plates[0],
+                active: true,
+              };
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.systems.move does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.",
     );
   });
 });

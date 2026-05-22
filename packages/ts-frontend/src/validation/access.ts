@@ -204,6 +204,10 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
+  if (rootCategory === "structured") {
+    return;
+  }
+
   if (!ctx.analysis.entitiesByName.has(rootName)) {
     return;
   }

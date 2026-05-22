@@ -208,6 +208,19 @@ function inferStateFieldCategory(
     return "scalar";
   }
 
+  if (Node.isArrayLiteralExpression(initializer) || Node.isObjectLiteralExpression(initializer)) {
+    return "structured";
+  }
+
+  if (
+    Node.isCallExpression(initializer) &&
+    Node.isIdentifier(initializer.getExpression()) &&
+    (initializer.getExpression().getText() === "vec2" ||
+      initializer.getExpression().getText() === "vec3")
+  ) {
+    return "structured";
+  }
+
   return undefined;
 }
 

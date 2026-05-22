@@ -25,14 +25,35 @@ describe("@7play/templates/demo", () => {
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(`const dropZone = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).not.toContain(`__setEntityUpdate(dropZone, () => {`);
+    expect(result.code).toContain(`const boardSurface = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(
+      `const boardSurface_state_objects = createObjectStoreComponent({ cells: true });`,
+    );
+    expect(result.code).toContain(`for (const cell of cells) {`);
     expect(result.code).toContain(`__setEntityUpdate(redProp, () => {`);
     expect(result.code).toContain(
       `dropZone_state.occupied[dropZone] && dropZone_state.propId[dropZone] === 0`,
     );
     expect(result.code).toContain(
-      `plate1_state.active[plate1] && plate1_state.propId[plate1] === 0`,
+      `const rack_state_objects = createObjectStoreComponent({ plates: true, activePlateByPropId: true });`,
     );
+    expect(result.code).toContain(`const plates = rack_state_objects.plates[rack];`);
+    expect(result.code).toContain(
+      `const activePlateByPropId = rack_state_objects.activePlateByPropId[rack];`,
+    );
+    expect(result.code).toContain(
+      `const activePlateIndex = activePlateByPropId[redProp_state.goal[redProp]];`,
+    );
+    expect(result.code).toContain(`if (activePlateIndex >= 0) {`);
+    expect(result.code).toContain(
+      `plates[0] = Object.assign({}, plates[0], { active: true, goal: dropZone_state.goal[dropZone], stock: dropZone_state.stock[dropZone], progress: 0, cooldown: 0.42, propId: dropZone_state.propId[dropZone] });`,
+    );
+    expect(result.code).not.toContain(`plate1_state.active[plate1]`);
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
+    expect(result.code).not.toContain(`plates[0].progress === 0`);
+    expect(result.code).toContain(`for (const padStop of conveyorPadStops) {`);
+    expect(result.code).toContain(`for (const cellIndex of candidateCells) {`);
+    expect(result.code).not.toContain(`else if (cells[31].alive`);
   });
 
   it("destroys depleted Pixel Flow props instead of hiding them off-board", () => {

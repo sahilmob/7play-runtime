@@ -16,6 +16,7 @@ export type ExpressionCategory =
   | "vector"
   | "boolean"
   | "string"
+  | "structured"
   | "sound"
   | "soundController"
   | "prefab"
@@ -68,12 +69,24 @@ export const inferExpressionCategory = (
     return { category: "string" };
   }
 
+  if (Node.isArrayLiteralExpression(expression) || Node.isObjectLiteralExpression(expression)) {
+    return { category: "structured" };
+  }
+
   if (Node.isConditionalExpression(expression)) {
     return inferConditionalExpressionCategory(systemPath, expression, ctx, options);
   }
 
   if (Node.isCallExpression(expression)) {
     return inferCallExpressionCategory(systemPath, expression, ctx, options);
+  }
+
+  if (Node.isElementAccessExpression(expression)) {
+    const target = inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
+    if (target.category === "structured") {
+      return { category: "structured" };
+    }
+    return { category: "unknown" };
   }
 
   if (Node.isBinaryExpression(expression)) {
@@ -139,6 +152,9 @@ export const validateExpectedExpressionCategory = (
   } = {},
 ) => {
   const inferred = inferExpressionCategory(systemPath, expression, ctx, options);
+  if (expected === "vector" && inferred.category === "structured") {
+    return;
+  }
   if (inferred.category !== "unknown" && inferred.category !== expected) {
     pushDiagnostic(ctx, expression, `${systemPath}.${label} must be a ${expected} expression.`);
   }
@@ -355,6 +371,13 @@ const inferPropertyAccessCategory = (
     }
 
     return { category: entityInfo.stateFields.get(stateKey) ?? "unknown" };
+  }
+
+  const target = inferExpressionCategory("", expression.getExpression(), ctx, {
+    currentEntityName,
+  });
+  if (target.category === "structured") {
+    return { category: "unknown" };
   }
 
   if (chain[0] === "world" && chain.length === 2 && ctx.analysis.entitiesByName.has(chain[1]!)) {

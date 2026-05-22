@@ -64,6 +64,13 @@ export function hasStringState(entity: LoweredEntityModel): boolean {
   return [...entity.children.values()].some(hasStringState);
 }
 
+export function hasStructuredState(entity: LoweredEntityModel): boolean {
+  if (entity.stateFields.some((field) => field.category === "structured")) {
+    return true;
+  }
+  return [...entity.children.values()].some(hasStructuredState);
+}
+
 export function indent(source: string): string {
   if (!source) return "  ";
   return source

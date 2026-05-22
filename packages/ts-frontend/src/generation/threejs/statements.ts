@@ -170,10 +170,19 @@ function emitStatement(
         statement.category === "string"
           ? `__internRuntimeString(world, ${assignedValue})`
           : assignedValue;
-      return canonicalStore
-        ? `${canonicalStore}[${targetBinding}] = ${wrappedValue};`
-        : `${targetBinding}${storeSuffix}.${statement.stateKey}[${targetBinding}] = ${wrappedValue};`;
+      const targetAccessor = canonicalStore
+        ? `${canonicalStore}[${targetBinding}]`
+        : `${targetBinding}${storeSuffix}.${statement.stateKey}[${targetBinding}]`;
+      const nextValue =
+        statement.category === "structured" &&
+        statement.operator === "=" &&
+        statement.value.kind === "object-literal"
+          ? `Object.assign({}, ${targetAccessor}, ${wrappedValue})`
+          : wrappedValue;
+      return `${targetAccessor} = ${nextValue};`;
     }
+    case "expression":
+      return `${emitExpression(statement.expression, entity, binding, bindingMap, names, locals)};`;
   }
 }
 

@@ -9,6 +9,7 @@ import {
   type GeneratorNames,
   type GeneratorState,
   hasScreenSpace,
+  hasStructuredState,
   hasStringState,
 } from "./shared";
 
@@ -29,7 +30,12 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
 
   const imports = [
     `import { addRuntimeComponent as addComponent } from "@7play/three-runtime/runtime/bitecs";`,
-    `import { createStoreComponent } from "@7play/three-runtime/runtime/component-store";`,
+    `import { ${[
+      "createStoreComponent",
+      hasStructuredState(program.root) ? "createObjectStoreComponent" : "",
+    ]
+      .filter(Boolean)
+      .join(", ")} } from "@7play/three-runtime/runtime/component-store";`,
     `import { Euler, Group, Vector3 } from "three";`,
     ...generateRuntimeImports(program, {
       screenSpace: hasScreenSpace(program),

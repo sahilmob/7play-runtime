@@ -92,21 +92,13 @@ function pixelFlowColorTint(goal: number) {
   return pixelFlowPropDefs[goal]!.tint;
 }
 
-function pixelFlowCellIndex(row: number, col: number) {
-  return row * pixelFlowBoardCols + col;
-}
-
 function buildPixelFlowCell(row: number, col: number, goal: number) {
   const x = pixelFlowBoardOrigin.x + col * pixelFlowBoardStep.x;
   const z = pixelFlowBoardOrigin.z + row * pixelFlowBoardStep.z;
-  const perimeter =
-    row === 0 || row === pixelFlowBoardRows - 1 || col === 0 || col === pixelFlowBoardCols - 1;
 
-  return `{ goal: ${goal}, alive: true, perimeter: ${perimeter}, pos: ${pixelFlowVec3(
-    x,
-    z,
-    0.24,
-  )}, tint: "${pixelFlowColorTint(goal)}" }`;
+  return `{ goal: ${goal}, alive: true, pos: ${pixelFlowVec3(x, z, 0.24)}, tint: "${pixelFlowColorTint(
+    goal,
+  )}" }`;
 }
 
 function buildPixelFlowBoardCells() {
@@ -117,96 +109,31 @@ function buildPixelFlowBoardCells() {
     .join(", ");
 }
 
-function buildPixelFlowBoardPerimeterUpdates(cellsRef: string) {
-  return pixelFlowGrid
-    .flatMap((row, rowIndex) =>
-      row.map((_, colIndex) => {
-        const index = pixelFlowCellIndex(rowIndex, colIndex);
-        const neighbours = [
-          rowIndex === 0
-            ? "true"
-            : `!${cellsRef}[${pixelFlowCellIndex(rowIndex - 1, colIndex)}].alive`,
-          rowIndex === pixelFlowBoardRows - 1
-            ? "true"
-            : `!${cellsRef}[${pixelFlowCellIndex(rowIndex + 1, colIndex)}].alive`,
-          colIndex === 0
-            ? "true"
-            : `!${cellsRef}[${pixelFlowCellIndex(rowIndex, colIndex - 1)}].alive`,
-          colIndex === pixelFlowBoardCols - 1
-            ? "true"
-            : `!${cellsRef}[${pixelFlowCellIndex(rowIndex, colIndex + 1)}].alive`,
-        ].join(" || ");
-
-        return `${cellsRef}[${index}].perimeter = ${cellsRef}[${index}].alive && (${neighbours});`;
-      }),
-    )
-    .join("\n          ");
-}
-
-function buildPixelFlowCellIndexList(order: ReadonlyArray<readonly [number, number]>) {
-  return `[${order.map(([row, col]) => pixelFlowCellIndex(row, col)).join(", ")}]`;
+function buildPixelFlowCellIndexList() {
+  return `[${Array.from(
+    { length: pixelFlowBoardRows * pixelFlowBoardCols },
+    (_, index) => index,
+  ).join(", ")}]`;
 }
 
 function buildPixelFlowAttackLogic(plateRef: string) {
-  const byRight = Array.from({ length: pixelFlowBoardCols }, (_, col) =>
-    Array.from(
-      { length: pixelFlowBoardRows },
-      (_, row) => [pixelFlowBoardRows - 1 - row, pixelFlowBoardCols - 1 - col] as const,
-    ),
-  ).flat();
-  const byTop = Array.from({ length: pixelFlowBoardRows }, (_, row) =>
-    Array.from(
-      { length: pixelFlowBoardCols },
-      (_, col) => [row, pixelFlowBoardCols - 1 - col] as const,
-    ),
-  ).flat();
-  const byLeft = Array.from({ length: pixelFlowBoardCols }, (_, col) =>
-    Array.from({ length: pixelFlowBoardRows }, (_, row) => [row, col] as const),
-  ).flat();
+  return `if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.stock > 0) {
+            const attackDirection = ${plateRef}.progress <= 3
+              ? vec3(-1, 0, 0)
+              : ${plateRef}.progress <= 8
+                ? vec3(0, 0, -1)
+                : vec3(1, 0, 0);
 
-  return `if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.progress <= 3 && ${plateRef}.stock > 0) {
-            const candidateCells = ${buildPixelFlowCellIndexList(byRight)};
-            const stockBeforeAttack = ${plateRef}.stock;
-            for (const cellIndex of candidateCells) {
-              if (
-                ${plateRef}.stock === stockBeforeAttack &&
-                cells[cellIndex].alive &&
-                cells[cellIndex].perimeter &&
-                cells[cellIndex].goal === ${plateRef}.goal
-              ) {
-                cells[cellIndex].alive = false;
-                ${plateRef}.stock = ${plateRef}.stock - 1;
-              }
-            }
-          }
+            const hits = raycast({
+              origin: pathStops[${plateRef}.progress],
+              direction: attackDirection,
+            });
 
-          if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.progress >= 4 && ${plateRef}.progress <= 8 && ${plateRef}.stock > 0) {
-            const candidateCells = ${buildPixelFlowCellIndexList(byTop)};
-            const stockBeforeAttack = ${plateRef}.stock;
-            for (const cellIndex of candidateCells) {
-              if (
-                ${plateRef}.stock === stockBeforeAttack &&
-                cells[cellIndex].alive &&
-                cells[cellIndex].perimeter &&
-                cells[cellIndex].goal === ${plateRef}.goal
-              ) {
-                cells[cellIndex].alive = false;
-                ${plateRef}.stock = ${plateRef}.stock - 1;
-              }
-            }
-          }
-
-          if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.progress >= 9 && ${plateRef}.stock > 0) {
-            const candidateCells = ${buildPixelFlowCellIndexList(byLeft)};
-            const stockBeforeAttack = ${plateRef}.stock;
-            for (const cellIndex of candidateCells) {
-              if (
-                ${plateRef}.stock === stockBeforeAttack &&
-                cells[cellIndex].alive &&
-                cells[cellIndex].perimeter &&
-                cells[cellIndex].goal === ${plateRef}.goal
-              ) {
-                cells[cellIndex].alive = false;
+            if (hits.length > 0) {
+              const firstHit = hits[0];
+              const hitIndex = firstHit.itemIndex;
+              if (hitIndex >= 0 && cells[hitIndex].alive && cells[hitIndex].goal === ${plateRef}.goal) {
+                cells[hitIndex].alive = false;
                 ${plateRef}.stock = ${plateRef}.stock - 1;
               }
             }
@@ -493,7 +420,7 @@ const root = {
 
 function buildPixelFlowTemplate() {
   const boardCells = buildPixelFlowBoardCells();
-  const boardPerimeterUpdates = buildPixelFlowBoardPerimeterUpdates("cells");
+  const boardCellIndexes = buildPixelFlowCellIndexList();
   const propEntries = pixelFlowPropDefs.map(buildPixelFlowProp).join(",\n    ");
   const conveyorPadStops = pixelFlowVecList(pixelFlowConveyorStops, 0.14);
   const conveyorPlateStops = pixelFlowVecList(pixelFlowConveyorStops, 0.2);
@@ -619,12 +546,6 @@ const models = {
 };
 
 const prefabs = {
-  boardPixel: {
-    components: {
-      model: { model: orb },
-      scale: { scalar: 0.2 },
-    },
-  },
   conveyorPad: {
     components: {
       model: { model: pedestal },
@@ -637,6 +558,13 @@ const prefabs = {
       model: { model: pedestal },
       scale: { vec3: vec3(0.54, 0.16, 0.54) },
       tint: { color: "#71778f" },
+    },
+  },
+  boardPixel: {
+    components: {
+      model: { model: orb },
+      scale: { scalar: 0.2 },
+      raycastable: {},
     },
   },
 };
@@ -659,13 +587,11 @@ const root = {
         tint: { color: "#181d2c" },
       },
       systems: {
-        updateBoard(self, world) {
-          const cells = self.state.cells;
-          ${boardPerimeterUpdates}
-        },
         renderCells(self, world) {
           const cells = self.state.cells;
-          for (const cell of cells) {
+          const cellIndexes = ${boardCellIndexes};
+          for (const cellIndex of cellIndexes) {
+            const cell = cells[cellIndex];
             if (cell.alive) {
               render(boardPixel, {
                 pos: { pos: cell.pos },

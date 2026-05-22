@@ -192,6 +192,10 @@ const inferCallExpressionCategory = (
     return { category: "soundController" };
   }
 
+  if (helperName === "raycast") {
+    return { category: "structured" };
+  }
+
   return { category: "unknown" };
 };
 

@@ -11,7 +11,7 @@ export function generateRuntimeImports(
   const imports = [
     `import { activateRuntimeEntity as __activateRuntimeEntityHelper, createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, deactivateRuntimeEntity as __deactivateRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper, queueRuntimeEntityDestroy as __queueRuntimeEntityDestroyHelper } from "@7play/three-runtime/runtime/core";`,
     `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
-    `import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
+    `import { Position, Rotation, ${features.raycast ? "Raycastable, " : ""}RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
     `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
     `import { attachRenderSync } from "@7play/three-runtime/runtime/render-sync";`,
   ];
@@ -78,6 +78,12 @@ export function generateRuntimeImports(
   if (features.repeatedRender) {
     imports.push(
       `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
+    );
+  }
+
+  if (features.raycast) {
+    imports.push(
+      `import { raycastRuntimeEntities as __raycastRuntimeEntitiesHelper } from "@7play/three-runtime/runtime/spatial";`,
     );
   }
 
@@ -185,6 +191,9 @@ export function generateRuntimeBinding(
   lines.push(
     `const __deactivateEntity = (entity) => __deactivateRuntimeEntityHelper(__runtime, entity);`,
   );
+  if (features.raycast) {
+    lines.push(`const __raycast = (query) => __raycastRuntimeEntitiesHelper(__runtime, query);`);
+  }
   lines.push(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
   lines.push(`const __addFrameSystem = (system) => __addFrameSystemHelper(__runtime, system);`);
   lines.push(

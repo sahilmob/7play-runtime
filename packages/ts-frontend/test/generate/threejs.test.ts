@@ -222,6 +222,73 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`__activateEntity(worker);`);
   });
 
+  it("should lower raycast helpers against raycastable repeated-render targets", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          token: {
+            components: {
+              raycastable: {}
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            board: {
+              state: {
+                cells: [{ pos: vec3(0, 0, 0) }]
+              },
+              systems: {
+                renderCells(self, world) {
+                  const cells = self.state.cells;
+                  const cellIndexes = [0];
+                  for (const cellIndex of cellIndexes) {
+                    const cell = cells[cellIndex];
+                    render(token, {
+                      pos: { pos: cell.pos }
+                    });
+                  }
+                },
+                aim(self, world) {
+                  const hits = raycast({
+                    origin: vec3(1, 0, 0),
+                    direction: vec3(-1, 0, 0),
+                  });
+                  if (hits.length > 0) {
+                    const firstHit = hits[0];
+                    log(firstHit.itemIndex);
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { Position, Rotation, Raycastable, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
+    );
+    expect(result.code).toContain(
+      `import { raycastRuntimeEntities as __raycastRuntimeEntitiesHelper } from "@7play/three-runtime/runtime/spatial";`,
+    );
+    expect(result.code).toContain(
+      `const __raycast = (query) => __raycastRuntimeEntitiesHelper(__runtime, query);`,
+    );
+    expect(result.code).toContain(`addComponent(world, Raycastable, __renderRoot);`);
+    expect(result.code).toContain(
+      `const hits = __raycast({ origin: new Vector3(1, 0, 0), direction: new Vector3(-1, 0, 0) });`,
+    );
+    expect(result.code).toContain(`const firstHit = hits[0];`);
+    expect(result.code).toContain(`log(firstHit.itemIndex);`);
+  });
+
   it("should generate overlap lifecycle registrations from lowered events", () => {
     const result = compileSevenPlayTs(
       `

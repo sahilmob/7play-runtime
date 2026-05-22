@@ -113,6 +113,7 @@ describe("lowered-model", () => {
     });
     expect(lowered.root.features.render).toEqual({
       model: true,
+      raycastable: false,
       tint: false,
       visible: true,
     });
@@ -123,6 +124,7 @@ describe("lowered-model", () => {
       joystick: true,
       model: true,
       motion: true,
+      raycast: false,
       repeatedRender: false,
       sound: true,
       tint: true,

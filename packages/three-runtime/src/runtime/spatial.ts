@@ -1,9 +1,11 @@
-import { Box3, Raycaster, Vector2, type Intersection, type Object3D } from "three";
-import { RuntimeFlags } from "./components/core";
+import { Box3, Raycaster, Vector2, Vector3, type Intersection, type Object3D } from "three";
+import { OwnedInstance } from "./components/instances";
+import { Raycastable, RuntimeFlags } from "./components/core";
 import { ScreenRect, ScreenSpace } from "./components/screen";
 import { getRuntimeObject3D } from "./core";
 import type { ThreeRuntime } from "./types";
 import { hasRuntimeComponent } from "./bitecs";
+import { resolveRuntimeString } from "./string-table";
 
 export type PointerRaycastHelpers = {
   pointer: Vector2;
@@ -11,6 +13,21 @@ export type PointerRaycastHelpers = {
   screenToNdc(event: PointerEvent): Vector2;
   setRayFromEvent(event: PointerEvent): void;
   eventHitsEntity(event: PointerEvent, entity: number): boolean;
+};
+
+export type RuntimeRaycastQuery = {
+  origin: Vector3;
+  direction: Vector3;
+  maxDistance?: number;
+};
+
+export type RuntimeRaycastHit = {
+  distance: number;
+  itemIndex: number;
+  key?: string;
+  point: Vector3;
+  target: number;
+  template?: string;
 };
 
 export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRaycastHelpers {
@@ -71,6 +88,70 @@ export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRayca
   };
 }
 
+export function raycastRuntimeEntities(
+  runtime: ThreeRuntime,
+  query: RuntimeRaycastQuery,
+): RuntimeRaycastHit[] {
+  const { origin, direction, maxDistance } = query;
+  const dirX = direction.x;
+  const dirZ = direction.z;
+  const length = Math.hypot(dirX, dirZ);
+  if (length <= 1e-6) {
+    return [];
+  }
+
+  const normalX = dirX / length;
+  const normalZ = dirZ / length;
+  const bounds = new Box3();
+  const hits: RuntimeRaycastHit[] = [];
+
+  for (const entity of runtime.world.registry.objects.keys()) {
+    const object = getRuntimeObject3D(runtime, entity);
+    if (
+      !object ||
+      RuntimeFlags.alive[entity] !== 1 ||
+      RuntimeFlags.active[entity] !== 1 ||
+      RuntimeFlags.visible[entity] !== 1 ||
+      !hasRuntimeComponent(runtime.world, entity, Raycastable)
+    ) {
+      continue;
+    }
+
+    object.updateWorldMatrix(true, true);
+    setBoundsFromSpatialObject(bounds, object);
+    if (bounds.isEmpty()) {
+      continue;
+    }
+
+    const hit = intersectGroundPlaneRayBox(origin.x, origin.z, normalX, normalZ, bounds);
+    if (!hit) {
+      continue;
+    }
+    if (maxDistance !== undefined && hit.distance > maxDistance) {
+      continue;
+    }
+
+    const key = hasRuntimeComponent(runtime.world, entity, OwnedInstance)
+      ? resolveRuntimeString(runtime.world, OwnedInstance.key[entity])
+      : undefined;
+    const template = hasRuntimeComponent(runtime.world, entity, OwnedInstance)
+      ? resolveRuntimeString(runtime.world, OwnedInstance.template[entity])
+      : undefined;
+
+    hits.push({
+      target: entity,
+      distance: hit.distance,
+      point: new Vector3(hit.pointX, origin.y, hit.pointZ),
+      key,
+      itemIndex: key ? (parseRepeatedRenderItemIndex(key) ?? -1) : -1,
+      template,
+    });
+  }
+
+  hits.sort((left, right) => left.distance - right.distance || left.target - right.target);
+  return hits;
+}
+
 export function createEntityOverlapChecker(
   runtime: ThreeRuntime,
 ): (left: number, right: number) => boolean {
@@ -109,6 +190,76 @@ function setBoundsFromSpatialObject(box: Box3, object: Object3D): void {
     }
     box.expandByObject(child, false);
   });
+}
+
+function intersectGroundPlaneRayBox(
+  originX: number,
+  originZ: number,
+  dirX: number,
+  dirZ: number,
+  box: Box3,
+): { distance: number; pointX: number; pointZ: number } | null {
+  let tMin = -Infinity;
+  let tMax = Infinity;
+
+  const xHit = intersectGroundAxis(originX, dirX, box.min.x, box.max.x);
+  if (!xHit) {
+    return null;
+  }
+  tMin = Math.max(tMin, xHit.near);
+  tMax = Math.min(tMax, xHit.far);
+  if (tMin > tMax) {
+    return null;
+  }
+
+  const zHit = intersectGroundAxis(originZ, dirZ, box.min.z, box.max.z);
+  if (!zHit) {
+    return null;
+  }
+  tMin = Math.max(tMin, zHit.near);
+  tMax = Math.min(tMax, zHit.far);
+  if (tMin > tMax) {
+    return null;
+  }
+
+  const distance = tMin >= 0 ? tMin : tMax >= 0 ? tMax : undefined;
+  if (distance === undefined) {
+    return null;
+  }
+
+  return {
+    distance,
+    pointX: originX + dirX * distance,
+    pointZ: originZ + dirZ * distance,
+  };
+}
+
+function intersectGroundAxis(
+  origin: number,
+  direction: number,
+  min: number,
+  max: number,
+): { near: number; far: number } | null {
+  if (Math.abs(direction) <= 1e-6) {
+    return origin >= min && origin <= max ? { near: -Infinity, far: Infinity } : null;
+  }
+
+  const first = (min - origin) / direction;
+  const second = (max - origin) / direction;
+  return {
+    near: Math.min(first, second),
+    far: Math.max(first, second),
+  };
+}
+
+function parseRepeatedRenderItemIndex(key: string): number | undefined {
+  const separator = key.lastIndexOf(":");
+  if (separator < 0 || separator === key.length - 1) {
+    return undefined;
+  }
+
+  const parsed = Number(key.slice(separator + 1));
+  return Number.isInteger(parsed) ? parsed : undefined;
 }
 
 function intersectsGroundPlane(left: Box3, right: Box3): boolean {

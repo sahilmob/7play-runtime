@@ -83,6 +83,8 @@ export function emitComponent(
       if (!visible) return "";
       return `RuntimeFlags.visible[${binding}] = ${emitExpression(visible, entity, binding, bindingMap, names)} ? 1 : 0;`;
     }
+    case "raycastable":
+      return `addComponent(world, Raycastable, ${binding});`;
     case "draggable": {
       const activeKey = entity.features.canonicalStateBindings.dragActive;
       const activeField = activeKey

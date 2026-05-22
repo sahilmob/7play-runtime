@@ -121,6 +121,7 @@ export type LoweredEntityCanonicalStateBindings = {
 
 export type LoweredEntityRenderSurface = {
   model: boolean;
+  raycastable: boolean;
   tint: boolean;
   visible: boolean;
 };
@@ -163,6 +164,7 @@ export type LoweredProgramFeatures = {
   joystick: boolean;
   model: boolean;
   motion: boolean;
+  raycast: boolean;
   repeatedRender: boolean;
   sound: boolean;
   tint: boolean;

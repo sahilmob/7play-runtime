@@ -6,7 +6,8 @@ export type FunctionBodyArgCategory =
   | "sound"
   | "soundController"
   | "prefab"
-  | "entity";
+  | "entity"
+  | "structured";
 
 export type FunctionBodyArgExpectation =
   | FunctionBodyArgCategory
@@ -28,6 +29,12 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   gridPositions: {
     minArgs: 1,
     maxArgs: 1,
+  },
+  raycast: {
+    args: ["structured"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
   },
   moveBy: {
     args: ["vector"],

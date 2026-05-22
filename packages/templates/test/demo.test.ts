@@ -29,7 +29,9 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `const boardSurface_state_objects = createObjectStoreComponent({ cells: true });`,
     );
-    expect(result.code).toContain(`for (const cell of cells) {`);
+    expect(result.code).toContain(`const cellIndexes = [0, 1, 2, 3, 4`);
+    expect(result.code).toContain(`for (const cellIndex of cellIndexes) {`);
+    expect(result.code).toContain(`const cell = cells[cellIndex];`);
     expect(result.code).toContain(`__setEntityUpdate(redProp, () => {`);
     expect(result.code).toContain(
       `dropZone_state.occupied[dropZone] && dropZone_state.propId[dropZone] === 0`,
@@ -52,8 +54,10 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
     expect(result.code).not.toContain(`plates[0].progress === 0`);
     expect(result.code).toContain(`for (const padStop of conveyorPadStops) {`);
-    expect(result.code).toContain(`for (const cellIndex of candidateCells) {`);
-    expect(result.code).not.toContain(`else if (cells[31].alive`);
+    expect(result.code).toContain(`const hits = __raycast({`);
+    expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);
+    expect(result.code).not.toContain(`candidateCells`);
+    expect(result.code).not.toContain(`.perimeter`);
   });
 
   it("destroys depleted Pixel Flow props instead of hiding them off-board", () => {

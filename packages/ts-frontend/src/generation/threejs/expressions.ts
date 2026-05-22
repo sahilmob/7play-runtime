@@ -73,6 +73,9 @@ export function emitExpression(
       if (expression.helper === "soundController") {
         return `__createSoundController(${emitExpression(expression.args[0], entity, binding, bindingMap, names, locals)}, ${emitSoundOptions(expression.args[1], entity, binding, bindingMap, names, locals)})`;
       }
+      if (expression.helper === "raycast") {
+        return `__raycast(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals)).join(", ")})`;
+      }
       return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals)).join(", ")})`;
     case "object-literal":
       return `{ ${expression.entries

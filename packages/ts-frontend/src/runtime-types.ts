@@ -27,6 +27,11 @@ declare global {
     rows: Scalar;
     step: Vector;
   }): readonly Vector[];
+  function raycast(options: {
+    origin: Vector;
+    direction: Vector;
+    maxDistance?: Scalar;
+  }): readonly RaycastHit[];
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
   function rotateBy(amount: Scalar): void;
@@ -78,6 +83,7 @@ export const COMPONENT_OPTION_CATEGORIES = {
     speed: "scalar",
     moving: "boolean",
   },
+  raycastable: {},
   droppable: {},
   model: {
     model: "string",
@@ -148,6 +154,8 @@ export const GLOBAL_HELPER_SIGNATURES = {
   gridPositions:
     "function gridPositions(options: { origin: Vector; cols: Scalar; rows: Scalar; step: Vector }): readonly Vector[]",
   log: "function log(value: unknown): void",
+  raycast:
+    "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar }): readonly RaycastHit[]",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
@@ -200,6 +208,14 @@ export type Vector = ReturnType<typeof vec2> | ReturnType<typeof vec3>;
 
 export type State = string | boolean | number | Vector | { [key: string]: State } | State[];
 export type StateMap = Record<string, any>;
+export type RaycastHit = {
+  target: Entity;
+  distance: Scalar;
+  point: Vector;
+  key?: Str;
+  itemIndex: Scalar;
+  template?: Str;
+};
 export type SoundControllerHandle = {
   readonly __kind: "soundController";
 };
@@ -245,6 +261,7 @@ export type ComponentConfigMap = {
     speed: Scalar;
     moving?: Bool;
   };
+  raycastable?: Record<never, never>;
   droppable?: Record<never, never>;
   model?: {
     model: Str;

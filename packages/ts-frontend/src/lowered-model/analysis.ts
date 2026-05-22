@@ -20,6 +20,7 @@ export function collectProgramFeatures(
     joystick: false,
     model: program.models.size > 0,
     motion: false,
+    raycast: false,
     repeatedRender: false,
     sound: program.sounds.size > 0,
     tint: false,
@@ -38,6 +39,7 @@ export function collectProgramFeatures(
     features.joystick ||= entity.features.interactions.joystick;
     features.model ||= entity.features.render.model;
     features.motion ||= hasStaticMotionStatements(entity);
+    features.raycast ||= entity.features.render.raycastable || hasRaycastStatements(entity);
     features.repeatedRender ||=
       hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);
     features.tint ||= entity.features.render.tint;
@@ -98,6 +100,76 @@ function hasWhileOverlappingStatements(entity: LoweredEntityModel): boolean {
     entity.systems.some((system) => hasWhileOverlappingStatementsInBody(system.body)) ||
     entity.events.some((event) => hasWhileOverlappingStatementsInBody(event.body))
   );
+}
+
+function hasRaycastStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.systems.some((system) => hasRaycastStatementsInBody(system.body)) ||
+    entity.events.some((event) => hasRaycastStatementsInBody(event.body))
+  );
+}
+
+function hasRaycastStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "helper-call") {
+      return statement.helper === "raycast";
+    }
+    if (statement.kind === "expression") {
+      return hasRaycastExpression(statement.expression);
+    }
+    if (statement.kind === "const") {
+      return hasRaycastExpression(statement.initializer);
+    }
+    if (statement.kind === "state-assignment") {
+      return hasRaycastExpression(statement.value);
+    }
+    if (statement.kind === "if") {
+      return (
+        hasRaycastExpression(statement.condition) ||
+        hasRaycastStatementsInBody(statement.thenBody) ||
+        hasRaycastStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (
+      statement.kind === "for" ||
+      statement.kind === "for-of" ||
+      statement.kind === "while-overlapping"
+    ) {
+      return hasRaycastStatementsInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function hasRaycastExpression(expression: LoweredExpression): boolean {
+  switch (expression.kind) {
+    case "helper-call":
+      return (
+        expression.helper === "raycast" || expression.args.some((arg) => hasRaycastExpression(arg))
+      );
+    case "property-access":
+      return hasRaycastExpression(expression.target);
+    case "unary":
+      return hasRaycastExpression(expression.operand);
+    case "binary":
+      return hasRaycastExpression(expression.left) || hasRaycastExpression(expression.right);
+    case "conditional":
+      return (
+        hasRaycastExpression(expression.condition) ||
+        hasRaycastExpression(expression.whenTrue) ||
+        hasRaycastExpression(expression.whenFalse)
+      );
+    case "vector-constructor":
+      return expression.args.some((arg) => hasRaycastExpression(arg));
+    case "array-literal":
+      return expression.items.some((item) => hasRaycastExpression(item));
+    case "element-access":
+      return hasRaycastExpression(expression.target) || hasRaycastExpression(expression.index);
+    case "object-literal":
+      return expression.entries.some((entry) => hasRaycastExpression(entry.value));
+    default:
+      return false;
+  }
 }
 
 function hasWhileOverlappingStatementsInBody(statements: LoweredStatement[]): boolean {

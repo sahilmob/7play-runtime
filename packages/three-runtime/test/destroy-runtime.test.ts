@@ -1,9 +1,10 @@
 import { createWorld } from "bitecs";
-import { Vector3 } from "three";
+import { BoxGeometry, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { addRuntimeComponent, addRuntimeEntity, getRuntimeQueryEntities } from "@/runtime/bitecs";
-import { RuntimeFlags, Transform, Updatable } from "@/runtime/components/core";
+import { OwnedInstance } from "@/runtime/components/instances";
+import { Raycastable, RuntimeFlags, Transform, Updatable } from "@/runtime/components/core";
 import {
   activateRuntimeEntity,
   deactivateRuntimeEntity,
@@ -12,6 +13,7 @@ import {
   queueRuntimeEntityDestroy,
 } from "@/runtime/core";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
+import { raycastRuntimeEntities } from "@/runtime/spatial";
 import type {
   RuntimeAnimationRegistry,
   RuntimeAssets,
@@ -30,6 +32,7 @@ import type {
 } from "@/runtime/types";
 
 function createTestWorld() {
+  const objects = new Map<number, Object3D>();
   const world = createWorld<{
     time: RuntimeClock;
     input: {
@@ -81,13 +84,17 @@ function createTestWorld() {
       dragBooleanFlagRules: [],
     },
     registry: {
-      objects: new Map(),
-      getObject3D() {
-        return undefined;
+      objects,
+      getObject3D(entity) {
+        return objects.get(entity);
       },
-      registerObject3D() {},
-      unregisterObject3D() {
-        return undefined;
+      registerObject3D(entity, object3D) {
+        objects.set(entity, object3D as Mesh);
+      },
+      unregisterObject3D(entity) {
+        const object3D = objects.get(entity);
+        objects.delete(entity);
+        return object3D;
       },
     },
     assets: {},
@@ -152,6 +159,18 @@ function createAliveEntity(runtime: ThreeRuntime): number {
   return entity;
 }
 
+function createRaycastableMeshEntity(
+  runtime: ThreeRuntime,
+  position: { x: number; y?: number; z: number },
+): number {
+  const entity = createAliveEntity(runtime);
+  addRuntimeComponent(runtime.world, Raycastable, entity);
+  const mesh = new Mesh(new BoxGeometry(0.6, 0.6, 0.6), new MeshBasicMaterial());
+  mesh.position.set(position.x, position.y ?? 0, position.z);
+  runtime.world.registry.registerObject3D(entity, mesh);
+  return entity;
+}
+
 describe("three-runtime/destroy-runtime", () => {
   it("queues destruction until the queued flush step", () => {
     const runtime = createTestRuntime();
@@ -207,6 +226,29 @@ describe("three-runtime/destroy-runtime", () => {
     expect(RuntimeFlags.alive[entity]).toBe(1);
     expect(RuntimeFlags.active[entity]).toBe(1);
     expect(RuntimeFlags.visible[entity]).toBe(1);
+  });
+
+  it("returns nearest active, visible, raycastable hits with repeated-render metadata", () => {
+    const runtime = createTestRuntime();
+    const near = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
+    const far = createRaycastableMeshEntity(runtime, { x: 1.4, z: 0 });
+    const hidden = createRaycastableMeshEntity(runtime, { x: 0.8, z: 0.7 });
+    RuntimeFlags.visible[hidden] = 0;
+
+    addRuntimeComponent(runtime.world, OwnedInstance, near);
+    runtime.world.instances.setOwnedEntity(0, "__render:render_0:12", near, "prefab:boardPixel");
+
+    const hits = raycastRuntimeEntities(runtime, {
+      origin: new Vector3(-1, 0, 0),
+      direction: new Vector3(1, 0, 0),
+    });
+
+    expect(hits).toHaveLength(2);
+    expect(hits[0]?.target).toBe(near);
+    expect(hits[0]?.itemIndex).toBe(12);
+    expect(hits[0]?.template).toBe("prefab:boardPixel");
+    expect(hits[0]?.distance).toBeLessThan(hits[1]?.distance ?? 0);
+    expect(hits[1]?.target).toBe(far);
   });
 
   it("removes destroyed entities from ECS queries and clears runtime handlers", () => {

@@ -61,6 +61,11 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     minArgs: 1,
     maxArgs: 2,
   },
+  destroy: {
+    args: ["entity"],
+    minArgs: 1,
+    maxArgs: 1,
+  },
   render: {
     args: [["prefab", "entity"]],
     minArgs: 1,

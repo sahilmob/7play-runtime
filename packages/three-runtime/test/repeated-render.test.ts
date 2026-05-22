@@ -14,6 +14,7 @@ import type {
   RuntimeAnimationRegistry,
   RuntimeAssets,
   RuntimeCleanupRegistry,
+  RuntimeDestroyRegistry,
   RuntimeDebugRegistry,
   RuntimeInstanceRegistry,
   RuntimeInteractionRegistry,
@@ -45,6 +46,7 @@ function createTestWorld() {
     assets: RuntimeAssets;
     spatial: RuntimeSpatial;
     cleanup: RuntimeCleanupRegistry;
+    destroy: RuntimeDestroyRegistry;
     systems: RuntimeSystemRegistry;
     instances: RuntimeInstanceRegistry;
     metadata: RuntimeMetadataRegistry;
@@ -91,6 +93,9 @@ function createTestWorld() {
     cleanup: {
       cleanups: [],
       disposed: false,
+    },
+    destroy: {
+      queued: new Set(),
     },
     systems: {
       frame: [],

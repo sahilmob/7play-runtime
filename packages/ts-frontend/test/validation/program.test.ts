@@ -193,7 +193,7 @@ describe("validation/program", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               moveBy(vec3(1, 0, 0));
             },
           },

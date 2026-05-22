@@ -27,8 +27,8 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {},
-            move() {}
+            move(self, world) {},
+            move(self, world) {}
           }
         };
       `,
@@ -66,8 +66,8 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
-              if (state.ready) {
+            move(self, world) {
+              if (self.state.ready) {
                 moveBy(vec3(1, 0, 0));
               }
             }
@@ -87,7 +87,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               if (1) {
                 moveBy(vec3(1, 0, 0));
               }
@@ -111,7 +111,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               while ("nope") {
                 moveBy(vec3(1, 0, 0));
               }
@@ -135,7 +135,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               if (1 < 2 && !false) {
                 moveBy(vec3(1, 0, 0));
               }
@@ -159,8 +159,8 @@ describe("validation/system", () => {
             speed: 1
           },
           systems: {
-            move() {
-              if (state.speed) {
+            move(self, world) {
+              if (self.state.speed) {
                 moveBy(vec3(1, 0, 0));
               }
             }
@@ -188,8 +188,8 @@ describe("validation/system", () => {
                 ready: true
               },
               systems: {
-                move() {
-                  if (state.ready && worker.state.ready) {
+                move(self, world) {
+                  if (self.state.ready && world.worker.state.ready) {
                     moveBy(vec3(1, 0, 0));
                   }
                 }
@@ -211,7 +211,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move: () => {
+            move: (self, world) => {
               moveBy(vec3(1, 0, 0));
             }
           }
@@ -267,7 +267,7 @@ describe("validation/system", () => {
         const ${ROOT} = {
           systems: {
             move(step) {
-              moveBy(step);
+              moveBy(vec3(1, 0, 0));
             }
           }
         };
@@ -279,7 +279,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move uses unsupported identifier "step".',
+      "root.systems.move must declare exactly 2 parameters: (self, world).",
     );
   });
 
@@ -288,7 +288,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               banana();
             }
           }
@@ -310,7 +310,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               moveBy();
             }
           }
@@ -332,7 +332,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               moveTo(1);
             }
           }
@@ -354,7 +354,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               moveBy(vec3(1, 0));
             }
           }
@@ -376,7 +376,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               rotateBy(1, 2);
             }
           }
@@ -398,7 +398,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               rotateBy(vec3(1, 0, 0));
             }
           }
@@ -420,7 +420,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               worker.goal = 1;
             }
           }
@@ -445,9 +445,9 @@ describe("validation/system", () => {
             worker: {}
           },
           systems: {
-            move() {
-              state.ready = true;
-              worker.state.goal = vec3(1, 0, 0);
+            move(self, world) {
+              self.state.ready = true;
+              world.worker.state.goal = vec3(1, 0, 0);
             }
           }
         };
@@ -470,10 +470,10 @@ describe("validation/system", () => {
             speed: 1
           },
           systems: {
-            move() {
-              state.ready = 1;
-              state.label = false;
-              state.speed = "fast";
+            move(self, world) {
+              self.state.ready = 1;
+              self.state.label = false;
+              self.state.speed = "fast";
             }
           }
         };
@@ -507,8 +507,8 @@ describe("validation/system", () => {
             }
           },
           systems: {
-            move() {
-              worker.state.ready = 1;
+            move(self, world) {
+              world.worker.state.ready = 1;
             }
           }
         };
@@ -529,8 +529,8 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
-              state.missing = vec3(1, 0, 0);
+            move(self, world) {
+              self.state.missing = vec3(1, 0, 0);
             }
           }
         };
@@ -548,7 +548,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               let step = 1;
             }
           }
@@ -570,7 +570,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               return;
             }
           }
@@ -592,7 +592,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               const step = vec3(1, 0, 0);
               moveBy(step);
             }
@@ -612,7 +612,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               const delta = vec3(1, 0, 0);
               moveBy(delta);
               moveTo(delta);
@@ -636,8 +636,8 @@ describe("validation/system", () => {
             ready: true
           },
           systems: {
-            move() {
-              const delta = state.ready ? vec3(1, 0, 0) : vec3(0, 0, 0);
+            move(self, world) {
+              const delta = self.state.ready ? vec3(1, 0, 0) : vec3(0, 0, 0);
               moveBy(delta);
             }
           }
@@ -678,7 +678,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               if (ready) {
                 moveBy(vec3(1, 0, 0));
               }
@@ -705,9 +705,9 @@ describe("validation/system", () => {
             worker: {}
           },
           systems: {
-            move() {
-              if (worker.state.ready) {
-                state.ready = worker.state.ready;
+            move(self, world) {
+              if (world.worker.state.ready) {
+                self.state.ready = world.worker.state.ready;
               }
             }
           }
@@ -729,9 +729,9 @@ describe("validation/system", () => {
             worker: {}
           },
           systems: {
-            move() {
+            move(self, world) {
               if (worker.goal) {
-                state.ready = true;
+                self.state.ready = true;
               }
             }
           }
@@ -753,9 +753,9 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
-              if (worker.state.ready) {
-                state.ready = true;
+            move(self, world) {
+              if (world.worker.state.ready) {
+                self.state.ready = true;
               }
             }
           }
@@ -768,7 +768,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move uses unsupported identifier "worker".',
+      'root.systems.move can only access world entity bindings through "world.<entity>.state".',
     );
   });
 
@@ -786,10 +786,10 @@ describe("validation/system", () => {
             looping: true
           },
           systems: {
-            audio() {
+            audio(self, world) {
               const ambience = soundController(hum, {
-                volume: state.volume,
-                loop: state.looping
+                volume: self.state.volume,
+                loop: self.state.looping
               });
               playSoundOnce(bell, {
                 speed: 1
@@ -816,7 +816,7 @@ describe("validation/system", () => {
 
         const ${ROOT} = {
           systems: {
-            audio() {
+            audio(self, world) {
               const ambience = soundController(hum, {
                 volume: "loud"
               });
@@ -855,10 +855,10 @@ describe("validation/system", () => {
             worker: {}
           },
           systems: {
-            draw() {
+            draw(self, world) {
               render(boardPixel, {
                 visible: {
-                  visible: state.ready
+                  visible: self.state.ready
                 }
               });
               render(worker);
@@ -879,7 +879,7 @@ describe("validation/system", () => {
       `
         const ${ROOT} = {
           systems: {
-            move() {
+            move(self, world) {
               moveTo(pointer);
               if (pointer.x > 1) {
                 moveBy(vec3(0, 1, 0));
@@ -901,7 +901,7 @@ describe("validation/system", () => {
       `
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               moveBy(vec3(dt * 2, 0, 0));
               if (dt > 0) {
                 log(dt);
@@ -927,7 +927,7 @@ describe("validation/system", () => {
 
         const ${ROOT} = {
           systems: {
-            draw() {
+            draw(self, world) {
               render(1, {
                 pos: {
                   pos: 1

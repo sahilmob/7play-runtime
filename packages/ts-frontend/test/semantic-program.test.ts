@@ -41,14 +41,14 @@ describe("semantic-program", () => {
             }
           },
           systems: {
-            move() {
-              if (state.ready) {
+            move(self, world) {
+              if (self.state.ready) {
                 moveBy(vec3(1, 0, 0));
               }
             }
           },
           events: {
-            onEnterTree: enter(tree, () => {})
+            onEnterTree: enter(tree, (self, world) => {})
           },
           children: {
             tree: {
@@ -72,7 +72,7 @@ describe("semantic-program", () => {
     expect(program?.root.name).toBe("root");
     expect(program?.root.sections.state?.getText()).toContain("ready: true");
     expect(program?.root.sections.components?.getText()).toContain("model");
-    expect(program?.root.sections.systems?.getText()).toContain("move()");
+    expect(program?.root.sections.systems?.getText()).toContain("move(self, world)");
     expect(program?.root.sections.events?.getText()).toContain("onEnterTree");
     expect(program?.root.stateFields.get("ready")).toBe("boolean");
 

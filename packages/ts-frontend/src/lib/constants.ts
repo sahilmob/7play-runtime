@@ -23,4 +23,4 @@ export const ENTITY_KEYS_LIST = ["events", "systems", "components", "state", "ch
 
 export const ENTITY_KEY_SET = new Set(ENTITY_KEYS_LIST);
 
-export const ALLOWED_GLOBAL_IDENTIFIERS = new Set(["dt", "pointer", "state"]);
+export const ALLOWED_GLOBAL_IDENTIFIERS = new Set(["dt", "pointer"]);

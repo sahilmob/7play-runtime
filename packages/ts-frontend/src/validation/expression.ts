@@ -20,6 +20,7 @@ export type ExpressionCategory =
   | "soundController"
   | "prefab"
   | "entity"
+  | "world"
   | "unknown";
 
 export type ExpressionCategoryResult = {
@@ -92,6 +93,12 @@ export const inferExpressionCategory = (
     }
 
     const name = expression.getText();
+    if (name === "self") {
+      return { category: "entity" };
+    }
+    if (name === "world") {
+      return { category: "world" };
+    }
     if (name === "dt") {
       return { category: "scalar" };
     }
@@ -319,7 +326,11 @@ const inferPropertyAccessCategory = (
   }
 
   if (chain[0] === "state") {
-    const stateKey = chain[1];
+    return { category: "unknown" };
+  }
+
+  if (chain[0] === "self" && chain[1] === "state") {
+    const stateKey = chain[2];
     if (!stateKey) {
       return { category: "unknown" };
     }
@@ -336,14 +347,18 @@ const inferPropertyAccessCategory = (
     return { category: "unknown" };
   }
 
-  if (chain[1] === "state") {
-    const entityInfo = ctx.analysis.entitiesByName.get(chain[0]);
-    const stateKey = chain[2];
+  if (chain[0] === "world" && chain[2] === "state") {
+    const entityInfo = ctx.analysis.entitiesByName.get(chain[1]);
+    const stateKey = chain[3];
     if (!entityInfo || !stateKey) {
       return { category: "unknown" };
     }
 
     return { category: entityInfo.stateFields.get(stateKey) ?? "unknown" };
+  }
+
+  if (chain[0] === "world" && chain.length === 2 && ctx.analysis.entitiesByName.has(chain[1]!)) {
+    return { category: "entity" };
   }
 
   return { category: "unknown" };

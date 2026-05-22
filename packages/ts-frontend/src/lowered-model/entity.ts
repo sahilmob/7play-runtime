@@ -139,11 +139,11 @@ function getSelfStateBindingName(expression: Expression | undefined): string | u
   }
 
   const chain = getPropertyAccessChain(expression);
-  if (!chain || chain[0] !== "state" || !chain[1]) {
+  if (!chain || chain[0] !== "self" || chain[1] !== "state" || !chain[2]) {
     return undefined;
   }
 
-  return chain[1];
+  return chain[2];
 }
 
 function hasComponent(

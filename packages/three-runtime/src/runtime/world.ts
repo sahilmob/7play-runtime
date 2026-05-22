@@ -1,0 +1,168 @@
+import { createWorld } from "bitecs";
+import { Vector3, type Object3D } from "three";
+import type {
+  RuntimeAnimationRegistry,
+  RuntimeAssets,
+  RuntimeCleanupRegistry,
+  RuntimeDebugRegistry,
+  RuntimeDestroyRegistry,
+  RuntimeInputState,
+  RuntimeInteractionRegistry,
+  RuntimeMetadataRegistry,
+  RuntimeRegistry,
+  RuntimeRepeatedRenderRegistry,
+  RuntimeSpatial,
+  RuntimeSystemRegistry,
+  ThreeRuntimeOptions,
+  ThreeRuntimeWorld,
+  ThreeRuntimeWorldState,
+} from "./types";
+
+export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRuntimeWorld {
+  const world = createWorld<ThreeRuntimeWorldState>({
+    time: createRuntimeClock(),
+    input: createRuntimeInputState(),
+    interaction: createRuntimeInteractionRegistry(),
+    registry: undefined as never,
+    assets: undefined as never,
+    spatial: undefined as never,
+    cleanup: undefined as never,
+    destroy: undefined as never,
+    systems: undefined as never,
+    instances: undefined as never,
+    metadata: undefined as never,
+    repeatedRender: undefined as never,
+    animation: undefined as never,
+    debug: undefined as never,
+  }) as ThreeRuntimeWorld;
+
+  world.registry = createRuntimeRegistry();
+  world.assets = createRuntimeAssets(options);
+  world.spatial = createRuntimeSpatial();
+  world.cleanup = createRuntimeCleanupRegistry();
+  world.destroy = createRuntimeDestroyRegistry();
+  world.systems = createRuntimeSystemRegistry();
+  world.metadata = createRuntimeMetadataRegistry();
+  world.repeatedRender = createRuntimeRepeatedRenderRegistry();
+  world.animation = createRuntimeAnimationRegistry();
+  world.debug = createRuntimeDebugRegistry(options);
+
+  return world;
+}
+
+function createRuntimeClock() {
+  return {
+    delta: 0,
+    elapsed: 0,
+  };
+}
+
+function createRuntimeInputState(): RuntimeInputState {
+  return {
+    pointerPosition: new Vector3(),
+    pointerScreenX: 0,
+    pointerScreenY: 0,
+    pointerDown: false,
+    pointerPressed: false,
+    pointerReleased: false,
+    moveX: 0,
+    moveZ: 0,
+    moveActive: false,
+  };
+}
+
+function createRuntimeInteractionRegistry(): RuntimeInteractionRegistry {
+  return {
+    touchStartHandlers: [],
+    touchBlockRules: [],
+    dragStartHandlers: [],
+    dragMoveHandlers: [],
+    dragEndHandlers: [],
+    overlapEnterRules: [],
+    overlapExitRules: [],
+    overlapWhileRules: [],
+    overlapBooleanFlagRules: [],
+    dragBooleanFlagRules: [],
+  };
+}
+
+function createRuntimeRegistry(): RuntimeRegistry {
+  const objects = new Map<number, Object3D>();
+
+  return {
+    objects,
+    getObject3D(entity: number) {
+      return objects.get(entity);
+    },
+    registerObject3D(entity: number, object3D: Object3D) {
+      objects.set(entity, object3D);
+    },
+    unregisterObject3D(entity: number) {
+      const object3D = objects.get(entity);
+      if (object3D?.parent) {
+        object3D.parent.remove(object3D);
+      }
+      objects.delete(entity);
+      return object3D;
+    },
+  };
+}
+
+function createRuntimeAssets(options: ThreeRuntimeOptions): RuntimeAssets {
+  return {
+    hud: options.hud,
+  };
+}
+
+function createRuntimeSpatial(): RuntimeSpatial {
+  return {};
+}
+
+function createRuntimeCleanupRegistry(): RuntimeCleanupRegistry {
+  return {
+    cleanups: [],
+    disposed: false,
+  };
+}
+
+function createRuntimeDestroyRegistry(): RuntimeDestroyRegistry {
+  return {
+    queued: new Set<number>(),
+  };
+}
+
+function createRuntimeSystemRegistry(): RuntimeSystemRegistry {
+  return {
+    frame: [],
+    update: [],
+  };
+}
+
+function createRuntimeMetadataRegistry(): RuntimeMetadataRegistry {
+  return {
+    entityNames: [],
+    stringValues: [""],
+    stringIds: new Map([["", 0]]),
+  };
+}
+
+function createRuntimeRepeatedRenderRegistry(): RuntimeRepeatedRenderRegistry {
+  return {
+    initialized: false,
+    owners: new Map(),
+  };
+}
+
+function createRuntimeAnimationRegistry(): RuntimeAnimationRegistry {
+  return {
+    players: new Map(),
+  };
+}
+
+function createRuntimeDebugRegistry(options: ThreeRuntimeOptions): RuntimeDebugRegistry {
+  return {
+    inspector: options.debug?.inspector === true,
+    overlaps: options.debug?.overlaps === true,
+    overlapsVerbose: options.debug?.overlapsVerbose === true,
+  };
+}

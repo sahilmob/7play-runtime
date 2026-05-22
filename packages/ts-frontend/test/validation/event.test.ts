@@ -25,8 +25,8 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: update(() => {}),
-            onTick: update(() => {})
+            onTick: update((self, world) => {}),
+            onTick: update((self, world) => {})
           }
         };
       `,
@@ -95,7 +95,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onEnter: enter(tree, () => {})
+            onEnter: enter(tree, (self, world) => {})
           }
         };
       `,
@@ -135,7 +135,7 @@ describe("validation/event", () => {
         const ${ROOT} = {
           events: {
             onTick: update((step) => {
-              moveBy(step);
+              moveBy(vec3(1, 0, 0));
             })
           }
         };
@@ -147,7 +147,7 @@ describe("validation/event", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.events.onTick.update uses unsupported identifier "step".',
+      "root.events.onTick.update must declare exactly 2 parameters: (self, world).",
     );
   });
 
@@ -159,10 +159,10 @@ describe("validation/event", () => {
             tree: {}
           },
           events: {
-            onTick: update(() => {
+            onTick: update((self, world) => {
               moveBy(vec3(1, 0, 0));
             }),
-            onEnterTree: enter(tree, () => {
+            onEnterTree: enter(tree, (self, world) => {
               moveTo(vec3(0, 0, 0));
             })
           }
@@ -181,7 +181,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onEnterTree: enter(tree, () => {})
+            onEnterTree: enter(tree, (self, world) => {})
           },
           children: {
             tree: {}
@@ -201,7 +201,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: update(() => {
+            onTick: update((self, world) => {
               banana();
             })
           }

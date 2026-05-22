@@ -93,6 +93,10 @@ export type RuntimeCleanupRegistry = {
   disposed: boolean;
 };
 
+export type RuntimeDestroyRegistry = {
+  queued: Set<number>;
+};
+
 export type RuntimeSystemRegistry = {
   frame: Array<() => void>;
   update: Array<(() => void) | undefined>;
@@ -146,6 +150,18 @@ export type RuntimeClock = {
   elapsed: number;
 };
 
+export type RuntimeInputState = {
+  pointerPosition: Vector3;
+  pointerScreenX: number;
+  pointerScreenY: number;
+  pointerDown: boolean;
+  pointerPressed: boolean;
+  pointerReleased: boolean;
+  moveX: number;
+  moveZ: number;
+  moveActive: boolean;
+};
+
 export type RuntimeInteractionRegistry = {
   touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
   touchBlockRules: Array<
@@ -189,31 +205,24 @@ export type RuntimeDebugRegistry = {
   overlapsVerbose: boolean;
 };
 
-export type ThreeRuntimeWorld = World<{
+export type ThreeRuntimeWorldState = {
   time: RuntimeClock;
-  input: {
-    pointerPosition: Vector3;
-    pointerScreenX: number;
-    pointerScreenY: number;
-    pointerDown: boolean;
-    pointerPressed: boolean;
-    pointerReleased: boolean;
-    moveX: number;
-    moveZ: number;
-    moveActive: boolean;
-  };
+  input: RuntimeInputState;
   interaction: RuntimeInteractionRegistry;
   registry: RuntimeRegistry;
   assets: RuntimeAssets;
   spatial: RuntimeSpatial;
   cleanup: RuntimeCleanupRegistry;
+  destroy: RuntimeDestroyRegistry;
   systems: RuntimeSystemRegistry;
   instances: RuntimeInstanceRegistry;
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;
   animation: RuntimeAnimationRegistry;
   debug: RuntimeDebugRegistry;
-}>;
+};
+
+export type ThreeRuntimeWorld = World<ThreeRuntimeWorldState>;
 
 export type ThreeRuntime = {
   world: ThreeRuntimeWorld;

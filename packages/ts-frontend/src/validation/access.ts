@@ -135,6 +135,16 @@ export const isKnownEntityReference = (expression: Expression, ctx: ValidationCt
     return ctx.analysis.entitiesByName.has(expression.getText());
   }
 
+  if (Node.isPropertyAccessExpression(expression)) {
+    const chain = getPropertyAccessChain(expression);
+    return (
+      !!chain &&
+      chain[0] === "world" &&
+      chain.length === 2 &&
+      ctx.analysis.entitiesByName.has(chain[1]!)
+    );
+  }
+
   return false;
 };
 
@@ -144,6 +154,11 @@ const validatePropertyAccessSemantics = (
   scope: FunctionScope,
   ctx: ValidationCtx,
 ) => {
+  const parent = expression.getParent();
+  if (Node.isPropertyAccessExpression(parent) && parent.getExpression() === expression) {
+    return;
+  }
+
   if (isAssignmentTargetExpression(expression)) {
     return;
   }
@@ -158,7 +173,34 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
-  if (getKnownFunctionScopeCategory(scope, rootName) !== undefined || rootName === "state") {
+  const rootCategory = getKnownFunctionScopeCategory(scope, rootName);
+  if (rootCategory === "world") {
+    if (segments.length === 1) {
+      return;
+    }
+
+    if (
+      segments.length >= 2 &&
+      ctx.analysis.entitiesByName.has(segments[0]!) &&
+      segments[1] === "state"
+    ) {
+      return;
+    }
+
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath} can only access world entity bindings through "world.<entity>.state".`,
+    );
+    return;
+  }
+
+  if (rootCategory === "entity") {
+    if (segments[0] === "state") {
+      return;
+    }
+
+    pushDiagnostic(ctx, expression, `${systemPath} can only access self through "self.state".`);
     return;
   }
 

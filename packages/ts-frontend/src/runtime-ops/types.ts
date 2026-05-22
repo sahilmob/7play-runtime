@@ -18,6 +18,7 @@ export type RuntimeHelperName =
   | "toggleSound"
   | "soundController"
   | "playSoundOnce"
+  | "destroy"
   | "render"
   | "whileOverlapping";
 

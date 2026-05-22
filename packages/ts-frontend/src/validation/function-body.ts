@@ -130,6 +130,8 @@ export const validateFunctionBody = (
   ownerEntityPath: string,
 ) => {
   const scope = createFunctionScope();
+  declareFunctionScopeBinding(scope, "self", "entity");
+  declareFunctionScopeBinding(scope, "world", "world");
   const currentEntityName = getEntityBindingName(ownerEntityPath);
   const body = fn.getBody();
   if (!body) {
@@ -402,25 +404,25 @@ const validateBinaryExpression = (
 };
 
 const isAllowedStateMutationTarget = (expression: Expression): boolean => {
-  if (Node.isIdentifier(expression)) {
-    return expression.getText() === "state";
-  }
-
   if (!Node.isPropertyAccessExpression(expression)) {
     return false;
   }
 
-  return isStateRoot(expression.getExpression());
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return false;
+  }
+
+  return (
+    (chain[0] === "self" && chain[1] === "state" && chain.length === 3) ||
+    (chain[0] === "world" && chain[2] === "state" && chain.length === 4)
+  );
 };
 
 const getStateMutationTargetInfo = (
   expression: Expression,
   currentEntityName: string,
 ): StateMutationTargetInfo | null => {
-  if (Node.isIdentifier(expression)) {
-    return expression.getText() === "state" ? { entityName: currentEntityName } : null;
-  }
-
   if (!Node.isPropertyAccessExpression(expression)) {
     return null;
   }
@@ -430,39 +432,21 @@ const getStateMutationTargetInfo = (
     return null;
   }
 
-  if (chain[0] === "state") {
+  if (chain[0] === "self" && chain[1] === "state") {
     return {
       entityName: currentEntityName,
-      stateKey: chain[1],
-    };
-  }
-
-  if (chain[1] === "state") {
-    return {
-      entityName: chain[0],
       stateKey: chain[2],
     };
   }
 
+  if (chain[0] === "world" && chain[2] === "state") {
+    return {
+      entityName: chain[1],
+      stateKey: chain[3],
+    };
+  }
+
   return null;
-};
-
-const isStateRoot = (
-  expression: Expression,
-): expression is import("ts-morph").Identifier | import("ts-morph").PropertyAccessExpression => {
-  if (Node.isIdentifier(expression)) {
-    return expression.getText() === "state";
-  }
-
-  if (!Node.isPropertyAccessExpression(expression)) {
-    return false;
-  }
-
-  if (expression.getName() === "state") {
-    return true;
-  }
-
-  return isStateRoot(expression.getExpression());
 };
 
 const getPropertyAccessChain = (
@@ -644,11 +628,18 @@ const validateWhileOverlappingHelperCall = (
     );
   }
 
-  if (callbackArg.getParameters().length > 0) {
+  const callbackParams = callbackArg.getParameters();
+  if (callbackParams.length !== 2) {
     pushDiagnostic(
       ctx,
       callbackArg,
-      `${systemPath}.whileOverlapping callbacks cannot declare parameters.`,
+      `${systemPath}.whileOverlapping callbacks must declare exactly 2 parameters: (self, world).`,
+    );
+  } else if (callbackParams[0]?.getName() !== "self" || callbackParams[1]?.getName() !== "world") {
+    pushDiagnostic(
+      ctx,
+      callbackArg,
+      `${systemPath}.whileOverlapping callback parameters must be named exactly (self, world).`,
     );
   }
 

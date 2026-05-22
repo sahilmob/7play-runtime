@@ -42,6 +42,14 @@ export default defineConfig({
         replacement: path.resolve(demoDir, "../../packages/ts-frontend/src/index.ts"),
       },
       {
+        find: /^@7play\/ts-frontend\/native-view$/,
+        replacement: path.resolve(demoDir, "../../packages/ts-frontend/src/native-view/index.ts"),
+      },
+      {
+        find: /^@7play\/ts-frontend\/runtime-types$/,
+        replacement: path.resolve(demoDir, "../../packages/ts-frontend/src/runtime-types.ts"),
+      },
+      {
         find: /^@7play\/language-service$/,
         replacement: path.resolve(demoDir, "../../packages/language-service/src/index.ts"),
       },

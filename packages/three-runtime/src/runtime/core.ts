@@ -1,4 +1,3 @@
-import { createWorld } from "bitecs";
 import {
   AmbientLight,
   Color,
@@ -30,148 +29,12 @@ import {
   removeRuntimeEntity,
 } from "./bitecs";
 import { createRuntimeInstanceRegistry } from "./instances";
+import { createRuntimeWorld } from "./world";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const view = options.view ?? "default";
-  const world = createWorld<{
-    time: { delta: number; elapsed: number };
-    input: {
-      pointerPosition: Vector3;
-      pointerScreenX: number;
-      pointerScreenY: number;
-      pointerDown: boolean;
-      pointerPressed: boolean;
-      pointerReleased: boolean;
-      moveX: number;
-      moveZ: number;
-      moveActive: boolean;
-    };
-    interaction: {
-      touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
-      touchBlockRules: Array<
-        Array<{
-          blockIndex: number;
-          blockStore: { [index: number]: number };
-        }>
-      >;
-      dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
-      dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
-      dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
-      overlapEnterRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
-      overlapExitRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
-      overlapWhileRules: Array<Array<{ target: number; callback: () => void }>>;
-      overlapBooleanFlagRules: Array<
-        Array<{
-          target: number;
-          flagIndex: number;
-          flagStore: { [index: number]: number };
-          gateIndex?: number;
-          gateStore?: { [index: number]: number };
-        }>
-      >;
-      dragBooleanFlagRules: Array<
-        Array<{
-          flagIndex: number;
-          flagStore: { [index: number]: number };
-        }>
-      >;
-    };
-    registry: ThreeRuntime["world"]["registry"];
-    assets: ThreeRuntime["world"]["assets"];
-    spatial: ThreeRuntime["world"]["spatial"];
-    cleanup: ThreeRuntime["world"]["cleanup"];
-    systems: ThreeRuntime["world"]["systems"];
-    instances: ThreeRuntime["world"]["instances"];
-    metadata: ThreeRuntime["world"]["metadata"];
-    repeatedRender: ThreeRuntime["world"]["repeatedRender"];
-    animation: ThreeRuntime["world"]["animation"];
-    debug: ThreeRuntime["world"]["debug"];
-  }>({
-    time: {
-      delta: 0,
-      elapsed: 0,
-    },
-    input: {
-      pointerPosition: new Vector3(),
-      pointerScreenX: 0,
-      pointerScreenY: 0,
-      pointerDown: false,
-      pointerPressed: false,
-      pointerReleased: false,
-      moveX: 0,
-      moveZ: 0,
-      moveActive: false,
-    },
-    interaction: {
-      touchStartHandlers: [],
-      touchBlockRules: [],
-      dragStartHandlers: [],
-      dragMoveHandlers: [],
-      dragEndHandlers: [],
-      overlapEnterRules: [],
-      overlapExitRules: [],
-      overlapWhileRules: [],
-      overlapBooleanFlagRules: [],
-      dragBooleanFlagRules: [],
-    },
-    registry: undefined as never,
-    assets: undefined as never,
-    spatial: undefined as never,
-    cleanup: undefined as never,
-    systems: undefined as never,
-    instances: undefined as never,
-    metadata: undefined as never,
-    repeatedRender: undefined as never,
-    animation: undefined as never,
-    debug: undefined as never,
-  }) as ThreeRuntime["world"];
-  world.registry = {
-    objects: new Map<number, Object3D>(),
-    getObject3D(entity: number) {
-      return world.registry.objects.get(entity);
-    },
-    registerObject3D(entity: number, object3D: Object3D) {
-      world.registry.objects.set(entity, object3D);
-    },
-    unregisterObject3D(entity: number) {
-      const object3D = world.registry.getObject3D(entity);
-      if (object3D?.parent) {
-        object3D.parent.remove(object3D);
-      }
-      world.registry.objects.delete(entity);
-      return object3D;
-    },
-  };
-  world.assets = {
-    hud: options.hud,
-  };
-  world.spatial = {};
-  world.cleanup = {
-    cleanups: [],
-    disposed: false,
-  };
-  world.systems = {
-    frame: [],
-    update: [],
-  };
+  const world = createRuntimeWorld(options);
   world.instances = createRuntimeInstanceRegistry(world);
-  world.metadata = {
-    entityNames: [],
-    stringValues: [""],
-    stringIds: new Map([["", 0]]),
-  };
-  world.repeatedRender = {
-    initialized: false,
-    owners: new Map(),
-  };
-  world.animation = {
-    players: new Map(),
-  };
-  world.debug = {
-    inspector: options.debug?.inspector === true,
-    overlaps: options.debug?.overlaps === true,
-    overlapsVerbose: options.debug?.overlapsVerbose === true,
-  };
   const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
 
   const container = document.createElement("div");
@@ -299,6 +162,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         runRuntimeEntityUpdate(runtime, entity);
       }
       runRuntimeFrameSystems(runtime);
+      flushQueuedRuntimeEntityDestroy(runtime);
       renderer.setAnimationLoop(() => {
         if (isRuntimeDisposed(runtime)) {
           return;
@@ -311,6 +175,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
           runRuntimeEntityUpdate(runtime, entity);
         }
         runRuntimeFrameSystems(runtime);
+        flushQueuedRuntimeEntityDestroy(runtime);
         world.input.pointerPressed = false;
         world.input.pointerReleased = false;
         renderer.clear();
@@ -432,14 +297,32 @@ export function createRuntimeEntity(
 export function destroyRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   const descendants = [...collectDescendants(runtime.world, entity)];
   for (const child of descendants) {
-    runtime.world.instances.deleteEntity(child);
-    RuntimeFlags.alive[child] = 0;
-    removeRuntimeEntity(runtime.world, child);
+    teardownRuntimeEntity(runtime, child);
   }
-  runtime.world.instances.clearOwner(entity);
-  runtime.world.instances.deleteEntity(entity);
-  RuntimeFlags.alive[entity] = 0;
-  removeRuntimeEntity(runtime.world, entity);
+  teardownRuntimeEntity(runtime, entity);
+}
+
+export function queueRuntimeEntityDestroy(runtime: ThreeRuntime, entity: number): void {
+  if (RuntimeFlags.alive[entity] !== 1) {
+    return;
+  }
+  runtime.world.destroy.queued.add(entity);
+}
+
+export function flushQueuedRuntimeEntityDestroy(runtime: ThreeRuntime): void {
+  if (runtime.world.destroy.queued.size === 0) {
+    return;
+  }
+
+  const queued = [...runtime.world.destroy.queued];
+  runtime.world.destroy.queued.clear();
+
+  for (const entity of queued) {
+    if (RuntimeFlags.alive[entity] !== 1) {
+      continue;
+    }
+    destroyRuntimeEntity(runtime, entity);
+  }
 }
 
 export function getRuntimeObject3D(runtime: ThreeRuntime, entity: number): Object3D | undefined {
@@ -497,4 +380,24 @@ function collectDescendants(world: object, entity: number, descendants = new Set
     collectDescendants(world, child, descendants);
   }
   return descendants;
+}
+
+function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
+  runtime.world.destroy.queued.delete(entity);
+  runtime.world.systems.update[entity] = undefined;
+  runtime.world.interaction.touchStartHandlers[entity] = undefined;
+  runtime.world.interaction.touchBlockRules[entity] = [];
+  runtime.world.interaction.dragStartHandlers[entity] = undefined;
+  runtime.world.interaction.dragMoveHandlers[entity] = undefined;
+  runtime.world.interaction.dragEndHandlers[entity] = undefined;
+  runtime.world.interaction.overlapEnterRules[entity] = [];
+  runtime.world.interaction.overlapExitRules[entity] = [];
+  runtime.world.interaction.overlapWhileRules[entity] = [];
+  runtime.world.interaction.overlapBooleanFlagRules[entity] = [];
+  runtime.world.interaction.dragBooleanFlagRules[entity] = [];
+  runtime.world.repeatedRender.owners.delete(entity);
+  runtime.world.instances.clearOwner(entity);
+  runtime.world.instances.deleteEntity(entity);
+  RuntimeFlags.alive[entity] = 0;
+  removeRuntimeEntity(runtime.world, entity);
 }

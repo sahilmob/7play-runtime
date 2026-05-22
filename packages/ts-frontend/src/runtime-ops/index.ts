@@ -119,10 +119,6 @@ function getStateMutationTargetInfo(
   expression: Expression,
   currentEntityName: string,
 ): { entityName: string; stateKey?: string } | null {
-  if (Node.isIdentifier(expression)) {
-    return expression.getText() === "state" ? { entityName: currentEntityName } : null;
-  }
-
   if (!Node.isPropertyAccessExpression(expression)) {
     return null;
   }
@@ -132,17 +128,17 @@ function getStateMutationTargetInfo(
     return null;
   }
 
-  if (chain[0] === "state") {
+  if (chain[0] === "self" && chain[1] === "state") {
     return {
       entityName: currentEntityName,
-      stateKey: chain[1],
+      stateKey: chain[2],
     };
   }
 
-  if (chain[1] === "state") {
+  if (chain[0] === "world" && chain[2] === "state") {
     return {
-      entityName: chain[0],
-      stateKey: chain[2],
+      entityName: chain[1],
+      stateKey: chain[3],
     };
   }
 

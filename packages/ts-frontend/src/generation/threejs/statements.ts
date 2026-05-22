@@ -211,6 +211,8 @@ function emitHelperCall(
       return `audioListener.setMasterVolume?.(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
     case "playSoundOnce":
       return `__createSoundController(${emitExpression(args[0], entity, binding, bindingMap, names, locals)}, ${emitSoundOptions(args[1], entity, binding, bindingMap, names, locals)});`;
+    case "destroy":
+      return `__queueDestroyEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
     case "render":
       return emitRenderCall(
         args,

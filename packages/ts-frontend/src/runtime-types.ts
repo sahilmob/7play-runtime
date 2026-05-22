@@ -11,6 +11,8 @@ import {
 } from "@/lib/constants";
 
 declare global {
+  const self: RuntimeEntityBinding;
+  const world: RuntimeWorldBinding;
   const dt: number;
   function log(value: unknown): void;
   function ringPositions(
@@ -36,6 +38,7 @@ declare global {
   function playSoundOnce(sound: unknown, options?: SoundOptions): void;
   function render(target: unknown, overrides?: ComponentConfigMap): void;
   function whileOverlapping(target: unknown, callback: EventCallback): void;
+  function destroy(target: Entity): void;
 
   function vec2(
     x: number,
@@ -147,6 +150,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
   moveTo: "function moveTo(position: Vector): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
+  destroy: "function destroy(target: Entity): void",
   render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
   ringPositions:
     "function ringPositions(center: Vector, radius: Scalar, count: Scalar, startAngle?: Scalar): readonly Vector[]",
@@ -203,8 +207,14 @@ export type SoundOptions = {
   speed?: Scalar;
 };
 
-export type System = () => unknown;
-export type EventCallback = () => unknown;
+export type RuntimeEntityBinding = {
+  state: StateMap;
+};
+
+export type RuntimeWorldBinding = Record<string, RuntimeEntityBinding>;
+
+export type System = (self: RuntimeEntityBinding, world: RuntimeWorldBinding) => unknown;
+export type EventCallback = (self: RuntimeEntityBinding, world: RuntimeWorldBinding) => unknown;
 export type EventDescriptor<Name extends string> = {
   readonly __event: Name;
 };

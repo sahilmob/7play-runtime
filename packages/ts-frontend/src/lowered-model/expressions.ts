@@ -25,6 +25,12 @@ export function lowerExpression(
 
   if (Node.isIdentifier(expression)) {
     const name = expression.getText();
+    if (name === "self") {
+      return { kind: "identifier", name: entity.entity.name };
+    }
+    if (name === "world") {
+      return { kind: "identifier", name: "world" };
+    }
     if (name === "dt") {
       return { kind: "delta-time" };
     }
@@ -76,6 +82,9 @@ export function lowerExpression(
 
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
+    if (chain?.[0] === "world" && chain.length === 2) {
+      return { kind: "identifier", name: chain[1]! };
+    }
     if (chain?.[0] === "pointer") {
       const axis = chain[1];
       if (axis === "x" || axis === "y" || axis === "z") {
@@ -164,10 +173,6 @@ export function getStateAssignmentTarget(
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): { entityName: string; stateKey?: string; category?: LoweredStateField["category"] } | null {
-  if (Node.isIdentifier(expression)) {
-    return expression.getText() === "state" ? { entityName: entity.entity.name } : null;
-  }
-
   if (!Node.isPropertyAccessExpression(expression)) {
     return null;
   }
@@ -177,21 +182,21 @@ export function getStateAssignmentTarget(
     return null;
   }
 
-  if (chain[0] === "state" && chain[1]) {
-    const field = entity.stateFields.get(chain[1]);
+  if (chain[0] === "self" && chain[1] === "state" && chain[2]) {
+    const field = entity.stateFields.get(chain[2]);
     return {
       entityName: entity.entity.name,
-      stateKey: chain[1],
+      stateKey: chain[2],
       category: field?.category,
     };
   }
 
-  if (chain[1] === "state" && chain[0] && chain[2]) {
-    const currentEntity = names.entitiesByName.get(chain[0]);
+  if (chain[0] === "world" && chain[1] && chain[2] === "state" && chain[3]) {
+    const currentEntity = names.entitiesByName.get(chain[1]);
     return {
-      entityName: chain[0],
-      stateKey: chain[2],
-      category: currentEntity?.stateFields.get(chain[2]),
+      entityName: chain[1],
+      stateKey: chain[3],
+      category: currentEntity?.stateFields.get(chain[3]),
     };
   }
 

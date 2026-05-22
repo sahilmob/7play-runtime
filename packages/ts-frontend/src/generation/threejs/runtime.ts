@@ -9,7 +9,7 @@ export function generateRuntimeImports(
 ): string[] {
   const features = program.features;
   const imports = [
-    `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
+    `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper, queueRuntimeEntityDestroy as __queueRuntimeEntityDestroyHelper } from "@7play/three-runtime/runtime/core";`,
     `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
     `import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
     `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
@@ -177,7 +177,7 @@ export function generateRuntimeBinding(
     `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
   );
   lines.push(
-    `const __destroyEntity = (entity) => __destroyRuntimeEntityHelper(__runtime, entity);`,
+    `const __queueDestroyEntity = (entity) => __queueRuntimeEntityDestroyHelper(__runtime, entity);`,
   );
   lines.push(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
   lines.push(`const __addFrameSystem = (system) => __addFrameSystemHelper(__runtime, system);`);

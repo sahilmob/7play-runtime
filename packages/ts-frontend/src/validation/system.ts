@@ -85,6 +85,9 @@ export const validateSystemFunctionLike = (
     return;
   }
 
+  if (!validateRequiredFunctionParameters(systemPath, fn, ctx)) {
+    return;
+  }
   validateFunctionBody(systemPath, fn, ctx, ownerEntityPath);
 };
 
@@ -95,3 +98,23 @@ const isFunctionLikeSystem = (
 
 const hasGeneratorMarker = (fn: FunctionLikeSystem): boolean =>
   !!fn.getFirstChildByKind(SyntaxKind.AsteriskToken);
+
+const validateRequiredFunctionParameters = (
+  systemPath: string,
+  fn: FunctionLikeSystem,
+  ctx: ValidationCtx,
+): boolean => {
+  const parameters = fn.getParameters();
+  if (parameters.length !== 2) {
+    pushDiagnostic(ctx, fn, `${systemPath} must declare exactly 2 parameters: (self, world).`);
+    return false;
+  }
+
+  const [selfParam, worldParam] = parameters;
+  if (selfParam.getName() !== "self" || worldParam.getName() !== "world") {
+    pushDiagnostic(ctx, fn, `${systemPath} parameters must be named exactly (self, world).`);
+    return false;
+  }
+
+  return true;
+};

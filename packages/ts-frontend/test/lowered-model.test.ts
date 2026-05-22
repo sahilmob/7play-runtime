@@ -63,13 +63,13 @@ describe("lowered-model", () => {
             }
           },
           events: {
-            onTouch: touchStart(() => {}),
-            onEnterTree: enter(tree, () => {
+            onTouch: touchStart((self, world) => {}),
+            onEnterTree: enter(tree, (self, world) => {
               moveTo(vec3(0, 0, 0));
             })
           },
           systems: {
-            move() {
+            move(self, world) {
               moveBy(vec3(1, 0, 0));
             }
           },

@@ -39,23 +39,23 @@ describe("generate/threejs", () => {
                   rotation: vec3(0, 0, 0)
                 },
                 visible: {
-                  visible: !state.scored
+                  visible: !self.state.scored
                 }
               },
               systems: {
-                ambience() {
+                ambience(self, world) {
                   const ambience = soundController(hum, { loop: true, volume: 0.25 });
                   toggleSound(ambience);
                 },
-                tick() {
+                tick(self, world) {
                   moveBy(vec3(0, 0.1, 0));
                 }
               },
               events: {
-                tap: touchStart(() => {
-                  if (!state.scored) {
-                    state.scored = true;
-                    state.taps = state.taps + 1;
+                tap: touchStart((self, world) => {
+                  if (!self.state.scored) {
+                    self.state.scored = true;
+                    self.state.taps = self.state.taps + 1;
                     playSoundOnce(collect, { volume: 1 });
                   }
                 })
@@ -79,7 +79,7 @@ describe("generate/threejs", () => {
     );
     expect(result.code).toContain(`import { Euler, Group, Vector3 } from "three";`);
     expect(result.code).toContain(
-      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, destroyRuntimeEntity as __destroyRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper } from "@7play/three-runtime/runtime/core";`,
+      `import { createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper, queueRuntimeEntityDestroy as __queueRuntimeEntityDestroyHelper } from "@7play/three-runtime/runtime/core";`,
     );
     expect(result.code).toContain(
       `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
@@ -154,6 +154,41 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`__start();`);
   });
 
+  it("should lower destroy helper calls into deferred runtime destruction", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              state: {
+                removed: false
+              },
+              systems: {
+                vanish(self, world) {
+                  if (!self.state.removed) {
+                    self.state.removed = true;
+                    destroy(self);
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __queueDestroyEntity = (entity) => __queueRuntimeEntityDestroyHelper(__runtime, entity);`,
+    );
+    expect(result.code).toContain(`runner_state.removed[runner] = true;`);
+    expect(result.code).toContain(`__queueDestroyEntity(runner);`);
+  });
+
   it("should generate overlap lifecycle registrations from lowered events", () => {
     const result = compileSevenPlayTs(
       `
@@ -161,13 +196,13 @@ describe("generate/threejs", () => {
           children: {
             runner: {
               events: {
-                onEnterZone: enter(zone, () => {
+                onEnterZone: enter(zone, (self, world) => {
                   log("enter");
-                  state.active = true;
+                  self.state.active = true;
                 }),
-                onExitZone: exit(zone, () => {
+                onExitZone: exit(zone, (self, world) => {
                   log("exit");
-                  state.active = false;
+                  self.state.active = false;
                 })
               },
               state: {
@@ -223,11 +258,11 @@ describe("generate/threejs", () => {
                 active: false
               },
               events: {
-                onEnterZone: enter(zone, () => {
-                  state.active = true;
+                onEnterZone: enter(zone, (self, world) => {
+                  self.state.active = true;
                 }),
-                onExitZone: exit(zone, () => {
-                  state.active = false;
+                onExitZone: exit(zone, (self, world) => {
+                  self.state.active = false;
                 })
               }
             },
@@ -266,9 +301,9 @@ describe("generate/threejs", () => {
                 active: false
               },
               systems: {
-                watch() {
-                  whileOverlapping(worker, () => {
-                    state.active = true;
+                watch(self, world) {
+                  whileOverlapping(worker, (self, world) => {
+                    self.state.active = true;
                     moveBy(vec3(1, 0, 0));
                   });
                 }
@@ -307,13 +342,13 @@ describe("generate/threejs", () => {
                 active: false
               },
               events: {
-                onEnterZone: enter(zone, () => {
-                  if (zone.state.open) {
-                    state.active = true;
+                onEnterZone: enter(zone, (self, world) => {
+                  if (world.zone.state.open) {
+                    self.state.active = true;
                   }
                 }),
-                onExitZone: exit(zone, () => {
-                  state.active = false;
+                onExitZone: exit(zone, (self, world) => {
+                  self.state.active = false;
                 })
               }
             },
@@ -351,13 +386,13 @@ describe("generate/threejs", () => {
                 }
               },
               events: {
-                onDragStart: dragStart(() => {
+                onDragStart: dragStart((self, world) => {
                   log("start");
                 }),
-                onDragMove: dragMove(() => {
+                onDragMove: dragMove((self, world) => {
                   log("move");
                 }),
-                onDragEnd: dragEnd(() => {
+                onDragEnd: dragEnd((self, world) => {
                   log("end");
                 })
               }
@@ -407,13 +442,13 @@ describe("generate/threejs", () => {
           children: {
             token: {
               events: {
-                onDragStart: dragStart(() => {
+                onDragStart: dragStart((self, world) => {
                   log("start");
                 }),
-                onDragMove: dragMove(() => {
+                onDragMove: dragMove((self, world) => {
                   moveTo(pointer);
                 }),
-                onDragEnd: dragEnd(() => {
+                onDragEnd: dragEnd((self, world) => {
                   if (pointer.x > 1) {
                     log("end");
                   }
@@ -449,17 +484,17 @@ describe("generate/threejs", () => {
               },
               components: {
                 draggable: {
-                  dragging: state.dragging
+                  dragging: self.state.dragging
                 },
                 joystick: {
                   speed: 2,
-                  moving: state.moving
+                  moving: self.state.moving
                 }
               },
               systems: {
-                tick() {
-                  if (state.dragging) {
-                    state.moving = false;
+                tick(self, world) {
+                  if (self.state.dragging) {
+                    self.state.moving = false;
                   }
                 }
               }
@@ -492,8 +527,8 @@ describe("generate/threejs", () => {
                 blocked: false
               },
               events: {
-                tap: touchStart(() => {
-                  if (!state.blocked) {
+                tap: touchStart((self, world) => {
+                  if (!self.state.blocked) {
                     log("tap");
                   }
                 })
@@ -531,12 +566,12 @@ describe("generate/threejs", () => {
                 dragging: false
               },
               events: {
-                onDragStart: dragStart(() => {
-                  state.dragging = true;
+                onDragStart: dragStart((self, world) => {
+                  self.state.dragging = true;
                   log("start");
                 }),
-                onDragEnd: dragEnd(() => {
-                  state.dragging = false;
+                onDragEnd: dragEnd((self, world) => {
+                  self.state.dragging = false;
                   log("end");
                 })
               }
@@ -574,8 +609,8 @@ describe("generate/threejs", () => {
                 speed: 2
               },
               systems: {
-                tick() {
-                  moveBy(vec3(state.speed, 0, 0));
+                tick(self, world) {
+                  moveBy(vec3(self.state.speed, 0, 0));
                 }
               }
             }
@@ -601,7 +636,7 @@ describe("generate/threejs", () => {
           children: {
             token: {
               systems: {
-                tick() {
+                tick(self, world) {
                   moveBy(vec3(dt * 2, 0, 0));
                 }
               }
@@ -630,7 +665,7 @@ describe("generate/threejs", () => {
           children: {
             collectible: {
               systems: {
-                tick() {
+                tick(self, world) {
                   rotateBy(45);
                 }
               }
@@ -659,7 +694,7 @@ describe("generate/threejs", () => {
       `
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               const items = [1, 2, 3];
               const limit = 2;
               for (const item of items) {
@@ -703,7 +738,7 @@ describe("generate/threejs", () => {
 
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               const slots = [vec3(0, 0, 0), vec3(1, 0, 0)];
               for (const slot of slots) {
                 render(boardPixel, {
@@ -971,7 +1006,7 @@ describe("generate/threejs", () => {
             carried: 1
           },
           systems: {
-            tick() {
+            tick(self, world) {
               for (const index of [0]) {
                 render(woodBundle, {
                   pos: {
@@ -1012,9 +1047,9 @@ describe("generate/threejs", () => {
               bob: 0
             },
             systems: {
-              tick() {
-                state.bob = state.bob + 1;
-                moveBy(vec3(0, state.bob, 0));
+              tick(self, world) {
+                self.state.bob = self.state.bob + 1;
+                moveBy(vec3(0, self.state.bob, 0));
               }
             }
           }
@@ -1022,7 +1057,7 @@ describe("generate/threejs", () => {
 
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               for (const index of [0]) {
                 render(woodBundle, {
                   pos: {
@@ -1060,8 +1095,8 @@ describe("generate/threejs", () => {
               touched: false
             },
             events: {
-              tap: touchStart(() => {
-                state.touched = true;
+              tap: touchStart((self, world) => {
+                self.state.touched = true;
               })
             }
           }
@@ -1072,7 +1107,7 @@ describe("generate/threejs", () => {
             carried: 1
           },
           systems: {
-            tick() {
+            tick(self, world) {
               for (const index of [0]) {
                 render(woodBundle, {
                   pos: {
@@ -1107,15 +1142,15 @@ describe("generate/threejs", () => {
               moves: 0
             },
             events: {
-              pick: dragStart(() => {
-                state.dragging = true;
-                state.moves = state.moves + 1;
+              pick: dragStart((self, world) => {
+                self.state.dragging = true;
+                self.state.moves = self.state.moves + 1;
               }),
-              move: dragMove(() => {
+              move: dragMove((self, world) => {
                 moveTo(pointer);
               }),
-              drop: dragEnd(() => {
-                state.dragging = false;
+              drop: dragEnd((self, world) => {
+                self.state.dragging = false;
               })
             }
           }
@@ -1126,7 +1161,7 @@ describe("generate/threejs", () => {
             carried: 1
           },
           systems: {
-            tick() {
+            tick(self, world) {
               for (const index of [0]) {
                 render(woodBundle, {
                   pos: {
@@ -1167,10 +1202,10 @@ describe("generate/threejs", () => {
               visits: 0
             },
             events: {
-              entered: enter(targetZone, () => {
-                state.visits = state.visits + 1;
+              entered: enter(targetZone, (self, world) => {
+                self.state.visits = self.state.visits + 1;
               }),
-              exited: exit(targetZone, () => {
+              exited: exit(targetZone, (self, world) => {
                 log("left");
               })
             }
@@ -1185,7 +1220,7 @@ describe("generate/threejs", () => {
             carried: 1
           },
           systems: {
-            tick() {
+            tick(self, world) {
               for (const index of [0]) {
                 render(woodBundle, {
                   pos: {
@@ -1225,7 +1260,7 @@ describe("generate/threejs", () => {
             indicator: {
               components: {
                 visible: {
-                  visible: token.state.placed
+                  visible: world.token.state.placed
                 }
               }
             }
@@ -1258,8 +1293,8 @@ describe("generate/threejs", () => {
             },
             panel: {
               systems: {
-                tick() {
-                  token.state.placed = true;
+                tick(self, world) {
+                  world.token.state.placed = true;
                 }
               }
             }
@@ -1293,7 +1328,7 @@ describe("generate/threejs", () => {
                 }
               },
               systems: {
-                tick() {
+                tick(self, world) {
                   moveBy(vec3(0, 0.1, 0));
                 }
               }
@@ -1343,7 +1378,7 @@ describe("generate/threejs", () => {
                 }
               },
               events: {
-                tap: touchStart(() => {
+                tap: touchStart((self, world) => {
                   log("tap");
                 })
               }
@@ -1393,13 +1428,13 @@ describe("generate/threejs", () => {
                   model: worker
                 },
                 animate: {
-                  clip: state.animation,
+                  clip: self.state.animation,
                   fade: 0.2
                 }
               },
               systems: {
-                tick() {
-                  state.animation = "walk";
+                tick(self, world) {
+                  self.state.animation = "walk";
                 }
               }
             }
@@ -1442,8 +1477,8 @@ describe("generate/threejs", () => {
                 animation: "idle",
               },
               systems: {
-                tick() {
-                  state.animation = state.dragging ? "walk" : "idle";
+                tick(self, world) {
+                  self.state.animation = self.state.dragging ? "walk" : "idle";
                 },
               },
             },
@@ -1478,7 +1513,7 @@ describe("generate/threejs", () => {
                 layerCount: 2
               },
               systems: {
-                tick() {
+                tick(self, world) {
                   const stackIndexes = [0, 1];
                   const rowIndexes = [0, 1];
                   for (const stackIndex of stackIndexes) {
@@ -1526,7 +1561,7 @@ describe("generate/threejs", () => {
 
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               for (const pos of ringPositions(vec3(1, 0, 2), 4, 2, 90)) {
                 render(treeNode, {
                   pos: { pos }
@@ -1563,7 +1598,7 @@ describe("generate/threejs", () => {
 
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               for (const pos of gridPositions({
                 origin: vec3(-2, 0, -1),
                 cols: 2,
@@ -1606,8 +1641,8 @@ describe("generate/threejs", () => {
             show: true
           },
           systems: {
-            tick() {
-              if (state.show) {
+            tick(self, world) {
+              if (self.state.show) {
                 render(token, {
                   pos: {
                     pos: vec3(0, 0, 0)
@@ -1642,7 +1677,7 @@ describe("generate/threejs", () => {
 
         const root = {
           systems: {
-            tick() {
+            tick(self, world) {
               const items = [0, 1, 2];
               for (const item of items) {
                 if (item < 2) {

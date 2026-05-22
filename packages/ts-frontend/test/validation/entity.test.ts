@@ -36,7 +36,7 @@ describe("validation/enitity", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(String(result.diagnostics[0].messageText)).toContain(
-      "Type 'number' has no properties in common with type",
+      "Type 'number' is not assignable to type 'CollectionDescriptor | Entity'",
     );
   });
 

@@ -7,6 +7,7 @@ import { lowerRuntimeConfig, lowerTutorials } from "./config";
 
 export const buildLoweredProgramModel = (program: SemanticProgramModel): LoweredProgramModel => {
   const names: LoweringNames = {
+    analysis: program.analysis,
     entitiesByName: program.analysis.entitiesByName,
     modelNames: new Set(program.models.keys()),
     prefabNames: new Set(program.prefabs.keys()),
@@ -38,6 +39,8 @@ export { buildLoweredEntityModel } from "./entity";
 export type {
   LoweredComponent,
   LoweredComponentOption,
+  LoweredCollectionModel,
+  LoweredCollectionMapper,
   LoweredEntityFeatures,
   LoweredEntityModel,
   LoweredEventModel,

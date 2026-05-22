@@ -289,6 +289,180 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`log(firstHit.itemIndex);`);
   });
 
+  it("should lower range-driven collection mappers into persistent entity-backed world lookups", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          cell: {
+            state: {
+              goal: 0,
+              tint: "#ffffff"
+            },
+            components: {
+              raycastable: {}
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            board: {
+              children: {
+                cells: collection(prefabs.cell, {
+                  from: range(2),
+                  with: (_item, index) => {
+                    const goal = index + 1;
+                    return {
+                      pos: vec3(index, 0, 0),
+                      goal,
+                      tint: goal === 1 ? "#ff0000" : "#00ff00",
+                    };
+                  }
+                })
+              },
+              systems: {
+                updateBoard(self, world) {
+                  world.cells[0].state.goal = 3;
+                  const goal = world.cells[0].state.goal;
+                  const tint = world.cells[0].state.tint;
+                  log(goal, tint);
+                  deactivate(world.cells[0]);
+                  destroy(world.cells[1]);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const cells = [];`);
+    expect(result.code).toContain(`world.cells = cells;`);
+    expect(result.code).toContain(`const range = (count) => {`);
+    expect(result.code).toContain(
+      `const cells_item_state = createStoreComponent({ goal: "f32" });`,
+    );
+    expect(result.code).toContain(
+      `const cells_item_state_strings = createStoreComponent({ tint: "ui32" });`,
+    );
+    expect(result.code).toContain(`const __cellsPositions = range(2);`);
+    expect(result.code).toContain(`const __mapped = (() => {`);
+    expect(result.code).toContain(`const goal = __index + 1;`);
+    expect(result.code).toContain(
+      `return { pos: new Vector3(__index, 0, 0), goal: goal, tint: goal === 1 ? "#ff0000" : "#00ff00" };`,
+    );
+    expect(result.code).toContain(`const __cellsItem = __createRuntimeEntity(new Group(), board);`);
+    expect(result.code).toContain(`Position.x[__cellsItem] = __position.x;`);
+    expect(result.code).toContain(`const __cellsRef = { entity: __cellsItem, state: {} };`);
+    expect(result.code).toContain(`Object.defineProperty(__cellsRef.state, "goal", {`);
+    expect(result.code).toContain(`Object.defineProperty(__cellsRef.state, "tint", {`);
+    expect(result.code).toContain(`world.cells[0].state.goal = 3;`);
+    expect(result.code).toContain(`const goal = world.cells[0].state.goal;`);
+    expect(result.code).toContain(`const tint = world.cells[0].state.tint;`);
+    expect(result.code).toContain(
+      `if (__resolved && typeof __resolved === "object" && "goal" in __resolved) { cells_item_state.goal[__cellsItem] = __resolved.goal; }`,
+    );
+    expect(result.code).toContain(
+      `if (__resolved && typeof __resolved === "object" && "tint" in __resolved) { cells_item_state_strings.tint[__cellsItem] = __internRuntimeString(world, __resolved.tint); }`,
+    );
+    expect(result.code).toContain(`__deactivateEntity(world.cells[0].entity);`);
+    expect(result.code).toContain(`__queueDestroyEntity(world.cells[1].entity);`);
+  });
+
+  it("should isolate authored system scopes inside one generated entity update", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            rack: {
+              systems: {
+                first(self, world) {
+                  const plates = [1, 2, 3];
+                  const activePlateByPropId = [0, 1, 2];
+                  const plateIndexes = range(3);
+                  log(plates, activePlateByPropId, plateIndexes);
+                },
+                second(self, world) {
+                  const plates = [4, 5, 6];
+                  const activePlateByPropId = [2, 1, 0];
+                  const plateIndexes = range(3);
+                  log(plates, activePlateByPropId, plateIndexes);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`__setEntityUpdate(rack, () => {`);
+    expect(result.code).toContain(`{\n    const plates = [1, 2, 3];`);
+    expect(result.code).toContain(`{\n    const plates = [4, 5, 6];`);
+    expect(result.code).toContain(`const activePlateByPropId = [0, 1, 2];`);
+    expect(result.code).toContain(`const activePlateByPropId = [2, 1, 0];`);
+  });
+
+  it("should use collection store bindings for string-backed component expressions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const models = {
+          orb: "./orb.glb"
+        };
+
+        const prefabs = {
+          cell: {
+            state: {
+              tint: "#ffffff"
+            },
+            components: {
+              model: { model: orb },
+              tint: { color: self.state.tint }
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            board: {
+              children: {
+                cells: collection(prefabs.cell, {
+                  from: range(1),
+                  with: (_item, index) => ({
+                    pos: vec3(index, 0, 0),
+                    tint: "#ff0000",
+                  })
+                })
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const cells_item_state_strings = createStoreComponent({ tint: "ui32" });`,
+    );
+    expect(result.code).toContain(
+      `Tint.color[__cellsItem] = __internRuntimeString(world, __resolveRuntimeString(world, cells_item_state_strings.tint[__cellsItem]));`,
+    );
+    expect(result.code).not.toContain(`__cellsItem_state_strings.tint[__cellsItem]`);
+  });
+
   it("should generate overlap lifecycle registrations from lowered events", () => {
     const result = compileSevenPlayTs(
       `
@@ -1649,7 +1823,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`String(rowIndex)`);
     expect(result.code).toContain(`Position.x[__renderEntity] = stackIndex;`);
     expect(result.code).toContain(`Position.y[__renderEntity] = rowIndex;`);
-    expect(result.code).toContain(`Scale.x[__renderEntity] = 1 - stackIndex / 10;`);
+    expect(result.code).toContain(`Scale.x[__renderEntity] = 1 - (stackIndex / 10);`);
   });
 
   it("should generate ringPositions helper loops for repeated render placement", () => {
@@ -1802,7 +1976,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const plates = root_state_objects.plates[root];`);
     expect(result.code).toContain(`const plate = plates[0];`);
     expect(result.code).toContain(`plate.active = true;`);
-    expect(result.code).toContain(`plate.progress = plate.progress + 1;`);
+    expect(result.code).toContain(`plate.progress = (plate.progress + 1);`);
   });
 
   it("should generate structured collection item replacement with implicit object merge", () => {

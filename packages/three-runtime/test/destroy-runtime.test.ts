@@ -93,6 +93,9 @@ function createTestWorld() {
       },
       unregisterObject3D(entity) {
         const object3D = objects.get(entity);
+        if (object3D?.parent) {
+          object3D.parent.remove(object3D);
+        }
         objects.delete(entity);
         return object3D;
       },
@@ -112,6 +115,7 @@ function createTestWorld() {
     },
     instances: undefined as never,
     metadata: {
+      collectionItemIndexes: [],
       entityNames: [],
       stringValues: [""],
       stringIds: new Map([["", 0]]),
@@ -213,6 +217,20 @@ describe("three-runtime/destroy-runtime", () => {
     expect(runtime.world.destroy.queued.size).toBe(0);
   });
 
+  it("detaches destroyed runtime objects from the registry and parent object", () => {
+    const runtime = createTestRuntime();
+    const entity = createAliveEntity(runtime);
+    const parent = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    const child = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    parent.add(child);
+    runtime.world.registry.registerObject3D(entity, child);
+
+    destroyRuntimeEntity(runtime, entity);
+
+    expect(runtime.world.registry.getObject3D(entity)).toBeUndefined();
+    expect(child.parent).toBeNull();
+  });
+
   it("supports activation and deactivation without destroying the entity", () => {
     const runtime = createTestRuntime();
     const entity = createAliveEntity(runtime);
@@ -249,6 +267,20 @@ describe("three-runtime/destroy-runtime", () => {
     expect(hits[0]?.template).toBe("prefab:boardPixel");
     expect(hits[0]?.distance).toBeLessThan(hits[1]?.distance ?? 0);
     expect(hits[1]?.target).toBe(far);
+  });
+
+  it("returns collection item indexes for collection-backed raycast targets", () => {
+    const runtime = createTestRuntime();
+    const entity = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
+    runtime.world.metadata.collectionItemIndexes[entity] = 6;
+
+    const hits = raycastRuntimeEntities(runtime, {
+      origin: new Vector3(-1, 0, 0),
+      direction: new Vector3(1, 0, 0),
+    });
+
+    expect(hits[0]?.target).toBe(entity);
+    expect(hits[0]?.itemIndex).toBe(6);
   });
 
   it("removes destroyed entities from ECS queries and clears runtime handlers", () => {

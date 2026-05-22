@@ -51,6 +51,9 @@ export function collectProgramFeatures(
     for (const child of entity.children.values()) {
       visit(child);
     }
+    for (const collection of entity.collections.values()) {
+      visit(collection.item);
+    }
   };
 
   visit(root);

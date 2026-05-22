@@ -14,7 +14,9 @@ declare global {
   const self: RuntimeEntityBinding;
   const world: RuntimeWorldBinding;
   const dt: number;
+  function collection(target: unknown, options: CollectionOptions): CollectionDescriptor;
   function log(value: unknown): void;
+  function range(count: Scalar): readonly Scalar[];
   function ringPositions(
     center: Vector,
     radius: Scalar,
@@ -146,6 +148,9 @@ export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EV
 export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);
 
 export const GLOBAL_HELPER_SIGNATURES = {
+  collection:
+    "function collection(target: unknown, options: CollectionOptions): CollectionDescriptor",
+  range: "function range(count: Scalar): readonly Scalar[]",
   dragEnd: 'function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">',
   dragMove: 'function dragMove(callback: EventCallback): EventDescriptor<"dragMove">',
   dragStart: 'function dragStart(callback: EventCallback): EventDescriptor<"dragStart">',
@@ -216,6 +221,13 @@ export type RaycastHit = {
   itemIndex: Scalar;
   template?: Str;
 };
+export type CollectionOptions = {
+  from: readonly unknown[];
+  with?: (item: unknown, index: Scalar) => unknown;
+};
+export type CollectionDescriptor = {
+  readonly __kind: "collection";
+};
 export type SoundControllerHandle = {
   readonly __kind: "soundController";
 };
@@ -231,7 +243,12 @@ export type RuntimeEntityBinding = {
   state: Record<string, any>;
 };
 
-export type RuntimeWorldBinding = Record<string, RuntimeEntityBinding>;
+export type RuntimeCollectionBinding = {
+  [index: number]: RuntimeEntityBinding;
+  length: Scalar;
+};
+
+export type RuntimeWorldBinding = Record<string, any>;
 
 export type System = (self: RuntimeEntityBinding, world: RuntimeWorldBinding) => unknown;
 export type EventCallback = (self: RuntimeEntityBinding, world: RuntimeWorldBinding) => unknown;
@@ -296,7 +313,7 @@ export type Entity = {
   systems?: Record<string, System>;
   components?: ComponentConfigMap;
   state?: StateMap;
-  children?: Record<string, Entity>;
+  children?: Record<string, Entity | CollectionDescriptor>;
 };
 
 export type PrefabMap = Record<string, Entity>;

@@ -194,6 +194,7 @@ export type RuntimeInteractionRegistry = {
 };
 
 export type RuntimeMetadataRegistry = {
+  collectionItemIndexes: Array<number | undefined>;
   entityNames: string[];
   stringValues: string[];
   stringIds: Map<string, number>;

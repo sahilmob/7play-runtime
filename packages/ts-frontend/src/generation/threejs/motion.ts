@@ -149,13 +149,22 @@ function emitStaticMotionAxis(
   options: {
     stripDelta: boolean;
   },
+  selfStoreBinding = binding,
 ): string {
   if (helper === "rotateBy") {
     if (axisIndex !== 1 || !expression) {
       return "0";
     }
 
-    const emitted = emitExpression(expression, entity, binding, bindingMap, names);
+    const emitted = emitExpression(
+      expression,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      new Map(),
+      selfStoreBinding,
+    );
     return options.stripDelta ? stripDeltaFactor(emitted) : emitted;
   }
 
@@ -168,7 +177,15 @@ function emitStaticMotionAxis(
     return "0";
   }
 
-  const emitted = emitExpression(axisExpression, entity, binding, bindingMap, names);
+  const emitted = emitExpression(
+    axisExpression,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    new Map(),
+    selfStoreBinding,
+  );
   return options.stripDelta ? stripDeltaFactor(emitted) : emitted;
 }
 
@@ -181,13 +198,22 @@ export function emitMoveLike(
   bindingMap: Map<string, string>,
   locals: Map<string, string>,
   names: GeneratorNames,
+  selfStoreBinding = binding,
 ): string {
   if (!vector) {
     return "";
   }
 
   if (store === "Rotation") {
-    const amount = emitExpression(vector, entity, binding, bindingMap, names, locals);
+    const amount = emitExpression(
+      vector,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      locals,
+      selfStoreBinding,
+    );
     return [
       `${store}.x[${binding}] ${operator} 0;`,
       `${store}.y[${binding}] ${operator} ${amount};`,
@@ -195,9 +221,36 @@ export function emitMoveLike(
     ].join("\n");
   }
 
-  const x = emitVectorAxisExpression(vector, "x", entity, binding, bindingMap, names, locals);
-  const y = emitVectorAxisExpression(vector, "y", entity, binding, bindingMap, names, locals);
-  const z = emitVectorAxisExpression(vector, "z", entity, binding, bindingMap, names, locals);
+  const x = emitVectorAxisExpression(
+    vector,
+    "x",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const y = emitVectorAxisExpression(
+    vector,
+    "y",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const z = emitVectorAxisExpression(
+    vector,
+    "z",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
   return [
     `${store}.x[${binding}] ${operator} ${x};`,
     `${store}.y[${binding}] ${operator} ${y};`,

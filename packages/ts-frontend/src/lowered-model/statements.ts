@@ -1,4 +1,5 @@
 import {
+  CallExpression,
   Node,
   SyntaxKind,
   type ArrowFunction,
@@ -46,6 +47,14 @@ export function lowerFunctionBody(
   }
 
   return [];
+}
+
+export function lowerStatementList(
+  statements: Statement[],
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStatement[] {
+  return lowerStatements(statements, entity, names);
 }
 
 function lowerStatements(
@@ -218,6 +227,7 @@ function lowerExpressionStatement(
       entityName: target.entityName,
       stateKey: target.stateKey,
       category: target.category,
+      target: target.target,
       operator: expression.getOperatorToken().getText(),
       value: lowerExpression(expression.getRight(), entity, names),
     };
@@ -241,7 +251,7 @@ function lowerExpressionStatement(
 }
 
 function lowerWhileOverlappingStatement(
-  expression: import("ts-morph").CallExpression,
+  expression: CallExpression,
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): LoweredStatement | null {

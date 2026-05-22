@@ -26,9 +26,16 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     minArgs: 3,
     maxArgs: 4,
   },
+  range: {
+    args: ["scalar"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
   gridPositions: {
     minArgs: 1,
     maxArgs: 1,
+    returnCategory: "structured",
   },
   raycast: {
     args: ["structured"],

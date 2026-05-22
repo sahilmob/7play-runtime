@@ -10,6 +10,7 @@ export function emitExpression(
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   locals: Map<string, string> = new Map(),
+  selfStoreBinding = binding,
 ): string {
   switch (expression.kind) {
     case "string-literal":
@@ -31,6 +32,29 @@ export function emitExpression(
     case "resource":
       return JSON.stringify(expression.name);
     case "state-access": {
+      if (expression.target) {
+        if (expression.target.kind === "collection-item") {
+          const index = emitExpression(
+            expression.target.index,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+          );
+          return `world.${expression.target.collectionName}[${index}].state.${expression.stateKey}`;
+        }
+        const target = emitExpression(
+          expression.target,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        return `${target}.state.${expression.stateKey}`;
+      }
       const targetBinding =
         expression.entityName === entity.name
           ? binding
@@ -48,40 +72,63 @@ export function emitExpression(
             : "_state";
       const accessor = canonicalStore
         ? `${canonicalStore}[${targetBinding}]`
-        : `${targetBinding}${storeSuffix}.${expression.stateKey}[${targetBinding}]`;
+        : `${expression.entityName === entity.name ? selfStoreBinding : targetBinding}${storeSuffix}.${expression.stateKey}[${targetBinding}]`;
       return expression.category === "string"
         ? `__resolveRuntimeString(world, ${accessor})`
         : accessor;
     }
     case "property-access":
-      return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals)}.${expression.property}`;
+      if (expression.property === "state" && expression.target.kind === "collection-item") {
+        return `world.${expression.target.collectionName}[${emitExpression(expression.target.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].state`;
+      }
+      if (
+        expression.property === "state" &&
+        expression.target.kind === "property-access" &&
+        expression.target.property === "entity" &&
+        expression.target.target.kind === "collection-item"
+      ) {
+        return `world.${expression.target.target.collectionName}[${emitExpression(expression.target.target.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].state`;
+      }
+      return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}.${expression.property}`;
     case "unary":
-      return `${expression.operator}${emitExpression(expression.operand, entity, binding, bindingMap, names, locals)}`;
+      return `${expression.operator}${emitExpression(expression.operand, entity, binding, bindingMap, names, locals, selfStoreBinding)}`;
     case "binary":
-      return emitBinaryExpression(expression, entity, binding, bindingMap, names, locals);
+      return emitBinaryExpression(
+        expression,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
     case "conditional":
-      return `${emitExpression(expression.condition, entity, binding, bindingMap, names, locals)} ? ${emitExpression(expression.whenTrue, entity, binding, bindingMap, names, locals)} : ${emitExpression(expression.whenFalse, entity, binding, bindingMap, names, locals)}`;
+      return `${emitExpression(expression.condition, entity, binding, bindingMap, names, locals, selfStoreBinding)} ? ${emitExpression(expression.whenTrue, entity, binding, bindingMap, names, locals, selfStoreBinding)} : ${emitExpression(expression.whenFalse, entity, binding, bindingMap, names, locals, selfStoreBinding)}`;
     case "vector-constructor":
-      return `new Vector3(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals)).join(", ")})`;
+      return `new Vector3(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "array-literal":
       return `[${expression.items
-        .map((item) => emitExpression(item, entity, binding, bindingMap, names, locals))
+        .map((item) =>
+          emitExpression(item, entity, binding, bindingMap, names, locals, selfStoreBinding),
+        )
         .join(", ")}]`;
     case "element-access":
-      return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals)}[${emitExpression(expression.index, entity, binding, bindingMap, names, locals)}]`;
+      return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}[${emitExpression(expression.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}]`;
+    case "collection-item":
+      return `world.${expression.collectionName}[${emitExpression(expression.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].entity`;
     case "helper-call":
       if (expression.helper === "soundController") {
-        return `__createSoundController(${emitExpression(expression.args[0], entity, binding, bindingMap, names, locals)}, ${emitSoundOptions(expression.args[1], entity, binding, bindingMap, names, locals)})`;
+        return `__createSoundController(${emitExpression(expression.args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitSoundOptions(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
       if (expression.helper === "raycast") {
-        return `__raycast(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals)).join(", ")})`;
+        return `__raycast(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
       }
-      return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals)).join(", ")})`;
+      return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "object-literal":
       return `{ ${expression.entries
         .map(
           (entry) =>
-            `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals)}`,
+            `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`,
         )
         .join(", ")} }`;
     case "raw":
@@ -96,6 +143,7 @@ export function emitSoundOptions(
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   locals: Map<string, string>,
+  selfStoreBinding = binding,
 ): string {
   if (!expression || expression.kind !== "object-literal") {
     return `{}`;
@@ -104,7 +152,7 @@ export function emitSoundOptions(
   return `{ ${expression.entries
     .map(
       (entry) =>
-        `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals)}`,
+        `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`,
     )
     .join(", ")} }`;
 }
@@ -116,15 +164,28 @@ function emitBinaryExpression(
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   locals: Map<string, string>,
+  selfStoreBinding: string,
 ): string {
-  const left = emitExpression(expression.left, entity, binding, bindingMap, names, locals);
-  const right = emitExpression(expression.right, entity, binding, bindingMap, names, locals);
+  const left = wrapBinaryOperand(
+    expression.left,
+    emitExpression(expression.left, entity, binding, bindingMap, names, locals, selfStoreBinding),
+  );
+  const right = wrapBinaryOperand(
+    expression.right,
+    emitExpression(expression.right, entity, binding, bindingMap, names, locals, selfStoreBinding),
+  );
 
   if (expression.operator === "=" && expression.right.kind === "object-literal") {
     return `${left} = Object.assign({}, ${left}, ${right})`;
   }
 
   return `${left} ${expression.operator} ${right}`;
+}
+
+function wrapBinaryOperand(expression: LoweredExpression, emitted: string): string {
+  return expression.kind === "binary" || expression.kind === "conditional"
+    ? `(${emitted})`
+    : emitted;
 }
 
 export function emitVectorAxisExpression(
@@ -135,16 +196,17 @@ export function emitVectorAxisExpression(
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   locals: Map<string, string> = new Map(),
+  selfStoreBinding = binding,
 ): string {
   if (expression.kind === "vector-constructor") {
     const axisIndex = axis === "x" ? 0 : axis === "y" ? 1 : 2;
     const axisExpression = expression.args[axisIndex];
     return axisExpression
-      ? emitExpression(axisExpression, entity, binding, bindingMap, names, locals)
+      ? emitExpression(axisExpression, entity, binding, bindingMap, names, locals, selfStoreBinding)
       : "0";
   }
 
-  return `${emitExpression(expression, entity, binding, bindingMap, names, locals)}.${axis}`;
+  return `${emitExpression(expression, entity, binding, bindingMap, names, locals, selfStoreBinding)}.${axis}`;
 }
 
 export function emitOverlapTarget(

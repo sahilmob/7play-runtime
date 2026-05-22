@@ -26,15 +26,39 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const dropZone = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).not.toContain(`__setEntityUpdate(dropZone, () => {`);
     expect(result.code).toContain(`const boardSurface = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`const cells = [];`);
+    expect(result.code).toContain(`world.cells = cells;`);
     expect(result.code).toContain(
-      `const boardSurface_state_objects = createObjectStoreComponent({ cells: true });`,
+      `const cells_item_state = createStoreComponent({ goal: "f32" });`,
     );
-    expect(result.code).toContain(`const cellIndexes = [0, 1, 2, 3, 4`);
-    expect(result.code).toContain(`for (const cellIndex of cellIndexes) {`);
-    expect(result.code).toContain(`const cell = cells[cellIndex];`);
-    expect(result.code).toContain(`__setEntityUpdate(redProp, () => {`);
     expect(result.code).toContain(
-      `dropZone_state.occupied[dropZone] && dropZone_state.propId[dropZone] === 0`,
+      `const cells_item_state_strings = createStoreComponent({ tint: "ui32" });`,
+    );
+    expect(result.code).toContain(`const __cellsPositions = range(35);`);
+    expect(result.code).toContain(`const __mapped = (() => {`);
+    expect(result.code).toContain(`const cellCol = __index % 7;`);
+    expect(result.code).toContain(`const cellRow = (__index - cellCol) / 7;`);
+    expect(result.code).toContain(`const cellGoal = ((cellCol - cellRow) + 4) % 4;`);
+    expect(result.code).toContain(
+      `pos: new Vector3(-2.1 + (cellCol * 0.72), 0.24, 2 + (cellRow * -0.72))`,
+    );
+    expect(result.code).toContain(`tint: cellGoal === 0`);
+    expect(result.code).not.toContain(`boardSurface_state_objects`);
+    expect(result.code).toContain(`const props = [];`);
+    expect(result.code).toContain(`world.props = props;`);
+    expect(result.code).toContain(`const rackPads = [];`);
+    expect(result.code).toContain(`world.rackPads = rackPads;`);
+    expect(result.code).toContain(
+      `const props_item_state = createStoreComponent({ overDropZone: "ui8", stock: "f32", goal: "f32", homeX: "f32", homeZ: "f32" });`,
+    );
+    expect(result.code).toContain(
+      `const props_item_state_strings = createStoreComponent({ tint: "ui32" });`,
+    );
+    expect(result.code).toContain(`DragState.active[__propsItem] = false;`);
+    expect(result.code).toContain(`__setEntityUpdate(__propsItem, () => {`);
+    expect(result.code).toContain(`dropZone_state.occupied[dropZone]`);
+    expect(result.code).toContain(
+      `dropZone_state.propId[dropZone] === props_item_state.goal[__propsItem]`,
     );
     expect(result.code).toContain(
       `const rack_state_objects = createObjectStoreComponent({ plates: true, activePlateByPropId: true });`,
@@ -44,20 +68,32 @@ describe("@7play/templates/demo", () => {
       `const activePlateByPropId = rack_state_objects.activePlateByPropId[rack];`,
     );
     expect(result.code).toContain(
-      `const activePlateIndex = activePlateByPropId[redProp_state.goal[redProp]];`,
+      `const activePlateIndex = activePlateByPropId[props_item_state.goal[__propsItem]];`,
     );
     expect(result.code).toContain(`if (activePlateIndex >= 0) {`);
+    expect(result.code).toContain(`const plateIndexes = range(3);`);
+    expect(result.code).toContain(`for (const plateIndex of plateIndexes) {`);
     expect(result.code).toContain(
-      `plates[0] = Object.assign({}, plates[0], { active: true, goal: dropZone_state.goal[dropZone], stock: dropZone_state.stock[dropZone], progress: 0, cooldown: 0.42, propId: dropZone_state.propId[dropZone] });`,
+      `plates[plateIndex] = Object.assign({}, plates[plateIndex], { active: true, goal: dropZone_state.goal[dropZone], stock: dropZone_state.stock[dropZone], progress: 0, cooldown: 0.42, propId: dropZone_state.propId[dropZone] });`,
     );
     expect(result.code).not.toContain(`plate1_state.active[plate1]`);
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
     expect(result.code).not.toContain(`plates[0].progress === 0`);
-    expect(result.code).toContain(`for (const padStop of conveyorPadStops) {`);
+    expect(result.code).not.toContain(`const plate = plates[0];`);
+    expect(result.code).toContain(`const padIndexes = range(19);`);
+    expect(result.code).toContain(`for (const padIndex of padIndexes) {`);
+    expect(result.code).toContain(`const padStop = conveyorPadStops[padIndex];`);
     expect(result.code).toContain(`const hits = __raycast({`);
+    expect(result.code).toContain(`const firstHit = hits[0];`);
     expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);
+    expect(result.code).toContain(`world.cells[hitIndex].state.goal === currentPlate.goal`);
+    expect(result.code).toContain(`__queueDestroyEntity(world.cells[hitIndex].entity);`);
+    expect(result.code).toContain(
+      `world.props[currentPlate.propId].state.stock = currentPlate.stock;`,
+    );
     expect(result.code).not.toContain(`candidateCells`);
     expect(result.code).not.toContain(`.perimeter`);
+    expect(result.code).not.toContain(`.alive`);
   });
 
   it("destroys depleted Pixel Flow props instead of hiding them off-board", () => {
@@ -67,11 +103,8 @@ describe("@7play/templates/demo", () => {
     });
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`__queueDestroyEntity(redProp);`);
-    expect(result.code).toContain(`__queueDestroyEntity(greenProp);`);
-    expect(result.code).not.toContain(
-      `RuntimeFlags.visible[redProp] = redProp_state.stock[redProp] > 0 ? 1 : 0;`,
-    );
+    expect(result.code).toContain(`world.props[currentPlate.propId].state.stock = 0;`);
+    expect(result.code).toContain(`__queueDestroyEntity(world.props[currentPlate.propId].entity);`);
     expect(result.code).not.toContain(`Position.x[redProp] = -18;`);
   });
 

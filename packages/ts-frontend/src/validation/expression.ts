@@ -1,6 +1,10 @@
 import { ROOT } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import {
+  BinaryExpression,
+  CallExpression,
+  ConditionalExpression,
+  ElementAccessExpression,
   Expression,
   Node,
   PrefixUnaryExpression,
@@ -82,6 +86,9 @@ export const inferExpressionCategory = (
   }
 
   if (Node.isElementAccessExpression(expression)) {
+    if (isCollectionItemAccess(expression, ctx)) {
+      return { category: "entity" };
+    }
     const target = inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
     if (target.category === "structured") {
       return { category: "structured" };
@@ -162,7 +169,7 @@ export const validateExpectedExpressionCategory = (
 
 const inferCallExpressionCategory = (
   systemPath: string,
-  expression: import("ts-morph").CallExpression,
+  expression: CallExpression,
   ctx: ValidationCtx,
   _options: {
     scope?: FunctionScope;
@@ -201,7 +208,7 @@ const inferCallExpressionCategory = (
 
 const inferBinaryExpressionCategory = (
   systemPath: string,
-  expression: import("ts-morph").BinaryExpression,
+  expression: BinaryExpression,
   ctx: ValidationCtx,
   options: {
     scope?: FunctionScope;
@@ -272,7 +279,7 @@ const inferBinaryExpressionCategory = (
 
 const inferConditionalExpressionCategory = (
   systemPath: string,
-  expression: import("ts-morph").ConditionalExpression,
+  expression: ConditionalExpression,
   ctx: ValidationCtx,
   options: {
     scope?: FunctionScope;
@@ -377,6 +384,11 @@ const inferPropertyAccessCategory = (
     return { category: entityInfo.stateFields.get(stateKey) ?? "unknown" };
   }
 
+  const collectionAccess = getCollectionStateAccess(expression, ctx);
+  if (collectionAccess) {
+    return { category: collectionAccess.category ?? "unknown" };
+  }
+
   const target = inferExpressionCategory("", expression.getExpression(), ctx, {
     currentEntityName,
   });
@@ -407,3 +419,45 @@ const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] 
   segments.unshift(current.getText());
   return segments;
 };
+
+function isCollectionItemAccess(expression: ElementAccessExpression, ctx: ValidationCtx): boolean {
+  const target = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(target)) {
+    return false;
+  }
+  const chain = getPropertyAccessChain(target);
+  return (
+    !!chain &&
+    chain[0] === "world" &&
+    chain.length === 2 &&
+    ctx.analysis.collectionNames.has(chain[1]!)
+  );
+}
+
+function getCollectionStateAccess(
+  expression: PropertyAccessExpression,
+  ctx: ValidationCtx,
+): { category?: ExpressionCategory } | null {
+  if (expression.getName() === "state") {
+    return null;
+  }
+
+  const stateAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+    return null;
+  }
+  const itemAccess = stateAccess.getExpression();
+  if (!Node.isElementAccessExpression(itemAccess) || !isCollectionItemAccess(itemAccess, ctx)) {
+    return null;
+  }
+  const target = itemAccess.getExpression();
+  if (!Node.isPropertyAccessExpression(target)) {
+    return null;
+  }
+  const chain = getPropertyAccessChain(target);
+  if (!chain) {
+    return null;
+  }
+  const collection = ctx.analysis.collectionsByName.get(chain[1]!);
+  return { category: collection?.itemStateFields.get(expression.getName()) };
+}

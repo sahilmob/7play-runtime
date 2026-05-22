@@ -1,5 +1,6 @@
 import {
   Node,
+  PropertyAssignment,
   SyntaxKind,
   type ArrowFunction,
   type Expression,
@@ -18,6 +19,7 @@ import {
 import type {
   SemanticComponent,
   SemanticComponentOption,
+  SemanticCollectionModel,
   SemanticEntityModel,
   SemanticEvent,
   SemanticProgramModel,
@@ -25,28 +27,38 @@ import type {
   SemanticSystem,
 } from "./types";
 
-export const buildSemanticProgramModel = (program: SemanticProgram): SemanticProgramModel => ({
-  sourceFile: program.sourceFile,
-  analysis: program.analysis,
-  root: buildSemanticEntityModel(program.root),
-  topLevelDeclarations: program.topLevelDeclarations,
-  prefabs: collectPrefabs(program),
-  models: program.models,
-  sounds: program.sounds,
-  sprites: program.sprites,
-  tutorials: program.tutorials,
-  config: program.config,
-});
+export const buildSemanticProgramModel = (program: SemanticProgram): SemanticProgramModel => {
+  const prefabs = collectPrefabs(program);
+  return {
+    sourceFile: program.sourceFile,
+    analysis: program.analysis,
+    root: buildSemanticEntityModel(program.root, prefabs),
+    topLevelDeclarations: program.topLevelDeclarations,
+    prefabs,
+    models: program.models,
+    sounds: program.sounds,
+    sprites: program.sprites,
+    tutorials: program.tutorials,
+    config: program.config,
+  };
+};
 
-export const buildSemanticEntityModel = (entity: SemanticEntity): SemanticEntityModel => ({
+export const buildSemanticEntityModel = (
+  entity: SemanticEntity,
+  prefabs: Map<string, SemanticEntityModel> = new Map(),
+): SemanticEntityModel => ({
   entity,
   stateFields: collectStateFields(entity),
   components: collectComponents(entity),
   systems: collectSystems(entity),
   events: collectEvents(entity),
   children: new Map(
-    [...entity.children.entries()].map(([name, child]) => [name, buildSemanticEntityModel(child)]),
+    [...entity.children.entries()].map(([name, child]) => [
+      name,
+      buildSemanticEntityModel(child, prefabs),
+    ]),
   ),
+  collections: collectCollections(entity, prefabs),
 });
 
 function collectPrefabs(program: SemanticProgram): Map<string, SemanticEntityModel> {
@@ -63,6 +75,7 @@ function collectPrefabs(program: SemanticProgram): Map<string, SemanticEntityMod
       path: `prefabs.${name}`,
       node: initializer,
       children: new Map(),
+      collections: new Map(),
       stateFields: new Map(),
       sections: {
         children: getObjectSection(initializer, "children"),
@@ -80,23 +93,35 @@ function collectPrefabs(program: SemanticProgram): Map<string, SemanticEntityMod
         }
 
         const childInitializer = property.getInitializer();
-        if (!childInitializer || !Node.isObjectLiteralExpression(childInitializer)) {
+        if (childInitializer && Node.isObjectLiteralExpression(childInitializer)) {
+          semanticEntity.children.set(
+            property.getName(),
+            createChildSemanticEntity({
+              name: property.getName(),
+              path: `${semanticEntity.path}.children.${property.getName()}`,
+              node: childInitializer,
+              parent: semanticEntity,
+            }),
+          );
           continue;
         }
 
-        semanticEntity.children.set(
-          property.getName(),
-          createChildSemanticEntity({
+        if (
+          childInitializer &&
+          Node.isCallExpression(childInitializer) &&
+          Node.isIdentifier(childInitializer.getExpression()) &&
+          childInitializer.getExpression().getText() === "collection"
+        ) {
+          semanticEntity.collections.set(property.getName(), {
             name: property.getName(),
             path: `${semanticEntity.path}.children.${property.getName()}`,
-            node: childInitializer,
-            parent: semanticEntity,
-          }),
-        );
+            call: childInitializer,
+          });
+        }
       }
     }
 
-    prefabs.set(name, buildSemanticEntityModel(semanticEntity));
+    prefabs.set(name, buildSemanticEntityModel(semanticEntity, prefabs));
   }
 
   return prefabs;
@@ -119,6 +144,7 @@ function createChildSemanticEntity({
     node,
     parent,
     children: new Map(),
+    collections: new Map(),
     stateFields: new Map(),
     sections: {
       children: getObjectSection(node, "children"),
@@ -139,22 +165,114 @@ function createChildSemanticEntity({
     }
 
     const initializer = property.getInitializer();
-    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+    if (initializer && Node.isObjectLiteralExpression(initializer)) {
+      entity.children.set(
+        property.getName(),
+        createChildSemanticEntity({
+          name: property.getName(),
+          path: `${path}.children.${property.getName()}`,
+          node: initializer,
+          parent: entity,
+        }),
+      );
       continue;
     }
 
-    entity.children.set(
-      property.getName(),
-      createChildSemanticEntity({
+    if (
+      initializer &&
+      Node.isCallExpression(initializer) &&
+      Node.isIdentifier(initializer.getExpression()) &&
+      initializer.getExpression().getText() === "collection"
+    ) {
+      entity.collections.set(property.getName(), {
         name: property.getName(),
         path: `${path}.children.${property.getName()}`,
-        node: initializer,
-        parent: entity,
-      }),
-    );
+        call: initializer,
+      });
+    }
   }
 
   return entity;
+}
+
+function collectCollections(
+  entity: SemanticEntity,
+  prefabs: Map<string, SemanticEntityModel>,
+): Map<string, SemanticCollectionModel> {
+  const collections = new Map<string, SemanticCollectionModel>();
+
+  for (const [name, collection] of entity.collections.entries()) {
+    const targetArg = collection.call.getArguments()[0];
+    const targetName =
+      targetArg && Node.isExpression(targetArg)
+        ? resolveCollectionTargetName(targetArg)
+        : undefined;
+    if (!targetName) {
+      continue;
+    }
+    const item = prefabs.get(targetName);
+    if (!item) {
+      continue;
+    }
+
+    const optionsArg = collection.call.getArguments()[1];
+    let from: Expression | undefined;
+    let withMapper: ArrowFunction | FunctionExpression | undefined;
+    if (optionsArg && Node.isObjectLiteralExpression(optionsArg)) {
+      const fromProperty = optionsArg
+        .getProperties()
+        .find(
+          (property): property is PropertyAssignment =>
+            Node.isPropertyAssignment(property) && property.getName() === "from",
+        );
+      const fromInitializer = fromProperty?.getInitializer();
+      if (fromInitializer && Node.isExpression(fromInitializer)) {
+        from = fromInitializer;
+      }
+
+      const withProperty = optionsArg
+        .getProperties()
+        .find(
+          (property): property is PropertyAssignment =>
+            Node.isPropertyAssignment(property) && property.getName() === "with",
+        );
+      const withInitializer = withProperty?.getInitializer();
+      if (
+        withInitializer &&
+        (Node.isArrowFunction(withInitializer) || Node.isFunctionExpression(withInitializer))
+      ) {
+        withMapper = withInitializer;
+      }
+    }
+
+    collections.set(name, {
+      name,
+      path: collection.path,
+      targetName,
+      from,
+      with: withMapper,
+      item,
+    });
+  }
+
+  return collections;
+}
+
+function resolveCollectionTargetName(target: Expression | undefined): string | undefined {
+  if (!target) {
+    return undefined;
+  }
+  if (Node.isIdentifier(target)) {
+    return target.getText();
+  }
+  if (
+    Node.isPropertyAccessExpression(target) &&
+    Node.isIdentifier(target.getExpression()) &&
+    target.getExpression().getText() === "prefabs"
+  ) {
+    return target.getName();
+  }
+  return undefined;
 }
 
 function collectStateFields(entity: SemanticEntity): Map<string, SemanticStateField> {

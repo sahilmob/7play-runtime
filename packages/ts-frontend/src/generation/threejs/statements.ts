@@ -16,10 +16,21 @@ export function emitStatements(
   state: GeneratorState,
   locals: Map<string, string> = new Map(),
   loopBindings: string[] = [],
+  selfStoreBinding = binding,
 ): string {
   return statements
     .map((statement) =>
-      emitStatement(statement, entity, binding, bindingMap, locals, names, state, loopBindings),
+      emitStatement(
+        statement,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        loopBindings,
+        selfStoreBinding,
+      ),
     )
     .filter(Boolean)
     .join("\n");
@@ -34,6 +45,7 @@ function emitStatement(
   names: GeneratorNames,
   state: GeneratorState,
   loopBindings: string[],
+  selfStoreBinding: string,
 ): string {
   switch (statement.kind) {
     case "if": {
@@ -44,6 +56,7 @@ function emitStatement(
         bindingMap,
         names,
         locals,
+        selfStoreBinding,
       );
       const thenBody = emitStatements(
         statement.thenBody,
@@ -54,6 +67,7 @@ function emitStatement(
         state,
         new Map(locals),
         loopBindings,
+        selfStoreBinding,
       );
       const elseBody = statement.elseBody
         ? emitStatements(
@@ -65,6 +79,7 @@ function emitStatement(
             state,
             new Map(locals),
             loopBindings,
+            selfStoreBinding,
           )
         : "";
       return elseBody
@@ -86,13 +101,22 @@ function emitStatement(
                       bindingMap,
                       names,
                       loopLocals,
+                      selfStoreBinding,
                     )}`
                   : declaration.name;
               })
               .join(", ")}`
           : (statement.initializerText ?? "");
       const condition = statement.condition
-        ? emitExpression(statement.condition, entity, binding, bindingMap, names, loopLocals)
+        ? emitExpression(
+            statement.condition,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            loopLocals,
+            selfStoreBinding,
+          )
         : "";
       const body = emitStatements(
         statement.body,
@@ -103,6 +127,7 @@ function emitStatement(
         state,
         loopLocals,
         [...loopBindings, ...(statement.initializerDeclarations?.map((d) => d.name) ?? [])],
+        selfStoreBinding,
       );
       return `for (${initializer}; ${condition}; ${statement.incrementorText ?? ""}) {\n${indent(body)}\n}`;
     }
@@ -116,6 +141,7 @@ function emitStatement(
         bindingMap,
         names,
         loopLocals,
+        selfStoreBinding,
       );
       const body = emitStatements(
         statement.body,
@@ -126,12 +152,13 @@ function emitStatement(
         state,
         loopLocals,
         [...loopBindings, statement.itemName],
+        selfStoreBinding,
       );
       return `for (const ${statement.itemName} of ${iterable}) {\n${indent(body)}\n}`;
     }
     case "const": {
       locals.set(statement.name, statement.name);
-      return `const ${statement.name} = ${emitExpression(statement.initializer, entity, binding, bindingMap, names, locals)};`;
+      return `const ${statement.name} = ${emitExpression(statement.initializer, entity, binding, bindingMap, names, locals, selfStoreBinding)};`;
     }
     case "helper-call":
       return emitHelperCall(
@@ -144,6 +171,7 @@ function emitStatement(
         names,
         state,
         loopBindings,
+        selfStoreBinding,
       );
     case "while-overlapping":
       return "";
@@ -151,7 +179,52 @@ function emitStatement(
       if (!statement.stateKey) {
         return "";
       }
-      const targetBinding = bindingMap.get(statement.entityName) ?? statement.entityName;
+      if (statement.target) {
+        const targetAccessor =
+          statement.target.kind === "collection-item"
+            ? `world.${statement.target.collectionName}[${emitExpression(
+                statement.target.index,
+                entity,
+                binding,
+                bindingMap,
+                names,
+                locals,
+                selfStoreBinding,
+              )}].state.${statement.stateKey}`
+            : `${emitExpression(
+                statement.target,
+                entity,
+                binding,
+                bindingMap,
+                names,
+                locals,
+                selfStoreBinding,
+              )}.state.${statement.stateKey}`;
+        const assignedValue = emitExpression(
+          statement.value,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        const wrappedValue =
+          statement.category === "string"
+            ? `__internRuntimeString(world, ${assignedValue})`
+            : assignedValue;
+        const nextValue =
+          statement.category === "structured" &&
+          statement.operator === "=" &&
+          statement.value.kind === "object-literal"
+            ? `Object.assign({}, ${targetAccessor}, ${wrappedValue})`
+            : wrappedValue;
+        return `${targetAccessor} = ${nextValue};`;
+      }
+      const targetBinding =
+        statement.entityName === entity.name
+          ? binding
+          : (bindingMap.get(statement.entityName) ?? statement.entityName);
       const canonicalStore = resolveCanonicalStateStore(
         entity,
         statement.entityName,
@@ -165,6 +238,7 @@ function emitStatement(
         bindingMap,
         names,
         locals,
+        selfStoreBinding,
       );
       const wrappedValue =
         statement.category === "string"
@@ -172,7 +246,7 @@ function emitStatement(
           : assignedValue;
       const targetAccessor = canonicalStore
         ? `${canonicalStore}[${targetBinding}]`
-        : `${targetBinding}${storeSuffix}.${statement.stateKey}[${targetBinding}]`;
+        : `${statement.entityName === entity.name ? selfStoreBinding : targetBinding}${storeSuffix}.${statement.stateKey}[${targetBinding}]`;
       const nextValue =
         statement.category === "structured" &&
         statement.operator === "=" &&
@@ -182,7 +256,7 @@ function emitStatement(
       return `${targetAccessor} = ${nextValue};`;
     }
     case "expression":
-      return `${emitExpression(statement.expression, entity, binding, bindingMap, names, locals)};`;
+      return `${emitExpression(statement.expression, entity, binding, bindingMap, names, locals, selfStoreBinding)};`;
   }
 }
 
@@ -196,36 +270,91 @@ function emitHelperCall(
   names: GeneratorNames,
   state: GeneratorState,
   loopBindings: string[],
+  selfStoreBinding: string,
 ): string {
   switch (helper) {
     case "moveBy":
-      return emitMoveLike("Position", "+=", args[0], entity, binding, bindingMap, locals, names);
+      return emitMoveLike(
+        "Position",
+        "+=",
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        selfStoreBinding,
+      );
     case "moveTo":
-      return emitMoveLike("Position", "=", args[0], entity, binding, bindingMap, locals, names);
+      return emitMoveLike(
+        "Position",
+        "=",
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        selfStoreBinding,
+      );
     case "rotateBy":
-      return emitMoveLike("Rotation", "+=", args[0], entity, binding, bindingMap, locals, names);
+      return emitMoveLike(
+        "Rotation",
+        "+=",
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        selfStoreBinding,
+      );
     case "toggleSound": {
-      const controller = emitExpression(args[0], entity, binding, bindingMap, names, locals);
+      const controller = emitExpression(
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
       return `${controller}.paused = !${controller}.paused;`;
     }
     case "pauseSound": {
-      const controller = emitExpression(args[0], entity, binding, bindingMap, names, locals);
+      const controller = emitExpression(
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
       return `${controller}.paused = true;`;
     }
     case "resumeSound": {
-      const controller = emitExpression(args[0], entity, binding, bindingMap, names, locals);
+      const controller = emitExpression(
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
       return `${controller}.paused = false;`;
     }
     case "setVolume":
-      return `audioListener.setMasterVolume?.(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
+      return `audioListener.setMasterVolume?.(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "playSoundOnce":
-      return `__createSoundController(${emitExpression(args[0], entity, binding, bindingMap, names, locals)}, ${emitSoundOptions(args[1], entity, binding, bindingMap, names, locals)});`;
+      return `__createSoundController(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitSoundOptions(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "destroy":
-      return `__queueDestroyEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
+      return `__queueDestroyEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "activate":
-      return `__activateEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
+      return `__activateEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "deactivate":
-      return `__deactivateEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals)});`;
+      return `__deactivateEntity(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "render":
       return emitRenderCall(
         args,
@@ -239,7 +368,9 @@ function emitHelperCall(
       );
     case "log":
       return `console.log(${args
-        .map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals))
+        .map((arg) =>
+          emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding),
+        )
         .join(", ")});`;
     default:
       return "";

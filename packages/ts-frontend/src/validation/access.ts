@@ -62,6 +62,7 @@ const validateIdentifierAccess = (
   if (
     ALLOWED_GLOBAL_IDENTIFIERS.has(name) ||
     ctx.analysis.entityNames.has(name) ||
+    ctx.analysis.collectionNames.has(name) ||
     ctx.analysis.prefabNames.has(name) ||
     ctx.analysis.soundNames.has(name) ||
     getKnownFunctionScopeCategory(scope, name) !== undefined
@@ -135,6 +136,20 @@ export const isKnownEntityReference = (expression: Expression, ctx: ValidationCt
     return ctx.analysis.entitiesByName.has(expression.getText());
   }
 
+  if (Node.isElementAccessExpression(expression)) {
+    const target = expression.getExpression();
+    if (!Node.isPropertyAccessExpression(target)) {
+      return false;
+    }
+    const chain = getPropertyAccessChain(target);
+    return (
+      !!chain &&
+      chain[0] === "world" &&
+      chain.length === 2 &&
+      ctx.analysis.collectionNames.has(chain[1]!)
+    );
+  }
+
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
     return (
@@ -184,6 +199,10 @@ const validatePropertyAccessSemantics = (
       ctx.analysis.entitiesByName.has(segments[0]!) &&
       segments[1] === "state"
     ) {
+      return;
+    }
+
+    if (segments.length === 1 && ctx.analysis.collectionNames.has(segments[0]!)) {
       return;
     }
 

@@ -1,6 +1,7 @@
-import type { EntityInfo } from "@/analysis/program";
+import type { EntityInfo, ProgramAnalysis } from "@/analysis/program";
 
 export type LoweringNames = {
+  analysis: ProgramAnalysis;
   entitiesByName: ReadonlyMap<string, EntityInfo>;
   modelNames: ReadonlySet<string>;
   prefabNames: ReadonlySet<string>;

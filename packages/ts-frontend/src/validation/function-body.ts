@@ -20,6 +20,7 @@ import {
   MethodDeclaration,
   Node,
   ObjectLiteralExpression,
+  PropertyAccessExpression,
   Statement,
   SyntaxKind,
   VariableDeclarationKind,
@@ -406,7 +407,10 @@ const validateBinaryExpression = (
   }
 
   const entityInfo = ctx.analysis.entitiesByName.get(targetInfo.entityName);
-  const expectedCategory = entityInfo?.stateFields.get(targetInfo.stateKey);
+  const collectionInfo = ctx.analysis.collectionsByName.get(targetInfo.entityName);
+  const expectedCategory =
+    entityInfo?.stateFields.get(targetInfo.stateKey) ??
+    collectionInfo?.itemStateFields.get(targetInfo.stateKey);
   if (!expectedCategory) {
     return;
   }
@@ -456,6 +460,10 @@ const isAllowedStateMutationTarget = (expression: Expression): boolean => {
     return false;
   }
 
+  if (getCollectionStateMutationTargetInfo(expression)) {
+    return true;
+  }
+
   const chain = getPropertyAccessChain(expression);
   if (!chain) {
     return false;
@@ -494,12 +502,45 @@ const getStateMutationTargetInfo = (
     };
   }
 
+  const collectionTarget = getCollectionStateMutationTargetInfo(expression);
+  if (collectionTarget) {
+    return collectionTarget;
+  }
+
   return null;
 };
 
-const getPropertyAccessChain = (
-  expression: import("ts-morph").PropertyAccessExpression,
-): string[] | null => {
+const getCollectionStateMutationTargetInfo = (
+  expression: Expression,
+): StateMutationTargetInfo | null => {
+  if (!Node.isPropertyAccessExpression(expression) || expression.getName() === "state") {
+    return null;
+  }
+
+  const stateAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+    return null;
+  }
+  const itemAccess = stateAccess.getExpression();
+  if (!Node.isElementAccessExpression(itemAccess)) {
+    return null;
+  }
+  const collectionTarget = itemAccess.getExpression();
+  if (!Node.isPropertyAccessExpression(collectionTarget)) {
+    return null;
+  }
+  const chain = getPropertyAccessChain(collectionTarget);
+  if (!chain || chain[0] !== "world" || chain.length !== 2) {
+    return null;
+  }
+
+  return {
+    entityName: chain[1]!,
+    stateKey: expression.getName(),
+  };
+};
+
+const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] | null => {
   const segments: string[] = [expression.getName()];
   let current = expression.getExpression();
 

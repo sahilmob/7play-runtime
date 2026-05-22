@@ -52,24 +52,30 @@ const pixelFlowGrid = [
 
 const pixelFlowConveyorStops = [
   { x: 3.8, z: -1.6 },
-  { x: 3.8, z: -0.4 },
-  { x: 3.8, z: 0.8 },
+  { x: 3.8, z: -0.88 },
+  { x: 3.8, z: -0.16 },
+  { x: 3.8, z: 0.56 },
+  { x: 3.8, z: 1.28 },
   { x: 3.8, z: 2.0 },
-  { x: 2.4, z: 3.2 },
-  { x: 0.8, z: 3.2 },
-  { x: -0.8, z: 3.2 },
-  { x: -2.4, z: 3.2 },
-  { x: -3.8, z: 3.2 },
+  { x: 2.22, z: 3.2 },
+  { x: 1.5, z: 3.2 },
+  { x: 0.78, z: 3.2 },
+  { x: 0.06, z: 3.2 },
+  { x: -0.66, z: 3.2 },
+  { x: -1.38, z: 3.2 },
+  { x: -2.1, z: 3.2 },
   { x: -3.8, z: 2.0 },
-  { x: -3.8, z: 0.8 },
-  { x: -3.8, z: -0.4 },
+  { x: -3.8, z: 1.28 },
+  { x: -3.8, z: 0.56 },
+  { x: -3.8, z: -0.16 },
+  { x: -3.8, z: -0.88 },
   { x: -3.8, z: -1.6 },
 ] as const;
 
 const pixelFlowParkedPlateStops = [
-  { x: 5.45, z: -5.9 },
-  { x: 5.45, z: -4.95 },
-  { x: 5.45, z: -4.0 },
+  { x: 4.15, z: -5.9 },
+  { x: 4.15, z: -4.95 },
+  { x: 4.15, z: -4.0 },
 ] as const;
 
 const pixelFlowBoardOrigin = { x: -2.1, z: 2.0 };
@@ -92,30 +98,6 @@ function pixelFlowColorTint(goal: number) {
   return pixelFlowPropDefs[goal]!.tint;
 }
 
-function buildPixelFlowCell(row: number, col: number, goal: number) {
-  const x = pixelFlowBoardOrigin.x + col * pixelFlowBoardStep.x;
-  const z = pixelFlowBoardOrigin.z + row * pixelFlowBoardStep.z;
-
-  return `{ goal: ${goal}, alive: true, pos: ${pixelFlowVec3(x, z, 0.24)}, tint: "${pixelFlowColorTint(
-    goal,
-  )}" }`;
-}
-
-function buildPixelFlowBoardCells() {
-  return pixelFlowGrid
-    .flatMap((row, rowIndex) =>
-      row.map((goal, colIndex) => buildPixelFlowCell(rowIndex, colIndex, goal)),
-    )
-    .join(", ");
-}
-
-function buildPixelFlowCellIndexList() {
-  return `[${Array.from(
-    { length: pixelFlowBoardRows * pixelFlowBoardCols },
-    (_, index) => index,
-  ).join(", ")}]`;
-}
-
 function buildPixelFlowAttackLogic(plateRef: string) {
   return `if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.stock > 0) {
             const attackDirection = ${plateRef}.progress <= 3
@@ -128,82 +110,15 @@ function buildPixelFlowAttackLogic(plateRef: string) {
               origin: pathStops[${plateRef}.progress],
               direction: attackDirection,
             });
-
             if (hits.length > 0) {
               const firstHit = hits[0];
               const hitIndex = firstHit.itemIndex;
-              if (hitIndex >= 0 && cells[hitIndex].alive && cells[hitIndex].goal === ${plateRef}.goal) {
-                cells[hitIndex].alive = false;
+              if (hitIndex >= 0 && world.cells[hitIndex].state.goal === ${plateRef}.goal) {
+                destroy(world.cells[hitIndex]);
                 ${plateRef}.stock = ${plateRef}.stock - 1;
               }
             }
           }`;
-}
-
-function buildPixelFlowProp(def: (typeof pixelFlowPropDefs)[number]) {
-  const homeVec = pixelFlowVec3(def.home.x, def.home.z, 0.26);
-  const conveyorStops = pixelFlowVecList(pixelFlowConveyorStops, 0.54);
-
-  return `${def.name}: {
-      state: {
-        dragging: false,
-        overDropZone: false,
-        stock: ${def.stock},
-        goal: ${def.goal},
-      },
-      components: {
-        draggable: { dragging: self.state.dragging },
-        model: { model: orb },
-        pos: { pos: ${homeVec} },
-        scale: { scalar: 0.44 },
-        tint: { color: "${def.tint}" },
-      },
-      systems: {
-        settleHome(self, world) {
-          const conveyorStops = ${conveyorStops};
-          const plates = world.rack.state.plates;
-          const activePlateByPropId = world.rack.state.activePlateByPropId;
-          const activePlateIndex = activePlateByPropId[self.state.goal];
-
-          if (world.dropZone.state.occupied && world.dropZone.state.propId === ${def.goal}) {
-            moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.z, 0.54)});
-          } else if (!self.state.dragging) {
-            if (activePlateIndex >= 0) {
-              moveTo(conveyorStops[plates[activePlateIndex].progress]);
-            } else {
-              moveTo(${homeVec});
-            }
-          }
-        },
-      },
-      events: {
-        startDrag: dragStart((self, world) => {
-          self.state.dragging = true;
-        }),
-        enterDropZone: enter(dropZone, (self, world) => {
-          self.state.overDropZone = true;
-        }),
-        exitDropZone: exit(dropZone, (self, world) => {
-          self.state.overDropZone = false;
-        }),
-        followDrag: dragMove((self, world) => {
-          moveTo(pointer);
-        }),
-        endDrag: dragEnd((self, world) => {
-          self.state.dragging = false;
-
-          if (self.state.stock > 0 && !world.dropZone.state.occupied && self.state.overDropZone) {
-            world.dropZone.state.occupied = true;
-            world.dropZone.state.goal = self.state.goal;
-            world.dropZone.state.stock = self.state.stock;
-            world.dropZone.state.propId = ${def.goal};
-            self.state.overDropZone = false;
-          } else {
-            moveTo(${homeVec});
-          }
-        }),
-      },
-    }`;
 }
 
 function buildWhiteoutSurvivalTemplate() {
@@ -419,9 +334,6 @@ const root = {
 }
 
 function buildPixelFlowTemplate() {
-  const boardCells = buildPixelFlowBoardCells();
-  const boardCellIndexes = buildPixelFlowCellIndexList();
-  const propEntries = pixelFlowPropDefs.map(buildPixelFlowProp).join(",\n    ");
   const conveyorPadStops = pixelFlowVecList(pixelFlowConveyorStops, 0.14);
   const conveyorPlateStops = pixelFlowVecList(pixelFlowConveyorStops, 0.2);
   const parkedPlateStops = pixelFlowVecList(pixelFlowParkedPlateStops, 0.2);
@@ -429,115 +341,6 @@ function buildPixelFlowTemplate() {
     .map(() => `{ active: false, goal: 0, stock: 0, progress: 0, cooldown: 0, propId: -1 }`)
     .join(", ");
   const defaultActivePlateByPropId = pixelFlowPropDefs.map(() => "-1").join(", ");
-  const plateReturnLogic = (plateRef: string) =>
-    pixelFlowPropDefs
-      .map((def) => {
-        return `if (${plateRef}.propId === ${def.goal}) {
-                world.${def.name}.state.stock = ${plateRef}.stock;
-              }`;
-      })
-      .join(" else ");
-  const plateRemoveLogic = (plateRef: string) =>
-    pixelFlowPropDefs
-      .map((def) => {
-        return `if (${plateRef}.propId === ${def.goal}) {
-                world.${def.name}.state.stock = 0;
-                destroy(${def.name});
-              }`;
-      })
-      .join(" else ");
-  const plateDispatchBranches = pixelFlowParkedPlateStops
-    .map((_, index) => {
-      return `if (world.dropZone.state.occupied && !plates[${index}].active) {
-              plates[${index}] = {
-                active: true,
-                goal: world.dropZone.state.goal,
-                stock: world.dropZone.state.stock,
-                progress: 0,
-                cooldown: 0.42,
-                propId: world.dropZone.state.propId,
-              };
-              activePlateByPropId[plates[${index}].propId] = ${index};
-              world.dropZone.state.occupied = false;
-              world.dropZone.state.goal = 0;
-              world.dropZone.state.stock = 0;
-              world.dropZone.state.propId = -1;
-            }`;
-    })
-    .join(" else ");
-  const plateCycleBlocks = pixelFlowParkedPlateStops
-    .map((_, index) => {
-      return `const plate = plates[${index}];
-
-            if (plate.active && plate.cooldown > 0) {
-              plates[${index}] = {
-                cooldown: plate.cooldown - dt,
-              };
-            }
-
-            const currentPlate = plates[${index}];
-
-            ${buildPixelFlowAttackLogic("currentPlate")}
-
-            if (currentPlate.active && currentPlate.stock <= 0) {
-              ${plateRemoveLogic("currentPlate")}
-              activePlateByPropId[currentPlate.propId] = -1;
-              plates[${index}] = {
-                active: false,
-                goal: 0,
-                stock: 0,
-                progress: 0,
-                cooldown: 0,
-                propId: -1,
-              };
-            } else if (currentPlate.active && currentPlate.cooldown <= 0 && currentPlate.progress < ${
-              pixelFlowConveyorStops.length - 1
-            }) {
-              plates[${index}] = {
-                progress: currentPlate.progress + 1,
-                cooldown: 0.42,
-              };
-            } else if (currentPlate.active && currentPlate.cooldown <= 0 && currentPlate.progress === ${
-              pixelFlowConveyorStops.length - 1
-            }) {
-              ${plateReturnLogic("currentPlate")}
-              activePlateByPropId[currentPlate.propId] = -1;
-              plates[${index}] = {
-                active: false,
-                goal: 0,
-                stock: 0,
-                progress: 0,
-                cooldown: 0,
-                propId: -1,
-              };
-            }
-
-            const nextPlate = plates[${index}];
-
-            if (!nextPlate.active) {
-              render(conveyorPlate, {
-                pos: { pos: parkedStops[${index}] },
-                tint: { color: "#4f5362" },
-              });
-            } else {
-              render(conveyorPlate, {
-                pos: { pos: pathStops[nextPlate.progress] },
-              });
-            }`;
-    })
-    .join("\n\n          ");
-  const rackPadEntries = pixelFlowPropDefs
-    .map((def) => {
-      return `rackPad_${def.goal}: {
-      components: {
-        model: { model: pedestal },
-        pos: { pos: ${pixelFlowVec3(def.home.x, def.home.z, 0.18)} },
-        scale: { vec3: vec3(0.92, 0.14, 0.92) },
-        tint: { color: "${def.rackTint}" },
-      },
-    }`;
-    })
-    .join(",\n    ");
 
   return `
 const models = {
@@ -560,11 +363,88 @@ const prefabs = {
       tint: { color: "#71778f" },
     },
   },
+  rackPad: {
+    state: {
+      tint: "#ffffff",
+    },
+    components: {
+      model: { model: pedestal },
+      scale: { vec3: vec3(0.92, 0.14, 0.92) },
+      tint: { color: self.state.tint },
+    },
+  },
   boardPixel: {
+    state: {
+      goal: 0,
+      tint: "#ffffff",
+    },
     components: {
       model: { model: orb },
       scale: { scalar: 0.2 },
       raycastable: {},
+      tint: { color: self.state.tint },
+    },
+  },
+  prop: {
+    state: {
+      dragging: false,
+      overDropZone: false,
+      stock: 20,
+      goal: 0,
+      tint: "#ffffff",
+      homeX: 0,
+      homeZ: 0,
+    },
+    components: {
+      draggable: { dragging: self.state.dragging },
+      model: { model: orb },
+      scale: { scalar: 0.44 },
+      tint: { color: self.state.tint },
+    },
+    systems: {
+      settleHome(self, world) {
+        const conveyorStops = ${pixelFlowVecList(pixelFlowConveyorStops, 0.54)};
+        const plates = world.rack.state.plates;
+        const activePlateByPropId = world.rack.state.activePlateByPropId;
+        const activePlateIndex = activePlateByPropId[self.state.goal];
+
+        if (world.dropZone.state.occupied && world.dropZone.state.propId === self.state.goal) {
+          moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.z, 0.54)});
+        } else if (!self.state.dragging) {
+          if (activePlateIndex >= 0) {
+            moveTo(conveyorStops[plates[activePlateIndex].progress]);
+          } else {
+            moveTo(vec3(self.state.homeX, 0.26, self.state.homeZ));
+          }
+        }
+      },
+    },
+    events: {
+      startDrag: dragStart((self, world) => {
+        self.state.dragging = true;
+      }),
+      enterDropZone: enter(dropZone, (self, world) => {
+        self.state.overDropZone = true;
+      }),
+      exitDropZone: exit(dropZone, (self, world) => {
+        self.state.overDropZone = false;
+      }),
+      followDrag: dragMove((self, world) => {
+        moveTo(pointer);
+      }),
+      endDrag: dragEnd((self, world) => {
+        self.state.dragging = false;
+
+        if (self.state.stock > 0 && !world.dropZone.state.occupied && self.state.overDropZone) {
+          world.dropZone.state.occupied = true;
+          world.dropZone.state.goal = self.state.goal;
+          world.dropZone.state.stock = self.state.stock;
+          world.dropZone.state.propId = self.state.goal;
+          self.state.overDropZone = false;
+        } else {
+          moveTo(vec3(self.state.homeX, 0.26, self.state.homeZ));
+        }
+      }),
     },
   },
 };
@@ -577,31 +457,49 @@ const config = {
 const root = {
   children: {
     boardSurface: {
-      state: {
-        cells: [${boardCells}],
-      },
       components: {
         model: { model: pedestal },
         pos: { pos: ${pixelFlowVec3(pixelFlowBoardCenter.x, pixelFlowBoardCenter.z, 0.1)} },
         scale: { vec3: vec3(${pixelFlowBoardSize.x}, 0.16, ${pixelFlowBoardSize.z}) },
         tint: { color: "#181d2c" },
       },
-      systems: {
-        renderCells(self, world) {
-          const cells = self.state.cells;
-          const cellIndexes = ${boardCellIndexes};
-          for (const cellIndex of cellIndexes) {
-            const cell = cells[cellIndex];
-            if (cell.alive) {
-              render(boardPixel, {
-                pos: { pos: cell.pos },
-                tint: { color: cell.tint },
-              });
-            }
-          }
-        },
-      },
     },
+    cells: collection(prefabs.boardPixel, {
+      from: range(${pixelFlowBoardRows * pixelFlowBoardCols}),
+      with: (_cell, cellIndex) => {
+        const cellCol = cellIndex % ${pixelFlowBoardCols};
+        const cellRow = (cellIndex - cellCol) / ${pixelFlowBoardCols};
+        const cellGoal = (cellCol - cellRow + 4) % 4;
+        return {
+          pos: vec3(${pixelFlowBoardOrigin.x} + cellCol * ${pixelFlowBoardStep.x}, 0.24, ${pixelFlowBoardOrigin.z} + cellRow * ${pixelFlowBoardStep.z}),
+          goal: cellGoal,
+          tint: cellGoal === 0
+            ? "${pixelFlowColorTint(0)}"
+            : cellGoal === 1
+              ? "${pixelFlowColorTint(1)}"
+              : cellGoal === 2
+                ? "${pixelFlowColorTint(2)}"
+                : "${pixelFlowColorTint(3)}",
+        };
+      },
+    }),
+    rackPads: collection(prefabs.rackPad, {
+      from: range(${pixelFlowPropDefs.length}),
+      with: (_pad, padIndex) => {
+        const padCol = padIndex % 2;
+        const padRow = (padIndex - padCol) / 2;
+        return {
+          pos: vec3(padCol === 0 ? -2.8 : 2.8, 0.18, padRow === 0 ? -5.2 : -6.5),
+          tint: padIndex === 0
+            ? "${pixelFlowPropDefs[0]!.rackTint}"
+            : padIndex === 1
+              ? "${pixelFlowPropDefs[1]!.rackTint}"
+              : padIndex === 2
+                ? "${pixelFlowPropDefs[2]!.rackTint}"
+                : "${pixelFlowPropDefs[3]!.rackTint}",
+        };
+      },
+    }),
     rack: {
       state: {
         plates: [${defaultPlateState}],
@@ -611,23 +509,101 @@ const root = {
         dispatchWaitingProp(self, world) {
           const plates = self.state.plates;
           const activePlateByPropId = self.state.activePlateByPropId;
+          const plateIndexes = range(${pixelFlowParkedPlateStops.length});
 
           if (world.dropZone.state.occupied) {
-            ${plateDispatchBranches}
+            for (const plateIndex of plateIndexes) {
+              if (world.dropZone.state.occupied && !plates[plateIndex].active) {
+                plates[plateIndex] = {
+                  active: true,
+                  goal: world.dropZone.state.goal,
+                  stock: world.dropZone.state.stock,
+                  progress: 0,
+                  cooldown: 0.42,
+                  propId: world.dropZone.state.propId,
+                };
+                activePlateByPropId[plates[plateIndex].propId] = plateIndex;
+                world.dropZone.state.occupied = false;
+                world.dropZone.state.goal = 0;
+                world.dropZone.state.stock = 0;
+                world.dropZone.state.propId = -1;
+              }
+            }
           }
         },
         cyclePlates(self, world) {
           const plates = self.state.plates;
           const activePlateByPropId = self.state.activePlateByPropId;
+          const plateIndexes = range(${pixelFlowParkedPlateStops.length});
           const pathStops = ${conveyorPlateStops};
           const parkedStops = ${parkedPlateStops};
-          const cells = world.boardSurface.state.cells;
 
-          ${plateCycleBlocks}
+          for (const plateIndex of plateIndexes) {
+            const plate = plates[plateIndex];
+
+            if (plate.active && plate.cooldown > 0) {
+              plates[plateIndex] = {
+                cooldown: plate.cooldown - dt,
+              };
+            }
+
+            const currentPlate = plates[plateIndex];
+
+            ${buildPixelFlowAttackLogic("currentPlate")}
+
+            if (currentPlate.active && currentPlate.stock <= 0) {
+              world.props[currentPlate.propId].state.stock = 0;
+              destroy(world.props[currentPlate.propId]);
+              activePlateByPropId[currentPlate.propId] = -1;
+              plates[plateIndex] = {
+                active: false,
+                goal: 0,
+                stock: 0,
+                progress: 0,
+                cooldown: 0,
+                propId: -1,
+              };
+            } else if (currentPlate.active && currentPlate.cooldown <= 0 && currentPlate.progress < ${
+              pixelFlowConveyorStops.length - 1
+            }) {
+              plates[plateIndex] = {
+                progress: currentPlate.progress + 1,
+                cooldown: 0.42,
+              };
+            } else if (currentPlate.active && currentPlate.cooldown <= 0 && currentPlate.progress === ${
+              pixelFlowConveyorStops.length - 1
+            }) {
+              world.props[currentPlate.propId].state.stock = currentPlate.stock;
+              activePlateByPropId[currentPlate.propId] = -1;
+              plates[plateIndex] = {
+                active: false,
+                goal: 0,
+                stock: 0,
+                progress: 0,
+                cooldown: 0,
+                propId: -1,
+              };
+            }
+
+            const nextPlate = plates[plateIndex];
+
+            if (!nextPlate.active) {
+              render(conveyorPlate, {
+                pos: { pos: parkedStops[plateIndex] },
+                tint: { color: "#4f5362" },
+              });
+            } else {
+              render(conveyorPlate, {
+                pos: { pos: pathStops[nextPlate.progress] },
+              });
+            }
+          }
         },
         renderConveyorPads(self, world) {
           const conveyorPadStops = ${conveyorPadStops};
-          for (const padStop of conveyorPadStops) {
+          const padIndexes = range(${pixelFlowConveyorStops.length});
+          for (const padIndex of padIndexes) {
+            const padStop = conveyorPadStops[padIndex];
             render(conveyorPad, {
               pos: { pos: padStop },
             });
@@ -650,8 +626,29 @@ const root = {
         tint: { color: "#41465c" },
       },
     },
-    ${rackPadEntries},
-    ${propEntries}
+    props: collection(prefabs.prop, {
+      from: range(${pixelFlowPropDefs.length}),
+      with: (_prop, propIndex) => {
+        const propCol = propIndex % 2;
+        const propRow = (propIndex - propCol) / 2;
+        const propTint = propIndex === 0
+          ? "${pixelFlowColorTint(0)}"
+          : propIndex === 1
+            ? "${pixelFlowColorTint(1)}"
+            : propIndex === 2
+              ? "${pixelFlowColorTint(2)}"
+              : "${pixelFlowColorTint(3)}";
+        const homeX = propCol === 0 ? -2.8 : 2.8;
+        const homeZ = propRow === 0 ? -5.2 : -6.5;
+        return {
+          pos: vec3(homeX, 0.26, homeZ),
+          goal: propIndex,
+          tint: propTint,
+          homeX,
+          homeZ,
+        };
+      },
+    })
   },
 };
 `.trim();

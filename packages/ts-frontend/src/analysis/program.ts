@@ -21,11 +21,21 @@ export type EntityInfo = {
   stateFields: Map<string, StateFieldCategory>;
 };
 
+export type CollectionInfo = {
+  name: string;
+  path: string;
+  itemEntityName?: string;
+  itemStateFields: Map<string, StateFieldCategory>;
+};
+
 export type ProgramAnalysis = {
   entityNames: Set<string>;
   topLevelNames: Set<string>;
   entitiesByName: Map<string, EntityInfo>;
+  collectionNames: Set<string>;
+  collectionsByName: Map<string, CollectionInfo>;
   prefabNames: Set<string>;
+  prefabStateFieldsByName: Map<string, Map<string, StateFieldCategory>>;
   soundNames: Set<string>;
 };
 
@@ -34,7 +44,10 @@ export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
     entityNames: new Set([ROOT]),
     topLevelNames: new Set(),
     entitiesByName: new Map(),
+    collectionNames: new Set(),
+    collectionsByName: new Map(),
     prefabNames: new Set(),
+    prefabStateFieldsByName: new Map(),
     soundNames: new Set(),
   };
 
@@ -76,6 +89,7 @@ const analyzeTopLevelInitializer = (
       return;
     case PREFABS:
       collectNamedObjectEntries(initializer, analysis.prefabNames);
+      collectPrefabStateFields(initializer, analysis.prefabStateFieldsByName);
       return;
     case SOUNDS:
       collectNamedObjectEntries(initializer, analysis.soundNames);
@@ -148,9 +162,97 @@ const collectEntityInfo = ({
         analysis,
         parentName: name,
       });
+      continue;
+    }
+
+    if (isCollectionCall(childInitializer)) {
+      const collectionInfo = buildCollectionInfo({
+        name: childName,
+        path: `${path}.children.${childName}`,
+        initializer: childInitializer,
+        analysis,
+      });
+      if (collectionInfo) {
+        analysis.collectionNames.add(childName);
+        analysis.collectionsByName.set(childName, collectionInfo);
+      }
     }
   }
 };
+
+const collectPrefabStateFields = (
+  objectLiteral: ObjectLiteralExpression,
+  target: Map<string, Map<string, StateFieldCategory>>,
+) => {
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    target.set(property.getName(), collectStateFieldCategories(initializer));
+  }
+};
+
+const buildCollectionInfo = ({
+  name,
+  path,
+  initializer,
+  analysis,
+}: {
+  name: string;
+  path: string;
+  initializer: Expression;
+  analysis: ProgramAnalysis;
+}): CollectionInfo | undefined => {
+  if (!Node.isCallExpression(initializer) || !Node.isIdentifier(initializer.getExpression())) {
+    return undefined;
+  }
+  if (initializer.getExpression().getText() !== "collection") {
+    return undefined;
+  }
+
+  const target = initializer.getArguments()[0];
+  const itemEntityName =
+    target && Node.isExpression(target) ? resolveCollectionTargetName(target) : undefined;
+  const itemStateFields = itemEntityName
+    ? new Map(analysis.prefabStateFieldsByName.get(itemEntityName) ?? [])
+    : new Map<string, StateFieldCategory>();
+
+  return {
+    name,
+    path,
+    itemEntityName,
+    itemStateFields,
+  };
+};
+
+const resolveCollectionTargetName = (target: Expression | undefined): string | undefined => {
+  if (!target) {
+    return undefined;
+  }
+  if (Node.isIdentifier(target)) {
+    return target.getText();
+  }
+  if (
+    Node.isPropertyAccessExpression(target) &&
+    Node.isIdentifier(target.getExpression()) &&
+    target.getExpression().getText() === PREFABS
+  ) {
+    return target.getName();
+  }
+  return undefined;
+};
+
+const isCollectionCall = (expression: Expression | undefined): expression is Expression =>
+  !!expression &&
+  Node.isCallExpression(expression) &&
+  Node.isIdentifier(expression.getExpression()) &&
+  expression.getExpression().getText() === "collection";
 
 const collectStateFieldCategories = (
   entity: ObjectLiteralExpression,

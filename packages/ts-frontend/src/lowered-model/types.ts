@@ -12,7 +12,13 @@ export type LoweredExpression =
   | { kind: "pointer" }
   | { kind: "pointer-axis"; axis: "x" | "y" | "z" }
   | { kind: "resource"; resource: "model" | "prefab" | "sound"; name: string }
-  | { kind: "state-access"; entityName: string; stateKey: string; category?: StateFieldCategory }
+  | {
+      kind: "state-access";
+      entityName: string;
+      stateKey: string;
+      category?: StateFieldCategory;
+      target?: LoweredExpression;
+    }
   | { kind: "property-access"; target: LoweredExpression; property: string }
   | { kind: "unary"; operator: "!" | "-"; operand: LoweredExpression }
   | { kind: "binary"; operator: string; left: LoweredExpression; right: LoweredExpression }
@@ -25,6 +31,12 @@ export type LoweredExpression =
   | { kind: "vector-constructor"; dimension: 2 | 3; args: LoweredExpression[] }
   | { kind: "array-literal"; items: LoweredExpression[] }
   | { kind: "element-access"; target: LoweredExpression; index: LoweredExpression }
+  | {
+      kind: "collection-item";
+      collectionName: string;
+      itemEntityName?: string;
+      index: LoweredExpression;
+    }
   | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
   | {
       kind: "object-literal";
@@ -92,6 +104,7 @@ export type LoweredStatement =
       entityName: string;
       stateKey?: string;
       category?: StateFieldCategory;
+      target?: LoweredExpression;
       operator: string;
       value: LoweredExpression;
     }
@@ -155,7 +168,24 @@ export type LoweredEntityModel = {
   systems: LoweredSystemModel[];
   events: LoweredEventModel[];
   children: Map<string, LoweredEntityModel>;
+  collections: Map<string, LoweredCollectionModel>;
   features: LoweredEntityFeatures;
+};
+
+export type LoweredCollectionModel = {
+  name: string;
+  path: string;
+  targetName?: string;
+  from?: LoweredExpression;
+  with?: LoweredCollectionMapper;
+  item: LoweredEntityModel;
+};
+
+export type LoweredCollectionMapper = {
+  itemName?: string;
+  indexName?: string;
+  statements: LoweredStatement[];
+  value: LoweredExpression;
 };
 
 export type LoweredProgramFeatures = {

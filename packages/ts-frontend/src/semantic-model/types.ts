@@ -58,6 +58,16 @@ export type SemanticEntityModel = {
   systems: Map<string, SemanticSystem>;
   events: Map<string, SemanticEvent>;
   children: Map<string, SemanticEntityModel>;
+  collections: Map<string, SemanticCollectionModel>;
+};
+
+export type SemanticCollectionModel = {
+  name: string;
+  path: string;
+  targetName?: string;
+  from?: Expression;
+  with?: ArrowFunction | FunctionExpression;
+  item: SemanticEntityModel;
 };
 
 export type SemanticProgramModel = {

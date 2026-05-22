@@ -1,7 +1,11 @@
-import type { LoweredEntityModel } from "@/lowered-model";
+import type {
+  LoweredCollectionModel,
+  LoweredEntityModel,
+  LoweredExpression,
+} from "@/lowered-model";
 
 import { emitComponent } from "./components";
-import { emitOverlapTarget } from "./expressions";
+import { emitExpression, emitOverlapTarget } from "./expressions";
 import {
   collectStaticMotionStatements,
   emitMotionStatements,
@@ -11,6 +15,7 @@ import {
   buildStateStorage,
   buildStateStorageDeclarations,
   buildStateStorageInitialization,
+  isCanonicalNumericStateField,
   resolveCanonicalStateStore,
 } from "./state";
 import type { EmitStatementsFn, GeneratorNames, GeneratorState } from "./shared";
@@ -33,7 +38,28 @@ export function buildEntity(
   state: GeneratorState,
   emitStatements: EmitStatementsFn,
 ): string {
-  const binding = bindingMap.get(entity.path) ?? entity.name;
+  return buildEntityInternal(
+    entity,
+    parentBinding,
+    bindingMap,
+    names,
+    state,
+    emitStatements,
+    bindingMap.get(entity.path) ?? entity.name,
+    bindingMap.get(entity.path) ?? entity.name,
+  );
+}
+
+function buildEntityInternal(
+  entity: LoweredEntityModel,
+  parentBinding: string | undefined,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+  binding: string,
+  storeBinding: string,
+): string {
   const lines: string[] = [];
 
   lines.push(
@@ -44,20 +70,45 @@ export function buildEntity(
   }
 
   if (entity.stateFields.length > 0) {
-    lines.push(buildStateStorage(entity, binding, bindingMap, names));
+    lines.push(buildStateStorage(entity, binding, bindingMap, names, storeBinding));
   }
 
   for (const component of entity.components) {
-    const emitted = emitComponent(component, binding, entity, bindingMap, names);
+    const emitted = emitComponent(component, binding, entity, bindingMap, names, storeBinding);
     if (emitted) {
       lines.push(emitted);
     }
   }
 
-  emitInteractionAndMotionSetup(lines, entity, binding, bindingMap, names, state, emitStatements);
+  emitInteractionAndMotionSetup(
+    lines,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    emitStatements,
+    storeBinding,
+  );
 
   for (const child of entity.children.values()) {
-    lines.push(buildEntity(child, binding, bindingMap, names, state, emitStatements));
+    const childBinding = bindingMap.get(child.path) ?? child.name;
+    lines.push(
+      buildEntityInternal(
+        child,
+        binding,
+        bindingMap,
+        names,
+        state,
+        emitStatements,
+        childBinding,
+        childBinding,
+      ),
+    );
+  }
+
+  for (const collection of entity.collections.values()) {
+    lines.push(buildCollection(collection, binding, bindingMap, names, state, emitStatements));
   }
 
   return lines.join("\n");
@@ -109,7 +160,7 @@ function buildRenderTemplateEntityBody(
   }
 
   for (const component of entity.components) {
-    const emitted = emitComponent(component, binding, entity, bindingMap, names);
+    const emitted = emitComponent(component, binding, entity, bindingMap, names, binding);
     if (emitted) {
       lines.push(emitted);
     }
@@ -143,6 +194,7 @@ function emitInteractionAndMotionSetup(
   names: GeneratorNames,
   state: GeneratorState,
   emitStatements: EmitStatementsFn,
+  storeBinding = binding,
 ): void {
   if (entity.events.some((event) => event.kind === "touchStart")) {
     lines.push(`addComponent(world, Touchable, ${binding});`);
@@ -171,7 +223,7 @@ function emitInteractionAndMotionSetup(
   if (touchBlockMember) {
     const touchBlockStore =
       resolveCanonicalStateStore(entity, entity.name, touchBlockMember) ??
-      `${binding}_state.${touchBlockMember}`;
+      `${storeBinding}_state.${touchBlockMember}`;
     lines.push(`__registerTouchBlock(${binding}, ${touchBlockStore}, ${binding});`);
   }
 
@@ -187,6 +239,9 @@ function emitInteractionAndMotionSetup(
       bindingMap,
       names,
       state,
+      new Map(),
+      [],
+      storeBinding,
     );
     lines.push(`__registerTouchStartHandler(${binding}, (__event) => {\n${indent(body)}\n});`);
   }
@@ -196,7 +251,7 @@ function emitInteractionAndMotionSetup(
   for (const pair of overlapBooleanPairs) {
     const flagStore =
       resolveCanonicalStateStore(entity, entity.name, pair.flagMember) ??
-      `${binding}_state.${pair.flagMember}`;
+      `${storeBinding}_state.${pair.flagMember}`;
     const options = pair.gate
       ? `, { gateStore: ${resolveCanonicalStateStore(entity, pair.gate.entityName, pair.gate.stateKey) ?? `${bindingMap.get(pair.gate.entityName) ?? pair.gate.entityName}_state.${pair.gate.stateKey}`}, gateIndex: ${bindingMap.get(pair.gate.entityName) ?? pair.gate.entityName} }`
       : "";
@@ -220,7 +275,17 @@ function emitInteractionAndMotionSetup(
       continue;
     }
 
-    const body = emitStatements(event.body, entity, binding, bindingMap, names, state);
+    const body = emitStatements(
+      event.body,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      state,
+      new Map(),
+      [],
+      storeBinding,
+    );
     if (!body.trim()) {
       continue;
     }
@@ -236,7 +301,17 @@ function emitInteractionAndMotionSetup(
       continue;
     }
 
-    const body = emitStatements(overlapStatement.body, entity, binding, bindingMap, names, state);
+    const body = emitStatements(
+      overlapStatement.body,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      state,
+      new Map(),
+      [],
+      storeBinding,
+    );
     if (!body.trim()) {
       continue;
     }
@@ -264,6 +339,9 @@ function emitInteractionAndMotionSetup(
       bindingMap,
       names,
       state,
+      new Map(),
+      [],
+      storeBinding,
     );
     if (!body.trim()) {
       continue;
@@ -279,7 +357,7 @@ function emitInteractionAndMotionSetup(
 
   if (dragBooleanStateMember && !entity.features.canonicalStateBindings.dragActive) {
     lines.push(
-      `__registerDragBooleanFlag(${binding}, ${binding}_state.${dragBooleanStateMember}, ${binding});`,
+      `__registerDragBooleanFlag(${binding}, ${storeBinding}_state.${dragBooleanStateMember}, ${binding});`,
     );
   }
 
@@ -302,9 +380,12 @@ function emitInteractionAndMotionSetup(
       bindingMap,
       names,
       state,
+      new Map(),
+      [],
+      storeBinding,
     );
     if (body.trim()) {
-      updateBodies.push(body);
+      updateBodies.push(`{\n${indent(body)}\n}`);
     }
   }
 
@@ -320,9 +401,12 @@ function emitInteractionAndMotionSetup(
       bindingMap,
       names,
       state,
+      new Map(),
+      [],
+      storeBinding,
     );
     if (body.trim()) {
-      updateBodies.push(body);
+      updateBodies.push(`{\n${indent(body)}\n}`);
     }
   }
 
@@ -332,6 +416,248 @@ function emitInteractionAndMotionSetup(
       `__setEntityUpdate(${binding}, () => {\n${indent(wrapRepeatedRenderFrame(binding, updateBodies.join("\n")))}\n});`,
     );
   }
+}
+
+function buildCollection(
+  collection: LoweredCollectionModel,
+  parentBinding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+): string {
+  const collectionBinding = sanitizeRenderName(collection.name);
+  const itemBinding = `__${collectionBinding}Item`;
+  const itemStateBinding = `${collectionBinding}_item`;
+  const itemWrapperBinding = `__${collectionBinding}Ref`;
+  const positionsBinding = `__${collectionBinding}Positions`;
+  const lines: string[] = [
+    `const ${collectionBinding} = [];`,
+    `world.${collection.name} = ${collectionBinding};`,
+  ];
+
+  if (collection.item.stateFields.length > 0) {
+    lines.push(...buildStateStorageDeclarations(collection.item, itemStateBinding));
+  }
+
+  lines.push(
+    `const ${positionsBinding} = ${collection.from ? emitCollectionExpression(collection.from, collection.item, itemBinding, bindingMap, names) : "[]"};`,
+  );
+  lines.push(`for (let __index = 0; __index < ${positionsBinding}.length; __index += 1) {`);
+  lines.push(
+    indent(
+      [
+        `const __item = ${positionsBinding}[__index];`,
+        collection.with
+          ? `const __mapped = ${emitCollectionMapper(
+              collection,
+              collection.item,
+              itemBinding,
+              bindingMap,
+              names,
+              state,
+              emitStatements,
+            )};`
+          : "",
+        `const __resolved = ${collection.with ? "__mapped" : "__item"};`,
+        `const __position = (__resolved && typeof __resolved === "object" && "pos" in __resolved) ? __resolved.pos : __resolved;`,
+        buildCollectionItemBody(
+          collection.item,
+          itemBinding,
+          itemStateBinding,
+          parentBinding,
+          bindingMap,
+          names,
+          state,
+          emitStatements,
+        ),
+        `world.metadata.collectionItemIndexes[${itemBinding}] = __index;`,
+        `Position.x[${itemBinding}] = __position.x;`,
+        `Position.y[${itemBinding}] = __position.y;`,
+        `Position.z[${itemBinding}] = __position.z;`,
+        `const ${itemWrapperBinding} = { entity: ${itemBinding}, state: {} };`,
+        ...buildCollectionStateProxyLines(
+          collection.item,
+          itemBinding,
+          itemStateBinding,
+          itemWrapperBinding,
+        ),
+        `${collectionBinding}[__index] = ${itemWrapperBinding};`,
+      ].join("\n"),
+    ),
+  );
+  lines.push(`}`);
+
+  return lines.join("\n");
+}
+
+function buildCollectionItemBody(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  parentBinding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+): string {
+  const lines: string[] = [
+    `const ${binding} = __createRuntimeEntity(new Group(), ${parentBinding});`,
+    `__setDebugEntityName(${binding}, ${JSON.stringify(entity.name)});`,
+  ];
+
+  if (entity.stateFields.length > 0) {
+    lines.push(
+      ...buildStateStorageInitialization(entity, binding, bindingMap, names, storeBinding),
+    );
+    lines.push(...buildCollectionStateInitializationOverrides(entity, binding, storeBinding));
+  }
+
+  for (const component of entity.components) {
+    const emitted = emitComponent(component, binding, entity, bindingMap, names, storeBinding);
+    if (emitted) {
+      lines.push(emitted);
+    }
+  }
+
+  emitInteractionAndMotionSetup(
+    lines,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    emitStatements,
+    storeBinding,
+  );
+
+  for (const child of entity.children.values()) {
+    const childBinding = `${binding}_${sanitizeRenderName(child.name)}`;
+    const childStoreBinding = `${storeBinding}_${sanitizeRenderName(child.name)}`;
+    lines.push(
+      buildEntityInternal(
+        child,
+        binding,
+        bindingMap,
+        names,
+        state,
+        emitStatements,
+        childBinding,
+        childStoreBinding,
+      ),
+    );
+  }
+
+  return lines.join("\n");
+}
+
+function buildCollectionStateProxyLines(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  wrapperBinding: string,
+): string[] {
+  return entity.stateFields.flatMap((field) => {
+    if (isCanonicalNumericStateField(entity, field.name)) {
+      return [];
+    }
+    const storeAccessor =
+      field.category === "string"
+        ? `${storeBinding}_state_strings.${field.name}[${binding}]`
+        : field.category === "structured"
+          ? `${storeBinding}_state_objects.${field.name}[${binding}]`
+          : `${storeBinding}_state.${field.name}[${binding}]`;
+    const getter =
+      field.category === "string"
+        ? `() => __resolveRuntimeString(world, ${storeAccessor})`
+        : `() => ${storeAccessor}`;
+    const setter =
+      field.category === "string"
+        ? `(value) => { ${storeAccessor} = __internRuntimeString(world, value); }`
+        : `(value) => { ${storeAccessor} = value; }`;
+    return [
+      `Object.defineProperty(${wrapperBinding}.state, ${JSON.stringify(field.name)}, {`,
+      `  enumerable: true,`,
+      `  get: ${getter},`,
+      `  set: ${setter},`,
+      `});`,
+    ];
+  });
+}
+
+function buildCollectionStateInitializationOverrides(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+): string[] {
+  return entity.stateFields.flatMap((field) => {
+    if (isCanonicalNumericStateField(entity, field.name)) {
+      return [];
+    }
+    const valueAccessor = `__resolved.${field.name}`;
+    const storeAccessor =
+      field.category === "string"
+        ? `${storeBinding}_state_strings.${field.name}[${binding}]`
+        : field.category === "structured"
+          ? `${storeBinding}_state_objects.${field.name}[${binding}]`
+          : `${storeBinding}_state.${field.name}[${binding}]`;
+    const nextValue =
+      field.category === "string"
+        ? `__internRuntimeString(world, ${valueAccessor})`
+        : valueAccessor;
+    return `if (__resolved && typeof __resolved === "object" && ${JSON.stringify(field.name)} in __resolved) { ${storeAccessor} = ${nextValue}; }`;
+  });
+}
+
+function emitCollectionMapper(
+  collection: LoweredCollectionModel,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+): string {
+  if (!collection.with) {
+    return "__item";
+  }
+
+  const locals = new Map<string, string>();
+  if (collection.with.itemName) {
+    locals.set(collection.with.itemName, "__item");
+  }
+  if (collection.with.indexName) {
+    locals.set(collection.with.indexName, "__index");
+  }
+
+  if (collection.with.statements.length === 0) {
+    return emitExpression(collection.with.value, entity, binding, bindingMap, names, locals);
+  }
+
+  const body = emitStatements(
+    collection.with.statements,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    new Map(locals),
+  );
+  const value = emitExpression(collection.with.value, entity, binding, bindingMap, names, locals);
+  return `(() => {\n${indent(`${body}\nreturn ${value};`)}\n})()`;
+}
+
+function emitCollectionExpression(
+  expression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+): string {
+  return (
+    emitOverlapTarget(expression, bindingMap, names) ??
+    emitExpression(expression, entity, binding, bindingMap, names)
+  );
 }
 
 function collectTemplateBindings(

@@ -2,6 +2,7 @@ import { CONFIG, MODELS, PREFABS, ROOT, SOUNDS, SPRITES, TUTORIALS } from "@/lib
 import type { TopLevelObjectNames } from "@/runtime-types";
 import type { ProgramAnalysis, StateFieldCategory } from "@/analysis/program";
 import {
+  CallExpression,
   Node,
   ObjectLiteralExpression,
   PropertyAssignment,
@@ -15,6 +16,7 @@ export type SemanticEntity = {
   node: ObjectLiteralExpression;
   parent?: SemanticEntity;
   children: Map<string, SemanticEntity>;
+  collections: Map<string, SemanticCollection>;
   stateFields: Map<string, StateFieldCategory>;
   sections: {
     children?: ObjectLiteralExpression;
@@ -23,6 +25,12 @@ export type SemanticEntity = {
     state?: ObjectLiteralExpression;
     systems?: ObjectLiteralExpression;
   };
+};
+
+export type SemanticCollection = {
+  name: string;
+  path: string;
+  call: CallExpression;
 };
 
 export type NamedValue<Name extends string = string> = {
@@ -150,6 +158,7 @@ function buildSemanticEntity({
     node,
     parent,
     children: new Map(),
+    collections: new Map(),
     stateFields: new Map(entityInfo?.stateFields ?? []),
     sections: {
       children: getEntitySection(node, "children"),
@@ -170,12 +179,24 @@ function buildSemanticEntity({
       continue;
     }
 
+    const childName = property.getName();
     const childInitializer = property.getInitializer();
     if (!childInitializer || !Node.isObjectLiteralExpression(childInitializer)) {
+      if (
+        childInitializer &&
+        Node.isCallExpression(childInitializer) &&
+        Node.isIdentifier(childInitializer.getExpression()) &&
+        childInitializer.getExpression().getText() === "collection"
+      ) {
+        entity.collections.set(childName, {
+          name: childName,
+          path: `${path}.children.${childName}`,
+          call: childInitializer,
+        });
+      }
       continue;
     }
 
-    const childName = property.getName();
     const child = buildSemanticEntity({
       name: childName,
       path: `${path}.children.${childName}`,

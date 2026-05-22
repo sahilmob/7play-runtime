@@ -21,6 +21,7 @@ export type EmitStatementsFn = (
   state: GeneratorState,
   locals?: Map<string, string>,
   loopBindings?: string[],
+  selfStoreBinding?: string,
 ) => string;
 
 export function hasScreenSpace(program: LoweredProgramModel): boolean {
@@ -34,6 +35,10 @@ export function collectEntityBindings(entity: LoweredEntityModel, bindingMap: Ma
   bindingMap.set(entity.name, entity.name);
   for (const child of entity.children.values()) {
     collectEntityBindings(child, bindingMap);
+  }
+  for (const collection of entity.collections.values()) {
+    bindingMap.set(collection.path, collection.name);
+    collectEntityBindings(collection.item, bindingMap);
   }
 }
 
@@ -61,14 +66,20 @@ export function hasStringState(entity: LoweredEntityModel): boolean {
   if (entity.stateFields.some((field) => field.category === "string")) {
     return true;
   }
-  return [...entity.children.values()].some(hasStringState);
+  return (
+    [...entity.children.values()].some(hasStringState) ||
+    [...entity.collections.values()].some((collection) => hasStringState(collection.item))
+  );
 }
 
 export function hasStructuredState(entity: LoweredEntityModel): boolean {
   if (entity.stateFields.some((field) => field.category === "structured")) {
     return true;
   }
-  return [...entity.children.values()].some(hasStructuredState);
+  return (
+    [...entity.children.values()].some(hasStructuredState) ||
+    [...entity.collections.values()].some((collection) => hasStructuredState(collection.item))
+  );
 }
 
 export function indent(source: string): string {

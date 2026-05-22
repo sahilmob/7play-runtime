@@ -8,13 +8,14 @@ export function emitComponent(
   entity: LoweredEntityModel,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
+  selfStoreBinding = binding,
 ): string {
   switch (component.kind) {
     case "animate": {
       const clip = component.options.get("clip")?.value;
       if (!clip) return "";
       return [
-        `AnimationSelection.clip[${binding}] = __internRuntimeString(world, ${emitExpression(clip, entity, binding, bindingMap, names)});`,
+        `AnimationSelection.clip[${binding}] = __internRuntimeString(world, ${emitExpression(clip, entity, binding, bindingMap, names, new Map(), selfStoreBinding)});`,
         `addComponent(world, AnimationSelection, ${binding});`,
       ].join("\n");
     }
@@ -22,7 +23,7 @@ export function emitComponent(
       const model = component.options.get("model")?.value;
       if (!model) return "";
       return [
-        `ModelRef.label[${binding}] = __internRuntimeString(world, ${emitExpression(model, entity, binding, bindingMap, names)});`,
+        `ModelRef.label[${binding}] = __internRuntimeString(world, ${emitExpression(model, entity, binding, bindingMap, names, new Map(), selfStoreBinding)});`,
         `addComponent(world, ModelRef, ${binding});`,
       ].join("\n");
     }
@@ -30,7 +31,7 @@ export function emitComponent(
       const color = component.options.get("color")?.value;
       if (!color) return "";
       return [
-        `Tint.color[${binding}] = __internRuntimeString(world, ${emitExpression(color, entity, binding, bindingMap, names)});`,
+        `Tint.color[${binding}] = __internRuntimeString(world, ${emitExpression(color, entity, binding, bindingMap, names, new Map(), selfStoreBinding)});`,
         `addComponent(world, Tint, ${binding});`,
       ].join("\n");
     }
@@ -43,6 +44,7 @@ export function emitComponent(
         entity,
         bindingMap,
         names,
+        selfStoreBinding,
       );
     case "rotate":
       return emitVectorAssignments(
@@ -53,12 +55,21 @@ export function emitComponent(
         entity,
         bindingMap,
         names,
+        selfStoreBinding,
       );
     case "scale": {
       const scalar = component.options.get("scalar")?.value;
       const vector = component.options.get("vec3")?.value;
       if (scalar) {
-        const value = emitExpression(scalar, entity, binding, bindingMap, names);
+        const value = emitExpression(
+          scalar,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          new Map(),
+          selfStoreBinding,
+        );
         return [
           `Scale.x[${binding}] = ${value};`,
           `Scale.y[${binding}] = ${value};`,
@@ -74,6 +85,7 @@ export function emitComponent(
           entity,
           bindingMap,
           names,
+          selfStoreBinding,
         );
       }
       return "";
@@ -81,7 +93,7 @@ export function emitComponent(
     case "visible": {
       const visible = component.options.get("visible")?.value;
       if (!visible) return "";
-      return `RuntimeFlags.visible[${binding}] = ${emitExpression(visible, entity, binding, bindingMap, names)} ? 1 : 0;`;
+      return `RuntimeFlags.visible[${binding}] = ${emitExpression(visible, entity, binding, bindingMap, names, new Map(), selfStoreBinding)} ? 1 : 0;`;
     }
     case "raycastable":
       return `addComponent(world, Raycastable, ${binding});`;
@@ -91,12 +103,14 @@ export function emitComponent(
         ? entity.stateFields.find((field) => field.name === activeKey)
         : undefined;
       return activeField
-        ? `DragState.active[${binding}] = ${emitExpression(activeField.initializer, entity, binding, bindingMap, names)};`
+        ? `DragState.active[${binding}] = ${emitExpression(activeField.initializer, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`
         : "";
     }
     case "joystick": {
       const speed = component.options.get("speed")?.value;
-      const emittedSpeed = speed ? emitExpression(speed, entity, binding, bindingMap, names) : "0";
+      const emittedSpeed = speed
+        ? emitExpression(speed, entity, binding, bindingMap, names, new Map(), selfStoreBinding)
+        : "0";
       const lines = [
         `addComponent(world, JoystickControl, ${binding});`,
         `addComponent(world, JoystickState, ${binding});`,
@@ -108,7 +122,7 @@ export function emitComponent(
         : undefined;
       if (activeField) {
         lines.push(
-          `JoystickState.active[${binding}] = ${emitExpression(activeField.initializer, entity, binding, bindingMap, names)};`,
+          `JoystickState.active[${binding}] = ${emitExpression(activeField.initializer, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`,
         );
       }
       return lines.join("\n");
@@ -126,14 +140,42 @@ export function emitVectorAssignments(
   entity: LoweredEntityModel,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
+  selfStoreBinding = binding,
 ): string {
   const vector = component.options.get(optionName)?.value;
   if (!vector) {
     return "";
   }
-  const x = emitVectorAxisExpression(vector, "x", entity, binding, bindingMap, names);
-  const y = emitVectorAxisExpression(vector, "y", entity, binding, bindingMap, names);
-  const z = emitVectorAxisExpression(vector, "z", entity, binding, bindingMap, names);
+  const x = emitVectorAxisExpression(
+    vector,
+    "x",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    new Map(),
+    selfStoreBinding,
+  );
+  const y = emitVectorAxisExpression(
+    vector,
+    "y",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    new Map(),
+    selfStoreBinding,
+  );
+  const z = emitVectorAxisExpression(
+    vector,
+    "z",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    new Map(),
+    selfStoreBinding,
+  );
   return [
     `${store}.x[${binding}] = ${x};`,
     `${store}.y[${binding}] = ${y};`,

@@ -1,4 +1,11 @@
-import { Node, SyntaxKind, type Expression, type ObjectLiteralExpression } from "ts-morph";
+import {
+  ElementAccessExpression,
+  Node,
+  PropertyAccessExpression,
+  SyntaxKind,
+  type Expression,
+  type ObjectLiteralExpression,
+} from "ts-morph";
 import type { SemanticEntityModel } from "@/semantic-model";
 import type { LoweredExpression, LoweredStateField } from "./types";
 import type { LoweringNames } from "./shared";
@@ -102,6 +109,7 @@ export function lowerExpression(
         entityName: stateTarget.entityName,
         stateKey: stateTarget.stateKey,
         category: stateTarget.category,
+        target: stateTarget.target,
       };
     }
     return {
@@ -142,6 +150,16 @@ export function lowerExpression(
   }
 
   if (Node.isElementAccessExpression(expression)) {
+    const collectionItem = getCollectionItemAccess(expression);
+    if (collectionItem) {
+      return {
+        kind: "collection-item",
+        collectionName: collectionItem.collectionName,
+        itemEntityName: names.analysis?.collectionsByName?.get(collectionItem.collectionName)
+          ?.itemEntityName,
+        index: lowerExpression(collectionItem.indexExpression, entity, names),
+      };
+    }
     return {
       kind: "element-access",
       target: lowerExpression(expression.getExpression(), entity, names),
@@ -194,7 +212,12 @@ export function getStateAssignmentTarget(
   expression: Expression,
   entity: SemanticEntityModel,
   names: LoweringNames,
-): { entityName: string; stateKey?: string; category?: LoweredStateField["category"] } | null {
+): {
+  entityName: string;
+  stateKey?: string;
+  category?: LoweredStateField["category"];
+  target?: LoweredExpression;
+} | null {
   if (!Node.isPropertyAccessExpression(expression)) {
     return null;
   }
@@ -222,12 +245,15 @@ export function getStateAssignmentTarget(
     };
   }
 
+  const collectionStateTarget = getCollectionStateAssignmentTarget(expression, entity, names);
+  if (collectionStateTarget?.stateKey) {
+    return collectionStateTarget;
+  }
+
   return null;
 }
 
-export function getPropertyAccessChain(
-  expression: import("ts-morph").PropertyAccessExpression,
-): string[] | null {
+export function getPropertyAccessChain(expression: PropertyAccessExpression): string[] | null {
   const segments: string[] = [expression.getName()];
   let current = expression.getExpression();
   while (Node.isPropertyAccessExpression(current)) {
@@ -239,4 +265,65 @@ export function getPropertyAccessChain(
   }
   segments.unshift(current.getText());
   return segments;
+}
+
+function getCollectionItemAccess(
+  expression: ElementAccessExpression,
+): { collectionName: string; indexExpression: Expression } | null {
+  const target = expression.getExpression();
+  const indexExpression = expression.getArgumentExpression();
+  if (!indexExpression || !Node.isPropertyAccessExpression(target)) {
+    return null;
+  }
+
+  const chain = getPropertyAccessChain(target);
+  if (!chain || chain[0] !== "world" || chain.length !== 2) {
+    return null;
+  }
+
+  return {
+    collectionName: chain[1]!,
+    indexExpression,
+  };
+}
+
+function getCollectionStateAssignmentTarget(
+  expression: Expression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): {
+  entityName: string;
+  stateKey?: string;
+  category?: LoweredStateField["category"];
+  target?: LoweredExpression;
+} | null {
+  if (!Node.isPropertyAccessExpression(expression) || expression.getName() === "state") {
+    return null;
+  }
+
+  const stateAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+    return null;
+  }
+
+  const collectionTarget = stateAccess.getExpression();
+  const collectionItem = Node.isElementAccessExpression(collectionTarget)
+    ? getCollectionItemAccess(collectionTarget)
+    : null;
+  if (!collectionItem) {
+    return null;
+  }
+
+  const collectionInfo = names.analysis?.collectionsByName?.get(collectionItem.collectionName);
+  return {
+    entityName: collectionInfo?.itemEntityName ?? collectionItem.collectionName,
+    stateKey: expression.getName(),
+    category: collectionInfo?.itemStateFields.get(expression.getName()),
+    target: {
+      kind: "collection-item",
+      collectionName: collectionItem.collectionName,
+      itemEntityName: collectionInfo?.itemEntityName,
+      index: lowerExpression(collectionItem.indexExpression, entity, names),
+    },
+  };
 }

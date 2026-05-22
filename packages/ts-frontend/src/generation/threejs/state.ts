@@ -9,10 +9,11 @@ export function buildStateStorage(
   binding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
+  storeBinding = binding,
 ): string {
   return [
-    ...buildStateStorageDeclarations(entity, binding),
-    ...buildStateStorageInitialization(entity, binding, bindingMap, names),
+    ...buildStateStorageDeclarations(entity, storeBinding),
+    ...buildStateStorageInitialization(entity, binding, bindingMap, names, storeBinding),
   ].join("\n");
 }
 
@@ -62,6 +63,7 @@ export function buildStateStorageInitialization(
   binding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
+  storeBinding = binding,
 ): string[] {
   const numericFields = entity.stateFields.filter(
     (field) =>
@@ -74,28 +76,28 @@ export function buildStateStorageInitialization(
   const lines: string[] = [];
 
   if (numericFields.length > 0) {
-    lines.push(`addComponent(world, ${binding}_state, ${binding});`);
+    lines.push(`addComponent(world, ${storeBinding}_state, ${binding});`);
     for (const field of numericFields) {
       lines.push(
-        `${binding}_state.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
+        `${storeBinding}_state.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
       );
     }
   }
 
   if (stringFields.length > 0) {
-    lines.push(`addComponent(world, ${binding}_state_strings, ${binding});`);
+    lines.push(`addComponent(world, ${storeBinding}_state_strings, ${binding});`);
     for (const field of stringFields) {
       lines.push(
-        `${binding}_state_strings.${field.name}[${binding}] = __internRuntimeString(world, ${emitExpression(field.initializer, entity, binding, bindingMap, names)});`,
+        `${storeBinding}_state_strings.${field.name}[${binding}] = __internRuntimeString(world, ${emitExpression(field.initializer, entity, binding, bindingMap, names)});`,
       );
     }
   }
 
   if (objectFields.length > 0) {
-    lines.push(`addComponent(world, ${binding}_state_objects, ${binding});`);
+    lines.push(`addComponent(world, ${storeBinding}_state_objects, ${binding});`);
     for (const field of objectFields) {
       lines.push(
-        `${binding}_state_objects.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
+        `${storeBinding}_state_objects.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
       );
     }
   }

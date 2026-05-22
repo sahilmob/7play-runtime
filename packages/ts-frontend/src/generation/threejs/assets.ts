@@ -34,6 +34,14 @@ export function buildSoundManifest(program: LoweredProgramModel): string {
 
 export function generateLayoutHelpers(): string {
   return [
+    `const range = (count) => {`,
+    `  const __count = Math.max(0, Math.floor(count));`,
+    `  const __items = [];`,
+    `  for (let __index = 0; __index < __count; __index += 1) {`,
+    `    __items.push(__index);`,
+    `  }`,
+    `  return __items;`,
+    `};`,
     `const ringPositions = (center, radius, count, startAngle = 0) => {`,
     `  const __count = Math.max(0, Math.floor(count));`,
     `  const __items = [];`,

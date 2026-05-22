@@ -1,4 +1,4 @@
-import { Node, type Expression } from "ts-morph";
+import { ArrowFunction, FunctionExpression, Node, type Expression } from "ts-morph";
 
 import type {
   SemanticComponent,
@@ -10,10 +10,13 @@ import { extractEventRuntimeOperations, extractSystemRuntimeOperations } from "@
 
 import { getPropertyAccessChain, lowerExpression } from "./expressions";
 import type { LoweringNames } from "./shared";
+import { lowerStatementList } from "./statements";
 import { lowerFunctionBody } from "./statements";
 import type {
   LoweredComponent,
   LoweredComponentOption,
+  LoweredCollectionModel,
+  LoweredCollectionMapper,
   LoweredEntityFeatures,
   LoweredEntityModel,
   LoweredEventModel,
@@ -43,8 +46,78 @@ export function buildLoweredEntityModel(
         buildLoweredEntityModel(child, names),
       ]),
     ),
+    collections: new Map(
+      [...entity.collections.entries()].map(([name, collection]) => [
+        name,
+        lowerCollection(collection, entity, names),
+      ]),
+    ),
     features: collectEntityFeatures(entity),
   };
+}
+
+function lowerCollection(
+  collection: import("@/semantic-model/types").SemanticCollectionModel,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredCollectionModel {
+  return {
+    name: collection.name,
+    path: collection.path,
+    targetName: collection.targetName,
+    from: collection.from ? lowerExpression(collection.from, entity, names) : undefined,
+    with: collection.with ? lowerCollectionMapper(collection.with, entity, names) : undefined,
+    item: buildLoweredEntityModel(collection.item, names),
+  };
+}
+
+function lowerCollectionMapper(
+  mapper: ArrowFunction | FunctionExpression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredCollectionMapper {
+  const params = mapper.getParameters();
+  const itemName = params[0]?.getName();
+  const indexName = params[1]?.getName();
+  const body = mapper.getBody();
+  const value = Node.isExpression(body)
+    ? lowerExpression(body, entity, names)
+    : lowerCollectionMapperBlock(body, entity, names);
+
+  return {
+    itemName,
+    indexName,
+    statements: Node.isBlock(body)
+      ? lowerCollectionMapperStatements(body.getStatements(), entity, names)
+      : [],
+    value,
+  };
+}
+
+function lowerCollectionMapperBlock(body: Node, entity: SemanticEntityModel, names: LoweringNames) {
+  if (!Node.isBlock(body)) {
+    return { kind: "raw", text: "undefined" } as const;
+  }
+
+  const returnStatement = body.getStatements().find(Node.isReturnStatement);
+  const expression = returnStatement?.getExpression();
+  if (!expression) {
+    return { kind: "raw", text: "undefined" } as const;
+  }
+
+  return lowerExpression(expression, entity, names);
+}
+
+function lowerCollectionMapperStatements(
+  statements: Statement[],
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+) {
+  return lowerStatementList(
+    statements.filter((statement) => !Node.isReturnStatement(statement)),
+    entity,
+    names,
+  );
 }
 
 function lowerComponent(

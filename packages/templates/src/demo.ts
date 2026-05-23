@@ -703,6 +703,85 @@ const root = {
 };
 `.trim(),
   },
+  raycastLanePrototype: {
+    title: "Raycast lane",
+    src: `
+const config = {
+  background: "#0f1320",
+};
+
+const models = {
+  orb: "./orb.glb",
+  pedestal: "./pedestal.glb",
+};
+
+const prefabs = {
+  laneTarget: {
+    state: {
+      points: 1,
+    },
+    components: {
+      model: { model: orb },
+      scale: { vec3: vec3(0.7, 0.7, 0.7) },
+      raycastable: {},
+      tint: { color: "#f1c94c" },
+    },
+  },
+};
+
+const root = {
+  children: {
+    laneBase: {
+      components: {
+        model: { model: pedestal },
+        pos: { pos: vec3(0, -1.5, 0) },
+        scale: { vec3: vec3(5.6, 0.5, 2.1) },
+        tint: { color: "#30364d" },
+      },
+      events: {
+        scanLane: touchStart((self, world) => {
+          const hits = raycast({
+            origin: vec3(-2.2, 0.35, 0),
+            direction: vec3(1, 0, 0),
+          });
+          if (hits.length > 0) {
+            const firstHit = hits[0];
+            destroy(firstHit.target);
+          }
+        }),
+      },
+    },
+    scanner: {
+      components: {
+        model: { model: orb },
+        pos: { pos: vec3(-1.85, -0.55, 0) },
+        scale: { vec3: vec3(0.48, 0.48, 0.48) },
+        tint: { color: "#5f84f2" },
+      },
+      events: {
+        scan: touchStart((self, world) => {
+          const hits = raycast({
+            origin: vec3(-2.2, 0.35, 0),
+            direction: vec3(1, 0, 0),
+          });
+          if (hits.length > 0) {
+            const firstHit = hits[0];
+            destroy(firstHit.target);
+          }
+        }),
+      },
+    },
+    targets: collection(prefabs.laneTarget, {
+      from: range(3),
+      with: (_item, index) => ({
+        pos: vec3((-0.8 + (index * 1.2)), 0.35, 0),
+        points: index + 1,
+      }),
+    }),
+  },
+};
+`.trim(),
+  },
   whiteoutSurvivalPrototype: {
     title: "Whiteout survival",
     src: buildWhiteoutSurvivalTemplate(),

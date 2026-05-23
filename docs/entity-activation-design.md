@@ -1,200 +1,137 @@
 # Entity Activation Design
 
-## Scope
+## Current State
 
-Introduce activation as a runtime/ECS participation concept.
+Activation is implemented as a runtime/ECS participation concept.
 
-This gives authors two distinct lifecycle tools:
+Current helpers:
 
-- `destroy(entity)` for complete removal
-- `deactivate(entity)` / `activate(entity)` for persistent but non-participating entities
+- `destroy(entity)`
+- `deactivate(entity)`
+- `activate(entity)`
 
-This is not a visual flag. It is a gameplay/runtime participation concept.
-
-The lifecycle model should be split explicitly into:
+Current lifecycle split:
 
 - `alive`: existence
 - `active`: gameplay participation
 - `visible`: rendering
 
-## Target Semantics
+This split is implemented in runtime behavior now.
+
+## Current Semantics
 
 ### `destroy(entity)`
 
-- remove completely
-- stop updates
-- remove from queries
-- remove from interactions
-- remove from render ownership
-- not alive
-- not active
-- not visible
+- removes the entity completely
+- stops updates
+- removes query participation
+- removes interaction participation
+- tears down runtime ownership
 
 ### `deactivate(entity)`
 
-- keep entity and state alive
-- exclude entity from gameplay participation by default
-- stop normal updates
-- exclude from overlap/collision/raycast participation
-- exclude from input participation
-- do not automatically hide
+- keeps the entity and its state alive
+- excludes it from default gameplay participation
+- stops normal updates
+- excludes it from overlap/raycast/input participation
+- does not automatically hide it
 
 An inactive entity may still remain visible.
 
 ### `activate(entity)`
 
-- restore default gameplay participation
+- restores default gameplay participation
 
 ### `visible = false`
 
-- hide rendering
-- keep entity alive
+- hides rendering
 - does not imply destroy
 - does not imply inactive
 
-## Why This Exists
+## Participation Rules
 
-We should not force templates to invent ad hoc state fields like:
-
-- `alive`
-- `removed`
-- `hidden`
-
-just to control query participation.
-
-The runtime needs a real concept for:
-
-- still exists
-- but should not participate
-
-This is especially important for:
-
-- raycast participation
-- overlap/collision participation
-- default gameplay query behavior
-- persistent board slots/cells that remain logically present
-
-We should not overload:
-
-- `visible`
-- template-specific `alive`
-
-to mean gameplay participation.
-
-## ECS / Runtime Contract
-
-Activation must be treated as an ECS/runtime participation rule.
-
-Inactive entities should be excluded from:
-
-- raycast results
-- overlap/collision participation
-- touch/drag/input participation
-- default gameplay queries
-- normal update execution
-
-Inactive entities should still retain:
-
-- entity identity
-- stored state
-- collection ordering / references
-- ability to be reactivated later
-- visibility if authors want them to remain shown
-
-## Visibility Interaction
-
-`visible` should remain a rendering concept.
-
-It should also continue to gate default spatial/input behavior, so the default participation checks become:
+Current default participation rules are:
 
 - update: `active`
 - overlap/collision: `active && visible`
 - raycast: `active && visible`
 - touch/drag/input: `active && visible`
 
-This keeps invisible objects from participating in default player-facing interaction.
+This is the current intended model and should be treated as the stable default.
 
-Important rule:
+Important rules:
 
-- `inactive` does not automatically make an entity hidden
-- `hidden` does not automatically make an entity inactive
+- inactive does not automatically make an entity hidden
+- hidden does not automatically make an entity inactive
 
-## Pixel Flow Proof Case
+## Why This Exists
 
-Pixel Flow cells are the main proof case.
+Templates should not need ad hoc gameplay flags like:
 
-Desired behavior:
+- `alive`
+- `removed`
+- `queryable`
 
-- cell remains part of the board model
-- cell can still carry state for hole/empty/cracked visuals
-- cell is excluded from raycast and gameplay participation once cleared
-- cell may remain visible after deactivation if the template wants a hole/empty visual
+just to control runtime participation.
 
-That means Pixel Flow should not need a template-specific `alive means queryable` convention.
+Activation exists to represent:
 
-Instead:
+- still exists
+- but should not currently participate
 
-- clear cell -> deactivate cell
-- board model remains stable
-- gameplay queries skip it automatically
+That is the core concept it should continue to own.
 
-## Authoring Surface
+## Runtime Contract
 
-Recommended helpers:
+Inactive entities are excluded from:
 
-```ts
-deactivate(self);
-activate(self);
-```
+- update execution
+- overlap/collision
+- touch/drag/input
+- raycast
 
-and:
+Inactive entities still retain:
 
-```ts
-deactivate(world.someEntity);
-activate(world.someEntity);
-```
+- entity identity
+- stored state
+- collection membership / ordering
+- visibility if authors want them shown
+- ability to be reactivated later
 
-No direct raw participation flag should be exposed first.
+## Pixel Flow Status
 
-## Runtime Implementation Plan
+Activation is implemented, but Pixel Flow is not yet the full proof case this doc originally assumed.
 
-### Step 1. Add activation state to runtime
+What is true today:
 
-- add a runtime/ECS participation flag or component
-- define active as default
-- define inactive as excluded from default participation
+- activation exists in the runtime
+- participation rules are wired
+- raycast and other runtime systems respect activation
 
-### Step 2. Wire helper lowering
+What is not yet true in Pixel Flow:
 
-- add `deactivate(...)`
-- add `activate(...)`
-- lower to runtime helper calls
+- board cells are not currently using `deactivate(...)` as the main hit behavior
 
-### Step 3. Apply to runtime systems
+Current Pixel Flow hit behavior is:
 
-Inactive entities must be skipped by:
+- hit cell -> `destroy(...)`
 
-- update scheduling
-- overlap/collision by default
-- touch/drag/input by default
-- raycast participation by default
+That is a valid current prototype choice because the board is using hit-cell removal rather than a persistent inactive-slot visual model.
 
-Visibility rules must also remain correct:
+So the honest current status is:
 
-- hidden objects do not render
-- hidden objects do not participate in default overlap/raycast/input
-- inactive objects may still render
+- activation is implemented
+- activation is not yet strongly proven by Pixel Flow’s board-cell lifecycle
 
-### Step 4. Add tests
+## Where Activation Is Actually Strong Today
 
-Cover:
+Activation is already useful and valid for:
 
-- inactive entities stop updating
-- inactive entities do not overlap
-- inactive entities do not receive drag/touch
-- inactive entities are excluded from raycast
-- activation restores participation
-- destroy still fully removes
+- entities that should remain visible but frozen
+- future dead-slot / hole / cracked-tile models
+- persistent world markers or disabled interactables
+
+But we should not pretend the current Pixel Flow template already proves that richer model.
 
 ## Relationship To Destroy
 
@@ -203,7 +140,7 @@ Use:
 - `destroy(...)` when the entity is terminal and should be removed
 - `deactivate(...)` when the entity should persist but stop participating
 
-This is the core lifecycle split:
+That remains the core lifecycle split:
 
 - alive
 - active
@@ -212,14 +149,33 @@ This is the core lifecycle split:
 
 with `visible` orthogonal to participation.
 
+## What Remains To Prove
+
+The remaining meaningful proof case is:
+
+- one real template where an entity should remain visible or stateful
+- but stop participating through `deactivate(...)`
+
+That could be:
+
+- a board slot / hole model
+- a disabled obstacle
+- a persistent marker that becomes non-interactive
+
+Until then, activation is implemented and architecturally sound, but not yet as richly proven as destruction.
+
 ## Definition Of Done
 
-Done when:
+Activation is done enough as a first rollout when:
 
 1. `activate(...)` and `deactivate(...)` exist
 2. inactive is enforced as runtime/ECS participation state
 3. inactive entities are excluded from raycast/query/input/update participation
 4. visibility remains separate from activation
 5. inactive entities may remain visible
-6. Pixel Flow can stop using template-specific `alive means queryable` logic
-7. destroy and inactive are both proven in real templates
+
+Current status:
+
+- all of the above are already true
+
+What is not done is broader gameplay proof, not the primitive rollout itself.

@@ -41,27 +41,91 @@ That is acceptable as long as we treat each addition as:
 - provisional until it simplifies the prototype materially
 - still subject to later confirmation from another playable-ad family
 
+## Current Status
+
+This document started as a recovery plan. It is now mostly a status and follow-up plan.
+
+What is already complete:
+
+- retained render cleanup is fixed
+- the drop-zone stale prop/duplicate render bug is fixed
+- repeated render is stable enough to use as a normal TS-native pattern
+- Pixel Flow no longer relies on the original render-retention workaround
+- `destroy(...)` exists and is proven on:
+  - one-shot collectibles
+  - depleted Pixel Flow props
+- `activate(...)` / `deactivate(...)` exist as runtime participation primitives
+- `raycast(...)` exists and is used in Pixel Flow
+- `collection(...)` exists and is used for:
+  - board cells
+  - props
+  - repeated runtime-driven collections
+- collection mappers support:
+  - `from`
+  - `with(item, index)`
+  - `range(...)`
+- direct collection state access now lowers canonically through:
+  - collection index -> entity id
+  - canonical store access
+
+What is still incomplete:
+
+- this plan document is no longer primarily about “recovery”
+- some sibling design docs still need sync passes so they match the final implementation exactly
+- raycasting is still a first useful implementation, not the final multi-mode spatial-query design
+- Pixel Flow currently uses `destroy(...)` for hit cells, not a richer inactive visual-slot model
+
+Practical reading of the current state:
+
+- Phase 1 is complete
+- most of Phase 2 is complete
+- a meaningful part of Phases 3 and 4 has already happened through the implementation of:
+  - destruction
+  - activation
+  - raycast
+  - collections
+  - collection mappers
+  - canonical ECS/state-store cleanup
+
+So the project is no longer in “recover the broken template” mode.
+It is now in:
+
+- consolidate the architecture
+- sync the docs
+- choose the next primitive track deliberately
+
 ## Current Diagnosis
 
-The broken prototype is not primarily failing because the TS-native DSL is missing an event bus, pub/sub, or behavior trees.
+The original diagnosis was correct, and the main issues it pointed to have now been addressed:
 
-The strongest current failure is in **render lifecycle semantics**:
+- retained render ownership and cleanup
+- destruction semantics
+- collection-backed authoring pressure
+- path/data-driven template structure
 
-- the waiting prop in the drop zone remains visible after state changes
-- branch/loop-driven `render(...)` usage is leaving stale instances behind
+The current pressure is different now.
 
-This means the first problem is not gameplay authoring expressiveness.  
-It is that retained rendering is not cleaning up correctly when conditions become false or when a render owner stops producing a previously emitted render key.
+The remaining question is not:
 
-There is now a second concrete pressure too:
+- “why is Pixel Flow broken?”
 
-- entity destruction semantics are too manual
+It is:
 
-Pixel Flow already exposed cases where the desired gameplay meaning is not "hide this thing for now" but "this thing is done and should stop participating in the simulation." If authors must coordinate flags, hidden positions, and template-specific cleanup just to approximate destruction, that is not a good full-game foundation.
+- “which of the patterns we proved in Pixel Flow should become stable language/runtime foundations?”
+
+The strongest remaining open pressure is around spatial-query design and its follow-up semantics:
+
+- raycast modes / participation rules
+- inactive vs destroyed visual/state models
+- whether discrete/grid-oriented query helpers should join the generic raycast family later
 
 ## Recovery Plan For The Current Prototype
 
 ### Phase 1: Stabilize Render Ownership
+
+Status:
+
+- complete
 
 Goal:
 
@@ -253,6 +317,10 @@ Phase 1 is complete when:
 
 ### Phase 2: Rebuild Pixel Flow On Top Of Fixed Render Semantics
 
+Status:
+
+- mostly complete
+
 Goal:
 
 - simplify the template once the backend/runtime behavior is correct
@@ -401,6 +469,15 @@ Exit condition:
 - Pixel Flow no longer reads like hand-expanded ECS boilerplate
 - the rewrite demonstrates at least one clear language/runtime improvement worth keeping
 
+Implemented proof so far:
+
+- cells are collection-backed
+- props are collection-backed
+- plates/rack logic is loop- and collection-driven
+- conveyor movement uses path-stop data instead of hand-expanded ladders
+- object-style collection item replacement is supported and used
+- repeated render is used as a normal TS-native pattern
+
 ### Phase 3: Extract Repeated Authoring Patterns
 
 Goal:
@@ -422,6 +499,19 @@ Tasks:
 Expected result:
 
 - only the real missing abstractions move forward
+
+Status:
+
+- partially complete already
+
+Already extracted and implemented from this process:
+
+- destruction semantics
+- activation semantics
+- collection entities
+- collection mappers
+- raycast helper
+- canonical collection state/store lowering
 
 ### Phase 4: Prove Candidate Features In The Same Template
 
@@ -445,6 +535,19 @@ Expected result:
 
 - each accepted feature has a demonstrated win in the same prototype
 - speculative features do not accumulate in the language surface
+
+Status:
+
+- actively in progress, but no longer hypothetical
+
+Proven in Pixel Flow already:
+
+- `destroy(...)`
+- `raycast(...)`
+- `collection(...)`
+- `range(...)`
+- mapper-driven collection generation
+- data-driven path stops
 
 ## Primitive / Helper Design Track
 

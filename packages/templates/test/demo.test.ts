@@ -126,4 +126,21 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`RuntimeFlags.visible[collectible] = !collectible_state.`);
     expect(result.code).not.toContain(`if (!collectible_state.`);
   });
+
+  it("uses raycast in a second template proof outside Pixel Flow", () => {
+    const result = compileSevenPlayTs(demoTemplates.raycastLanePrototype.src, {
+      backend: "threejs",
+      fileName: "templates/raycastLanePrototype.playable.sp",
+    });
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const hits = __raycast({ origin: new Vector3(-2.2, 0.35, 0), direction: new Vector3(1, 0, 0) });`,
+    );
+    expect(result.code).toContain(`const firstHit = hits[0];`);
+    expect(result.code).toContain(`__queueDestroyEntity(firstHit.target);`);
+    expect(result.code).toContain(`const laneBase = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`__registerTouchStartHandler(laneBase, (__event) => {`);
+    expect(result.code).toContain(`addComponent(world, Raycastable, __targetsItem);`);
+  });
 });

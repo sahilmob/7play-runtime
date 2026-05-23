@@ -36,6 +36,7 @@ declare global {
   }): readonly RaycastHit[];
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
+  function rotateTo(amount: Scalar): void;
   function rotateBy(amount: Scalar): void;
   function setVolume(amount: Scalar): void;
   function pauseSound(controller: SoundControllerHandle): void;
@@ -163,6 +164,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
     "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar }): readonly RaycastHit[]",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
+  rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
   destroy: "function destroy(target: Entity): void",

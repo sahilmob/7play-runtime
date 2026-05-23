@@ -51,25 +51,25 @@ const pixelFlowGrid = [
 ] as const;
 
 const pixelFlowConveyorStops = [
-  { x: 3.8, z: -1.6 },
-  { x: 3.8, z: -0.88 },
-  { x: 3.8, z: -0.16 },
-  { x: 3.8, z: 0.56 },
-  { x: 3.8, z: 1.28 },
-  { x: 3.8, z: 2.0 },
-  { x: 2.22, z: 3.2 },
-  { x: 1.5, z: 3.2 },
-  { x: 0.78, z: 3.2 },
-  { x: 0.06, z: 3.2 },
-  { x: -0.66, z: 3.2 },
-  { x: -1.38, z: 3.2 },
-  { x: -2.1, z: 3.2 },
-  { x: -3.8, z: 2.0 },
-  { x: -3.8, z: 1.28 },
-  { x: -3.8, z: 0.56 },
-  { x: -3.8, z: -0.16 },
-  { x: -3.8, z: -0.88 },
   { x: -3.8, z: -1.6 },
+  { x: -3.8, z: -0.88 },
+  { x: -3.8, z: -0.16 },
+  { x: -3.8, z: 0.56 },
+  { x: -3.8, z: 1.28 },
+  { x: -3.8, z: 2.0 },
+  { x: -2.1, z: 3.2 },
+  { x: -1.38, z: 3.2 },
+  { x: -0.66, z: 3.2 },
+  { x: 0.06, z: 3.2 },
+  { x: 0.78, z: 3.2 },
+  { x: 1.5, z: 3.2 },
+  { x: 2.22, z: 3.2 },
+  { x: 3.8, z: 2.0 },
+  { x: 3.8, z: 1.28 },
+  { x: 3.8, z: 0.56 },
+  { x: 3.8, z: -0.16 },
+  { x: 3.8, z: -0.88 },
+  { x: 3.8, z: -1.6 },
 ] as const;
 
 const pixelFlowParkedPlateStops = [
@@ -85,6 +85,7 @@ const pixelFlowBoardCenter = { x: 0, z: 0.6 };
 const pixelFlowBoardSize = { x: 7.2, z: 5.4 };
 const pixelFlowBoardRows = pixelFlowGrid.length;
 const pixelFlowBoardCols = pixelFlowGrid[0].length;
+const pixelFlowStepDuration = 0.42;
 
 function pixelFlowVec3(x: number, z: number, y = 0.18) {
   return `vec3(${x}, ${y}, ${z})`;
@@ -100,11 +101,11 @@ function pixelFlowColorTint(goal: number) {
 
 function buildPixelFlowAttackLogic(plateRef: string) {
   return `if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.stock > 0) {
-            const attackDirection = ${plateRef}.progress <= 3
-              ? vec3(-1, 0, 0)
-              : ${plateRef}.progress <= 8
+            const attackDirection = ${plateRef}.progress <= 4
+              ? vec3(1, 0, 0)
+              : ${plateRef}.progress <= 11
                 ? vec3(0, 0, -1)
-                : vec3(1, 0, 0);
+                : vec3(-1, 0, 0);
 
             const hits = raycast({
               origin: pathStops[${plateRef}.progress],
@@ -119,6 +120,22 @@ function buildPixelFlowAttackLogic(plateRef: string) {
               }
             }
           }`;
+}
+
+function buildPixelFlowBeltHeading(progressRef: string) {
+  return `${progressRef} <= 5
+    ? 0
+    : ${progressRef} <= 12
+      ? 45
+      : 135`;
+}
+
+function buildPixelFlowPlateHeading(progressRef: string) {
+  return `${progressRef} <= 5
+    ? 0
+    : ${progressRef} <= 12
+      ? 90
+      : 180`;
 }
 
 function buildWhiteoutSurvivalTemplate() {
@@ -336,10 +353,6 @@ const root = {
 function buildPixelFlowTemplate() {
   const conveyorPadStops = pixelFlowVecList(pixelFlowConveyorStops, 0.14);
   const conveyorPlateStops = pixelFlowVecList(pixelFlowConveyorStops, 0.2);
-  const parkedPlateStops = pixelFlowVecList(pixelFlowParkedPlateStops, 0.2);
-  const defaultPlateState = pixelFlowParkedPlateStops
-    .map(() => `{ active: false, goal: 0, stock: 0, progress: 0, cooldown: 0, propId: -1 }`)
-    .join(", ");
   const defaultActivePlateByPropId = pixelFlowPropDefs.map(() => "-1").join(", ");
 
   return `
@@ -361,6 +374,91 @@ const prefabs = {
       model: { model: pedestal },
       scale: { vec3: vec3(0.54, 0.16, 0.54) },
       tint: { color: "#71778f" },
+    },
+  },
+  beltPlate: {
+    state: {
+      active: false,
+      goal: 0,
+      stock: 0,
+      progress: 0,
+      cooldown: 0,
+      propId: -1,
+      heading: 0,
+      parkedX: 0,
+      parkedZ: 0,
+    },
+    components: {
+      model: { model: pedestal },
+      scale: { vec3: vec3(0.54, 0.16, 0.54) },
+      tint: { color: "#71778f" },
+    },
+    systems: {
+      cycle(self, world) {
+        const pathStops = ${conveyorPlateStops};
+
+        if (self.state.active && self.state.cooldown > 0) {
+          self.state.cooldown = self.state.cooldown - dt;
+        }
+
+        ${buildPixelFlowAttackLogic("self.state")}
+
+        if (self.state.active && self.state.stock <= 0) {
+          world.props[self.state.propId].state.stock = 0;
+          destroy(world.props[self.state.propId]);
+          world.rack.state.activePlateByPropId[self.state.propId] = -1;
+          self.state.active = false;
+          self.state.goal = 0;
+          self.state.stock = 0;
+          self.state.progress = 0;
+          self.state.cooldown = 0;
+          self.state.propId = -1;
+          self.state.heading = 0;
+        } else if (self.state.active && self.state.cooldown <= 0 && self.state.progress < ${
+          pixelFlowConveyorStops.length - 1
+        }) {
+          self.state.progress = self.state.progress + 1;
+          self.state.cooldown = ${pixelFlowStepDuration};
+          self.state.heading = ${buildPixelFlowBeltHeading("self.state.progress")};
+        } else if (self.state.active && self.state.cooldown <= 0 && self.state.progress === ${
+          pixelFlowConveyorStops.length - 1
+        }) {
+          world.props[self.state.propId].state.stock = self.state.stock;
+          world.rack.state.activePlateByPropId[self.state.propId] = -1;
+          self.state.active = false;
+          self.state.goal = 0;
+          self.state.stock = 0;
+          self.state.progress = 0;
+          self.state.cooldown = 0;
+          self.state.propId = -1;
+          self.state.heading = 0;
+        }
+
+        if (!self.state.active) {
+          rotateTo(0);
+          moveTo(vec3(self.state.parkedX, 0.2, self.state.parkedZ));
+        } else {
+          const currentStop = pathStops[self.state.progress];
+          const nextStop = self.state.progress < pathStops.length - 1
+            ? pathStops[self.state.progress + 1]
+            : currentStop;
+          const travelProgress = self.state.progress < pathStops.length - 1
+            ? self.state.cooldown > 0
+              ? 1 - (self.state.cooldown / ${pixelFlowStepDuration})
+              : 1
+            : 0;
+          const platePos = vec3(
+            currentStop.x + ((nextStop.x - currentStop.x) * travelProgress),
+            currentStop.y + ((nextStop.y - currentStop.y) * travelProgress),
+            currentStop.z + ((nextStop.z - currentStop.z) * travelProgress),
+          );
+          const plateHeading = ${buildPixelFlowBeltHeading("self.state.progress")};
+
+          self.state.heading = plateHeading;
+          rotateTo(${buildPixelFlowPlateHeading("self.state.progress")});
+          moveTo(platePos);
+        }
+      },
     },
   },
   rackPad: {
@@ -404,16 +502,35 @@ const prefabs = {
     systems: {
       settleHome(self, world) {
         const conveyorStops = ${pixelFlowVecList(pixelFlowConveyorStops, 0.54)};
-        const plates = world.rack.state.plates;
         const activePlateByPropId = world.rack.state.activePlateByPropId;
         const activePlateIndex = activePlateByPropId[self.state.goal];
 
         if (world.dropZone.state.occupied && world.dropZone.state.propId === self.state.goal) {
+          rotateTo(0);
           moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.z, 0.54)});
         } else if (!self.state.dragging) {
           if (activePlateIndex >= 0) {
-            moveTo(conveyorStops[plates[activePlateIndex].progress]);
+            const activePlate = world.plates[activePlateIndex];
+            const currentStop = conveyorStops[activePlate.state.progress];
+            const nextStop = activePlate.state.progress < conveyorStops.length - 1
+              ? conveyorStops[activePlate.state.progress + 1]
+              : currentStop;
+            const travelProgress = activePlate.state.progress < conveyorStops.length - 1
+              ? activePlate.state.cooldown > 0
+                ? 1 - (activePlate.state.cooldown / ${pixelFlowStepDuration})
+                : 1
+              : 0;
+            const travelPos = vec3(
+              currentStop.x + ((nextStop.x - currentStop.x) * travelProgress),
+              currentStop.y + ((nextStop.y - currentStop.y) * travelProgress),
+              currentStop.z + ((nextStop.z - currentStop.z) * travelProgress),
+            );
+            const propHeading = activePlate.state.heading;
+
+            rotateTo(propHeading);
+            moveTo(travelPos);
           } else {
+            rotateTo(0);
             moveTo(vec3(self.state.homeX, 0.26, self.state.homeZ));
           }
         }
@@ -502,100 +619,29 @@ const root = {
     }),
     rack: {
       state: {
-        plates: [${defaultPlateState}],
         activePlateByPropId: [${defaultActivePlateByPropId}],
       },
       systems: {
         dispatchWaitingProp(self, world) {
-          const plates = self.state.plates;
           const activePlateByPropId = self.state.activePlateByPropId;
           const plateIndexes = range(${pixelFlowParkedPlateStops.length});
 
           if (world.dropZone.state.occupied) {
             for (const plateIndex of plateIndexes) {
-              if (world.dropZone.state.occupied && !plates[plateIndex].active) {
-                plates[plateIndex] = {
-                  active: true,
-                  goal: world.dropZone.state.goal,
-                  stock: world.dropZone.state.stock,
-                  progress: 0,
-                  cooldown: 0.42,
-                  propId: world.dropZone.state.propId,
-                };
-                activePlateByPropId[plates[plateIndex].propId] = plateIndex;
+              if (world.dropZone.state.occupied && !world.plates[plateIndex].state.active) {
+                world.plates[plateIndex].state.active = true;
+                world.plates[plateIndex].state.goal = world.dropZone.state.goal;
+                world.plates[plateIndex].state.stock = world.dropZone.state.stock;
+                world.plates[plateIndex].state.progress = 0;
+                world.plates[plateIndex].state.cooldown = ${pixelFlowStepDuration};
+                world.plates[plateIndex].state.propId = world.dropZone.state.propId;
+                world.plates[plateIndex].state.heading = ${buildPixelFlowBeltHeading("0")};
+                activePlateByPropId[world.plates[plateIndex].state.propId] = plateIndex;
                 world.dropZone.state.occupied = false;
                 world.dropZone.state.goal = 0;
                 world.dropZone.state.stock = 0;
                 world.dropZone.state.propId = -1;
               }
-            }
-          }
-        },
-        cyclePlates(self, world) {
-          const plates = self.state.plates;
-          const activePlateByPropId = self.state.activePlateByPropId;
-          const plateIndexes = range(${pixelFlowParkedPlateStops.length});
-          const pathStops = ${conveyorPlateStops};
-          const parkedStops = ${parkedPlateStops};
-
-          for (const plateIndex of plateIndexes) {
-            const plate = plates[plateIndex];
-
-            if (plate.active && plate.cooldown > 0) {
-              plates[plateIndex] = {
-                cooldown: plate.cooldown - dt,
-              };
-            }
-
-            const currentPlate = plates[plateIndex];
-
-            ${buildPixelFlowAttackLogic("currentPlate")}
-
-            if (currentPlate.active && currentPlate.stock <= 0) {
-              world.props[currentPlate.propId].state.stock = 0;
-              destroy(world.props[currentPlate.propId]);
-              activePlateByPropId[currentPlate.propId] = -1;
-              plates[plateIndex] = {
-                active: false,
-                goal: 0,
-                stock: 0,
-                progress: 0,
-                cooldown: 0,
-                propId: -1,
-              };
-            } else if (currentPlate.active && currentPlate.cooldown <= 0 && currentPlate.progress < ${
-              pixelFlowConveyorStops.length - 1
-            }) {
-              plates[plateIndex] = {
-                progress: currentPlate.progress + 1,
-                cooldown: 0.42,
-              };
-            } else if (currentPlate.active && currentPlate.cooldown <= 0 && currentPlate.progress === ${
-              pixelFlowConveyorStops.length - 1
-            }) {
-              world.props[currentPlate.propId].state.stock = currentPlate.stock;
-              activePlateByPropId[currentPlate.propId] = -1;
-              plates[plateIndex] = {
-                active: false,
-                goal: 0,
-                stock: 0,
-                progress: 0,
-                cooldown: 0,
-                propId: -1,
-              };
-            }
-
-            const nextPlate = plates[plateIndex];
-
-            if (!nextPlate.active) {
-              render(conveyorPlate, {
-                pos: { pos: parkedStops[plateIndex] },
-                tint: { color: "#4f5362" },
-              });
-            } else {
-              render(conveyorPlate, {
-                pos: { pos: pathStops[nextPlate.progress] },
-              });
             }
           }
         },
@@ -626,6 +672,18 @@ const root = {
         tint: { color: "#41465c" },
       },
     },
+    plates: collection(prefabs.beltPlate, {
+      from: range(${pixelFlowParkedPlateStops.length}),
+      with: (_plate, plateIndex) => {
+        const parkedX = 4.15;
+        const parkedZ = plateIndex === 0 ? -5.9 : plateIndex === 1 ? -4.95 : -4.0;
+        return {
+          pos: vec3(parkedX, 0.2, parkedZ),
+          parkedX,
+          parkedZ,
+        };
+      },
+    }),
     props: collection(prefabs.prop, {
       from: range(${pixelFlowPropDefs.length}),
       with: (_prop, propIndex) => {

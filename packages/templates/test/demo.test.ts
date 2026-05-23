@@ -61,9 +61,8 @@ describe("@7play/templates/demo", () => {
       `dropZone_state.propId[dropZone] === props_item_state.goal[__propsItem]`,
     );
     expect(result.code).toContain(
-      `const rack_state_objects = createObjectStoreComponent({ plates: true, activePlateByPropId: true });`,
+      `const rack_state_objects = createObjectStoreComponent({ activePlateByPropId: true });`,
     );
-    expect(result.code).toContain(`const plates = rack_state_objects.plates[rack];`);
     expect(result.code).toContain(
       `const activePlateByPropId = rack_state_objects.activePlateByPropId[rack];`,
     );
@@ -71,15 +70,17 @@ describe("@7play/templates/demo", () => {
       `const activePlateIndex = activePlateByPropId[props_item_state.goal[__propsItem]];`,
     );
     expect(result.code).toContain(`if (activePlateIndex >= 0) {`);
+    expect(result.code).toContain(`const activePlate = world.plates[activePlateIndex].entity;`);
     expect(result.code).toContain(`const plateIndexes = range(3);`);
     expect(result.code).toContain(`for (const plateIndex of plateIndexes) {`);
     expect(result.code).toContain(
-      `plates[plateIndex] = Object.assign({}, plates[plateIndex], { active: true, goal: dropZone_state.goal[dropZone], stock: dropZone_state.stock[dropZone], progress: 0, cooldown: 0.42, propId: dropZone_state.propId[dropZone] });`,
+      `plates_item_state.active[world.plates[plateIndex].entity] = true;`,
     );
+    expect(result.code).toContain(`plates_item_state.heading[world.plates[plateIndex].entity] =`);
     expect(result.code).not.toContain(`plate1_state.active[plate1]`);
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
     expect(result.code).not.toContain(`plates[0].progress === 0`);
-    expect(result.code).not.toContain(`const plate = plates[0];`);
+    expect(result.code).toContain(`const propHeading = plates_item_state.heading[activePlate];`);
     expect(result.code).toContain(`const padIndexes = range(19);`);
     expect(result.code).toContain(`for (const padIndex of padIndexes) {`);
     expect(result.code).toContain(`const padStop = conveyorPadStops[padIndex];`);
@@ -87,11 +88,11 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const firstHit = hits[0];`);
     expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);
     expect(result.code).toContain(
-      `cells_item_state.goal[world.cells[hitIndex].entity] === currentPlate.goal`,
+      `cells_item_state.goal[world.cells[hitIndex].entity] === plates_item_state.goal[__platesItem]`,
     );
     expect(result.code).toContain(`__queueDestroyEntity(world.cells[hitIndex].entity);`);
     expect(result.code).toContain(
-      `props_item_state.stock[world.props[currentPlate.propId].entity] = currentPlate.stock;`,
+      `props_item_state.stock[world.props[plates_item_state.propId[__platesItem]].entity] = plates_item_state.stock[__platesItem];`,
     );
     expect(result.code).not.toContain(`candidateCells`);
     expect(result.code).not.toContain(`.perimeter`);
@@ -106,9 +107,11 @@ describe("@7play/templates/demo", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `props_item_state.stock[world.props[currentPlate.propId].entity] = 0;`,
+      `props_item_state.stock[world.props[plates_item_state.propId[__platesItem]].entity] = 0;`,
     );
-    expect(result.code).toContain(`__queueDestroyEntity(world.props[currentPlate.propId].entity);`);
+    expect(result.code).toContain(
+      `__queueDestroyEntity(world.props[plates_item_state.propId[__platesItem]].entity);`,
+    );
     expect(result.code).not.toContain(`Position.x[redProp] = -18;`);
   });
 

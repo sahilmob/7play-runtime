@@ -415,6 +415,48 @@ describe("validation/system", () => {
     );
   });
 
+  it("should validate rotateTo helper arity and scalar type", () => {
+    const arityResult = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move(self, world) {
+              rotateTo();
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(arityResult.diagnostics).toHaveLength(1);
+    expect(arityResult.diagnostics[0].messageText).toBe(
+      "root.systems.move.rotateTo must receive exactly 1 argument.",
+    );
+
+    const typeResult = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          systems: {
+            move(self, world) {
+              rotateTo(vec3(1, 0, 0));
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(typeResult.diagnostics).toHaveLength(1);
+    expect(typeResult.diagnostics[0].messageText).toBe(
+      "root.systems.move.rotateTo argument 1 must be a scalar expression.",
+    );
+  });
+
   it("should reject non-state mutations inside systems", () => {
     const result = compileSevenPlayTs(
       `

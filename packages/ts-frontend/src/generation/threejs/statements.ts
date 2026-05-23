@@ -405,6 +405,18 @@ function emitHelperCall(
         names,
         selfStoreBinding,
       );
+    case "rotateTo":
+      return emitMoveLike(
+        "Rotation",
+        "=",
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        selfStoreBinding,
+      );
     case "toggleSound": {
       const controller = emitExpression(
         args[0],

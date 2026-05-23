@@ -965,6 +965,33 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`45.z`);
   });
 
+  it("should generate scalar rotateTo calls on the rotation y axis", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            collectible: {
+              systems: {
+                tick(self, world) {
+                  rotateTo(90);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`Rotation.x[collectible] = 0;`);
+    expect(result.code).toContain(`Rotation.y[collectible] = 90;`);
+    expect(result.code).toContain(`Rotation.z[collectible] = 0;`);
+  });
+
   it("should preserve native for and for-of control flow in generated system bodies", () => {
     const result = compileSevenPlayTs(
       `

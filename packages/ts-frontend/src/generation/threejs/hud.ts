@@ -55,34 +55,34 @@ function generateJoystickEntities(binding: string): string {
     `let ${originY} = 0;`,
     `let ${active} = false;`,
     `const ${pad} = __createRuntimeEntity(new Group());`,
-    ...buildScreenSpaceBaseLines(pad),
-    `ScreenRect.x[${pad}] = renderer.domElement.clientWidth / 2;`,
-    `ScreenRect.y[${pad}] = renderer.domElement.clientHeight / 2;`,
-    `ScreenRect.width[${pad}] = renderer.domElement.clientWidth;`,
-    `ScreenRect.height[${pad}] = renderer.domElement.clientHeight;`,
-    `ScreenRect.anchorX[${pad}] = 0.5;`,
-    `ScreenRect.anchorY[${pad}] = 0.5;`,
-    `ScreenRect.zIndex[${pad}] = 40;`,
+    ...buildOverlayBaseLines(pad),
+    `Position.x[${pad}] = renderer.domElement.clientWidth / 2;`,
+    `Position.y[${pad}] = renderer.domElement.clientHeight / 2;`,
+    `Size.width[${pad}] = renderer.domElement.clientWidth;`,
+    `Size.height[${pad}] = renderer.domElement.clientHeight;`,
+    `Anchor.x[${pad}] = 0.5;`,
+    `Anchor.y[${pad}] = 0.5;`,
+    `Overlay.zIndex[${pad}] = 40;`,
     `RuntimeFlags.alive[${pad}] = 1;`,
     `RuntimeFlags.visible[${pad}] = 1;`,
     `const ${base} = __createRuntimeEntity(new Group());`,
-    ...buildScreenSpriteBaseLines(base),
-    `ScreenSprite.source[${base}] = __internRuntimeString(world, world.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite());`,
-    `ScreenRect.width[${base}] = ${size};`,
-    `ScreenRect.height[${base}] = ${size};`,
-    `ScreenRect.anchorX[${base}] = 0.5;`,
-    `ScreenRect.anchorY[${base}] = 0.5;`,
-    `ScreenRect.zIndex[${base}] = 60;`,
+    ...buildOverlaySpriteBaseLines(base),
+    `Sprite.source[${base}] = __internRuntimeString(world, world.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite());`,
+    `Size.width[${base}] = ${size};`,
+    `Size.height[${base}] = ${size};`,
+    `Anchor.x[${base}] = 0.5;`,
+    `Anchor.y[${base}] = 0.5;`,
+    `Overlay.zIndex[${base}] = 60;`,
     `RuntimeFlags.alive[${base}] = 1;`,
     `RuntimeFlags.visible[${base}] = 0;`,
     `const ${thumb} = __createRuntimeEntity(new Group());`,
-    ...buildScreenSpriteBaseLines(thumb),
-    `ScreenSprite.source[${thumb}] = __internRuntimeString(world, world.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite());`,
-    `ScreenRect.width[${thumb}] = Math.round(${size} * 0.54);`,
-    `ScreenRect.height[${thumb}] = Math.round(${size} * 0.54);`,
-    `ScreenRect.anchorX[${thumb}] = 0.5;`,
-    `ScreenRect.anchorY[${thumb}] = 0.5;`,
-    `ScreenRect.zIndex[${thumb}] = 61;`,
+    ...buildOverlaySpriteBaseLines(thumb),
+    `Sprite.source[${thumb}] = __internRuntimeString(world, world.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite());`,
+    `Size.width[${thumb}] = Math.round(${size} * 0.54);`,
+    `Size.height[${thumb}] = Math.round(${size} * 0.54);`,
+    `Anchor.x[${thumb}] = 0.5;`,
+    `Anchor.y[${thumb}] = 0.5;`,
+    `Overlay.zIndex[${thumb}] = 61;`,
     `RuntimeFlags.alive[${thumb}] = 1;`,
     `RuntimeFlags.visible[${thumb}] = 0;`,
     `const ${setIntent} = (__dx, __dy) => {`,
@@ -90,8 +90,8 @@ function generateJoystickEntities(binding: string): string {
     `  const __scale = __distance > ${radius} ? ${radius} / __distance : 1;`,
     `  const __offsetX = __dx * __scale;`,
     `  const __offsetY = __dy * __scale;`,
-    `  ScreenRect.x[${thumb}] = ${originX} + __offsetX;`,
-    `  ScreenRect.y[${thumb}] = ${originY} + __offsetY;`,
+    `  Position.x[${thumb}] = ${originX} + __offsetX;`,
+    `  Position.y[${thumb}] = ${originY} + __offsetY;`,
     `  const __moveX = __offsetX / ${radius};`,
     `  const __moveZ = __offsetY / ${radius};`,
     `  world.input.moveX = __moveX;`,
@@ -103,18 +103,18 @@ function generateJoystickEntities(binding: string): string {
       wrapRepeatedRenderFrame(
         pad,
         [
-          `ScreenRect.x[${pad}] = renderer.domElement.clientWidth / 2;`,
-          `ScreenRect.y[${pad}] = renderer.domElement.clientHeight / 2;`,
-          `ScreenRect.width[${pad}] = renderer.domElement.clientWidth;`,
-          `ScreenRect.height[${pad}] = renderer.domElement.clientHeight;`,
+          `Position.x[${pad}] = renderer.domElement.clientWidth / 2;`,
+          `Position.y[${pad}] = renderer.domElement.clientHeight / 2;`,
+          `Size.width[${pad}] = renderer.domElement.clientWidth;`,
+          `Size.height[${pad}] = renderer.domElement.clientHeight;`,
           `if (world.input.pointerPressed) {`,
           `  ${active} = true;`,
           `  ${originX} = world.input.pointerScreenX;`,
           `  ${originY} = world.input.pointerScreenY;`,
-          `  ScreenRect.x[${base}] = ${originX};`,
-          `  ScreenRect.y[${base}] = ${originY};`,
-          `  ScreenRect.x[${thumb}] = ${originX};`,
-          `  ScreenRect.y[${thumb}] = ${originY};`,
+          `  Position.x[${base}] = ${originX};`,
+          `  Position.y[${base}] = ${originY};`,
+          `  Position.x[${thumb}] = ${originX};`,
+          `  Position.y[${thumb}] = ${originY};`,
           `  RuntimeFlags.visible[${base}] = 1;`,
           `  RuntimeFlags.visible[${thumb}] = 1;`,
           `  ${setIntent}(0, 0);`,
@@ -168,16 +168,16 @@ function generateTutorialEntity(
     ...(targetBinding
       ? [`const ${binding}_world = new Vector3();`, `const ${binding}_projected = new Vector3();`]
       : []),
-    ...buildScreenSpriteBaseLines(binding),
-    `ScreenSprite.source[${binding}] = __internRuntimeString(world, ${sprite});`,
-    `ScreenRect.width[${binding}] = ${frameWidth};`,
-    `ScreenRect.height[${binding}] = ${frameHeight};`,
-    `ScreenRect.anchorX[${binding}] = 0.5;`,
-    `ScreenRect.anchorY[${binding}] = 1;`,
-    `ScreenRect.zIndex[${binding}] = 55;`,
-    `ScreenSprite.frameWidth[${binding}] = ${frameWidth};`,
-    `ScreenSprite.frameHeight[${binding}] = ${frameHeight};`,
-    `ScreenSprite.fps[${binding}] = ${fps};`,
+    ...buildOverlaySpriteBaseLines(binding),
+    `Sprite.source[${binding}] = __internRuntimeString(world, ${sprite});`,
+    `Size.width[${binding}] = ${frameWidth};`,
+    `Size.height[${binding}] = ${frameHeight};`,
+    `Anchor.x[${binding}] = 0.5;`,
+    `Anchor.y[${binding}] = 1;`,
+    `Overlay.zIndex[${binding}] = 55;`,
+    `Sprite.frameWidth[${binding}] = ${frameWidth};`,
+    `Sprite.frameHeight[${binding}] = ${frameHeight};`,
+    `Sprite.fps[${binding}] = ${fps};`,
     `RuntimeFlags.alive[${binding}] = 1;`,
     `RuntimeFlags.visible[${binding}] = ${binding}_initialVisible && ${initialDelay} <= 0 ? 1 : 0;`,
     `addComponent(world, Updatable, ${binding});`,
@@ -205,16 +205,19 @@ function generateTutorialEntity(
   ].join("\n");
 }
 
-function buildScreenSpaceBaseLines(binding: string): string[] {
+function buildOverlayBaseLines(binding: string): string[] {
   return [
-    `addComponent(world, ScreenSpace, ${binding});`,
-    `addComponent(world, ScreenRect, ${binding});`,
+    `addComponent(world, Space, ${binding});`,
+    `addComponent(world, Overlay, ${binding});`,
+    `Overlay.screen[${binding}] = 1;`,
+    `addComponent(world, Size, ${binding});`,
+    `addComponent(world, Anchor, ${binding});`,
     `addComponent(world, RuntimeFlags, ${binding});`,
   ];
 }
 
-function buildScreenSpriteBaseLines(binding: string): string[] {
-  return [...buildScreenSpaceBaseLines(binding), `addComponent(world, ScreenSprite, ${binding});`];
+function buildOverlaySpriteBaseLines(binding: string): string[] {
+  return [...buildOverlayBaseLines(binding), `addComponent(world, Sprite, ${binding});`];
 }
 
 function buildTutorialDelayExpression(
@@ -244,22 +247,22 @@ function buildTutorialPositionLines(
       `  ${binding}_object.updateWorldMatrix(true, true);`,
       `  ${binding}_object.getWorldPosition(${binding}_world);`,
       `  ${binding}_projected.copy(${binding}_world).project(__runtime.camera);`,
-      `  ScreenRect.x[${binding}] = ((${binding}_projected.x + 1) * 0.5) * renderer.domElement.clientWidth;`,
-      `  ScreenRect.y[${binding}] = Math.max(88, ((1 - ${binding}_projected.y) * 0.5) * renderer.domElement.clientHeight - 160);`,
+      `  Position.x[${binding}] = ((${binding}_projected.x + 1) * 0.5) * renderer.domElement.clientWidth;`,
+      `  Position.y[${binding}] = Math.max(88, ((1 - ${binding}_projected.y) * 0.5) * renderer.domElement.clientHeight - 160);`,
       `}`,
     ];
   }
 
   if (tutorial.anchorJoystick) {
     return [
-      `ScreenRect.x[${binding}] = renderer.domElement.clientWidth * 0.5;`,
-      `ScreenRect.y[${binding}] = renderer.domElement.clientHeight * 0.82;`,
+      `Position.x[${binding}] = renderer.domElement.clientWidth * 0.5;`,
+      `Position.y[${binding}] = renderer.domElement.clientHeight * 0.82;`,
     ];
   }
 
   return [
-    `ScreenRect.x[${binding}] = renderer.domElement.clientWidth * 0.5;`,
-    `ScreenRect.y[${binding}] = renderer.domElement.clientHeight * 0.86;`,
+    `Position.x[${binding}] = renderer.domElement.clientWidth * 0.5;`,
+    `Position.y[${binding}] = renderer.domElement.clientHeight * 0.86;`,
   ];
 }
 

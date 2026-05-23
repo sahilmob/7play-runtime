@@ -393,6 +393,18 @@ function emitHelperCall(
         names,
         selfStoreBinding,
       );
+    case "setText": {
+      const value = emitExpression(
+        args[0],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      return `Text.text[${binding}] = __internRuntimeString(world, ${value});`;
+    }
     case "rotateBy":
       return emitMoveLike(
         "Rotation",

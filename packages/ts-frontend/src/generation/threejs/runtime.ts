@@ -3,7 +3,7 @@ import type { LoweredExpression, LoweredProgramModel } from "@/lowered-model";
 export function generateRuntimeImports(
   program: LoweredProgramModel,
   options?: {
-    screenSpace?: boolean;
+    overlay?: boolean;
     stringState?: boolean;
   },
 ): string[] {
@@ -62,7 +62,7 @@ export function generateRuntimeImports(
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
 
-  if (features.model || features.tint || options?.stringState || options?.screenSpace) {
+  if (features.model || features.tint || options?.stringState || options?.overlay) {
     imports.push(
       `import { internRuntimeString as __internRuntimeString, resolveRuntimeString as __resolveRuntimeString } from "@7play/three-runtime/runtime/string-table";`,
     );
@@ -103,11 +103,11 @@ export function generateRuntimeImports(
     imports.push(`import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`);
   }
 
-  if (options?.screenSpace) {
+  if (options?.overlay) {
     imports.push(
-      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
+      `import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "@7play/three-runtime/runtime/components/overlay";`,
     );
-    imports.push(`import { attachScreenSpace } from "@7play/three-runtime/runtime/screen-space";`);
+    imports.push(`import { attachOverlay } from "@7play/three-runtime/runtime/overlay-space";`);
     imports.push(
       `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
     );
@@ -119,7 +119,7 @@ export function generateRuntimeImports(
 export function generateRuntimeBinding(
   program: LoweredProgramModel,
   options?: {
-    screenSpace?: boolean;
+    overlay?: boolean;
   },
 ): string {
   const features = program.features;
@@ -155,8 +155,8 @@ export function generateRuntimeBinding(
   if (features.overlap) {
     lines.push(`attachOverlap(__runtime);`);
   }
-  if (options?.screenSpace) {
-    lines.push(`attachScreenSpace(__runtime);`);
+  if (options?.overlay) {
+    lines.push(`attachOverlay(__runtime);`);
   }
 
   lines.push(`const {`);

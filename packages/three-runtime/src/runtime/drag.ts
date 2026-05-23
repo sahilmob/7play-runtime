@@ -3,7 +3,7 @@ import type { ThreeRuntime } from "./types";
 import { Draggable, DragFollowPointer, DragState } from "./components/interaction";
 import { Position } from "./components/core";
 import { RuntimeFlags } from "./components/core";
-import { ScreenSpace } from "./components/screen";
+import { Space } from "./components/overlay";
 import { createPointerRaycastHelpers } from "./spatial";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
@@ -50,7 +50,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
     runtime.world.input.pointerScreenX = event.clientX - rect.left;
     runtime.world.input.pointerScreenY = event.clientY - rect.top;
 
-    if (dragEntity !== undefined && hasRuntimeComponent(runtime.world, dragEntity, ScreenSpace)) {
+    if (dragEntity !== undefined && hasRuntimeComponent(runtime.world, dragEntity, Space)) {
       return true;
     }
     setRayFromEvent(event);

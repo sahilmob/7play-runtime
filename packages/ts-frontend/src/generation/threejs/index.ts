@@ -9,7 +9,7 @@ import {
   collectEntityBindings,
   type GeneratorNames,
   type GeneratorState,
-  hasScreenSpace,
+  hasOverlayEntities,
   hasStructuredState,
   hasStringState,
 } from "./shared";
@@ -42,7 +42,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
       .join(", ")} } from "@7play/three-runtime/runtime/component-store";`,
     `import { Euler, Group, Vector3 } from "three";`,
     ...generateRuntimeImports(program, {
-      screenSpace: hasScreenSpace(program),
+      overlay: hasOverlayEntities(program),
       stringState: hasStringState(program.root),
     }),
   ].filter(Boolean);
@@ -53,7 +53,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     "",
     buildModelManifest(program),
     buildSoundManifest(program),
-    generateRuntimeBinding(program, { screenSpace: hasScreenSpace(program) }),
+    generateRuntimeBinding(program, { overlay: hasOverlayEntities(program) }),
     generateLayoutHelpers(),
     state.renderTemplateDeclarations.join("\n\n"),
     program.features.model || program.features.animation
@@ -62,7 +62,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     program.features.sound ? `await __loadSoundAssets(__soundUrls);` : "",
     rootBody,
     generateCameraSetup(program),
-    hasScreenSpace(program) ? generateHudEntities(program, bindingMap) : "",
+    hasOverlayEntities(program) ? generateHudEntities(program, bindingMap) : "",
     `__start();`,
   ].filter(Boolean);
 

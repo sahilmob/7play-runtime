@@ -116,6 +116,7 @@ function buildPixelFlowAttackLogic(plateRef: string) {
               const hitIndex = firstHit.itemIndex;
               if (hitIndex >= 0 && world.cells[hitIndex].state.goal === ${plateRef}.goal) {
                 destroy(world.cells[hitIndex]);
+                world.game.state.score = world.game.state.score + 1;
                 ${plateRef}.stock = ${plateRef}.stock - 1;
               }
             }
@@ -564,6 +565,51 @@ const prefabs = {
       }),
     },
   },
+  propCounter: {
+    state: {
+      goal: 0,
+    },
+    components: {
+      space: {
+        screen: true,
+        zIndex: 80,
+      },
+      pos: {
+        pos: vec3(0, -34, 0),
+      },
+      size: {
+        width: 72,
+        height: 28,
+      },
+      anchor: {
+        x: 0.5,
+        y: 1,
+      },
+      text: {
+        value: "20",
+        color: "#ffffff",
+        fontSize: 22,
+        align: "center",
+      },
+      follow: {
+        target: world.props[self.state.goal],
+      },
+    },
+    systems: {
+      sync(self, world) {
+        const propId = self.state.goal;
+        const activePlateIndex = world.rack.state.activePlateByPropId[propId];
+
+        if (world.dropZone.state.occupied && world.dropZone.state.propId === propId) {
+          setText("" + world.dropZone.state.stock);
+        } else if (activePlateIndex >= 0) {
+          setText("" + world.plates[activePlateIndex].state.stock);
+        } else {
+          setText("" + world.props[propId].state.stock);
+        }
+      },
+    },
+  },
 };
 
 const config = {
@@ -573,6 +619,27 @@ const config = {
 
 const root = {
   children: {
+    game: {
+      state: {
+        score: 0,
+        timeLeft: 45,
+        tickCooldown: 1,
+      },
+      systems: {
+        tick(self, world) {
+          if (self.state.timeLeft > 0) {
+            self.state.tickCooldown = self.state.tickCooldown - dt;
+            if (self.state.tickCooldown <= 0) {
+              self.state.timeLeft = self.state.timeLeft - 1;
+              self.state.tickCooldown = self.state.tickCooldown + 1;
+              if (self.state.timeLeft < 0) {
+                self.state.timeLeft = 0;
+              }
+            }
+          }
+        },
+      },
+    },
     boardSurface: {
       components: {
         model: { model: pedestal },
@@ -706,7 +773,76 @@ const root = {
           homeZ,
         };
       },
-    })
+    }),
+    propCounters: collection(prefabs.propCounter, {
+      from: range(${pixelFlowPropDefs.length}),
+      with: (_counter, counterIndex) => {
+        return {
+          pos: vec3(0, 0, 0),
+          goal: counterIndex,
+        };
+      },
+    }),
+    hudScore: {
+      components: {
+        space: {
+          screen: true,
+          zIndex: 90,
+        },
+        pos: {
+          pos: vec3(20, 18, 0),
+        },
+        size: {
+          width: 220,
+          height: 36,
+        },
+        anchor: {
+          x: 0,
+          y: 0,
+        },
+        text: {
+          value: "SCORE: 0",
+          color: "#ffffff",
+          fontSize: 26,
+          align: "left",
+        },
+      },
+      systems: {
+        sync(self, world) {
+          setText("SCORE: " + world.game.state.score);
+        },
+      },
+    },
+    hudTimer: {
+      components: {
+        space: {
+          screen: true,
+          zIndex: 90,
+        },
+        pos: {
+          pos: vec3(342, 18, 0),
+        },
+        size: {
+          width: 180,
+          height: 36,
+        },
+        anchor: {
+          x: 1,
+          y: 0,
+        },
+        text: {
+          value: "TIME: 45",
+          color: "#ffffff",
+          fontSize: 26,
+          align: "right",
+        },
+      },
+      systems: {
+        sync(self, world) {
+          setText("TIME: " + world.game.state.timeLeft);
+        },
+      },
+    }
   },
 };
 `.trim();

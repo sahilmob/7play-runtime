@@ -1,5 +1,5 @@
 import type { GeneratorNames } from "./shared";
-import { emitExpression, emitVectorAxisExpression } from "./expressions";
+import { emitEntityExpression, emitExpression, emitVectorAxisExpression } from "./expressions";
 import type { LoweredComponent, LoweredEntityModel, LoweredExpression } from "@/lowered-model";
 
 export function emitComponent(
@@ -11,6 +11,59 @@ export function emitComponent(
   selfStoreBinding = binding,
 ): string {
   switch (component.kind) {
+    case "space": {
+      const screen = component.options.get("screen")?.value;
+      const zIndex = component.options.get("zIndex")?.value;
+      return [
+        `addComponent(world, Space, ${binding});`,
+        `addComponent(world, Overlay, ${binding});`,
+        `Overlay.screen[${binding}] = ${
+          screen
+            ? `${emitExpression(screen, entity, binding, bindingMap, names, new Map(), selfStoreBinding)} ? 1 : 0`
+            : "1"
+        };`,
+        `Overlay.zIndex[${binding}] = ${
+          zIndex
+            ? emitExpression(
+                zIndex,
+                entity,
+                binding,
+                bindingMap,
+                names,
+                new Map(),
+                selfStoreBinding,
+              )
+            : "50"
+        };`,
+      ].join("\n");
+    }
+    case "size": {
+      const width = component.options.get("width")?.value;
+      const height = component.options.get("height")?.value;
+      if (!width || !height) return "";
+      return [
+        `addComponent(world, Size, ${binding});`,
+        `Size.width[${binding}] = ${emitExpression(width, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`,
+        `Size.height[${binding}] = ${emitExpression(height, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`,
+      ].join("\n");
+    }
+    case "anchor": {
+      const x = component.options.get("x")?.value;
+      const y = component.options.get("y")?.value;
+      return [
+        `addComponent(world, Anchor, ${binding});`,
+        `Anchor.x[${binding}] = ${
+          x
+            ? emitExpression(x, entity, binding, bindingMap, names, new Map(), selfStoreBinding)
+            : "0"
+        };`,
+        `Anchor.y[${binding}] = ${
+          y
+            ? emitExpression(y, entity, binding, bindingMap, names, new Map(), selfStoreBinding)
+            : "0"
+        };`,
+      ].join("\n");
+    }
     case "animate": {
       const clip = component.options.get("clip")?.value;
       if (!clip) return "";
@@ -46,6 +99,89 @@ export function emitComponent(
         names,
         selfStoreBinding,
       );
+    case "text": {
+      const text = component.options.get("value")?.value;
+      const color = component.options.get("color")?.value;
+      const fontSize = component.options.get("fontSize")?.value;
+      const align = component.options.get("align")?.value;
+      if (!text) return "";
+      const alignExpression = align
+        ? `((${emitExpression(align, entity, binding, bindingMap, names, new Map(), selfStoreBinding)}) === "center" ? 1 : ((${emitExpression(align, entity, binding, bindingMap, names, new Map(), selfStoreBinding)}) === "right" ? 2 : 0))`
+        : "0";
+      return [
+        `addComponent(world, Text, ${binding});`,
+        `Text.text[${binding}] = __internRuntimeString(world, ${emitExpression(text, entity, binding, bindingMap, names, new Map(), selfStoreBinding)});`,
+        `Text.color[${binding}] = __internRuntimeString(world, ${
+          color
+            ? emitExpression(color, entity, binding, bindingMap, names, new Map(), selfStoreBinding)
+            : JSON.stringify("#ffffff")
+        });`,
+        `Text.fontSize[${binding}] = ${
+          fontSize
+            ? emitExpression(
+                fontSize,
+                entity,
+                binding,
+                bindingMap,
+                names,
+                new Map(),
+                selfStoreBinding,
+              )
+            : "24"
+        };`,
+        `Text.align[${binding}] = ${alignExpression};`,
+      ].join("\n");
+    }
+    case "follow": {
+      const target = component.options.get("target")?.value;
+      if (!target) return "";
+      return [
+        `addComponent(world, Follow, ${binding});`,
+        `Follow.target[${binding}] = ${emitEntityExpression(target, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`,
+      ].join("\n");
+    }
+    case "sprite": {
+      const source = component.options.get("source")?.value;
+      const frameWidth = component.options.get("frameWidth")?.value;
+      const frameHeight = component.options.get("frameHeight")?.value;
+      const fps = component.options.get("fps")?.value;
+      if (!source) return "";
+      return [
+        `addComponent(world, Sprite, ${binding});`,
+        `Sprite.source[${binding}] = __internRuntimeString(world, ${emitExpression(source, entity, binding, bindingMap, names, new Map(), selfStoreBinding)});`,
+        `Sprite.frameWidth[${binding}] = ${
+          frameWidth
+            ? emitExpression(
+                frameWidth,
+                entity,
+                binding,
+                bindingMap,
+                names,
+                new Map(),
+                selfStoreBinding,
+              )
+            : "0"
+        };`,
+        `Sprite.frameHeight[${binding}] = ${
+          frameHeight
+            ? emitExpression(
+                frameHeight,
+                entity,
+                binding,
+                bindingMap,
+                names,
+                new Map(),
+                selfStoreBinding,
+              )
+            : "0"
+        };`,
+        `Sprite.fps[${binding}] = ${
+          fps
+            ? emitExpression(fps, entity, binding, bindingMap, names, new Map(), selfStoreBinding)
+            : "0"
+        };`,
+      ].join("\n");
+    }
     case "rotate":
       return emitVectorAssignments(
         "Rotation",

@@ -36,6 +36,7 @@ declare global {
   }): readonly RaycastHit[];
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
+  function setText(value: Str): void;
   function rotateTo(amount: Scalar): void;
   function rotateBy(amount: Scalar): void;
   function setVolume(amount: Scalar): void;
@@ -96,6 +97,33 @@ export const COMPONENT_OPTION_CATEGORIES = {
   },
   pos: {
     pos: "vector",
+  },
+  space: {
+    screen: "boolean",
+    zIndex: "scalar",
+  },
+  size: {
+    width: "scalar",
+    height: "scalar",
+  },
+  anchor: {
+    x: "scalar",
+    y: "scalar",
+  },
+  text: {
+    value: "string",
+    color: "string",
+    fontSize: "scalar",
+    align: "string",
+  },
+  follow: {
+    target: "entity",
+  },
+  sprite: {
+    source: "string",
+    frameWidth: "scalar",
+    frameHeight: "scalar",
+    fps: "scalar",
   },
   rotate: {
     rotation: "vector",
@@ -164,6 +192,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
     "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar }): readonly RaycastHit[]",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
+  setText: "function setText(value: Str): void",
   rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
@@ -290,6 +319,33 @@ export type ComponentConfigMap = {
   };
   pos?: {
     pos: Vector;
+  };
+  space?: {
+    screen: Bool;
+    zIndex?: Scalar;
+  };
+  size?: {
+    width: Scalar;
+    height: Scalar;
+  };
+  anchor?: {
+    x?: Scalar;
+    y?: Scalar;
+  };
+  text?: {
+    value: Str;
+    color?: Str;
+    fontSize?: Scalar;
+    align?: Str;
+  };
+  follow?: {
+    target: Entity;
+  };
+  sprite?: {
+    source: Str;
+    frameWidth?: Scalar;
+    frameHeight?: Scalar;
+    fps?: Scalar;
   };
   rotate?: {
     rotation: Vector;

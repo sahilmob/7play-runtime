@@ -49,6 +49,9 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   moveTo: {
     args: ["vector"],
   },
+  setText: {
+    args: ["string"],
+  },
   rotateTo: {
     args: ["scalar"],
   },

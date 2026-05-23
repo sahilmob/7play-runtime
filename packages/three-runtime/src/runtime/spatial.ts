@@ -1,7 +1,7 @@
 import { Box3, Raycaster, Vector2, Vector3, type Intersection, type Object3D } from "three";
 import { OwnedInstance } from "./components/instances";
-import { Raycastable, RuntimeFlags } from "./components/core";
-import { ScreenRect, ScreenSpace } from "./components/screen";
+import { Position, Raycastable, RuntimeFlags } from "./components/core";
+import { Anchor, Overlay, Size, Space } from "./components/overlay";
 import { getRuntimeObject3D } from "./core";
 import type { ThreeRuntime } from "./types";
 import { hasRuntimeComponent } from "./bitecs";
@@ -49,20 +49,21 @@ export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRayca
   };
 
   const eventHitsEntity = (event: PointerEvent, entity: number) => {
-    if (hasRuntimeComponent(runtime.world, entity, ScreenSpace)) {
+    if (hasRuntimeComponent(runtime.world, entity, Space)) {
       if (
         RuntimeFlags.alive[entity] !== 1 ||
         RuntimeFlags.active[entity] !== 1 ||
-        RuntimeFlags.visible[entity] !== 1
+        RuntimeFlags.visible[entity] !== 1 ||
+        Overlay.screen[entity] !== 1
       )
         return false;
       const rect = runtime.renderer.domElement.getBoundingClientRect();
       const localX = event.clientX - rect.left;
       const localY = event.clientY - rect.top;
-      const width = ScreenRect.width[entity];
-      const height = ScreenRect.height[entity];
-      const left = ScreenRect.x[entity] - width * ScreenRect.anchorX[entity];
-      const top = ScreenRect.y[entity] - height * ScreenRect.anchorY[entity];
+      const width = Size.width[entity];
+      const height = Size.height[entity];
+      const left = Position.x[entity] - width * Anchor.x[entity];
+      const top = Position.y[entity] - height * Anchor.y[entity];
       return localX >= left && localX <= left + width && localY >= top && localY <= top + height;
     }
     const object = getRuntimeObject3D(runtime, entity);

@@ -43,9 +43,29 @@ export type EmitStatementsFn = (
   selfStoreBinding?: string,
 ) => string;
 
-export function hasScreenSpace(program: LoweredProgramModel): boolean {
+export function hasOverlayEntities(program: LoweredProgramModel): boolean {
   return (
-    program.features.joystick || !!program.config?.hud?.tutorial || program.tutorials.length > 0
+    program.features.joystick ||
+    !!program.config?.hud?.tutorial ||
+    program.tutorials.length > 0 ||
+    entityHasOverlayEntities(program.root)
+  );
+}
+
+function entityHasOverlayEntities(entity: LoweredEntityModel): boolean {
+  const hasOverlayComponent = [...entity.components.values()].some(
+    (component) =>
+      component.kind === "space" ||
+      component.kind === "size" ||
+      component.kind === "anchor" ||
+      component.kind === "text" ||
+      component.kind === "follow" ||
+      component.kind === "sprite",
+  );
+  return (
+    hasOverlayComponent ||
+    [...entity.children.values()].some(entityHasOverlayEntities) ||
+    [...entity.collections.values()].some((collection) => entityHasOverlayEntities(collection.item))
   );
 }
 

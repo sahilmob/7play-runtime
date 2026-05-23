@@ -115,6 +115,35 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`Position.x[redProp] = -18;`);
   });
 
+  it("renders Pixel Flow HUD counters for score, timer, and prop capacity", () => {
+    const result = compileSevenPlayTs(demoTemplates.pixelFlowPrototype.src, {
+      backend: "threejs",
+      fileName: "templates/pixelFlowPrototype.playable.sp",
+    });
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const game_state = createStoreComponent({ score: "f32", timeLeft: "f32", tickCooldown: "f32" });`,
+    );
+    expect(result.code).toContain(`const propCounters = [];`);
+    expect(result.code).toContain(`world.propCounters = propCounters;`);
+    expect(result.code).toContain(`addComponent(world, Text, hudScore);`);
+    expect(result.code).toContain(`addComponent(world, Text, hudTimer);`);
+    expect(result.code).toContain(`addComponent(world, Follow, __propCountersItem);`);
+    expect(result.code).toContain(
+      `Follow.target[__propCountersItem] = world.props[propCounters_item_state.goal[__propCountersItem]].entity;`,
+    );
+    expect(result.code).toContain(
+      `Text.text[hudScore] = __internRuntimeString(world, "SCORE: 0");`,
+    );
+    expect(result.code).toContain(
+      `Text.text[hudTimer] = __internRuntimeString(world, "TIME: 45");`,
+    );
+    expect(result.code).toContain(
+      `Text.text[__propCountersItem] = __internRuntimeString(world, "20");`,
+    );
+  });
+
   it("uses destroy for one-shot collectible removal instead of collectible flags", () => {
     const result = compileSevenPlayTs(demoTemplates.tapCollectPrototype.src, {
       backend: "threejs",

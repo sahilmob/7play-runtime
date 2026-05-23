@@ -1181,12 +1181,12 @@ describe("generate/threejs", () => {
       `const __runtime = createCoreRuntime({ background: "black", view: "default", hud: { joystick: { baseSrc: "./joy-base.png", thumbSrc: "./joy-thumb.png", size: 128 }, tutorial: { spriteSrc: "./swipe-sheet.png", frameWidth: 220, frameHeight: 180, speed: 6, delay: 1.5 } } });`,
     );
     expect(result.code).toContain(
-      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
+      `import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "@7play/three-runtime/runtime/components/overlay";`,
     );
     expect(result.code).toContain(
-      `import { attachScreenSpace } from "@7play/three-runtime/runtime/screen-space";`,
+      `import { attachOverlay } from "@7play/three-runtime/runtime/overlay-space";`,
     );
-    expect(result.code).toContain(`attachScreenSpace(__runtime);`);
+    expect(result.code).toContain(`attachOverlay(__runtime);`);
   });
 
   it("should generate joystick hud screen-space entities", () => {
@@ -1212,24 +1212,24 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { ScreenRect, ScreenSpace, ScreenSprite } from "@7play/three-runtime/runtime/components/screen";`,
+      `import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "@7play/three-runtime/runtime/components/overlay";`,
     );
     expect(result.code).toContain(
       `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
     );
-    expect(result.code).toContain(`attachScreenSpace(__runtime);`);
+    expect(result.code).toContain(`attachOverlay(__runtime);`);
     expect(result.code).toContain(
       `const __joystick_size_player = world.assets.hud?.joystick?.size ?? DEFAULT_JOYSTICK_SIZE;`,
     );
     expect(result.code).toContain(
       `const __joystick_pad_player = __createRuntimeEntity(new Group());`,
     );
-    expect(result.code).toContain(`addComponent(world, ScreenSpace, __joystick_pad_player);`);
+    expect(result.code).toContain(`addComponent(world, Space, __joystick_pad_player);`);
     expect(result.code).toContain(
-      `ScreenSprite.source[__joystick_base_player] = __internRuntimeString(world, world.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite());`,
+      `Sprite.source[__joystick_base_player] = __internRuntimeString(world, world.assets.hud?.joystick?.baseSrc ?? createDefaultJoystickBaseSprite());`,
     );
     expect(result.code).toContain(
-      `ScreenSprite.source[__joystick_thumb_player] = __internRuntimeString(world, world.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite());`,
+      `Sprite.source[__joystick_thumb_player] = __internRuntimeString(world, world.assets.hud?.joystick?.thumbSrc ?? createDefaultJoystickThumbSprite());`,
     );
     expect(result.code).toContain(`__setEntityUpdate(__joystick_pad_player, () => {`);
   });
@@ -1266,15 +1266,15 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(
       `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
     );
-    expect(result.code).toContain(`attachScreenSpace(__runtime);`);
+    expect(result.code).toContain(`attachOverlay(__runtime);`);
     expect(result.code).toContain(`const __tutorial_swipe = __createRuntimeEntity(new Group());`);
-    expect(result.code).toContain(`addComponent(world, ScreenSpace, __tutorial_swipe);`);
+    expect(result.code).toContain(`addComponent(world, Space, __tutorial_swipe);`);
     expect(result.code).toContain(
-      `ScreenSprite.source[__tutorial_swipe] = __internRuntimeString(world, "./swipe-sheet.png");`,
+      `Sprite.source[__tutorial_swipe] = __internRuntimeString(world, "./swipe-sheet.png");`,
     );
-    expect(result.code).toContain(`ScreenSprite.frameWidth[__tutorial_swipe] = 220;`);
-    expect(result.code).toContain(`ScreenSprite.frameHeight[__tutorial_swipe] = 180;`);
-    expect(result.code).toContain(`ScreenSprite.fps[__tutorial_swipe] = 6;`);
+    expect(result.code).toContain(`Sprite.frameWidth[__tutorial_swipe] = 220;`);
+    expect(result.code).toContain(`Sprite.frameHeight[__tutorial_swipe] = 180;`);
+    expect(result.code).toContain(`Sprite.fps[__tutorial_swipe] = 6;`);
     expect(result.code).toContain(`const __tutorial_swipe_world = new Vector3();`);
     expect(result.code).toContain(`const __tutorial_swipe_projected = new Vector3();`);
     expect(result.code).toContain(

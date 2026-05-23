@@ -281,6 +281,41 @@ export function emitExpression(
   }
 }
 
+export function emitEntityExpression(
+  expression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding> = new Map(),
+  selfStoreBinding = binding,
+): string {
+  if (expression.kind === "collection-item") {
+    return emitExpression(expression, entity, binding, bindingMap, names, locals, selfStoreBinding);
+  }
+
+  if (expression.kind === "identifier") {
+    const local = getLocalBinding(locals, expression.name);
+    if (local?.kind === "entity") {
+      return local.emitted;
+    }
+  }
+
+  if (expression.kind === "property-access" && expression.property === "entity") {
+    return emitEntityExpression(
+      expression.target,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      locals,
+      selfStoreBinding,
+    );
+  }
+
+  return emitExpression(expression, entity, binding, bindingMap, names, locals, selfStoreBinding);
+}
+
 export function emitSoundOptions(
   expression: LoweredExpression | undefined,
   entity: LoweredEntityModel,

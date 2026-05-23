@@ -4,6 +4,7 @@ import pedestalModelUrl from "./assets/models/pedestal.glb?url";
 import pixelFlowBeltStripUrl from "./assets/pixelflow/belt/belt-strip.png?url";
 import pixelFlowBeltStripVerticalUrl from "./assets/pixelflow/belt/belt-strip-vertical.png?url";
 import pixelFlowPropSquareUrl from "./assets/pixelflow/props/prop-square.png?url";
+import pixelFlowPropSquareInsetUrl from "./assets/pixelflow/props/prop-square-inset.png?url";
 import pixelFlowPixelRedUrl from "./assets/pixelflow/pixels/pixel-red.png?url";
 import pixelFlowPixelYellowUrl from "./assets/pixelflow/pixels/pixel-yellow.png?url";
 import pixelFlowPixelGreenUrl from "./assets/pixelflow/pixels/pixel-green.png?url";
@@ -31,6 +32,7 @@ const assetReplacements: ReadonlyArray<[string, string]> = [
   ["./pixelflow/belt/belt-strip.png", pixelFlowBeltStripUrl],
   ["./pixelflow/belt/belt-strip-vertical.png", pixelFlowBeltStripVerticalUrl],
   ["./pixelflow/props/prop-square.png", pixelFlowPropSquareUrl],
+  ["./pixelflow/props/prop-square-inset.png", pixelFlowPropSquareInsetUrl],
   ["./pixelflow/pixels/pixel-red.png", pixelFlowPixelRedUrl],
   ["./pixelflow/pixels/pixel-yellow.png", pixelFlowPixelYellowUrl],
   ["./pixelflow/pixels/pixel-green.png", pixelFlowPixelGreenUrl],

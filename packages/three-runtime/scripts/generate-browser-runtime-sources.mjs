@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import * as esbuild from "esbuild";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const runtimeDirPath = path.join(projectRoot, "src/runtime");
@@ -62,6 +63,11 @@ while (queue.length > 0) {
   }
 }
 
+modules.set(
+  "troika-three-text/dist/troika-three-text.esm.js",
+  await bundleBrowserModule("troika-three-text"),
+);
+
 const moduleOutputPath = path.join(projectRoot, "src/generated/three-runtime-sources.ts");
 const runtimeSourcesOutputPath = path.join(projectRoot, "src/generated/runtime-sources.ts");
 mkdirSync(path.dirname(moduleOutputPath), { recursive: true });
@@ -83,6 +89,26 @@ writeFileSync(
 
 function requireResolveFromProject(specifier) {
   return createRequire(import.meta.url).resolve(specifier, { paths: [projectRoot] });
+}
+
+async function bundleBrowserModule(specifier) {
+  const result = await esbuild.build({
+    absWorkingDir: projectRoot,
+    bundle: true,
+    entryPoints: [specifier],
+    format: "esm",
+    platform: "browser",
+    target: "es2020",
+    write: false,
+    external: ["three"],
+  });
+
+  const outputFile = result.outputFiles?.[0];
+  if (!outputFile) {
+    throw new Error(`Failed to bundle browser module ${specifier}`);
+  }
+
+  return outputFile.text;
 }
 
 function collectRelativeSpecifiers(source) {

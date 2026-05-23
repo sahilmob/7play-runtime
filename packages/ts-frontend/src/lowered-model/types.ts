@@ -206,7 +206,7 @@ export type LoweredProgramFeatures = {
 
 export type LoweredRuntimeConfig = {
   background?: LoweredExpression;
-  view?: LoweredExpression;
+  space?: LoweredExpression;
   debug?: {
     overlaps?: boolean;
     overlapsVerbose?: boolean;
@@ -216,6 +216,8 @@ export type LoweredRuntimeConfig = {
     target?: string;
     minX?: number;
     maxX?: number;
+    minY?: number;
+    maxY?: number;
     minZ?: number;
     maxZ?: number;
   };

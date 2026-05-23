@@ -6,4 +6,6 @@ export const BITECS_MODULE_ID = "bitecs";
 export const BITECS_ROOT_MODULE = "bitecs/dist/core/index.min.mjs";
 export const THREE_MESH_BVH_MODULE_ID = "three-mesh-bvh";
 export const THREE_MESH_BVH_ROOT_MODULE = "three-mesh-bvh/src/index.js";
+export const TROIKA_THREE_TEXT_MODULE_ID = "troika-three-text";
+export const TROIKA_THREE_TEXT_ROOT_MODULE = "troika-three-text/dist/troika-three-text.esm.js";
 export const THREE_RUNTIME_PREFIX = "@7play/three-runtime/runtime";

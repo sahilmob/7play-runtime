@@ -31,7 +31,8 @@
   "dependencies": {
     "bitecs": "^0.4.0",
     "three": "^0.184.0",
-    "three-mesh-bvh": "^0.9.10"
+    "three-mesh-bvh": "^0.9.10",
+    "troika-three-text": "^0.52.4"
   },
   "devDependencies": {
     "@types/three": "^0.184.0"

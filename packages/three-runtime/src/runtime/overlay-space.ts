@@ -1,14 +1,14 @@
 import {
-  CanvasTexture,
   Mesh,
+  MeshBasicMaterial,
   PlaneGeometry,
   Scene,
   SRGBColorSpace,
   TextureLoader,
-  MeshBasicMaterial,
   type Texture,
   Vector3,
 } from "three";
+import { Text as TroikaText } from "troika-three-text";
 import type { ThreeRuntime } from "./types";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
 import { Anchor, Follow, Overlay, Size, Space, Text } from "./components/overlay";
@@ -27,10 +27,7 @@ type OverlaySpriteNode = {
 };
 
 type OverlayTextNode = {
-  material: MeshBasicMaterial;
-  mesh: Mesh;
-  texture: CanvasTexture;
-  slot: number;
+  text: TroikaText;
   lastText: string;
   lastColor: string;
   lastFontSize: number;
@@ -39,31 +36,18 @@ type OverlayTextNode = {
   lastHeight: number;
 };
 
-type TextAtlas = {
-  canvas: HTMLCanvasElement;
-  context: CanvasRenderingContext2D;
-  texture: CanvasTexture;
-  cols: number;
-  rows: number;
-  cellWidth: number;
-  cellHeight: number;
-  nextSlot: number;
-  freeSlots: number[];
-};
-
 export function attachOverlay(runtime: ThreeRuntime): void {
   const overlaySpriteQuery = queryRuntime([Space, Overlay, Size, Sprite, RuntimeFlags]);
   const overlayTextQuery = queryRuntime([Space, Overlay, Size, Text, RuntimeFlags]);
   const loader = new TextureLoader();
   const spriteNodes = new Map<number, OverlaySpriteNode>();
   const textNodes = new Map<number, OverlayTextNode>();
-  const textAtlas = createTextAtlas();
   const { overlayScene } = runtime;
 
   const stopRemoveObserver = observeRuntimeOnRemove(runtime.world, Space, (entity) => {
     disposeOverlaySpriteNode(spriteNodes.get(entity), overlayScene);
     spriteNodes.delete(entity);
-    disposeOverlayTextNode(textNodes.get(entity), overlayScene, textAtlas);
+    disposeOverlayTextNode(textNodes.get(entity), overlayScene);
     textNodes.delete(entity);
   });
 
@@ -74,10 +58,9 @@ export function attachOverlay(runtime: ThreeRuntime): void {
     }
     spriteNodes.clear();
     for (const node of textNodes.values()) {
-      disposeOverlayTextNode(node, overlayScene, textAtlas);
+      disposeOverlayTextNode(node, overlayScene);
     }
     textNodes.clear();
-    textAtlas.texture.dispose();
   });
 
   addFrameSystem(runtime, () => {
@@ -86,8 +69,8 @@ export function attachOverlay(runtime: ThreeRuntime): void {
       updateOverlaySpriteNode(runtime, entity, node);
     }
     for (const entity of overlayTextQuery(runtime.world)) {
-      const node = ensureOverlayTextNode(overlayScene, textNodes, entity, textAtlas);
-      updateOverlayTextNode(runtime, entity, node, textAtlas, textNodes.values());
+      const node = ensureOverlayTextNode(overlayScene, textNodes, entity);
+      updateOverlayTextNode(runtime, entity, node);
     }
   });
 }
@@ -167,31 +150,29 @@ function ensureOverlayTextNode(
   overlayScene: Scene,
   nodes: Map<number, OverlayTextNode>,
   entity: number,
-  atlas: TextAtlas,
 ): OverlayTextNode {
   const existing = nodes.get(entity);
   if (existing) {
     return existing;
   }
-  const slot = allocateTextAtlasSlot(atlas, nodes.values());
-  const texture = atlas.texture.clone();
-  texture.needsUpdate = true;
-  const material = new MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-  });
-  material.toneMapped = false;
-  const mesh = new Mesh(new PlaneGeometry(1, 1), material);
-  mesh.frustumCulled = false;
-  overlayScene.add(mesh);
+
+  const text = new TroikaText();
+  text.color = "#ffffff";
+  text.font = undefined;
+  text.fontSize = 24;
+  text.anchorX = "center";
+  text.anchorY = "middle";
+  text.textAlign = "center";
+  text.depthOffset = -1;
+  text.material.depthTest = false;
+  text.material.depthWrite = false;
+  text.material.transparent = true;
+  text.material.toneMapped = false;
+  text.frustumCulled = false;
+  overlayScene.add(text);
 
   const node: OverlayTextNode = {
-    material,
-    mesh,
-    texture,
-    slot,
+    text,
     lastText: "",
     lastColor: "",
     lastFontSize: -1,
@@ -203,20 +184,14 @@ function ensureOverlayTextNode(
   return node;
 }
 
-function updateOverlayTextNode(
-  runtime: ThreeRuntime,
-  entity: number,
-  node: OverlayTextNode,
-  atlas: TextAtlas,
-  allNodes: Iterable<OverlayTextNode>,
-): void {
+function updateOverlayTextNode(runtime: ThreeRuntime, entity: number, node: OverlayTextNode): void {
   if (Overlay.screen[entity] !== 1) {
-    node.mesh.visible = false;
+    node.text.visible = false;
     return;
   }
   const rect = resolveOverlayRect(runtime, entity);
   if (!rect) {
-    node.mesh.visible = false;
+    node.text.visible = false;
     return;
   }
 
@@ -224,8 +199,8 @@ function updateOverlayTextNode(
   const color = resolveRuntimeString(runtime.world, Text.color[entity]) || "#ffffff";
   const fontSize = Text.fontSize[entity] || 24;
   const align = Text.align[entity] || 0;
-  const width = Math.max(1, Math.round(rect.width));
-  const height = Math.max(1, Math.round(rect.height));
+  const width = Math.max(1, rect.width);
+  const height = Math.max(1, rect.height);
 
   if (
     text !== node.lastText ||
@@ -235,8 +210,14 @@ function updateOverlayTextNode(
     width !== node.lastWidth ||
     height !== node.lastHeight
   ) {
-    ensureTextAtlasCapacity(atlas, allNodes, width, height);
-    drawOverlayText(atlas, node, text, color, fontSize, align, width, height);
+    node.text.text = text;
+    node.text.color = color;
+    node.text.fontSize = fontSize;
+    node.text.maxWidth = width;
+    node.text.textAlign = align === 1 ? "center" : align === 2 ? "right" : "left";
+    node.text.anchorX = "center";
+    node.text.anchorY = "middle";
+    node.text.sync();
     node.lastText = text;
     node.lastColor = color;
     node.lastFontSize = fontSize;
@@ -245,15 +226,14 @@ function updateOverlayTextNode(
     node.lastHeight = height;
   }
 
-  node.mesh.position.set(
+  node.text.position.set(
     rect.left + rect.width / 2,
     runtime.renderer.domElement.clientHeight - rect.top - rect.height / 2,
     0,
   );
-  node.mesh.scale.set(rect.width, rect.height, 1);
-  node.mesh.renderOrder = Overlay.zIndex[entity] || 0;
-  node.mesh.rotation.set(0, 0, Rotation.z[entity] || 0);
-  node.mesh.visible = RuntimeFlags.visible[entity] === 1 && text.length > 0;
+  node.text.rotation.set(0, 0, Rotation.z[entity] || 0);
+  node.text.renderOrder = Overlay.zIndex[entity] || 0;
+  node.text.visible = RuntimeFlags.visible[entity] === 1 && text.length > 0;
 }
 
 function updateOverlaySpriteAnimation(
@@ -328,29 +308,6 @@ function hasOverlayFollowTarget(entity: number): boolean {
   return Follow.target[entity] !== undefined && Follow.target[entity] >= 0;
 }
 
-function drawOverlayText(
-  atlas: TextAtlas,
-  node: OverlayTextNode,
-  text: string,
-  color: string,
-  fontSize: number,
-  align: number,
-  width: number,
-  height: number,
-): void {
-  const ctx = atlas.context;
-  const slotLeft = (node.slot % atlas.cols) * atlas.cellWidth;
-  const slotTop = Math.floor(node.slot / atlas.cols) * atlas.cellHeight;
-  ctx.clearRect(slotLeft, slotTop, atlas.cellWidth, atlas.cellHeight);
-  ctx.fillStyle = color;
-  ctx.font = `700 ${fontSize}px sans-serif`;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = align === 1 ? "center" : align === 2 ? "right" : "left";
-  const x = align === 1 ? width / 2 : align === 2 ? width - 4 : 4;
-  ctx.fillText(text, slotLeft + x, slotTop + height / 2);
-  updateAtlasTextureWindow(atlas, node, width, height);
-}
-
 function disposeOverlaySpriteNode(node: OverlaySpriteNode | undefined, overlayScene: Scene): void {
   if (!node) {
     return;
@@ -361,138 +318,12 @@ function disposeOverlaySpriteNode(node: OverlaySpriteNode | undefined, overlaySc
   node.material.dispose();
 }
 
-function disposeOverlayTextNode(
-  node: OverlayTextNode | undefined,
-  overlayScene: Scene,
-  atlas: TextAtlas,
-): void {
+function disposeOverlayTextNode(node: OverlayTextNode | undefined, overlayScene: Scene): void {
   if (!node) {
     return;
   }
-  clearTextAtlasSlot(atlas, node.slot);
-  atlas.freeSlots.push(node.slot);
-  overlayScene.remove(node.mesh);
-  node.mesh.geometry.dispose();
-  node.texture.dispose();
-  node.material.dispose();
-}
-
-function createTextAtlas(): TextAtlas {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Shared text atlas canvas context could not be created.");
-  }
-  const atlas: TextAtlas = {
-    canvas,
-    context,
-    texture: new CanvasTexture(canvas),
-    cols: 4,
-    rows: 1,
-    cellWidth: 256,
-    cellHeight: 64,
-    nextSlot: 0,
-    freeSlots: [],
-  };
-  atlas.texture.colorSpace = SRGBColorSpace;
-  resizeTextAtlasCanvas(atlas);
-  return atlas;
-}
-
-function allocateTextAtlasSlot(atlas: TextAtlas, nodes: Iterable<OverlayTextNode>): number {
-  const reused = atlas.freeSlots.pop();
-  if (reused !== undefined) {
-    return reused;
-  }
-  const slot = atlas.nextSlot;
-  atlas.nextSlot += 1;
-  const neededRows = Math.max(1, Math.ceil(atlas.nextSlot / atlas.cols));
-  if (neededRows > atlas.rows) {
-    atlas.rows = neededRows;
-    resizeTextAtlasCanvas(atlas);
-    redrawTextAtlas(atlas, nodes);
-  }
-  return slot;
-}
-
-function clearTextAtlasSlot(atlas: TextAtlas, slot: number): void {
-  const slotLeft = (slot % atlas.cols) * atlas.cellWidth;
-  const slotTop = Math.floor(slot / atlas.cols) * atlas.cellHeight;
-  atlas.context.clearRect(slotLeft, slotTop, atlas.cellWidth, atlas.cellHeight);
-  atlas.texture.needsUpdate = true;
-}
-
-function ensureTextAtlasCapacity(
-  atlas: TextAtlas,
-  nodes: Iterable<OverlayTextNode>,
-  width: number,
-  height: number,
-): void {
-  const nextCellWidth = width > atlas.cellWidth ? roundAtlasCellExtent(width) : atlas.cellWidth;
-  const nextCellHeight =
-    height > atlas.cellHeight ? roundAtlasCellExtent(height) : atlas.cellHeight;
-  if (nextCellWidth === atlas.cellWidth && nextCellHeight === atlas.cellHeight) {
-    return;
-  }
-
-  atlas.cellWidth = nextCellWidth;
-  atlas.cellHeight = nextCellHeight;
-  resizeTextAtlasCanvas(atlas);
-  redrawTextAtlas(atlas, nodes);
-}
-
-function resizeTextAtlasCanvas(atlas: TextAtlas): void {
-  atlas.canvas.width = atlas.cols * atlas.cellWidth;
-  atlas.canvas.height = atlas.rows * atlas.cellHeight;
-  atlas.texture.needsUpdate = true;
-}
-
-function redrawTextAtlas(atlas: TextAtlas, nodes: Iterable<OverlayTextNode>): void {
-  for (const node of nodes) {
-    updateAtlasTextureWindow(
-      atlas,
-      node,
-      Math.max(1, node.lastWidth),
-      Math.max(1, node.lastHeight),
-    );
-    if (node.lastFontSize >= 0) {
-      drawOverlayText(
-        atlas,
-        node,
-        node.lastText,
-        node.lastColor,
-        node.lastFontSize,
-        node.lastAlign,
-        Math.max(1, node.lastWidth),
-        Math.max(1, node.lastHeight),
-      );
-    }
-  }
-}
-
-function updateAtlasTextureWindow(
-  atlas: TextAtlas,
-  node: OverlayTextNode,
-  width: number,
-  height: number,
-): void {
-  const slotCol = node.slot % atlas.cols;
-  const slotRow = Math.floor(node.slot / atlas.cols);
-  node.texture.repeat.set(width / atlas.canvas.width, height / atlas.canvas.height);
-  node.texture.offset.set(
-    (slotCol * atlas.cellWidth) / atlas.canvas.width,
-    1 - (slotRow * atlas.cellHeight + height) / atlas.canvas.height,
-  );
-  node.texture.needsUpdate = true;
-  atlas.texture.needsUpdate = true;
-}
-
-function roundAtlasCellExtent(value: number): number {
-  let size = 64;
-  while (size < value + 8) {
-    size *= 2;
-  }
-  return size;
+  overlayScene.remove(node.text);
+  node.text.dispose();
 }
 
 const __screenWorld = new Vector3();

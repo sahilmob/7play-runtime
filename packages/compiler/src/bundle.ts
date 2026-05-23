@@ -1,7 +1,4 @@
 import type { BuildResult, Plugin } from "esbuild";
-
-import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
-import { createVirtualThreeJsPlugin } from "@7play/three-runtime/esbuild-plugin";
 import { getBundledJs, injectScriptIntoHtml } from "@/index";
 import type { BundleJsToHtml, BundleJsToHtmlInput } from "@/types";
 
@@ -26,6 +23,7 @@ export type BundleEsbuild = {
 export function createBundleJsToHtml(
   esbuild: BundleEsbuild,
   options: {
+    getRuntimePlugins(backend: BundleJsToHtmlInput["backend"]): Plugin[];
     resolveDir: string;
   },
 ): BundleJsToHtml {
@@ -37,7 +35,7 @@ export function createBundleJsToHtml(
         loader: "ts",
         resolveDir: options.resolveDir,
       },
-      plugins: getRuntimePlugins(backend),
+      plugins: options.getRuntimePlugins(backend),
       bundle: true,
       write: false,
       platform: "browser",
@@ -48,12 +46,4 @@ export function createBundleJsToHtml(
 
     return injectScriptIntoHtml(htmlTemplate, getBundledJs(result));
   };
-}
-
-function getRuntimePlugins(backend: BundleJsToHtmlInput["backend"]): Plugin[] {
-  if (backend === "threejs") {
-    return [createVirtualThreeJsPlugin()];
-  }
-
-  return [createVirtualKaplayPlugin()];
 }

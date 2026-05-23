@@ -13,5 +13,5 @@
       "@7play/three-runtime/runtime/*": ["src/runtime/*"]
     }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "test/**/*.ts"]
 }

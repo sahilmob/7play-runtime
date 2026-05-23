@@ -11,6 +11,8 @@ import {
   THREE_RUNTIME_PREFIX,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
+  TROIKA_THREE_TEXT_MODULE_ID,
+  TROIKA_THREE_TEXT_ROOT_MODULE,
 } from "./three-module";
 import { resolveRelativePosixImport } from "./posix-path";
 
@@ -45,6 +47,17 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
 
       return {
         path: THREE_MESH_BVH_ROOT_MODULE,
+        namespace: THREE_MODULE_NAMESPACE,
+      };
+    });
+
+    build.onResolve({ filter: /^troika-three-text$/ }, (args) => {
+      if (args.path !== TROIKA_THREE_TEXT_MODULE_ID) {
+        return;
+      }
+
+      return {
+        path: TROIKA_THREE_TEXT_ROOT_MODULE,
         namespace: THREE_MODULE_NAMESPACE,
       };
     });

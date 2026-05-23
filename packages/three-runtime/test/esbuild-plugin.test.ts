@@ -12,6 +12,8 @@ import {
   THREE_MODULE_ID,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
+  TROIKA_THREE_TEXT_MODULE_ID,
+  TROIKA_THREE_TEXT_ROOT_MODULE,
 } from "@/three/three-module";
 
 describe("three-runtime/esbuild-plugin", () => {
@@ -79,6 +81,11 @@ describe("three-runtime/esbuild-plugin", () => {
       namespace: THREE_MODULE_NAMESPACE,
     });
 
+    expect(resolve({ path: TROIKA_THREE_TEXT_MODULE_ID, importer: "" })).toEqual({
+      path: TROIKA_THREE_TEXT_ROOT_MODULE,
+      namespace: THREE_MODULE_NAMESPACE,
+    });
+
     expect(
       resolve({
         path: "../math/MathUtils.js",
@@ -105,6 +112,9 @@ describe("three-runtime/esbuild-plugin", () => {
     expect(threeRuntimeModuleSources[THREE_ROOT_MODULE]).toContain("Vector3");
     expect(threeRuntimeModuleSources[BITECS_ROOT_MODULE]).toContain("addComponent");
     expect(threeRuntimeModuleSources[THREE_MESH_BVH_ROOT_MODULE]).toContain("ExtensionUtilities");
+    expect(threeRuntimeModuleSources[TROIKA_THREE_TEXT_ROOT_MODULE]).toContain(
+      "defineWorkerModule",
+    );
     expect(threeRuntimeTsSources["@7play/three-runtime/runtime/core"]).toContain(
       `import { ChildOf } from "./relations";`,
     );

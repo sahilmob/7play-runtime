@@ -24,6 +24,12 @@ type WorldSpriteNode = {
   texture?: Texture;
 };
 
+const SPRITE_ALIGN_GROUND = 0;
+const SPRITE_ALIGN_VERTICAL = 1;
+const SPRITE_ALIGN_PROFILE = -1;
+const GROUND_EULER: readonly [number, number, number] = [-Math.PI / 2, 0, 0];
+const VERTICAL_EULER: readonly [number, number, number] = [0, 0, 0];
+
 export function attachSpriteRender(runtime: ThreeRuntime): void {
   const spriteQuery = queryRuntime([Sprite, Transform, RuntimeFlags]);
   const loader = new TextureLoader();
@@ -77,7 +83,7 @@ function ensureWorldSpriteNode(
   material.toneMapped = false;
   const mesh = new Mesh(new PlaneGeometry(1, 1), material);
   mesh.frustumCulled = false;
-  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.set(...resolveWorldSpriteEuler(runtime, entity));
   parent.add(mesh);
 
   const node: WorldSpriteNode = {
@@ -103,7 +109,7 @@ function ensureWorldSpriteNode(
 
 function updateWorldSpriteNode(runtime: ThreeRuntime, entity: number, node: WorldSpriteNode): void {
   node.mesh.visible = RuntimeFlags.visible[entity] === 1 && !!node.texture;
-  node.mesh.rotation.x = -Math.PI / 2;
+  node.mesh.rotation.set(...resolveWorldSpriteEuler(runtime, entity));
 
   const tint = resolveRuntimeString(runtime.world, Tint.color[entity]) || "#ffffff";
   node.material.color.set(tint);
@@ -133,6 +139,21 @@ function inferFrameCount(entity: number, texture: Texture): number {
     return 1;
   }
   return Math.max(1, Math.round(image.width / frameWidth));
+}
+
+function resolveWorldSpriteEuler(
+  runtime: ThreeRuntime,
+  entity: number,
+): readonly [number, number, number] {
+  switch (Sprite.align[entity]) {
+    case SPRITE_ALIGN_GROUND:
+      return GROUND_EULER;
+    case SPRITE_ALIGN_VERTICAL:
+      return VERTICAL_EULER;
+    case SPRITE_ALIGN_PROFILE:
+    default:
+      return runtime.spatialProfile.worldSpriteAlign === "vertical" ? VERTICAL_EULER : GROUND_EULER;
+  }
 }
 
 function disposeWorldSpriteNode(node: WorldSpriteNode | undefined): void {

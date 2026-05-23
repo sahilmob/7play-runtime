@@ -129,7 +129,19 @@ function createTestRuntime(): ThreeRuntime {
   const world = createTestWorld();
   return {
     world,
-    view: "default",
+    space: "world3d",
+    spatialProfile: {
+      name: "world3d",
+      projection: "perspective",
+      cameraOffset: [0, 1.5, 8],
+      cameraUp: [0, 1, 0],
+      planeXAxis: "x",
+      planeYAxis: "z",
+      depthAxis: "y",
+      rotationAxis: "y",
+      worldSpriteAlign: "ground",
+      worldSpriteEuler: [-Math.PI / 2, 0, 0],
+    },
     scene: undefined as never,
     overlayScene: undefined as never,
     camera: undefined as never,

@@ -142,13 +142,18 @@ export function emitComponent(
     }
     case "sprite": {
       const source = component.options.get("source")?.value;
+      const align = component.options.get("align")?.value;
       const frameWidth = component.options.get("frameWidth")?.value;
       const frameHeight = component.options.get("frameHeight")?.value;
       const fps = component.options.get("fps")?.value;
       if (!source) return "";
+      const alignExpression = align
+        ? `((${emitExpression(align, entity, binding, bindingMap, names, new Map(), selfStoreBinding)}) === "ground" ? 0 : ((${emitExpression(align, entity, binding, bindingMap, names, new Map(), selfStoreBinding)}) === "vertical" ? 1 : -1))`
+        : "-1";
       return [
         `addComponent(world, Sprite, ${binding});`,
         `Sprite.source[${binding}] = __internRuntimeString(world, ${emitExpression(source, entity, binding, bindingMap, names, new Map(), selfStoreBinding)});`,
+        `Sprite.align[${binding}] = ${alignExpression};`,
         `Sprite.frameWidth[${binding}] = ${
           frameWidth
             ? emitExpression(

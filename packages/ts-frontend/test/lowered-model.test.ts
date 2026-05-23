@@ -24,7 +24,7 @@ describe("lowered-model", () => {
 
         const config = {
           background: "linen",
-          view: "isometric"
+          space: "world3d"
         };
 
         const prefabs = {
@@ -114,6 +114,7 @@ describe("lowered-model", () => {
     expect(lowered.root.features.render).toEqual({
       model: true,
       raycastable: false,
+      sprite: false,
       tint: false,
       visible: true,
     });
@@ -127,6 +128,7 @@ describe("lowered-model", () => {
       raycast: false,
       repeatedRender: false,
       sound: true,
+      sprite: false,
       tint: true,
       touch: true,
       overlap: true,
@@ -134,7 +136,7 @@ describe("lowered-model", () => {
 
     expect(lowered.config).toEqual({
       background: { kind: "string-literal", value: "linen" },
-      view: { kind: "string-literal", value: "isometric" },
+      space: { kind: "string-literal", value: "world3d" },
     });
 
     expect(lowered.prefabs.get("boardPixel")?.features.render.tint).toBe(true);
@@ -151,6 +153,39 @@ describe("lowered-model", () => {
     expect(lowered.root.events[1]?.operations[0]).toMatchObject({
       kind: "helper-call",
       helper: "moveTo",
+    });
+  });
+
+  it("should lower spatial profile config values", () => {
+    const project = new Project({
+      skipAddingFilesFromTsConfig: true,
+    });
+    const sourceFile = project.createSourceFile(
+      "playable.sp",
+      `
+        const config = {
+          background: "black",
+          space: "board2d"
+        };
+
+        const root = {};
+      `,
+      {
+        scriptKind: ts.ScriptKind.TS,
+        overwrite: true,
+      },
+    );
+
+    const analysis = analyzeProgram(sourceFile.getStatements());
+    const semanticProgram = buildSemanticProgram(sourceFile, analysis);
+    expect(semanticProgram).toBeDefined();
+
+    const semanticModel = buildSemanticProgramModel(semanticProgram!);
+    const lowered = buildLoweredProgramModel(semanticModel);
+
+    expect(lowered.config).toEqual({
+      background: { kind: "string-literal", value: "black" },
+      space: { kind: "string-literal", value: "board2d" },
     });
   });
 });

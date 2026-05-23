@@ -17,6 +17,40 @@ function getLocalBinding(
   return locals.get(name);
 }
 
+function emitProjectedVec2(
+  expression: Extract<LoweredExpression, { kind: "vector-constructor" }>,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): { x: string; y: string; z: string } {
+  const x = expression.args[0]
+    ? emitExpression(
+        expression.args[0],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      )
+    : "0";
+  const y = expression.args[1]
+    ? emitExpression(
+        expression.args[1],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      )
+    : "0";
+  return names.spatialProfile.projectVec2(x, y);
+}
+
 function getEntityStateCategory(
   entity: LoweredEntityModel,
   entityName: string,
@@ -253,6 +287,18 @@ export function emitExpression(
     case "conditional":
       return `${emitExpression(expression.condition, entity, binding, bindingMap, names, locals, selfStoreBinding)} ? ${emitExpression(expression.whenTrue, entity, binding, bindingMap, names, locals, selfStoreBinding)} : ${emitExpression(expression.whenFalse, entity, binding, bindingMap, names, locals, selfStoreBinding)}`;
     case "vector-constructor":
+      if (expression.dimension === 2) {
+        const projected = emitProjectedVec2(
+          expression,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        return `new Vector3(${projected.x}, ${projected.y}, ${projected.z})`;
+      }
       return `new Vector3(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "array-literal":
       return `[${expression.items
@@ -382,6 +428,18 @@ export function emitVectorAxisExpression(
   selfStoreBinding = binding,
 ): string {
   if (expression.kind === "vector-constructor") {
+    if (expression.dimension === 2) {
+      const projected = emitProjectedVec2(
+        expression,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      return projected[axis];
+    }
     const axisIndex = axis === "x" ? 0 : axis === "y" ? 1 : 2;
     const axisExpression = expression.args[axisIndex];
     return axisExpression

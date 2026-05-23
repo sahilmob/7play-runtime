@@ -4,6 +4,7 @@
   "private": true,
   "description": "TypeScript-based front-end compiler scaffold for 7play authoring",
   "type": "module",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
     "./generated/runtime-types-source": "./dist/generated/runtime-types-source.mjs",

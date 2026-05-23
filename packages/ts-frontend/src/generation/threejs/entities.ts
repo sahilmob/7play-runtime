@@ -23,6 +23,7 @@ import {
   collectCollectionStateFields,
   indent,
   type LocalBinding,
+  resolveGeneratorSpatialProfile,
   sanitizeRenderName,
   wrapRepeatedRenderFrame,
 } from "./shared";
@@ -159,6 +160,7 @@ function buildRenderTemplateEntityBody(
   const names: GeneratorNames = {
     collectionStateFields: new Map(),
     modelNames: new Set(state.program.models.keys()),
+    spatialProfile: resolveGeneratorSpatialProfile(state.program),
     spriteNames: new Set(state.program.sprites.keys()),
     soundNames: new Set(state.program.sounds.keys()),
   };

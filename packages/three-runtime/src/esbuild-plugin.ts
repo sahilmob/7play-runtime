@@ -8,5 +8,7 @@ export {
   THREE_MODULE_ID,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
+  TROIKA_THREE_TEXT_MODULE_ID,
+  TROIKA_THREE_TEXT_ROOT_MODULE,
 } from "./three/three-module";
 export { createVirtualThreeJsPlugin } from "./three/virtual-three-plugin";

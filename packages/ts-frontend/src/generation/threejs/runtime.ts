@@ -139,7 +139,7 @@ export function generateRuntimeBinding(
   const features = program.features;
   const runtimeOptions = [
     `background: ${emitRuntimeConfigExpression(program.config?.background, `"black"`)}`,
-    `view: ${emitRuntimeConfigExpression(program.config?.view, `"default"`)}`,
+    `space: ${emitRuntimeConfigExpression(program.config?.space, `"world3d"`)}`,
     generateDebugRuntimeOption(program.config),
     generateHudRuntimeOption(program.config),
   ]
@@ -269,18 +269,23 @@ export function generateCameraSetup(program: LoweredProgramModel): string {
   }
 
   const lines = [`CameraFollow.target[__cameraEntity] = ${camera.target};`];
+  const configuredSpace =
+    program.config?.space?.kind === "string-literal" ? program.config.space.value : "world3d";
+  const secondaryAxis = configuredSpace === "world3d" ? "Z" : "Y";
+  const minSecondary = secondaryAxis === "Y" ? camera.minY : camera.minZ;
+  const maxSecondary = secondaryAxis === "Y" ? camera.maxY : camera.maxZ;
   if (
     camera.minX !== undefined &&
     camera.maxX !== undefined &&
-    camera.minZ !== undefined &&
-    camera.maxZ !== undefined
+    minSecondary !== undefined &&
+    maxSecondary !== undefined
   ) {
     lines.push(
       `CameraBounds.enabled[__cameraEntity] = 1;`,
       `CameraBounds.minX[__cameraEntity] = ${camera.minX};`,
       `CameraBounds.maxX[__cameraEntity] = ${camera.maxX};`,
-      `CameraBounds.minZ[__cameraEntity] = ${camera.minZ};`,
-      `CameraBounds.maxZ[__cameraEntity] = ${camera.maxZ};`,
+      `CameraBounds.min${secondaryAxis}[__cameraEntity] = ${minSecondary};`,
+      `CameraBounds.max${secondaryAxis}[__cameraEntity] = ${maxSecondary};`,
     );
   }
 

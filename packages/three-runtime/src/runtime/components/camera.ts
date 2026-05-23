@@ -11,6 +11,8 @@ export const CameraBounds = createStoreComponent({
   enabled: "ui8",
   minX: "f32",
   maxX: "f32",
+  minY: "f32",
+  maxY: "f32",
   minZ: "f32",
   maxZ: "f32",
 });

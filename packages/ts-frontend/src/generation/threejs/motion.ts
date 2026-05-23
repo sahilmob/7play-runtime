@@ -152,7 +152,13 @@ function emitStaticMotionAxis(
   selfStoreBinding = binding,
 ): string {
   if (helper === "rotateBy") {
-    if (axisIndex !== 1 || !expression) {
+    const rotationAxisIndex =
+      names.spatialProfile.rotationAxis === "x"
+        ? 0
+        : names.spatialProfile.rotationAxis === "y"
+          ? 1
+          : 2;
+    if (axisIndex !== rotationAxisIndex || !expression) {
       return "0";
     }
 
@@ -172,13 +178,9 @@ function emitStaticMotionAxis(
     return "0";
   }
 
-  const axisExpression = expression.args[axisIndex];
-  if (!axisExpression) {
-    return "0";
-  }
-
-  const emitted = emitExpression(
-    axisExpression,
+  const emitted = emitVectorAxisExpression(
+    expression,
+    axisIndex === 0 ? "x" : axisIndex === 1 ? "y" : "z",
     entity,
     binding,
     bindingMap,
@@ -214,10 +216,11 @@ export function emitMoveLike(
       locals,
       selfStoreBinding,
     );
+    const rotationAxis = names.spatialProfile.rotationAxis;
     return [
-      `${store}.x[${binding}] ${operator} 0;`,
-      `${store}.y[${binding}] ${operator} ${amount};`,
-      `${store}.z[${binding}] ${operator} 0;`,
+      `${store}.x[${binding}] ${operator} ${rotationAxis === "x" ? amount : "0"};`,
+      `${store}.y[${binding}] ${operator} ${rotationAxis === "y" ? amount : "0"};`,
+      `${store}.z[${binding}] ${operator} ${rotationAxis === "z" ? amount : "0"};`,
     ].join("\n");
   }
 

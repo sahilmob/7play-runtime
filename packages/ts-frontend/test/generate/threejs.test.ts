@@ -17,7 +17,7 @@ describe("generate/threejs", () => {
 
         const config = {
           background: "linen",
-          view: "isometric"
+          space: "world3d"
         };
 
         const root = {
@@ -98,7 +98,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const __soundUrls = {`);
     expect(result.code).toContain(`collect: "./collect.mp3"`);
     expect(result.code).toContain(
-      `const __runtime = createCoreRuntime({ background: "linen", view: "isometric" });`,
+      `const __runtime = createCoreRuntime({ background: "linen", space: "world3d" });`,
     );
     expect(result.code).toContain(`attachRenderSync(__runtime);`);
     expect(result.code).toContain(`attachModelAssets(__runtime);`);
@@ -259,6 +259,39 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`attachSpriteRender(__runtime);`);
     expect(result.code).toContain(
       `Sprite.source[tile] = __internRuntimeString(world, __spriteUrls.pixelCell);`,
+    );
+    expect(result.code).toContain(`Sprite.align[tile] = -1;`);
+  });
+
+  it("should lower explicit sprite alignment modes", () => {
+    const result = compileSevenPlayTs(
+      `
+        const sprites = {
+          panel: "./panel.png"
+        };
+
+        const root = {
+          children: {
+            tile: {
+              components: {
+                sprite: {
+                  source: panel,
+                  align: "vertical"
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `Sprite.align[tile] = (("vertical") === "ground" ? 0 : (("vertical") === "vertical" ? 1 : -1));`,
     );
   });
 
@@ -974,7 +1007,7 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`Position.x[token] += __runtime.world.time.delta * 2;`);
   });
 
-  it("should generate scalar rotateBy calls on the rotation y axis", () => {
+  it("should generate scalar rotateBy calls on the rotation y axis for world3d", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -1005,7 +1038,7 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`45.z`);
   });
 
-  it("should generate scalar rotateTo calls on the rotation y axis", () => {
+  it("should generate scalar rotateTo calls on the rotation y axis for world3d", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -1030,6 +1063,37 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`Rotation.x[collectible] = 0;`);
     expect(result.code).toContain(`Rotation.y[collectible] = 90;`);
     expect(result.code).toContain(`Rotation.z[collectible] = 0;`);
+  });
+
+  it("should generate scalar rotateTo calls on the rotation z axis for board2d", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          space: "board2d"
+        };
+
+        const root = {
+          children: {
+            collectible: {
+              systems: {
+                tick(self, world) {
+                  rotateTo(90);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`Rotation.x[collectible] = 0;`);
+    expect(result.code).toContain(`Rotation.y[collectible] = 0;`);
+    expect(result.code).toContain(`Rotation.z[collectible] = 90;`);
   });
 
   it("should preserve native for and for-of control flow in generated system bodies", () => {
@@ -1121,7 +1185,7 @@ describe("generate/threejs", () => {
       `
         const config = {
           background: "black",
-          view: "isometric",
+          space: "world3d",
           camera: {
             target: "worker",
             minX: -4,
@@ -1145,7 +1209,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __runtime = createCoreRuntime({ background: "black", view: "isometric" });`,
+      `const __runtime = createCoreRuntime({ background: "black", space: "world3d" });`,
     );
     expect(result.code).toContain(`CameraFollow.target[__cameraEntity] = worker;`);
     expect(result.code).toContain(`CameraBounds.enabled[__cameraEntity] = 1;`);
@@ -1153,6 +1217,98 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`CameraBounds.maxX[__cameraEntity] = 6;`);
     expect(result.code).toContain(`CameraBounds.minZ[__cameraEntity] = -3;`);
     expect(result.code).toContain(`CameraBounds.maxZ[__cameraEntity] = 3;`);
+  });
+
+  it("should generate spatial profile runtime config", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          background: "black",
+          space: "board2d"
+        };
+
+        const root = {};
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "black", space: "board2d" });`,
+    );
+  });
+
+  it("should project vec2 through the board2d gameplay plane", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          space: "board2d"
+        };
+
+        const root = {
+          components: {
+            pos: {
+              pos: vec2(3, 4)
+            }
+          },
+          systems: {
+            move(self, world) {
+              moveBy(vec2(1, 2));
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`Position.x[root] = 3;`);
+    expect(result.code).toContain(`Position.y[root] = 4;`);
+    expect(result.code).toContain(`Position.z[root] = 0;`);
+    expect(result.code).toContain(`LinearMotion.x[root] = 1;`);
+    expect(result.code).toContain(`LinearMotion.y[root] = 2;`);
+    expect(result.code).toContain(`LinearMotion.z[root] = 0;`);
+  });
+
+  it("should project vec2 through the side2d gameplay plane", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          space: "side2d"
+        };
+
+        const root = {
+          components: {
+            pos: {
+              pos: vec2(3, 4)
+            }
+          },
+          systems: {
+            move(self, world) {
+              moveBy(vec2(1, 2));
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`Position.x[root] = 3;`);
+    expect(result.code).toContain(`Position.y[root] = 4;`);
+    expect(result.code).toContain(`Position.z[root] = 0;`);
+    expect(result.code).toContain(`LinearMotion.x[root] = 1;`);
+    expect(result.code).toContain(`LinearMotion.y[root] = 2;`);
+    expect(result.code).toContain(`LinearMotion.z[root] = 0;`);
   });
 
   it("should generate debug runtime options and entity names", () => {
@@ -1180,7 +1336,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __runtime = createCoreRuntime({ background: "black", view: "default", debug: { overlaps: true, overlapsVerbose: true, inspector: true } });`,
+      `const __runtime = createCoreRuntime({ background: "black", space: "world3d", debug: { overlaps: true, overlapsVerbose: true, inspector: true } });`,
     );
     expect(result.code).toContain(
       `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
@@ -1218,7 +1374,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __runtime = createCoreRuntime({ background: "black", view: "default", hud: { joystick: { baseSrc: "./joy-base.png", thumbSrc: "./joy-thumb.png", size: 128 }, tutorial: { spriteSrc: "./swipe-sheet.png", frameWidth: 220, frameHeight: 180, speed: 6, delay: 1.5 } } });`,
+      `const __runtime = createCoreRuntime({ background: "black", space: "world3d", hud: { joystick: { baseSrc: "./joy-base.png", thumbSrc: "./joy-thumb.png", size: 128 }, tutorial: { spriteSrc: "./swipe-sheet.png", frameWidth: 220, frameHeight: 180, speed: 6, delay: 1.5 } } });`,
     );
     expect(result.code).toContain(
       `import { Anchor, Follow, Overlay, Size, Space, Text } from "@7play/three-runtime/runtime/components/overlay";`,
@@ -1938,6 +2094,44 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`Position.z[__renderEntity] = pos.z;`);
   });
 
+  it("should generate side2d ringPositions on the x/y gameplay plane", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          space: "side2d"
+        };
+
+        const prefabs = {
+          token: {}
+        };
+
+        const root = {
+          systems: {
+            tick(self, world) {
+              for (const pos of ringPositions(vec2(1, 2), 4, 2, 90)) {
+                render(token, {
+                  pos: { pos }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `__items.push(new Vector3(center.x + Math.cos(__angle) * radius, center.y + Math.sin(__angle) * radius, center.z));`,
+    );
+    expect(result.code).toContain(
+      `for (const pos of ringPositions(new Vector3(1, 2, 0), 4, 2, 90)) {`,
+    );
+  });
+
   it("should generate gridPositions helper loops for repeated render placement", () => {
     const result = compileSevenPlayTs(
       `
@@ -1976,6 +2170,49 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`Position.x[__renderEntity] = pos.x;`);
     expect(result.code).toContain(`Position.y[__renderEntity] = pos.y;`);
     expect(result.code).toContain(`Position.z[__renderEntity] = pos.z;`);
+  });
+
+  it("should generate side2d gridPositions on the x/y gameplay plane", () => {
+    const result = compileSevenPlayTs(
+      `
+        const config = {
+          space: "side2d"
+        };
+
+        const prefabs = {
+          token: {}
+        };
+
+        const root = {
+          systems: {
+            tick(self, world) {
+              for (const pos of gridPositions({
+                origin: vec2(-2, -1),
+                cols: 2,
+                rows: 2,
+                step: vec2(3, 4)
+              })) {
+                render(token, {
+                  pos: { pos }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `__items.push(new Vector3(origin.x + __col * (step.x !== 0 ? step.x : step.y), origin.y + __row * (step.y !== 0 ? step.y : step.x), origin.z));`,
+    );
+    expect(result.code).toContain(
+      `for (const pos of gridPositions({ origin: new Vector3(-2, -1, 0), cols: 2, rows: 2, step: new Vector3(3, 4, 0) })) {`,
+    );
   });
 
   it("should lower local vector arrays and indexed path access in systems", () => {

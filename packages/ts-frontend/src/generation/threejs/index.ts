@@ -17,6 +17,7 @@ import {
   hasOverlayEntities,
   hasStructuredState,
   hasStringState,
+  resolveGeneratorSpatialProfile,
 } from "./shared";
 
 export const generateThreeJsProgram = (program: LoweredProgramModel): string => {
@@ -28,6 +29,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
   const names: GeneratorNames = {
     collectionStateFields,
     modelNames: new Set(program.models.keys()),
+    spatialProfile: resolveGeneratorSpatialProfile(program),
     spriteNames: new Set(program.sprites.keys()),
     soundNames: new Set(program.sounds.keys()),
   };
@@ -61,7 +63,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     buildSpriteManifest(program),
     buildSoundManifest(program),
     generateRuntimeBinding(program, { overlay: hasOverlayEntities(program) }),
-    generateLayoutHelpers(),
+    generateLayoutHelpers(names.spatialProfile),
     state.renderTemplateDeclarations.join("\n\n"),
     program.features.model || program.features.animation
       ? `await __loadModelAssets(__modelUrls);`

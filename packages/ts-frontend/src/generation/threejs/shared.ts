@@ -8,8 +8,18 @@ import type {
 export type GeneratorNames = {
   collectionStateFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
   modelNames: ReadonlySet<string>;
+  spatialProfile: GeneratorSpatialProfile;
   spriteNames: ReadonlySet<string>;
   soundNames: ReadonlySet<string>;
+};
+
+export type GeneratorSpatialProfile = {
+  name: "board2d" | "side2d" | "world3d";
+  depthAxis: "x" | "y" | "z";
+  horizontalAxis: "x" | "y" | "z";
+  projectVec2(x: string, y: string): { x: string; y: string; z: string };
+  rotationAxis: "x" | "y" | "z";
+  verticalAxis: "x" | "y" | "z";
 };
 
 export type LocalBinding =
@@ -100,6 +110,49 @@ export function collectCollectionStateFields(
 
 export function sanitizeRenderName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "_");
+}
+
+export function resolveGeneratorSpatialProfile(
+  program: LoweredProgramModel,
+): GeneratorSpatialProfile {
+  const configuredSpace =
+    program.config?.space?.kind === "string-literal" ? program.config.space.value : undefined;
+
+  switch (configuredSpace) {
+    case "board2d":
+      return {
+        depthAxis: "z",
+        horizontalAxis: "x",
+        name: "board2d",
+        projectVec2(x, y) {
+          return { x, y, z: "0" };
+        },
+        rotationAxis: "z",
+        verticalAxis: "y",
+      };
+    case "side2d":
+      return {
+        depthAxis: "z",
+        horizontalAxis: "x",
+        name: "side2d",
+        projectVec2(x, y) {
+          return { x, y, z: "0" };
+        },
+        rotationAxis: "z",
+        verticalAxis: "y",
+      };
+    default:
+      return {
+        depthAxis: "y",
+        horizontalAxis: "x",
+        name: "world3d",
+        projectVec2(x, y) {
+          return { x, y: "0", z: y };
+        },
+        rotationAxis: "y",
+        verticalAxis: "z",
+      };
+  }
 }
 
 export function findEntity(

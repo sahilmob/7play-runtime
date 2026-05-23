@@ -136,8 +136,8 @@ export function lowerRuntimeConfig(
       case "background":
         lowered.background = lowerExpression(value, program.root, names);
         break;
-      case "view":
-        lowered.view = lowerExpression(value, program.root, names);
+      case "space":
+        lowered.space = lowerExpression(value, program.root, names);
         break;
       case "debug":
         lowered.debug = lowerRuntimeDebugConfig(value);
@@ -216,6 +216,12 @@ function lowerRuntimeCameraConfig(
         break;
       case "maxX":
         lowered.maxX = getStaticNumberValue(value);
+        break;
+      case "minY":
+        lowered.minY = getStaticNumberValue(value);
+        break;
+      case "maxY":
+        lowered.maxY = getStaticNumberValue(value);
         break;
       case "minZ":
         lowered.minZ = getStaticNumberValue(value);

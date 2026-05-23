@@ -14,7 +14,7 @@ describe("compiler/compile", () => {
                 pos: { pos: vec3(0, 0, 0) },
               },
               systems: {
-                tick() {
+                tick(self, world) {
                   moveBy(vec3(1, 0, 0));
                 },
               },
@@ -33,7 +33,7 @@ describe("compiler/compile", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`import { createCoreRuntime`);
+    expect(result.code).toContain(`createCoreRuntime`);
     expect(result.code).toContain(`addComponent(world, LinearMotion, player);`);
     expect(result.code).toContain(`LinearMotion.x[player] = 1;`);
     expect(result.html).toContain(`<script type="module">`);

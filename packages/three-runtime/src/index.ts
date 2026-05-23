@@ -9,5 +9,7 @@ export {
   THREE_MODULE_ID,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
+  TROIKA_THREE_TEXT_MODULE_ID,
+  TROIKA_THREE_TEXT_ROOT_MODULE,
 } from "./esbuild-plugin";
 export type { SoundController, SoundControllerOptions } from "./runtime/types";

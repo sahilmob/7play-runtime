@@ -4,11 +4,11 @@ import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./c
 import { getRuntimeRelationTargets, queryRuntime } from "./bitecs";
 import { ChildOf } from "./relations";
 import { addFrameSystem } from "./systems";
-import type { ThreeRuntime, ThreeRuntimeViewPreset } from "./types";
+import type { ThreeRuntime } from "./types";
 
 export function attachCameraSync(runtime: ThreeRuntime): void {
   const cameraQuery = queryRuntime([PrimaryCamera, CameraFollow, CameraBounds, RuntimeFlags]);
-  const cameraOffset = createCameraOffset(runtime.view);
+  const cameraOffset = new Vector3(...runtime.spatialProfile.cameraOffset);
   const cameraTarget = new Vector3();
 
   addFrameSystem(runtime, () => {
@@ -23,10 +23,16 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
           CameraBounds.minX[entity],
           CameraBounds.maxX[entity],
         );
-        cameraTarget.z = clampAxis(
-          cameraTarget.z,
-          CameraBounds.minZ[entity],
-          CameraBounds.maxZ[entity],
+        const secondaryAxis = runtime.spatialProfile.planeYAxis;
+        const currentValue = getAxisValue(cameraTarget, secondaryAxis);
+        setAxisValue(
+          cameraTarget,
+          secondaryAxis,
+          clampAxis(
+            currentValue,
+            getAxisMin(entity, secondaryAxis),
+            getAxisMax(entity, secondaryAxis),
+          ),
         );
       }
 
@@ -56,19 +62,36 @@ function resolveEntityWorldPosition(runtime: ThreeRuntime, entity: number, targe
   }
 }
 
-function createCameraOffset(view: ThreeRuntimeViewPreset): Vector3 {
-  switch (view) {
-    case "front":
-      return new Vector3(0, 0.6, 8.5);
-    case "topdown":
-      return new Vector3(0, 16, 0);
-    case "isometric":
-      return new Vector3(7, 7, 7);
-    default:
-      return new Vector3(0, 1.5, 8);
+function clampAxis(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function getAxisMin(entity: number, axis: "x" | "y" | "z"): number {
+  switch (axis) {
+    case "x":
+      return CameraBounds.minX[entity];
+    case "y":
+      return CameraBounds.minY[entity];
+    case "z":
+      return CameraBounds.minZ[entity];
   }
 }
 
-function clampAxis(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
+function getAxisMax(entity: number, axis: "x" | "y" | "z"): number {
+  switch (axis) {
+    case "x":
+      return CameraBounds.maxX[entity];
+    case "y":
+      return CameraBounds.maxY[entity];
+    case "z":
+      return CameraBounds.maxZ[entity];
+  }
+}
+
+function getAxisValue(vector: Vector3, axis: "x" | "y" | "z"): number {
+  return vector[axis];
+}
+
+function setAxisValue(vector: Vector3, axis: "x" | "y" | "z", value: number): void {
+  vector[axis] = value;
 }

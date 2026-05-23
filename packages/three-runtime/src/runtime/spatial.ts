@@ -94,15 +94,18 @@ export function raycastRuntimeEntities(
   query: RuntimeRaycastQuery,
 ): RuntimeRaycastHit[] {
   const { origin, direction, maxDistance } = query;
-  const dirX = direction.x;
-  const dirZ = direction.z;
-  const length = Math.hypot(dirX, dirZ);
+  const axisX = runtime.spatialProfile.planeXAxis;
+  const axisY = runtime.spatialProfile.planeYAxis;
+  const depthAxis = runtime.spatialProfile.depthAxis;
+  const dirX = getAxisValue(direction, axisX);
+  const dirY = getAxisValue(direction, axisY);
+  const length = Math.hypot(dirX, dirY);
   if (length <= 1e-6) {
     return [];
   }
 
   const normalX = dirX / length;
-  const normalZ = dirZ / length;
+  const normalY = dirY / length;
   const bounds = new Box3();
   const hits: RuntimeRaycastHit[] = [];
 
@@ -124,7 +127,15 @@ export function raycastRuntimeEntities(
       continue;
     }
 
-    const hit = intersectGroundPlaneRayBox(origin.x, origin.z, normalX, normalZ, bounds);
+    const hit = intersectPlaneRayBox(
+      getAxisValue(origin, axisX),
+      getAxisValue(origin, axisY),
+      normalX,
+      normalY,
+      bounds,
+      axisX,
+      axisY,
+    );
     if (!hit) {
       continue;
     }
@@ -142,7 +153,7 @@ export function raycastRuntimeEntities(
     hits.push({
       target: entity,
       distance: hit.distance,
-      point: new Vector3(hit.pointX, origin.y, hit.pointZ),
+      point: createPlanePoint(origin, axisX, axisY, depthAxis, hit.pointX, hit.pointY),
       key,
       itemIndex:
         runtime.world.metadata.collectionItemIndexes?.[entity] ??
@@ -160,6 +171,8 @@ export function createEntityOverlapChecker(
 ): (left: number, right: number) => boolean {
   const leftOverlapBox = new Box3();
   const rightOverlapBox = new Box3();
+  const axisX = runtime.spatialProfile.planeXAxis;
+  const axisY = runtime.spatialProfile.planeYAxis;
 
   return (left: number, right: number) => {
     const leftObject = getRuntimeObject3D(runtime, left);
@@ -181,7 +194,7 @@ export function createEntityOverlapChecker(
     rightObject.updateWorldMatrix(true, true);
     setBoundsFromSpatialObject(leftOverlapBox, leftObject);
     setBoundsFromSpatialObject(rightOverlapBox, rightObject);
-    return intersectsGroundPlane(leftOverlapBox, rightOverlapBox);
+    return intersectsPlane(leftOverlapBox, rightOverlapBox, axisX, axisY);
   };
 }
 
@@ -195,17 +208,24 @@ function setBoundsFromSpatialObject(box: Box3, object: Object3D): void {
   });
 }
 
-function intersectGroundPlaneRayBox(
+function intersectPlaneRayBox(
   originX: number,
-  originZ: number,
+  originY: number,
   dirX: number,
-  dirZ: number,
+  dirY: number,
   box: Box3,
-): { distance: number; pointX: number; pointZ: number } | null {
+  axisX: "x" | "y" | "z",
+  axisY: "x" | "y" | "z",
+): { distance: number; pointX: number; pointY: number } | null {
   let tMin = -Infinity;
   let tMax = Infinity;
 
-  const xHit = intersectGroundAxis(originX, dirX, box.min.x, box.max.x);
+  const xHit = intersectPlaneAxis(
+    originX,
+    dirX,
+    getAxisValue(box.min, axisX),
+    getAxisValue(box.max, axisX),
+  );
   if (!xHit) {
     return null;
   }
@@ -215,12 +235,17 @@ function intersectGroundPlaneRayBox(
     return null;
   }
 
-  const zHit = intersectGroundAxis(originZ, dirZ, box.min.z, box.max.z);
-  if (!zHit) {
+  const yHit = intersectPlaneAxis(
+    originY,
+    dirY,
+    getAxisValue(box.min, axisY),
+    getAxisValue(box.max, axisY),
+  );
+  if (!yHit) {
     return null;
   }
-  tMin = Math.max(tMin, zHit.near);
-  tMax = Math.min(tMax, zHit.far);
+  tMin = Math.max(tMin, yHit.near);
+  tMax = Math.min(tMax, yHit.far);
   if (tMin > tMax) {
     return null;
   }
@@ -233,11 +258,11 @@ function intersectGroundPlaneRayBox(
   return {
     distance,
     pointX: originX + dirX * distance,
-    pointZ: originZ + dirZ * distance,
+    pointY: originY + dirY * distance,
   };
 }
 
-function intersectGroundAxis(
+function intersectPlaneAxis(
   origin: number,
   direction: number,
   min: number,
@@ -265,11 +290,39 @@ function parseRepeatedRenderItemIndex(key: string): number | undefined {
   return Number.isInteger(parsed) ? parsed : undefined;
 }
 
-function intersectsGroundPlane(left: Box3, right: Box3): boolean {
+function intersectsPlane(
+  left: Box3,
+  right: Box3,
+  axisX: "x" | "y" | "z",
+  axisY: "x" | "y" | "z",
+): boolean {
   return (
-    left.min.x <= right.max.x &&
-    left.max.x >= right.min.x &&
-    left.min.z <= right.max.z &&
-    left.max.z >= right.min.z
+    getAxisValue(left.min, axisX) <= getAxisValue(right.max, axisX) &&
+    getAxisValue(left.max, axisX) >= getAxisValue(right.min, axisX) &&
+    getAxisValue(left.min, axisY) <= getAxisValue(right.max, axisY) &&
+    getAxisValue(left.max, axisY) >= getAxisValue(right.min, axisY)
   );
+}
+
+function getAxisValue(vector: Vector3, axis: "x" | "y" | "z"): number {
+  return vector[axis];
+}
+
+function setAxisValue(vector: Vector3, axis: "x" | "y" | "z", value: number): void {
+  vector[axis] = value;
+}
+
+function createPlanePoint(
+  origin: Vector3,
+  axisX: "x" | "y" | "z",
+  axisY: "x" | "y" | "z",
+  depthAxis: "x" | "y" | "z",
+  pointX: number,
+  pointY: number,
+): Vector3 {
+  const point = new Vector3(origin.x, origin.y, origin.z);
+  setAxisValue(point, axisX, pointX);
+  setAxisValue(point, axisY, pointY);
+  setAxisValue(point, depthAxis, getAxisValue(origin, depthAxis));
+  return point;
 }

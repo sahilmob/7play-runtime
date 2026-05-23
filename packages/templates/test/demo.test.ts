@@ -35,14 +35,14 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `const cells_item_state_strings = createStoreComponent({ tint: "ui32" });`,
     );
-    expect(result.code).toContain(`const __cellsPositions = range(35);`);
+    expect(result.code).toContain(
+      `const __cellsPositions = gridPositions({ origin: new Vector3(-2.1, 2, 0), cols: 7, rows: 5, step: new Vector3(0.72, -0.72, 0) });`,
+    );
     expect(result.code).toContain(`const __mapped = (() => {`);
     expect(result.code).toContain(`const cellCol = __index % 7;`);
     expect(result.code).toContain(`const cellRow = (__index - cellCol) / 7;`);
     expect(result.code).toContain(`const cellGoal = ((cellCol - cellRow) + 4) % 4;`);
-    expect(result.code).toContain(
-      `pos: new Vector3(-2.1 + (cellCol * 0.72), 0.24, 2 + (cellRow * -0.72))`,
-    );
+    expect(result.code).toContain(`pos: new Vector3(__item.x, __item.y, 0.24)`);
     expect(result.code).toContain(`const __spriteUrls = {`);
     expect(result.code).toContain(`propSquare: "./pixelflow/props/prop-square.png"`);
     expect(result.code).toContain(`pixelRed: "./pixelflow/pixels/pixel-red.png"`);
@@ -59,7 +59,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const rackPads = [];`);
     expect(result.code).toContain(`world.rackPads = rackPads;`);
     expect(result.code).toContain(
-      `const props_item_state = createStoreComponent({ overDropZone: "ui8", stock: "f32", goal: "f32", homeX: "f32", homeZ: "f32" });`,
+      `const props_item_state = createStoreComponent({ overDropZone: "ui8", stock: "f32", goal: "f32", homeX: "f32", homeY: "f32" });`,
     );
     expect(result.code).toContain(
       `const props_item_state_strings = createStoreComponent({ tint: "ui32" });`,
@@ -104,6 +104,12 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const firstHit = hits[0];`);
     expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);
     expect(result.code).toContain(
+      `const pathStops = [new Vector3(3.8, -1.6, 0), new Vector3(3.8, -0.88, 0)`,
+    );
+    expect(result.code).toContain(
+      `const attackDirection = plates_item_state.progress[__platesItem] <= 4`,
+    );
+    expect(result.code).toContain(
       `cells_item_state.goal[world.cells[hitIndex].entity] === plates_item_state.goal[__platesItem]`,
     );
     expect(result.code).toContain(`__queueDestroyEntity(world.cells[hitIndex].entity);`);
@@ -113,6 +119,28 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`candidateCells`);
     expect(result.code).not.toContain(`.perimeter`);
     expect(result.code).not.toContain(`.alive`);
+  });
+
+  it("keeps the Pixel Flow layout on the intended side and traversal order", () => {
+    const result = compileSevenPlayTs(demoTemplates.pixelFlowPrototype.src, {
+      backend: "threejs",
+      fileName: "templates/pixelFlowPrototype.playable.sp",
+    });
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const pathStops = [new Vector3(3.8, -1.6, 0), new Vector3(3.8, -0.88, 0)`,
+    );
+    expect(result.code).toContain(`new Vector3(-3.8, -1.6, 0)];`);
+    expect(result.code).toContain(
+      `const attackDirection = plates_item_state.progress[__platesItem] <= 4`,
+    );
+    expect(result.code).toContain(`? new Vector3(-1, 0, 0)`);
+    expect(result.code).toContain(`: plates_item_state.progress[__platesItem] <= 11`);
+    expect(result.code).toContain(`? new Vector3(0, -1, 0)`);
+    expect(result.code).toContain(`: new Vector3(1, 0, 0);`);
+    expect(result.code).toContain(`const parkedX = -4.15;`);
+    expect(result.code).not.toContain(`const parkedX = 4.15;`);
   });
 
   it("destroys depleted Pixel Flow props instead of hiding them off-board", () => {
@@ -190,5 +218,55 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const laneBase = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).toContain(`__registerTouchStartHandler(laneBase, (__event) => {`);
     expect(result.code).toContain(`addComponent(world, Raycastable, __targetsItem);`);
+  });
+
+  it("uses side2d sprite alignment defaults and explicit overrides in a second proof", () => {
+    const result = compileSevenPlayTs(demoTemplates.sideSpritePrototype.src, {
+      backend: "threejs",
+      fileName: "templates/sideSpritePrototype.playable.sp",
+    });
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "#0f1320", space: "side2d" });`,
+    );
+    expect(result.code).toContain(`const wallSprite = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Sprite.align[wallSprite] = -1;`);
+    expect(result.code).toContain(`const floorSprite = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(
+      `Sprite.align[floorSprite] = (("ground") === "ground" ? 0 : (("ground") === "vertical" ? 1 : -1));`,
+    );
+  });
+
+  it("uses board2d with +x right, +y up, and z as depth", () => {
+    const result = compileSevenPlayTs(demoTemplates.boardAxisPrototype.src, {
+      backend: "threejs",
+      fileName: "templates/boardAxisPrototype.playable.sp",
+    });
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __runtime = createCoreRuntime({ background: "#0f1320", space: "board2d" });`,
+    );
+    expect(result.code).toContain(`const leftMarker = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Position.x[leftMarker] = -4;`);
+    expect(result.code).toContain(`Position.y[leftMarker] = 0;`);
+    expect(result.code).toContain(`Position.z[leftMarker] = 0;`);
+    expect(result.code).toContain(`const rightMarker = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Position.x[rightMarker] = 4;`);
+    expect(result.code).toContain(`Position.y[rightMarker] = 0;`);
+    expect(result.code).toContain(`Position.z[rightMarker] = 0;`);
+    expect(result.code).toContain(`const bottomMarker = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Position.x[bottomMarker] = 0;`);
+    expect(result.code).toContain(`Position.y[bottomMarker] = -3;`);
+    expect(result.code).toContain(`Position.z[bottomMarker] = 0;`);
+    expect(result.code).toContain(`const topMarker = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Position.x[topMarker] = 0;`);
+    expect(result.code).toContain(`Position.y[topMarker] = 3;`);
+    expect(result.code).toContain(`Position.z[topMarker] = 0;`);
+    expect(result.code).toContain(`const backMarker = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Position.z[backMarker] = 0.1;`);
+    expect(result.code).toContain(`const frontMarker = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`Position.z[frontMarker] = 0.4;`);
   });
 });

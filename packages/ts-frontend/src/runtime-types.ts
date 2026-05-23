@@ -14,7 +14,10 @@ declare global {
   const self: RuntimeEntityBinding;
   const world: RuntimeWorldBinding;
   const dt: number;
-  function collection(target: unknown, options: CollectionOptions): CollectionDescriptor;
+  function collection<TItem>(
+    target: unknown,
+    options: CollectionOptions<TItem>,
+  ): CollectionDescriptor;
   function log(value: unknown): void;
   function range(count: Scalar): readonly Scalar[];
   function ringPositions(
@@ -56,6 +59,9 @@ declare global {
     y: number,
   ): {
     readonly __kind: "vec2";
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
   };
   function vec3(
     x: number,
@@ -63,6 +69,9 @@ declare global {
     z: number,
   ): {
     readonly __kind: "vec3";
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
   };
 
   function touchStart(callback: EventCallback): EventDescriptor<"touchStart">;
@@ -121,6 +130,7 @@ export const COMPONENT_OPTION_CATEGORIES = {
   },
   sprite: {
     source: "string",
+    align: "string",
     frameWidth: "scalar",
     frameHeight: "scalar",
     fps: "scalar",
@@ -178,7 +188,7 @@ export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);
 
 export const GLOBAL_HELPER_SIGNATURES = {
   collection:
-    "function collection(target: unknown, options: CollectionOptions): CollectionDescriptor",
+    "function collection<TItem>(target: unknown, options: CollectionOptions<TItem>): CollectionDescriptor",
   range: "function range(count: Scalar): readonly Scalar[]",
   dragEnd: 'function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">',
   dragMove: 'function dragMove(callback: EventCallback): EventDescriptor<"dragMove">',
@@ -210,8 +220,8 @@ export const GLOBAL_HELPER_SIGNATURES = {
   toggleSound: "function toggleSound(controller: SoundControllerHandle): void",
   touchStart: 'function touchStart(callback: EventCallback): EventDescriptor<"touchStart">',
   update: 'function update(callback: EventCallback): EventDescriptor<"update">',
-  vec2: 'function vec2(x: number, y: number): { readonly __kind: "vec2" }',
-  vec3: 'function vec3(x: number, y: number, z: number): { readonly __kind: "vec3" }',
+  vec2: 'function vec2(x: number, y: number): { readonly __kind: "vec2"; readonly x: number; readonly y: number; readonly z: number }',
+  vec3: 'function vec3(x: number, y: number, z: number): { readonly __kind: "vec3"; readonly x: number; readonly y: number; readonly z: number }',
   whileOverlapping: "function whileOverlapping(target: unknown, callback: EventCallback): void",
 } as const satisfies Record<string, string>;
 
@@ -252,9 +262,9 @@ export type RaycastHit = {
   itemIndex: Scalar;
   template?: Str;
 };
-export type CollectionOptions = {
-  from: readonly unknown[];
-  with?: (item: unknown, index: Scalar) => unknown;
+export type CollectionOptions<TItem = unknown> = {
+  from: readonly TItem[];
+  with?: (item: TItem, index: Scalar) => unknown;
 };
 export type CollectionDescriptor = {
   readonly __kind: "collection";
@@ -343,6 +353,7 @@ export type ComponentConfigMap = {
   };
   sprite?: {
     source: Str;
+    align?: Str;
     frameWidth?: Scalar;
     frameHeight?: Scalar;
     fps?: Scalar;
@@ -394,7 +405,7 @@ export type Tutorial = {
 export type TutorialList = readonly Tutorial[];
 export type Config = {
   background?: Str;
-  view?: Str;
+  space?: Str;
   debug?: {
     overlaps?: Bool;
     overlapsVerbose?: Bool;
@@ -404,6 +415,8 @@ export type Config = {
     target?: Str;
     minX?: Scalar;
     maxX?: Scalar;
+    minY?: Scalar;
+    maxY?: Scalar;
     minZ?: Scalar;
     maxZ?: Scalar;
   };

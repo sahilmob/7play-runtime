@@ -14,7 +14,7 @@ const pixelFlowPropDefs = [
     tint: "#ea6658",
     stock: 20,
     rackTint: "#5d3036",
-    home: { x: -2.8, z: -5.2 },
+    home: { x: -2.8, y: -5.2 },
   },
   {
     name: "greenProp",
@@ -22,7 +22,7 @@ const pixelFlowPropDefs = [
     tint: "#42b86c",
     stock: 20,
     rackTint: "#284f37",
-    home: { x: 2.8, z: -5.2 },
+    home: { x: 2.8, y: -5.2 },
   },
   {
     name: "blueProp",
@@ -30,7 +30,7 @@ const pixelFlowPropDefs = [
     tint: "#5f84f2",
     stock: 20,
     rackTint: "#283f63",
-    home: { x: -2.8, z: -6.5 },
+    home: { x: -2.8, y: -6.5 },
   },
   {
     name: "yellowProp",
@@ -38,7 +38,7 @@ const pixelFlowPropDefs = [
     tint: "#f1c94c",
     stock: 20,
     rackTint: "#6c5622",
-    home: { x: 2.8, z: -6.5 },
+    home: { x: 2.8, y: -6.5 },
   },
 ] as const;
 
@@ -51,47 +51,51 @@ const pixelFlowGrid = [
 ] as const;
 
 const pixelFlowConveyorStops = [
-  { x: -3.8, z: -1.6 },
-  { x: -3.8, z: -0.88 },
-  { x: -3.8, z: -0.16 },
-  { x: -3.8, z: 0.56 },
-  { x: -3.8, z: 1.28 },
-  { x: -3.8, z: 2.0 },
-  { x: -2.1, z: 3.2 },
-  { x: -1.38, z: 3.2 },
-  { x: -0.66, z: 3.2 },
-  { x: 0.06, z: 3.2 },
-  { x: 0.78, z: 3.2 },
-  { x: 1.5, z: 3.2 },
-  { x: 2.22, z: 3.2 },
-  { x: 3.8, z: 2.0 },
-  { x: 3.8, z: 1.28 },
-  { x: 3.8, z: 0.56 },
-  { x: 3.8, z: -0.16 },
-  { x: 3.8, z: -0.88 },
-  { x: 3.8, z: -1.6 },
+  { x: 3.8, y: -1.6 },
+  { x: 3.8, y: -0.88 },
+  { x: 3.8, y: -0.16 },
+  { x: 3.8, y: 0.56 },
+  { x: 3.8, y: 1.28 },
+  { x: 3.8, y: 2.0 },
+  { x: 2.22, y: 3.2 },
+  { x: 1.5, y: 3.2 },
+  { x: 0.78, y: 3.2 },
+  { x: 0.06, y: 3.2 },
+  { x: -0.66, y: 3.2 },
+  { x: -1.38, y: 3.2 },
+  { x: -2.1, y: 3.2 },
+  { x: -3.8, y: 2.0 },
+  { x: -3.8, y: 1.28 },
+  { x: -3.8, y: 0.56 },
+  { x: -3.8, y: -0.16 },
+  { x: -3.8, y: -0.88 },
+  { x: -3.8, y: -1.6 },
 ] as const;
 
 const pixelFlowParkedPlateStops = [
-  { x: 4.15, z: -5.9 },
-  { x: 4.15, z: -4.95 },
-  { x: 4.15, z: -4.0 },
+  { x: -4.15, y: -5.9 },
+  { x: -4.15, y: -4.95 },
+  { x: -4.15, y: -4.0 },
 ] as const;
 
-const pixelFlowBoardOrigin = { x: -2.1, z: 2.0 };
-const pixelFlowBoardStep = { x: 0.72, z: -0.72 };
-const pixelFlowDropZone = { x: 0, z: -3.4 };
-const pixelFlowBoardCenter = { x: 0, z: 0.6 };
-const pixelFlowBoardSize = { x: 7.2, z: 5.4 };
+const pixelFlowBoardOrigin = { x: -2.1, y: 2.0 };
+const pixelFlowBoardStep = { x: 0.72, y: -0.72 };
+const pixelFlowDropZone = { x: 0, y: -3.4 };
+const pixelFlowBoardCenter = { x: 0, y: 0.6 };
+const pixelFlowBoardSize = { x: 7.2, y: 5.4 };
 const pixelFlowBoardRows = pixelFlowGrid.length;
 const pixelFlowBoardCols = pixelFlowGrid[0].length;
 const pixelFlowStepDuration = 0.42;
-function pixelFlowVec3(x: number, z: number, y = 0.18) {
+function pixelFlowVec2(x: number, y: number) {
+  return `vec2(${x}, ${y})`;
+}
+
+function pixelFlowVec3(x: number, y: number, z = 0.18) {
   return `vec3(${x}, ${y}, ${z})`;
 }
 
-function pixelFlowVecList(stops: ReadonlyArray<{ x: number; z: number }>, y = 0.18) {
-  return `[${stops.map((stop) => pixelFlowVec3(stop.x, stop.z, y)).join(", ")}]`;
+function pixelFlowVec2List(stops: ReadonlyArray<{ x: number; y: number }>) {
+  return `[${stops.map((stop) => pixelFlowVec2(stop.x, stop.y)).join(", ")}]`;
 }
 
 function pixelFlowColorTint(goal: number) {
@@ -101,13 +105,13 @@ function pixelFlowColorTint(goal: number) {
 function buildPixelFlowAttackLogic(plateRef: string) {
   return `if (${plateRef}.active && ${plateRef}.cooldown <= 0 && ${plateRef}.stock > 0) {
             const attackDirection = ${plateRef}.progress <= 4
-              ? vec3(1, 0, 0)
+              ? vec2(-1, 0)
               : ${plateRef}.progress <= 11
-                ? vec3(0, 0, -1)
-                : vec3(-1, 0, 0);
+                ? vec2(0, -1)
+                : vec2(1, 0);
 
             const hits = raycast({
-              origin: pathStops[${plateRef}.progress],
+              origin: vec3(pathStops[${plateRef}.progress].x, pathStops[${plateRef}.progress].y, 0.2),
               direction: attackDirection,
             });
             if (hits.length > 0) {
@@ -225,7 +229,7 @@ const prefabs = {
 
 const config = {
   background: "#d7e6f1",
-  view: "isometric",
+  space: "world3d",
   camera: {
     target: "worker",
     minX: -7,
@@ -351,18 +355,15 @@ const root = {
 }
 
 function buildPixelFlowTemplate() {
-  const conveyorPlateStops = pixelFlowVecList(pixelFlowConveyorStops, 0.2);
+  const conveyorPlateStops = pixelFlowVec2List(pixelFlowConveyorStops);
   const defaultActivePlateByPropId = pixelFlowPropDefs.map(() => "-1").join(", ");
 
   return `
-const models = {
-  pedestal: "./pedestal.glb",
-};
-
 const sprites = {
   beltStrip: "./pixelflow/belt/belt-strip.png",
   beltStripVertical: "./pixelflow/belt/belt-strip-vertical.png",
   propSquare: "./pixelflow/props/prop-square.png",
+  propSquareInset: "./pixelflow/props/prop-square-inset.png",
   pixelRed: "./pixelflow/pixels/pixel-red.png",
   pixelYellow: "./pixelflow/pixels/pixel-yellow.png",
   pixelGreen: "./pixelflow/pixels/pixel-green.png",
@@ -377,8 +378,8 @@ const prefabs = {
   },
   conveyorPlate: {
     components: {
-      model: { model: pedestal },
-      scale: { vec3: vec3(0.54, 0.16, 0.54) },
+      sprite: { source: propSquareInset },
+      scale: { vec3: vec3(0.58, 1, 0.58) },
       tint: { color: "#71778f" },
     },
   },
@@ -392,11 +393,11 @@ const prefabs = {
       propId: -1,
       heading: 0,
       parkedX: 0,
-      parkedZ: 0,
+      parkedY: 0,
     },
     components: {
-      model: { model: pedestal },
-      scale: { vec3: vec3(0.54, 0.16, 0.54) },
+      sprite: { source: propSquareInset },
+      scale: { vec3: vec3(0.58, 1, 0.58) },
       tint: { color: "#71778f" },
     },
     systems: {
@@ -442,7 +443,7 @@ const prefabs = {
 
         if (!self.state.active) {
           rotateTo(0);
-          moveTo(vec3(self.state.parkedX, 0.2, self.state.parkedZ));
+          moveTo(vec3(self.state.parkedX, self.state.parkedY, 0.2));
         } else {
           const currentStop = pathStops[self.state.progress];
           const nextStop = self.state.progress < pathStops.length - 1
@@ -456,7 +457,7 @@ const prefabs = {
           const platePos = vec3(
             currentStop.x + ((nextStop.x - currentStop.x) * travelProgress),
             currentStop.y + ((nextStop.y - currentStop.y) * travelProgress),
-            currentStop.z + ((nextStop.z - currentStop.z) * travelProgress),
+            0.2,
           );
           const plateHeading = ${buildPixelFlowBeltHeading("self.state.progress")};
 
@@ -472,8 +473,8 @@ const prefabs = {
       tint: "#ffffff",
     },
     components: {
-      model: { model: pedestal },
-      scale: { vec3: vec3(0.92, 0.14, 0.92) },
+      sprite: { source: propSquareInset },
+      scale: { vec3: vec3(0.96, 1, 0.96) },
       tint: { color: self.state.tint },
     },
   },
@@ -505,7 +506,7 @@ const prefabs = {
       goal: 0,
       tint: "#ffffff",
       homeX: 0,
-      homeZ: 0,
+      homeY: 0,
     },
     components: {
       draggable: { dragging: self.state.dragging },
@@ -515,13 +516,13 @@ const prefabs = {
     },
     systems: {
       settleHome(self, world) {
-        const conveyorStops = ${pixelFlowVecList(pixelFlowConveyorStops, 0.54)};
+        const conveyorStops = ${pixelFlowVec2List(pixelFlowConveyorStops)};
         const activePlateByPropId = world.rack.state.activePlateByPropId;
         const activePlateIndex = activePlateByPropId[self.state.goal];
 
         if (world.dropZone.state.occupied && world.dropZone.state.propId === self.state.goal) {
           rotateTo(0);
-          moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.z, 0.54)});
+          moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.54)});
         } else if (!self.state.dragging) {
           if (activePlateIndex >= 0) {
             const activePlate = world.plates[activePlateIndex];
@@ -537,7 +538,7 @@ const prefabs = {
             const travelPos = vec3(
               currentStop.x + ((nextStop.x - currentStop.x) * travelProgress),
               currentStop.y + ((nextStop.y - currentStop.y) * travelProgress),
-              currentStop.z + ((nextStop.z - currentStop.z) * travelProgress),
+              0.54,
             );
             const propHeading = activePlate.state.heading;
 
@@ -545,7 +546,7 @@ const prefabs = {
             moveTo(travelPos);
           } else {
             rotateTo(0);
-            moveTo(vec3(self.state.homeX, 0.26, self.state.homeZ));
+            moveTo(vec3(self.state.homeX, self.state.homeY, 0.26));
           }
         }
       },
@@ -573,7 +574,7 @@ const prefabs = {
           world.dropZone.state.propId = self.state.goal;
           self.state.overDropZone = false;
         } else {
-          moveTo(vec3(self.state.homeX, 0.26, self.state.homeZ));
+          moveTo(vec3(self.state.homeX, self.state.homeY, 0.26));
         }
       }),
     },
@@ -627,7 +628,7 @@ const prefabs = {
 
 const config = {
   background: "#0f1320",
-  view: "topdown",
+  space: "board2d",
 };
 
 const root = {
@@ -655,20 +656,25 @@ const root = {
     },
     boardSurface: {
       components: {
-        model: { model: pedestal },
-        pos: { pos: ${pixelFlowVec3(pixelFlowBoardCenter.x, pixelFlowBoardCenter.z, 0.1)} },
-        scale: { vec3: vec3(${pixelFlowBoardSize.x}, 0.16, ${pixelFlowBoardSize.z}) },
+        sprite: { source: propSquareInset },
+        pos: { pos: ${pixelFlowVec3(pixelFlowBoardCenter.x, pixelFlowBoardCenter.y, 0.1)} },
+        scale: { vec3: vec3(${pixelFlowBoardSize.x}, ${pixelFlowBoardSize.y}, 1) },
         tint: { color: "#181d2c" },
       },
     },
     cells: collection(prefabs.boardPixel, {
-      from: range(${pixelFlowBoardRows * pixelFlowBoardCols}),
-      with: (_cell, cellIndex) => {
+      from: gridPositions({
+        origin: ${pixelFlowVec2(pixelFlowBoardOrigin.x, pixelFlowBoardOrigin.y)},
+        cols: ${pixelFlowBoardCols},
+        rows: ${pixelFlowBoardRows},
+        step: ${pixelFlowVec2(pixelFlowBoardStep.x, pixelFlowBoardStep.y)},
+      }),
+      with: (cellPos, cellIndex) => {
         const cellCol = cellIndex % ${pixelFlowBoardCols};
         const cellRow = (cellIndex - cellCol) / ${pixelFlowBoardCols};
         const cellGoal = (cellCol - cellRow + 4) % 4;
         return {
-          pos: vec3(${pixelFlowBoardOrigin.x} + cellCol * ${pixelFlowBoardStep.x}, 0.24, ${pixelFlowBoardOrigin.z} + cellRow * ${pixelFlowBoardStep.z}),
+          pos: vec3(cellPos.x, cellPos.y, 0.24),
           goal: cellGoal,
           tint: cellGoal === 0
             ? "${pixelFlowColorTint(0)}"
@@ -686,7 +692,7 @@ const root = {
         const padCol = padIndex % 2;
         const padRow = (padIndex - padCol) / 2;
         return {
-          pos: vec3(padCol === 0 ? -2.8 : 2.8, 0.18, padRow === 0 ? -5.2 : -6.5),
+          pos: vec3(padCol === 0 ? -2.8 : 2.8, padRow === 0 ? -5.2 : -6.5, 0.18),
           tint: padIndex === 0
             ? "${pixelFlowPropDefs[0]!.rackTint}"
             : padIndex === 1
@@ -730,24 +736,24 @@ const root = {
     leftBelt: {
       components: {
         sprite: { source: beltStripVertical },
-        pos: { pos: vec3(-3.8, 0.16, 0.2) },
-        scale: { vec3: vec3(0.72, 1, 3.95) },
+        pos: { pos: vec3(-3.8, 0.2, 0.16) },
+        scale: { vec3: vec3(0.72, 3.95, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
       },
     },
     topBelt: {
       components: {
         sprite: { source: beltStrip },
-        pos: { pos: vec3(0.04, 0.16, 3.2) },
-        scale: { vec3: vec3(4.6, 1, 0.72) },
+        pos: { pos: vec3(0.04, 3.2, 0.16) },
+        scale: { vec3: vec3(4.6, 0.72, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
       },
     },
     rightBelt: {
       components: {
         sprite: { source: beltStripVertical },
-        pos: { pos: vec3(3.8, 0.16, 0.2) },
-        scale: { vec3: vec3(0.72, 1, 3.95) },
+        pos: { pos: vec3(3.8, 0.2, 0.16) },
+        scale: { vec3: vec3(0.72, 3.95, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
       },
     },
@@ -760,21 +766,21 @@ const root = {
       },
       components: {
         droppable: {},
-        model: { model: pedestal },
-        pos: { pos: ${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.z, 0.18)} },
-        scale: { vec3: vec3(1.1, 0.16, 1.1) },
+        sprite: { source: propSquareInset },
+        pos: { pos: ${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.18)} },
+        scale: { vec3: vec3(1.16, 1.16, 1) },
         tint: { color: "#41465c" },
       },
     },
     plates: collection(prefabs.beltPlate, {
       from: range(${pixelFlowParkedPlateStops.length}),
       with: (_plate, plateIndex) => {
-        const parkedX = 4.15;
-        const parkedZ = plateIndex === 0 ? -5.9 : plateIndex === 1 ? -4.95 : -4.0;
+        const parkedX = -4.15;
+        const parkedY = plateIndex === 0 ? -5.9 : plateIndex === 1 ? -4.95 : -4.0;
         return {
-          pos: vec3(parkedX, 0.2, parkedZ),
+          pos: vec3(parkedX, parkedY, 0.2),
           parkedX,
-          parkedZ,
+          parkedY,
         };
       },
     }),
@@ -791,13 +797,13 @@ const root = {
               ? "${pixelFlowColorTint(2)}"
               : "${pixelFlowColorTint(3)}";
         const homeX = propCol === 0 ? -2.8 : 2.8;
-        const homeZ = propRow === 0 ? -5.2 : -6.5;
+        const homeY = propRow === 0 ? -5.2 : -6.5;
         return {
-          pos: vec3(homeX, 0.26, homeZ),
+          pos: vec3(homeX, homeY, 0.26),
           goal: propIndex,
           tint: propTint,
           homeX,
-          homeZ,
+          homeY,
         };
       },
     }),
@@ -999,6 +1005,112 @@ const root = {
         points: index + 1,
       }),
     }),
+  },
+};
+`.trim(),
+  },
+  sideSpritePrototype: {
+    title: "Side sprite alignment",
+    src: `
+const config = {
+  background: "#0f1320",
+  space: "side2d",
+};
+
+const sprites = {
+  wallPanel: "./pixelflow/props/prop-square.png",
+  groundStrip: "./pixelflow/belt/belt-strip.png",
+};
+
+const root = {
+  children: {
+    wallSprite: {
+      components: {
+        sprite: {
+          source: wallPanel
+        },
+        pos: { pos: vec2(0, 0.6) },
+        scale: { vec3: vec3(1.3, 1.3, 1.3) },
+        tint: { color: "#5f84f2" },
+      },
+    },
+    floorSprite: {
+      components: {
+        sprite: {
+          source: groundStrip,
+          align: "ground"
+        },
+        pos: { pos: vec2(0, -0.9) },
+        scale: { vec3: vec3(3.8, 1, 0.8) },
+        tint: { color: "#41465c" },
+      },
+    },
+  },
+};
+`.trim(),
+  },
+  boardAxisPrototype: {
+    title: "Board axis proof",
+    src: `
+const config = {
+  background: "#0f1320",
+  space: "board2d",
+};
+
+const sprites = {
+  marker: "./pixelflow/props/prop-square.png",
+};
+
+const root = {
+  children: {
+    leftMarker: {
+      components: {
+        sprite: { source: marker },
+        pos: { pos: vec2(-4, 0) },
+        scale: { vec3: vec3(0.8, 0.8, 0.8) },
+        tint: { color: "#ea6658" },
+      },
+    },
+    rightMarker: {
+      components: {
+        sprite: { source: marker },
+        pos: { pos: vec2(4, 0) },
+        scale: { vec3: vec3(0.8, 0.8, 0.8) },
+        tint: { color: "#42b86c" },
+      },
+    },
+    bottomMarker: {
+      components: {
+        sprite: { source: marker },
+        pos: { pos: vec2(0, -3) },
+        scale: { vec3: vec3(0.8, 0.8, 0.8) },
+        tint: { color: "#5f84f2" },
+      },
+    },
+    topMarker: {
+      components: {
+        sprite: { source: marker },
+        pos: { pos: vec2(0, 3) },
+        scale: { vec3: vec3(0.8, 0.8, 0.8) },
+        tint: { color: "#f1c94c" },
+      },
+    },
+    backMarker: {
+      components: {
+        sprite: { source: marker },
+        pos: { pos: vec3(0, 0, 0.1) },
+        scale: { vec3: vec3(1.1, 1.1, 1.1) },
+        tint: { color: "#41465c" },
+      },
+    },
+    frontMarker: {
+      components: {
+        sprite: { source: marker },
+        pos: { pos: vec3(0, 0, 0.4) },
+        scale: { vec3: vec3(0.6, 0.6, 0.6) },
+        tint: { color: "#ffffff" },
+      },
+    },
   },
 };
 `.trim(),

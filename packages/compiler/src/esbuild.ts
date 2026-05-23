@@ -1,9 +1,11 @@
 import type { PartialMessage, Plugin } from "esbuild";
 import { build } from "esbuild";
+import { createVirtualKaplayPlugin } from "@7play/kaplay-runtime/esbuild-plugin";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createBundleJsToHtml } from "@/bundle";
 import { compile } from "@/index";
+import { createNodeResolvedThreeJsPlugin } from "@/node-runtime-plugin";
 import { compileSevenPlayTs, type SevenPlayTsCompileOptions } from "@7play/ts-frontend";
 import { BundleJsToHtml, BundleJsToHtmlInput, PublicCompileOptions } from "./types";
 import ts from "typescript";
@@ -52,7 +54,16 @@ export const bundleJsToHtmlWithEsbuild: BundleJsToHtml = async ({
 }: BundleJsToHtmlInput) =>
   createBundleJsToHtml(
     { build },
-    { resolveDir: COMPILER_PACKAGE_DIR },
+    {
+      getRuntimePlugins(selectedBackend) {
+        if (selectedBackend === "threejs") {
+          return [createNodeResolvedThreeJsPlugin()];
+        }
+
+        return [createVirtualKaplayPlugin()];
+      },
+      resolveDir: COMPILER_PACKAGE_DIR,
+    },
   )({
     backend,
     htmlTemplate,

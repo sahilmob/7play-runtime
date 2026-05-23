@@ -11,7 +11,7 @@ import {
   WebGLRenderer,
   type Object3D,
 } from "three";
-import type { ThreeRuntime, ThreeRuntimeOptions, ThreeRuntimeViewPreset } from "./types";
+import type { ThreeRuntime, ThreeRuntimeOptions } from "./types";
 import { Position, Rotation, RuntimeFlags, Scale, Transform, Updatable } from "./components/core";
 import { CameraBounds, CameraFollow, CameraLookTarget, PrimaryCamera } from "./components/camera";
 import { ChildOf } from "./relations";
@@ -30,12 +30,11 @@ import {
   removeRuntimeEntity,
 } from "./bitecs";
 import { createRuntimeInstanceRegistry } from "./instances";
+import { resolveSpatialProfile } from "./spatial-profile";
 import { createRuntimeWorld } from "./world";
 
-const TOPDOWN_ORTHO_HEIGHT = 18;
-
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
-  const view = options.view ?? "default";
+  const spatialProfile = resolveSpatialProfile(options);
   const world = createRuntimeWorld(options);
   world.instances = createRuntimeInstanceRegistry(world);
   const updatableQuery = queryRuntime([Updatable, RuntimeFlags]);
@@ -64,7 +63,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   scene.add(fillLight);
 
   const camera: Camera =
-    view === "topdown"
+    spatialProfile.projection === "orthographic"
       ? new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000)
       : new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
   const overlayCamera = new OrthographicCamera(
@@ -77,7 +76,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   );
   overlayCamera.position.z = 10;
   const cameraOffset = new Vector3();
-  applyCameraPreset(camera, view, cameraOffset);
+  applyCameraPreset(camera, spatialProfile, cameraOffset);
 
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.autoClear = false;
@@ -91,7 +90,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       camera.updateProjectionMatrix();
     } else if (camera instanceof OrthographicCamera) {
       const aspect = window.innerWidth / window.innerHeight;
-      const halfHeight = TOPDOWN_ORTHO_HEIGHT / 2;
+      const halfHeight = (spatialProfile.orthographicHeight ?? 18) / 2;
       const halfWidth = halfHeight * aspect;
       camera.left = -halfWidth;
       camera.right = halfWidth;
@@ -152,6 +151,8 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   CameraBounds.enabled[cameraEntity] = 0;
   CameraBounds.minX[cameraEntity] = 0;
   CameraBounds.maxX[cameraEntity] = 0;
+  CameraBounds.minY[cameraEntity] = 0;
+  CameraBounds.maxY[cameraEntity] = 0;
   CameraBounds.minZ[cameraEntity] = 0;
   CameraBounds.maxZ[cameraEntity] = 0;
   Position.x[cameraEntity] = camera.position.x;
@@ -163,7 +164,8 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
 
   const runtime: ThreeRuntime = {
     world,
-    view,
+    space: spatialProfile.name,
+    spatialProfile,
     scene,
     overlayScene,
     camera,
@@ -375,39 +377,13 @@ export function getPrimaryCameraEntity(runtime: ThreeRuntime): number {
 
 function applyCameraPreset(
   camera: Camera,
-  view: ThreeRuntimeViewPreset | undefined,
+  spatialProfile: ThreeRuntime["spatialProfile"],
   offset: Vector3,
 ): void {
-  switch (view) {
-    case "front":
-      camera.up.set(0, 1, 0);
-      offset.set(0, 0.6, 8.5);
-      camera.position.copy(offset);
-      camera.lookAt(0, 0.6, 0);
-      break;
-    case "topdown":
-      camera.up.set(0, 0, 1);
-      if (camera instanceof PerspectiveCamera) {
-        camera.fov = 60;
-        camera.updateProjectionMatrix();
-      }
-      offset.set(0, 16, 0);
-      camera.position.copy(offset);
-      camera.lookAt(0, 0, 0);
-      break;
-    case "isometric":
-      camera.up.set(0, 1, 0);
-      offset.set(7, 7, 7);
-      camera.position.copy(offset);
-      camera.lookAt(0, 0, 0);
-      break;
-    default:
-      camera.up.set(0, 1, 0);
-      offset.set(0, 1.5, 8);
-      camera.position.copy(offset);
-      camera.lookAt(0, 0, 0);
-      break;
-  }
+  camera.up.set(...spatialProfile.cameraUp);
+  offset.set(...spatialProfile.cameraOffset);
+  camera.position.copy(offset);
+  camera.lookAt(0, 0, 0);
 }
 
 function collectDescendants(world: object, entity: number, descendants = new Set<number>()) {

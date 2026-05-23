@@ -21,11 +21,27 @@ export type SoundControllerOptions = {
   volume?: number;
 };
 
-export type ThreeRuntimeViewPreset = "default" | "front" | "topdown" | "isometric";
+export type ThreeRuntimeSpaceProfile = "board2d" | "side2d" | "world3d";
+export type SpatialAxis = "x" | "y" | "z";
+export type ResolvedSpatialProfile = {
+  name: ThreeRuntimeSpaceProfile;
+  projection: "orthographic" | "perspective";
+  cameraOffset: readonly [number, number, number];
+  cameraUp: readonly [number, number, number];
+  orthographicHeight?: number;
+  planeXAxis: SpatialAxis;
+  planeYAxis: SpatialAxis;
+  depthAxis: SpatialAxis;
+  rotationAxis: SpatialAxis;
+  worldSpriteAlign: "ground" | "vertical";
+  worldSpriteEuler: readonly [number, number, number];
+};
 
 export type CameraFollowBounds = {
   minX?: number;
   maxX?: number;
+  minY?: number;
+  maxY?: number;
   minZ?: number;
   maxZ?: number;
 };
@@ -38,7 +54,7 @@ export type ThreeRuntimeOptions = {
   background?: string;
   debug?: RuntimeDebugOptions;
   hud?: RuntimeHudOptions;
-  view?: ThreeRuntimeViewPreset;
+  space?: ThreeRuntimeSpaceProfile;
 };
 
 export type RuntimeHudJoystickOptions = {
@@ -227,7 +243,8 @@ export type ThreeRuntimeWorld = World<ThreeRuntimeWorldState>;
 
 export type ThreeRuntime = {
   world: ThreeRuntimeWorld;
-  view: ThreeRuntimeViewPreset;
+  space: ThreeRuntimeSpaceProfile;
+  spatialProfile: ResolvedSpatialProfile;
   scene: Scene;
   overlayScene: Scene;
   camera: Camera;

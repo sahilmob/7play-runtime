@@ -53,6 +53,9 @@ export function lowerExpression(
     if (names.prefabNames.has(name)) {
       return { kind: "resource", resource: "prefab", name };
     }
+    if (names.spriteNames.has(name)) {
+      return { kind: "resource", resource: "sprite", name };
+    }
     if (names.soundNames.has(name)) {
       return { kind: "resource", resource: "sound", name };
     }

@@ -46,7 +46,7 @@ export type SemanticProgram = {
   prefabs: Map<string, NamedValue>;
   models: Map<string, NamedValue>;
   sounds: Map<string, NamedValue>;
-  sprites?: ObjectLiteralExpression;
+  sprites: Map<string, NamedValue>;
   tutorials?: VariableDeclaration;
   config?: ObjectLiteralExpression;
 };
@@ -72,7 +72,7 @@ export const buildSemanticProgram = (
     prefabs: collectNamedObjectMap(declarations[PREFABS]),
     models: collectNamedObjectMap(declarations[MODELS]),
     sounds: collectNamedObjectMap(declarations[SOUNDS]),
-    sprites: getObjectLiteralInitializer(declarations[SPRITES]),
+    sprites: collectNamedObjectMap(declarations[SPRITES]),
     tutorials: declarations[TUTORIALS],
     config: getObjectLiteralInitializer(declarations[CONFIG]),
   };

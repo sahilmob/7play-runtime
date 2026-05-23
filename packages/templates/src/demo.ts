@@ -86,7 +86,6 @@ const pixelFlowBoardSize = { x: 7.2, z: 5.4 };
 const pixelFlowBoardRows = pixelFlowGrid.length;
 const pixelFlowBoardCols = pixelFlowGrid[0].length;
 const pixelFlowStepDuration = 0.42;
-
 function pixelFlowVec3(x: number, z: number, y = 0.18) {
   return `vec3(${x}, ${y}, ${z})`;
 }
@@ -352,22 +351,28 @@ const root = {
 }
 
 function buildPixelFlowTemplate() {
-  const conveyorPadStops = pixelFlowVecList(pixelFlowConveyorStops, 0.14);
   const conveyorPlateStops = pixelFlowVecList(pixelFlowConveyorStops, 0.2);
   const defaultActivePlateByPropId = pixelFlowPropDefs.map(() => "-1").join(", ");
 
   return `
 const models = {
-  orb: "./orb.glb",
   pedestal: "./pedestal.glb",
 };
 
+const sprites = {
+  beltStrip: "./pixelflow/belt/belt-strip.png",
+  beltStripVertical: "./pixelflow/belt/belt-strip-vertical.png",
+  propSquare: "./pixelflow/props/prop-square.png",
+  pixelRed: "./pixelflow/pixels/pixel-red.png",
+  pixelYellow: "./pixelflow/pixels/pixel-yellow.png",
+  pixelGreen: "./pixelflow/pixels/pixel-green.png",
+  pixelBlue: "./pixelflow/pixels/pixel-blue.png",
+};
+
 const prefabs = {
-  conveyorPad: {
+  conveyorStrip: {
     components: {
-      model: { model: pedestal },
-      scale: { vec3: vec3(0.7, 0.1, 0.7) },
-      tint: { color: "#3b4258" },
+      sprite: { source: beltStrip },
     },
   },
   conveyorPlate: {
@@ -478,8 +483,16 @@ const prefabs = {
       tint: "#ffffff",
     },
     components: {
-      model: { model: orb },
-      scale: { scalar: 0.2 },
+      sprite: {
+        source: self.state.goal === 0
+          ? pixelRed
+          : self.state.goal === 1
+            ? pixelGreen
+            : self.state.goal === 2
+              ? pixelBlue
+              : pixelYellow,
+      },
+      scale: { scalar: 0.3 },
       raycastable: {},
       tint: { color: self.state.tint },
     },
@@ -496,8 +509,8 @@ const prefabs = {
     },
     components: {
       draggable: { dragging: self.state.dragging },
-      model: { model: orb },
-      scale: { scalar: 0.44 },
+      sprite: { source: propSquare },
+      scale: { scalar: 0.58 },
       tint: { color: self.state.tint },
     },
     systems: {
@@ -712,16 +725,30 @@ const root = {
             }
           }
         },
-        renderConveyorPads(self, world) {
-          const conveyorPadStops = ${conveyorPadStops};
-          const padIndexes = range(${pixelFlowConveyorStops.length});
-          for (const padIndex of padIndexes) {
-            const padStop = conveyorPadStops[padIndex];
-            render(conveyorPad, {
-              pos: { pos: padStop },
-            });
-          }
-        },
+      },
+    },
+    leftBelt: {
+      components: {
+        sprite: { source: beltStripVertical },
+        pos: { pos: vec3(-3.8, 0.16, 0.2) },
+        scale: { vec3: vec3(0.72, 1, 3.95) },
+        rotate: { rotation: vec3(0, 0, 0) },
+      },
+    },
+    topBelt: {
+      components: {
+        sprite: { source: beltStrip },
+        pos: { pos: vec3(0.04, 0.16, 3.2) },
+        scale: { vec3: vec3(4.6, 1, 0.72) },
+        rotate: { rotation: vec3(0, 0, 0) },
+      },
+    },
+    rightBelt: {
+      components: {
+        sprite: { source: beltStripVertical },
+        pos: { pos: vec3(3.8, 0.16, 0.2) },
+        scale: { vec3: vec3(0.72, 1, 3.95) },
+        rotate: { rotation: vec3(0, 0, 0) },
       },
     },
     dropZone: {

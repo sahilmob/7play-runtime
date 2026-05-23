@@ -78,7 +78,7 @@ export type SemanticProgramModel = {
   prefabs: Map<string, SemanticEntityModel>;
   models: Map<string, NamedValue>;
   sounds: Map<string, NamedValue>;
-  sprites?: ObjectLiteralExpression;
+  sprites: Map<string, NamedValue>;
   tutorials?: VariableDeclaration;
   config?: ObjectLiteralExpression;
 };

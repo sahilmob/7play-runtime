@@ -1,5 +1,10 @@
 import type { LoweredProgramModel } from "@/lowered-model";
-import { buildModelManifest, buildSoundManifest, generateLayoutHelpers } from "./assets";
+import {
+  buildModelManifest,
+  buildSoundManifest,
+  buildSpriteManifest,
+  generateLayoutHelpers,
+} from "./assets";
 import { buildEntity } from "./entities";
 import { generateHudEntities } from "./hud";
 import { generateCameraSetup, generateRuntimeBinding, generateRuntimeImports } from "./runtime";
@@ -23,6 +28,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
   const names: GeneratorNames = {
     collectionStateFields,
     modelNames: new Set(program.models.keys()),
+    spriteNames: new Set(program.sprites.keys()),
     soundNames: new Set(program.sounds.keys()),
   };
   const state: GeneratorState = {
@@ -52,6 +58,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     ...imports,
     "",
     buildModelManifest(program),
+    buildSpriteManifest(program),
     buildSoundManifest(program),
     generateRuntimeBinding(program, { overlay: hasOverlayEntities(program) }),
     generateLayoutHelpers(),

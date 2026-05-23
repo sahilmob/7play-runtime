@@ -222,6 +222,46 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`__activateEntity(worker);`);
   });
 
+  it("should lower named sprite resources through a shared sprite manifest", () => {
+    const result = compileSevenPlayTs(
+      `
+        const sprites = {
+          pixelCell: "./pixel-cell.png"
+        };
+
+        const root = {
+          children: {
+            tile: {
+              components: {
+                sprite: {
+                  source: pixelCell
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const __spriteUrls = {`);
+    expect(result.code).toContain(`pixelCell: "./pixel-cell.png"`);
+    expect(result.code).toContain(
+      `import { Sprite } from "@7play/three-runtime/runtime/components/render";`,
+    );
+    expect(result.code).toContain(
+      `import { attachSpriteRender } from "@7play/three-runtime/runtime/sprite-render";`,
+    );
+    expect(result.code).toContain(`attachSpriteRender(__runtime);`);
+    expect(result.code).toContain(
+      `Sprite.source[tile] = __internRuntimeString(world, __spriteUrls.pixelCell);`,
+    );
+  });
+
   it("should lower raycast helpers against raycastable repeated-render targets", () => {
     const result = compileSevenPlayTs(
       `
@@ -1181,7 +1221,10 @@ describe("generate/threejs", () => {
       `const __runtime = createCoreRuntime({ background: "black", view: "default", hud: { joystick: { baseSrc: "./joy-base.png", thumbSrc: "./joy-thumb.png", size: 128 }, tutorial: { spriteSrc: "./swipe-sheet.png", frameWidth: 220, frameHeight: 180, speed: 6, delay: 1.5 } } });`,
     );
     expect(result.code).toContain(
-      `import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "@7play/three-runtime/runtime/components/overlay";`,
+      `import { Anchor, Follow, Overlay, Size, Space, Text } from "@7play/three-runtime/runtime/components/overlay";`,
+    );
+    expect(result.code).toContain(
+      `import { Sprite } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result.code).toContain(
       `import { attachOverlay } from "@7play/three-runtime/runtime/overlay-space";`,
@@ -1212,7 +1255,10 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "@7play/three-runtime/runtime/components/overlay";`,
+      `import { Anchor, Follow, Overlay, Size, Space, Text } from "@7play/three-runtime/runtime/components/overlay";`,
+    );
+    expect(result.code).toContain(
+      `import { Sprite } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result.code).toContain(
       `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,

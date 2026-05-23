@@ -32,6 +32,22 @@ export function buildSoundManifest(program: LoweredProgramModel): string {
   return `const __soundUrls = {\n${entries}\n};`;
 }
 
+export function buildSpriteManifest(program: LoweredProgramModel): string {
+  if (program.sprites.size === 0) {
+    return "";
+  }
+
+  const entries = [...program.sprites.entries()]
+    .map(([, value]) => {
+      const initializer = value.property.getInitializer();
+      const src = initializer ? initializer.getText() : `""`;
+      return `  ${value.name}: ${src},`;
+    })
+    .join("\n");
+
+  return `const __spriteUrls = {\n${entries}\n};`;
+}
+
 export function generateLayoutHelpers(): string {
   return [
     `const range = (count) => {`,

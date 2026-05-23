@@ -1,4 +1,4 @@
-import { PREFABS, ROOT, SOUNDS } from "@/lib/constants";
+import { PREFABS, ROOT, SOUNDS, SPRITES } from "@/lib/constants";
 import {
   Expression,
   Node,
@@ -36,6 +36,7 @@ export type ProgramAnalysis = {
   collectionsByName: Map<string, CollectionInfo>;
   prefabNames: Set<string>;
   prefabStateFieldsByName: Map<string, Map<string, StateFieldCategory>>;
+  spriteNames: Set<string>;
   soundNames: Set<string>;
 };
 
@@ -48,6 +49,7 @@ export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
     collectionsByName: new Map(),
     prefabNames: new Set(),
     prefabStateFieldsByName: new Map(),
+    spriteNames: new Set(),
     soundNames: new Set(),
   };
 
@@ -93,6 +95,9 @@ const analyzeTopLevelInitializer = (
       return;
     case SOUNDS:
       collectNamedObjectEntries(initializer, analysis.soundNames);
+      return;
+    case SPRITES:
+      collectNamedObjectEntries(initializer, analysis.spriteNames);
       return;
   }
 };

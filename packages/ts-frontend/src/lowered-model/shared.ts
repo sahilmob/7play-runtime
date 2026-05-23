@@ -6,6 +6,7 @@ export type LoweringNames = {
   localBindings?: ReadonlySet<string>;
   modelNames: ReadonlySet<string>;
   prefabNames: ReadonlySet<string>;
+  spriteNames: ReadonlySet<string>;
   soundNames: ReadonlySet<string>;
 };
 

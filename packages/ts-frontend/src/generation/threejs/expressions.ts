@@ -110,6 +110,9 @@ export function emitExpression(
     case "pointer-axis":
       return `__runtime.world.input.pointerPosition.${expression.axis}`;
     case "resource":
+      if (expression.resource === "sprite") {
+        return `__spriteUrls.${expression.name}`;
+      }
       return JSON.stringify(expression.name);
     case "state-access": {
       if (expression.target) {

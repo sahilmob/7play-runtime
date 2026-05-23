@@ -1,5 +1,6 @@
 import {
   AmbientLight,
+  Camera,
   Color,
   DirectionalLight,
   OrthographicCamera,
@@ -31,6 +32,8 @@ import {
 import { createRuntimeInstanceRegistry } from "./instances";
 import { createRuntimeWorld } from "./world";
 
+const TOPDOWN_ORTHO_HEIGHT = 18;
+
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const view = options.view ?? "default";
   const world = createRuntimeWorld(options);
@@ -60,7 +63,10 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   fillLight.position.set(-6, 4, -3);
   scene.add(fillLight);
 
-  const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const camera: Camera =
+    view === "topdown"
+      ? new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000)
+      : new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
   const overlayCamera = new OrthographicCamera(
     0,
     window.innerWidth,
@@ -80,8 +86,19 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   container.appendChild(renderer.domElement);
 
   const handleResize = () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    if (camera instanceof PerspectiveCamera) {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    } else if (camera instanceof OrthographicCamera) {
+      const aspect = window.innerWidth / window.innerHeight;
+      const halfHeight = TOPDOWN_ORTHO_HEIGHT / 2;
+      const halfWidth = halfHeight * aspect;
+      camera.left = -halfWidth;
+      camera.right = halfWidth;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
+      camera.updateProjectionMatrix();
+    }
     overlayCamera.left = 0;
     overlayCamera.right = window.innerWidth;
     overlayCamera.top = window.innerHeight;
@@ -90,6 +107,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener("resize", handleResize);
+  handleResize();
 
   const timer = new Timer();
   timer.connect(document);
@@ -356,7 +374,7 @@ export function getPrimaryCameraEntity(runtime: ThreeRuntime): number {
 }
 
 function applyCameraPreset(
-  camera: PerspectiveCamera,
+  camera: Camera,
   view: ThreeRuntimeViewPreset | undefined,
   offset: Vector3,
 ): void {
@@ -369,11 +387,13 @@ function applyCameraPreset(
       break;
     case "topdown":
       camera.up.set(0, 0, 1);
-      camera.fov = 60;
-      camera.updateProjectionMatrix();
-      offset.set(0, 16, -1.4);
+      if (camera instanceof PerspectiveCamera) {
+        camera.fov = 60;
+        camera.updateProjectionMatrix();
+      }
+      offset.set(0, 16, 0);
       camera.position.copy(offset);
-      camera.lookAt(0, 0, -1.4);
+      camera.lookAt(0, 0, 0);
       break;
     case "isometric":
       camera.up.set(0, 1, 0);

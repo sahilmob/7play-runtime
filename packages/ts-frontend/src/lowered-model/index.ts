@@ -11,6 +11,7 @@ export const buildLoweredProgramModel = (program: SemanticProgramModel): Lowered
     entitiesByName: program.analysis.entitiesByName,
     modelNames: new Set(program.models.keys()),
     prefabNames: new Set(program.prefabs.keys()),
+    spriteNames: new Set(program.sprites.keys()),
     soundNames: new Set(program.sounds.keys()),
   };
 
@@ -27,6 +28,7 @@ export const buildLoweredProgramModel = (program: SemanticProgramModel): Lowered
     root,
     prefabs,
     models: program.models,
+    sprites: program.sprites,
     sounds: program.sounds,
     tutorials: lowerTutorials(program),
     config: lowerRuntimeConfig(program, names),

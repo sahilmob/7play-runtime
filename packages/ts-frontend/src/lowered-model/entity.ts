@@ -206,6 +206,7 @@ function collectEntityFeatures(entity: SemanticEntityModel): LoweredEntityFeatur
     render: {
       model: hasComponent(components, "model"),
       raycastable: hasComponent(components, "raycastable"),
+      sprite: hasComponent(components, "sprite"),
       tint: hasComponent(components, "tint"),
       visible: hasComponent(components, "visible"),
     },

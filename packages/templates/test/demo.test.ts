@@ -28,6 +28,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const boardSurface = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).toContain(`const cells = [];`);
     expect(result.code).toContain(`world.cells = cells;`);
+    expect(result.code).toContain(`attachSpriteRender(__runtime);`);
     expect(result.code).toContain(
       `const cells_item_state = createStoreComponent({ goal: "f32" });`,
     );
@@ -42,6 +43,15 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `pos: new Vector3(-2.1 + (cellCol * 0.72), 0.24, 2 + (cellRow * -0.72))`,
     );
+    expect(result.code).toContain(`const __spriteUrls = {`);
+    expect(result.code).toContain(`propSquare: "./pixelflow/props/prop-square.png"`);
+    expect(result.code).toContain(`pixelRed: "./pixelflow/pixels/pixel-red.png"`);
+    expect(result.code).toContain(`pixelYellow: "./pixelflow/pixels/pixel-yellow.png"`);
+    expect(result.code).toContain(`pixelGreen: "./pixelflow/pixels/pixel-green.png"`);
+    expect(result.code).toContain(`pixelBlue: "./pixelflow/pixels/pixel-blue.png"`);
+    expect(result.code).toContain(
+      `Sprite.source[__cellsItem] = __internRuntimeString(world, cells_item_state.goal[__cellsItem] === 0 ? __spriteUrls.pixelRed`,
+    );
     expect(result.code).toContain(`tint: cellGoal === 0`);
     expect(result.code).not.toContain(`boardSurface_state_objects`);
     expect(result.code).toContain(`const props = [];`);
@@ -55,6 +65,9 @@ describe("@7play/templates/demo", () => {
       `const props_item_state_strings = createStoreComponent({ tint: "ui32" });`,
     );
     expect(result.code).toContain(`DragState.active[__propsItem] = false;`);
+    expect(result.code).toContain(
+      `Sprite.source[__propsItem] = __internRuntimeString(world, __spriteUrls.propSquare);`,
+    );
     expect(result.code).toContain(`__setEntityUpdate(__propsItem, () => {`);
     expect(result.code).toContain(`dropZone_state.occupied[dropZone]`);
     expect(result.code).toContain(
@@ -81,9 +94,12 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
     expect(result.code).not.toContain(`plates[0].progress === 0`);
     expect(result.code).toContain(`const propHeading = plates_item_state.heading[activePlate];`);
-    expect(result.code).toContain(`const padIndexes = range(19);`);
-    expect(result.code).toContain(`for (const padIndex of padIndexes) {`);
-    expect(result.code).toContain(`const padStop = conveyorPadStops[padIndex];`);
+    expect(result.code).toContain(`const leftBelt = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(
+      `Sprite.source[leftBelt] = __internRuntimeString(world, __spriteUrls.beltStripVertical);`,
+    );
+    expect(result.code).toContain(`const topBelt = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`const rightBelt = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).toContain(`const hits = __raycast({`);
     expect(result.code).toContain(`const firstHit = hits[0];`);
     expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);

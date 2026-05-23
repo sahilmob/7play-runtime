@@ -11,7 +11,7 @@ export type LoweredExpression =
   | { kind: "identifier"; name: string }
   | { kind: "pointer" }
   | { kind: "pointer-axis"; axis: "x" | "y" | "z" }
-  | { kind: "resource"; resource: "model" | "prefab" | "sound"; name: string }
+  | { kind: "resource"; resource: "model" | "prefab" | "sound" | "sprite"; name: string }
   | {
       kind: "state-access";
       entityName: string;
@@ -135,6 +135,7 @@ export type LoweredEntityCanonicalStateBindings = {
 export type LoweredEntityRenderSurface = {
   model: boolean;
   raycastable: boolean;
+  sprite: boolean;
   tint: boolean;
   visible: boolean;
 };
@@ -197,6 +198,7 @@ export type LoweredProgramFeatures = {
   raycast: boolean;
   repeatedRender: boolean;
   sound: boolean;
+  sprite: boolean;
   tint: boolean;
   touch: boolean;
   overlap: boolean;
@@ -254,6 +256,7 @@ export type LoweredProgramModel = {
   root: LoweredEntityModel;
   prefabs: Map<string, LoweredEntityModel>;
   models: Map<string, NamedValue>;
+  sprites: Map<string, NamedValue>;
   sounds: Map<string, NamedValue>;
   tutorials: LoweredTutorial[];
   config?: LoweredRuntimeConfig;

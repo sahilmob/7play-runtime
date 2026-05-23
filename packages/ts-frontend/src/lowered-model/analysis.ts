@@ -23,6 +23,7 @@ export function collectProgramFeatures(
     raycast: false,
     repeatedRender: false,
     sound: program.sounds.size > 0,
+    sprite: false,
     tint: false,
     touch: false,
     overlap: false,
@@ -42,6 +43,7 @@ export function collectProgramFeatures(
     features.raycast ||= entity.features.render.raycastable || hasRaycastStatements(entity);
     features.repeatedRender ||=
       hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);
+    features.sprite ||= entity.features.render.sprite;
     features.tint ||= entity.features.render.tint;
     features.touch ||= entity.events.some((event) => event.kind === "touchStart");
     features.overlap ||=

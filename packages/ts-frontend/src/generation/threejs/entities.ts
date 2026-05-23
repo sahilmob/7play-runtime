@@ -159,6 +159,7 @@ function buildRenderTemplateEntityBody(
   const names: GeneratorNames = {
     collectionStateFields: new Map(),
     modelNames: new Set(state.program.models.keys()),
+    spriteNames: new Set(state.program.sprites.keys()),
     soundNames: new Set(state.program.sounds.keys()),
   };
   collectCollectionStateFields(state.program.root, names.collectionStateFields);

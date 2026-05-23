@@ -1,6 +1,13 @@
 import demoTemplateSource from "@7play/templates/demo";
 import orbModelUrl from "./assets/models/orb.glb?url";
 import pedestalModelUrl from "./assets/models/pedestal.glb?url";
+import pixelFlowBeltStripUrl from "./assets/pixelflow/belt/belt-strip.png?url";
+import pixelFlowBeltStripVerticalUrl from "./assets/pixelflow/belt/belt-strip-vertical.png?url";
+import pixelFlowPropSquareUrl from "./assets/pixelflow/props/prop-square.png?url";
+import pixelFlowPixelRedUrl from "./assets/pixelflow/pixels/pixel-red.png?url";
+import pixelFlowPixelYellowUrl from "./assets/pixelflow/pixels/pixel-yellow.png?url";
+import pixelFlowPixelGreenUrl from "./assets/pixelflow/pixels/pixel-green.png?url";
+import pixelFlowPixelBlueUrl from "./assets/pixelflow/pixels/pixel-blue.png?url";
 import whiteoutCampModelUrl from "./assets/whiteout/camp/building_lumbermill_green.gltf?url";
 import whiteoutLumberModelUrl from "./assets/whiteout/camp/resource_lumber.gltf?url";
 import whiteoutWorkerClipsUrl from "./assets/whiteout/animation/UAL1_Standard.glb?url";
@@ -21,6 +28,13 @@ export const demoLanguageId = "seven-play";
 const assetReplacements: ReadonlyArray<[string, string]> = [
   ["./orb.glb", orbModelUrl],
   ["./pedestal.glb", pedestalModelUrl],
+  ["./pixelflow/belt/belt-strip.png", pixelFlowBeltStripUrl],
+  ["./pixelflow/belt/belt-strip-vertical.png", pixelFlowBeltStripVerticalUrl],
+  ["./pixelflow/props/prop-square.png", pixelFlowPropSquareUrl],
+  ["./pixelflow/pixels/pixel-red.png", pixelFlowPixelRedUrl],
+  ["./pixelflow/pixels/pixel-yellow.png", pixelFlowPixelYellowUrl],
+  ["./pixelflow/pixels/pixel-green.png", pixelFlowPixelGreenUrl],
+  ["./pixelflow/pixels/pixel-blue.png", pixelFlowPixelBlueUrl],
   ["./collect.mp3", burpSoundUrl],
   ["./whiteout-worker.gltf", whiteoutWorkerModelUrl],
   ["./whiteout-worker-clips.glb", whiteoutWorkerClipsUrl],

@@ -44,11 +44,15 @@ export function generateRuntimeImports(
     );
   }
 
-  if (features.model || features.tint) {
+  const renderComponentImports = [
+    features.model ? "ModelRef" : "",
+    features.sprite || options?.overlay ? "Sprite" : "",
+    features.tint ? "Tint" : "",
+  ].filter(Boolean);
+
+  if (renderComponentImports.length > 0) {
     imports.push(
-      `import { ${[features.model ? "ModelRef" : "", features.tint ? "Tint" : ""]
-        .filter(Boolean)
-        .join(", ")} } from "@7play/three-runtime/runtime/components/render";`,
+      `import { ${renderComponentImports.join(", ")} } from "@7play/three-runtime/runtime/components/render";`,
     );
   }
 
@@ -62,7 +66,19 @@ export function generateRuntimeImports(
     imports.push(`import { attachModelAssets } from "@7play/three-runtime/runtime/assets";`);
   }
 
-  if (features.model || features.tint || options?.stringState || options?.overlay) {
+  if (features.sprite) {
+    imports.push(
+      `import { attachSpriteRender } from "@7play/three-runtime/runtime/sprite-render";`,
+    );
+  }
+
+  if (
+    features.model ||
+    features.sprite ||
+    features.tint ||
+    options?.stringState ||
+    options?.overlay
+  ) {
     imports.push(
       `import { internRuntimeString as __internRuntimeString, resolveRuntimeString as __resolveRuntimeString } from "@7play/three-runtime/runtime/string-table";`,
     );
@@ -75,11 +91,9 @@ export function generateRuntimeImports(
     imports.push(`import { attachMotion } from "@7play/three-runtime/runtime/motion";`);
   }
 
-  if (features.repeatedRender) {
-    imports.push(
-      `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
-    );
-  }
+  imports.push(
+    `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
+  );
 
   if (features.raycast) {
     imports.push(
@@ -105,7 +119,7 @@ export function generateRuntimeImports(
 
   if (options?.overlay) {
     imports.push(
-      `import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "@7play/three-runtime/runtime/components/overlay";`,
+      `import { Anchor, Follow, Overlay, Size, Space, Text } from "@7play/three-runtime/runtime/components/overlay";`,
     );
     imports.push(`import { attachOverlay } from "@7play/three-runtime/runtime/overlay-space";`);
     imports.push(
@@ -136,6 +150,9 @@ export function generateRuntimeBinding(
 
   if (features.model || features.animation || features.tint) {
     lines.push(`attachModelAssets(__runtime);`);
+  }
+  if (features.sprite) {
+    lines.push(`attachSpriteRender(__runtime);`);
   }
   if (features.motion) {
     lines.push(`attachMotion(__runtime);`);
@@ -232,17 +249,15 @@ export function generateRuntimeBinding(
       `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
     );
   }
-  if (features.repeatedRender) {
-    lines.push(
-      `const __beginRepeatedRenderFrame = (entity) => __beginRepeatedRenderFrameHelper(__runtime, entity);`,
-    );
-    lines.push(
-      `const __reconcileRepeatedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileRepeatedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
-    );
-    lines.push(
-      `const __endRepeatedRenderFrame = (entity) => __endRepeatedRenderFrameHelper(__runtime, entity);`,
-    );
-  }
+  lines.push(
+    `const __beginRepeatedRenderFrame = (entity) => __beginRepeatedRenderFrameHelper(__runtime, entity);`,
+  );
+  lines.push(
+    `const __reconcileRepeatedEntity = (entity, key, templateKey, createEntity, updateEntity) => __reconcileRepeatedEntityHelper(__runtime, entity, key, templateKey, createEntity, updateEntity);`,
+  );
+  lines.push(
+    `const __endRepeatedRenderFrame = (entity) => __endRepeatedRenderFrameHelper(__runtime, entity);`,
+  );
 
   return lines.join("\n");
 }

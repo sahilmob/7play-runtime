@@ -5,8 +5,8 @@ import type {
   AnimationMixer,
   Audio,
   AudioListener,
+  Camera,
   OrthographicCamera,
-  PerspectiveCamera,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -230,7 +230,7 @@ export type ThreeRuntime = {
   view: ThreeRuntimeViewPreset;
   scene: Scene;
   overlayScene: Scene;
-  camera: PerspectiveCamera;
+  camera: Camera;
   overlayCamera: OrthographicCamera;
   renderer: WebGLRenderer;
   start(): void;

@@ -8,6 +8,7 @@ import type {
 export type GeneratorNames = {
   collectionStateFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
   modelNames: ReadonlySet<string>;
+  spriteNames: ReadonlySet<string>;
   soundNames: ReadonlySet<string>;
 };
 

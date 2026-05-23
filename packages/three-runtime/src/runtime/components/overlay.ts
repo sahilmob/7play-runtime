@@ -13,12 +13,6 @@ export const Anchor = createStoreComponent({
   x: "f32",
   y: "f32",
 });
-export const Sprite = createStoreComponent({
-  frameWidth: "f32",
-  frameHeight: "f32",
-  fps: "f32",
-  source: "ui32",
-});
 export const Text = createStoreComponent({
   text: "ui32",
   color: "ui32",

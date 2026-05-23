@@ -11,7 +11,8 @@ import {
 } from "three";
 import type { ThreeRuntime } from "./types";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
-import { Anchor, Follow, Overlay, Size, Space, Sprite, Text } from "./components/overlay";
+import { Anchor, Follow, Overlay, Size, Space, Text } from "./components/overlay";
+import { Sprite } from "./components/render";
 import { addRuntimeCleanup } from "./cleanup";
 import { addFrameSystem } from "./systems";
 import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";

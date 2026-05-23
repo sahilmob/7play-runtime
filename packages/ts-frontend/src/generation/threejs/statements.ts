@@ -1,11 +1,74 @@
 import type { LoweredEntityModel, LoweredExpression, LoweredStatement } from "@/lowered-model";
+import type { StateFieldCategory } from "@/analysis/program";
 
 import { emitExpression, emitSoundOptions } from "./expressions";
 import { emitMoveLike } from "./motion";
 import { emitRenderCall } from "./render-templates";
 import { resolveCanonicalStateStore } from "./state";
-import { indent } from "./shared";
-import type { GeneratorNames, GeneratorState } from "./shared";
+import { indent, sanitizeRenderName } from "./shared";
+import type { GeneratorNames, GeneratorState, LocalBinding } from "./shared";
+
+function unsupportedStateTarget(target: LoweredExpression): never {
+  throw new Error(
+    `Unsupported indirect state assignment target during threejs generation: ${target.kind}`,
+  );
+}
+
+function emitCollectionItemEntityExpression(
+  collectionName: string,
+  indexExpression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const index = emitExpression(
+    indexExpression,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  return `world.${collectionName}[${index}].entity`;
+}
+
+function emitCollectionStateAccessor(
+  collectionName: string,
+  stateKey: string,
+  category: StateFieldCategory | undefined,
+  indexExpression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const resolvedCategory =
+    category ?? names.collectionStateFields.get(collectionName)?.get(stateKey);
+  const itemEntity = emitCollectionItemEntityExpression(
+    collectionName,
+    indexExpression,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const storeBinding = `${sanitizeRenderName(collectionName)}_item`;
+  const storeSuffix =
+    resolvedCategory === "string"
+      ? "_state_strings"
+      : resolvedCategory === "structured"
+        ? "_state_objects"
+        : "_state";
+  return `${storeBinding}${storeSuffix}.${stateKey}[${itemEntity}]`;
+}
 
 export function emitStatements(
   statements: LoweredStatement[],
@@ -14,7 +77,7 @@ export function emitStatements(
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   state: GeneratorState,
-  locals: Map<string, string> = new Map(),
+  locals: Map<string, LocalBinding> = new Map(),
   loopBindings: string[] = [],
   selfStoreBinding = binding,
 ): string {
@@ -41,7 +104,7 @@ function emitStatement(
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
   names: GeneratorNames,
   state: GeneratorState,
   loopBindings: string[],
@@ -92,7 +155,10 @@ function emitStatement(
         statement.initializerDeclarations && statement.initializerDeclarations.length > 0
           ? `const ${statement.initializerDeclarations
               .map((declaration) => {
-                loopLocals.set(declaration.name, declaration.name);
+                loopLocals.set(declaration.name, {
+                  kind: "value",
+                  emitted: declaration.name,
+                });
                 return declaration.initializer
                   ? `${declaration.name} = ${emitExpression(
                       declaration.initializer,
@@ -133,7 +199,7 @@ function emitStatement(
     }
     case "for-of": {
       const loopLocals = new Map(locals);
-      loopLocals.set(statement.itemName, statement.itemName);
+      loopLocals.set(statement.itemName, { kind: "value", emitted: statement.itemName });
       const iterable = emitExpression(
         statement.iterable,
         entity,
@@ -157,8 +223,25 @@ function emitStatement(
       return `for (const ${statement.itemName} of ${iterable}) {\n${indent(body)}\n}`;
     }
     case "const": {
-      locals.set(statement.name, statement.name);
-      return `const ${statement.name} = ${emitExpression(statement.initializer, entity, binding, bindingMap, names, locals, selfStoreBinding)};`;
+      const initializer = emitExpression(
+        statement.initializer,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const localBinding = getLocalBindingForInitializer(
+        statement.initializer,
+        statement.name,
+        initializer,
+        entity,
+        bindingMap,
+        selfStoreBinding,
+      );
+      locals.set(statement.name, localBinding);
+      return `const ${statement.name} = ${initializer};`;
     }
     case "helper-call":
       return emitHelperCall(
@@ -182,7 +265,10 @@ function emitStatement(
       if (statement.target) {
         const targetAccessor =
           statement.target.kind === "collection-item"
-            ? `world.${statement.target.collectionName}[${emitExpression(
+            ? emitCollectionStateAccessor(
+                statement.target.collectionName,
+                statement.stateKey,
+                statement.category,
                 statement.target.index,
                 entity,
                 binding,
@@ -190,16 +276,26 @@ function emitStatement(
                 names,
                 locals,
                 selfStoreBinding,
-              )}].state.${statement.stateKey}`
-            : `${emitExpression(
-                statement.target,
-                entity,
-                binding,
-                bindingMap,
-                names,
-                locals,
-                selfStoreBinding,
-              )}.state.${statement.stateKey}`;
+              )
+            : statement.target.kind === "property-access" &&
+                statement.target.property === "state" &&
+                statement.target.target.kind === "collection-item"
+              ? emitCollectionStateAccessor(
+                  statement.target.target.collectionName,
+                  statement.stateKey,
+                  statement.category ??
+                    names.collectionStateFields
+                      .get(statement.target.target.collectionName)
+                      ?.get(statement.stateKey),
+                  statement.target.target.index,
+                  entity,
+                  binding,
+                  bindingMap,
+                  names,
+                  locals,
+                  selfStoreBinding,
+                )
+              : unsupportedStateTarget(statement.target);
         const assignedValue = emitExpression(
           statement.value,
           entity,
@@ -266,7 +362,7 @@ function emitHelperCall(
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
   names: GeneratorNames,
   state: GeneratorState,
   loopBindings: string[],
@@ -375,4 +471,37 @@ function emitHelperCall(
     default:
       return "";
   }
+}
+
+function getLocalBindingForInitializer(
+  initializer: LoweredExpression,
+  fallbackName: string,
+  emitted: string,
+  entity: LoweredEntityModel,
+  bindingMap: Map<string, string>,
+  selfStoreBinding: string,
+): LocalBinding {
+  if (initializer.kind === "collection-item") {
+    return {
+      kind: "entity",
+      emitted: fallbackName,
+      entityName: initializer.itemEntityName,
+      storeBinding: `${sanitizeRenderName(initializer.collectionName)}_item`,
+    };
+  }
+
+  if (initializer.kind === "identifier") {
+    const resolvedBinding =
+      initializer.name === entity.name
+        ? selfStoreBinding
+        : (bindingMap.get(initializer.name) ?? initializer.name);
+    return {
+      kind: "entity",
+      emitted: fallbackName,
+      entityName: initializer.name,
+      storeBinding: resolvedBinding,
+    };
+  }
+
+  return { kind: "value", emitted: fallbackName };
 }

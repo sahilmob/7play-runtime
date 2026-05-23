@@ -1,6 +1,6 @@
 import type { LoweredEntityModel, LoweredExpression, LoweredStatement } from "@/lowered-model";
 
-import type { GeneratorNames } from "./shared";
+import type { GeneratorNames, LocalBinding } from "./shared";
 import { emitExpression, emitVectorAxisExpression } from "./expressions";
 
 type MotionStatement = Extract<LoweredStatement, { kind: "helper-call" }>;
@@ -196,7 +196,7 @@ export function emitMoveLike(
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
   names: GeneratorNames,
   selfStoreBinding = binding,
 ): string {

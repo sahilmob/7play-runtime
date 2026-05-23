@@ -1,9 +1,28 @@
-import type { LoweredEntityModel, LoweredProgramModel, LoweredStatement } from "@/lowered-model";
+import type {
+  LoweredEntityModel,
+  LoweredProgramModel,
+  LoweredStatement,
+  LoweredStateField,
+} from "@/lowered-model";
 
 export type GeneratorNames = {
+  collectionStateFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
   modelNames: ReadonlySet<string>;
   soundNames: ReadonlySet<string>;
 };
+
+export type LocalBinding =
+  | {
+      kind: "value";
+      emitted: string;
+    }
+  | {
+      kind: "entity";
+      emitted: string;
+      entityName?: string;
+      collectionName?: string;
+      storeBinding?: string;
+    };
 
 export type GeneratorState = {
   nextRenderStatementId: number;
@@ -19,7 +38,7 @@ export type EmitStatementsFn = (
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   state: GeneratorState,
-  locals?: Map<string, string>,
+  locals?: Map<string, LocalBinding>,
   loopBindings?: string[],
   selfStoreBinding?: string,
 ) => string;
@@ -39,6 +58,22 @@ export function collectEntityBindings(entity: LoweredEntityModel, bindingMap: Ma
   for (const collection of entity.collections.values()) {
     bindingMap.set(collection.path, collection.name);
     collectEntityBindings(collection.item, bindingMap);
+  }
+}
+
+export function collectCollectionStateFields(
+  entity: LoweredEntityModel,
+  collectionStateFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>,
+): void {
+  for (const collection of entity.collections.values()) {
+    collectionStateFields.set(
+      collection.name,
+      new Map(collection.item.stateFields.map((field) => [field.name, field.category])),
+    );
+    collectCollectionStateFields(collection.item, collectionStateFields);
+  }
+  for (const child of entity.children.values()) {
+    collectCollectionStateFields(child, collectionStateFields);
   }
 }
 

@@ -31,6 +31,7 @@ import {
   createFunctionScope,
   declareFunctionScopeBinding,
   FunctionScope,
+  getKnownFunctionScopeCategory,
   validateExpressionAccess,
 } from "./access";
 import { validateComponentOverrideObject } from "./component";
@@ -388,7 +389,7 @@ const validateBinaryExpression = (
   }
 
   if (
-    !isAllowedStateMutationTarget(expression.getLeft()) &&
+    !isAllowedStateMutationTarget(expression.getLeft(), scope) &&
     !isAllowedStructuredMutationTarget(
       systemPath,
       expression.getLeft(),
@@ -401,7 +402,7 @@ const validateBinaryExpression = (
     return;
   }
 
-  const targetInfo = getStateMutationTargetInfo(expression.getLeft(), currentEntityName);
+  const targetInfo = getStateMutationTargetInfo(expression.getLeft(), currentEntityName, scope);
   if (!targetInfo?.stateKey) {
     return;
   }
@@ -455,7 +456,7 @@ const getStructuredMutationRoot = (expression: Expression): Expression | null =>
   return current;
 };
 
-const isAllowedStateMutationTarget = (expression: Expression): boolean => {
+const isAllowedStateMutationTarget = (expression: Expression, scope: FunctionScope): boolean => {
   if (!Node.isPropertyAccessExpression(expression)) {
     return false;
   }
@@ -471,13 +472,17 @@ const isAllowedStateMutationTarget = (expression: Expression): boolean => {
 
   return (
     (chain[0] === "self" && chain[1] === "state" && chain.length === 3) ||
-    (chain[0] === "world" && chain[2] === "state" && chain.length === 4)
+    (chain[0] === "world" && chain[2] === "state" && chain.length === 4) ||
+    (getKnownFunctionScopeCategory(scope, chain[0]!) === "entity" &&
+      chain[1] === "state" &&
+      chain.length === 3)
   );
 };
 
 const getStateMutationTargetInfo = (
   expression: Expression,
   currentEntityName: string,
+  scope: FunctionScope,
 ): StateMutationTargetInfo | null => {
   if (!Node.isPropertyAccessExpression(expression)) {
     return null;
@@ -499,6 +504,13 @@ const getStateMutationTargetInfo = (
     return {
       entityName: chain[1],
       stateKey: chain[3],
+    };
+  }
+
+  if (getKnownFunctionScopeCategory(scope, chain[0]!) === "entity" && chain[1] === "state") {
+    return {
+      entityName: chain[0]!,
+      stateKey: chain[2],
     };
   }
 

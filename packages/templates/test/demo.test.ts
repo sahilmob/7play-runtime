@@ -86,10 +86,12 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const hits = __raycast({`);
     expect(result.code).toContain(`const firstHit = hits[0];`);
     expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);
-    expect(result.code).toContain(`world.cells[hitIndex].state.goal === currentPlate.goal`);
+    expect(result.code).toContain(
+      `cells_item_state.goal[world.cells[hitIndex].entity] === currentPlate.goal`,
+    );
     expect(result.code).toContain(`__queueDestroyEntity(world.cells[hitIndex].entity);`);
     expect(result.code).toContain(
-      `world.props[currentPlate.propId].state.stock = currentPlate.stock;`,
+      `props_item_state.stock[world.props[currentPlate.propId].entity] = currentPlate.stock;`,
     );
     expect(result.code).not.toContain(`candidateCells`);
     expect(result.code).not.toContain(`.perimeter`);
@@ -103,7 +105,9 @@ describe("@7play/templates/demo", () => {
     });
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`world.props[currentPlate.propId].state.stock = 0;`);
+    expect(result.code).toContain(
+      `props_item_state.stock[world.props[currentPlate.propId].entity] = 0;`,
+    );
     expect(result.code).toContain(`__queueDestroyEntity(world.props[currentPlate.propId].entity);`);
     expect(result.code).not.toContain(`Position.x[redProp] = -18;`);
   });

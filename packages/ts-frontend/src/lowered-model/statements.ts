@@ -14,7 +14,7 @@ import {
 import type { SemanticEntityModel } from "@/semantic-model";
 
 import { getStateAssignmentTarget, lowerExpression } from "./expressions";
-import type { LoweringNames } from "./shared";
+import { extendLoweringNames, type LoweringNames } from "./shared";
 import type { LoweredStatement } from "./types";
 
 const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
@@ -63,9 +63,10 @@ function lowerStatements(
   names: LoweringNames,
 ): LoweredStatement[] {
   const lowered: LoweredStatement[] = [];
+  let scopedNames = names;
 
   for (const statement of statements) {
-    const next = lowerStatement(statement, entity, names);
+    const next = lowerStatement(statement, entity, scopedNames);
     if (!next) {
       continue;
     }
@@ -73,6 +74,12 @@ function lowerStatements(
       lowered.push(...next);
     } else {
       lowered.push(next);
+    }
+    if (Node.isVariableStatement(statement)) {
+      scopedNames = extendLoweringNames(
+        scopedNames,
+        statement.getDeclarations().map((declaration) => declaration.getName()),
+      );
     }
   }
 
@@ -142,6 +149,12 @@ function lowerForStatement(
             : undefined,
         }))
       : undefined;
+  const loopNames = initializerDeclarations
+    ? extendLoweringNames(
+        names,
+        initializerDeclarations.map((declaration) => declaration.name),
+      )
+    : names;
 
   return {
     kind: "for",
@@ -151,10 +164,10 @@ function lowerForStatement(
         ? initializer.getText()
         : undefined,
     condition: statement.getCondition()
-      ? lowerExpression(statement.getConditionOrThrow(), entity, names)
+      ? lowerExpression(statement.getConditionOrThrow(), entity, loopNames)
       : undefined,
     incrementorText: statement.getIncrementor()?.getText(),
-    body: lowerNestedStatement(statement.getStatement(), entity, names),
+    body: lowerNestedStatement(statement.getStatement(), entity, loopNames),
   };
 }
 
@@ -173,11 +186,13 @@ function lowerForOfStatement(
     return null;
   }
 
+  const loopNames = extendLoweringNames(names, [declaration.getName()]);
+
   return {
     kind: "for-of",
     itemName: declaration.getName(),
     iterable: lowerExpression(statement.getExpression(), entity, names),
-    body: lowerNestedStatement(statement.getStatement(), entity, names),
+    body: lowerNestedStatement(statement.getStatement(), entity, loopNames),
   };
 }
 

@@ -361,9 +361,11 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const __cellsRef = { entity: __cellsItem, state: {} };`);
     expect(result.code).toContain(`Object.defineProperty(__cellsRef.state, "goal", {`);
     expect(result.code).toContain(`Object.defineProperty(__cellsRef.state, "tint", {`);
-    expect(result.code).toContain(`world.cells[0].state.goal = 3;`);
-    expect(result.code).toContain(`const goal = world.cells[0].state.goal;`);
-    expect(result.code).toContain(`const tint = world.cells[0].state.tint;`);
+    expect(result.code).toContain(`cells_item_state.goal[world.cells[0].entity] = 3;`);
+    expect(result.code).toContain(`const goal = cells_item_state.goal[world.cells[0].entity];`);
+    expect(result.code).toContain(
+      `const tint = __resolveRuntimeString(world, cells_item_state_strings.tint[world.cells[0].entity]);`,
+    );
     expect(result.code).toContain(
       `if (__resolved && typeof __resolved === "object" && "goal" in __resolved) { cells_item_state.goal[__cellsItem] = __resolved.goal; }`,
     );
@@ -2090,5 +2092,55 @@ describe("generate/threejs", () => {
       `__reconcileRepeatedEntity(root, ["__render:render_0", String(item)].join(":"), "prefab:token",`,
     );
     expect(result.code).toContain(`__endRepeatedRenderFrame(root);`);
+  });
+
+  it("should lower indirect collection state alias access canonically", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          cell: {
+            state: {
+              goal: 0
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            board: {
+              children: {
+                cells: collection(prefabs.cell, {
+                  from: range(1),
+                  with: (_item, index) => ({
+                    pos: vec3(index, 0, 0),
+                    goal: index
+                  })
+                })
+              },
+              systems: {
+                inspect(self, world) {
+                  const cell = world.cells[0];
+                  log(cell.state.goal);
+                  cell.state.goal = 3;
+                  destroy(cell);
+                  deactivate(cell);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const cell = world.cells[0].entity;`);
+    expect(result.code).toContain(`console.log(cells_item_state.goal[cell]);`);
+    expect(result.code).toContain(`cells_item_state.goal[cell] = 3;`);
+    expect(result.code).toContain(`__queueDestroyEntity(cell);`);
+    expect(result.code).toContain(`__deactivateEntity(cell);`);
   });
 });

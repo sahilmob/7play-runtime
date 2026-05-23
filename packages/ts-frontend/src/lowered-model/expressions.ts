@@ -44,6 +44,9 @@ export function lowerExpression(
     if (name === "pointer") {
       return { kind: "pointer" };
     }
+    if (names.localBindings?.has(name)) {
+      return { kind: "identifier", name };
+    }
     if (names.modelNames.has(name)) {
       return { kind: "resource", resource: "model", name };
     }

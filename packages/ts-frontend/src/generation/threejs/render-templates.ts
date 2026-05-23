@@ -2,14 +2,14 @@ import type { LoweredEntityModel, LoweredExpression, LoweredProgramModel } from 
 
 import { buildRenderTemplateDeclaration } from "./entities";
 import { emitRenderOverrideInitBody, emitRenderOverrideUpdateBody } from "./components";
-import { findEntity, indent, sanitizeRenderName } from "./shared";
+import { findEntity, indent, sanitizeRenderName, type LocalBinding } from "./shared";
 import type { EmitStatementsFn, GeneratorNames, GeneratorState } from "./shared";
 
 export function emitRenderCall(
   args: LoweredExpression[],
   entity: LoweredEntityModel,
   binding: string,
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
   names: GeneratorNames,
   state: GeneratorState,
   loopBindings: string[],
@@ -44,11 +44,11 @@ export function emitRenderCall(
 function buildRenderKey(
   renderId: number,
   loopBindings: string[],
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
 ): string {
   const parts = [
     JSON.stringify(`__render:render_${renderId}`),
-    ...loopBindings.map((name) => `String(${locals.get(name) ?? name})`),
+    ...loopBindings.map((name) => `String(${locals.get(name)?.emitted ?? name})`),
   ];
   return parts.length === 1 ? parts[0] : `[${parts.join(", ")}].join(":")`;
 }

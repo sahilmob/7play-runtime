@@ -19,7 +19,13 @@ import {
   resolveCanonicalStateStore,
 } from "./state";
 import type { EmitStatementsFn, GeneratorNames, GeneratorState } from "./shared";
-import { indent, sanitizeRenderName, wrapRepeatedRenderFrame } from "./shared";
+import {
+  collectCollectionStateFields,
+  indent,
+  type LocalBinding,
+  sanitizeRenderName,
+  wrapRepeatedRenderFrame,
+} from "./shared";
 import {
   collectOverlapBooleanFlagPairs,
   collectWhileOverlappingStatements,
@@ -151,9 +157,11 @@ function buildRenderTemplateEntityBody(
     `const ${binding} = __createRuntimeEntity(new Group()${parentBinding ? `, ${parentBinding}` : ""});`,
   ];
   const names: GeneratorNames = {
+    collectionStateFields: new Map(),
     modelNames: new Set(state.program.models.keys()),
     soundNames: new Set(state.program.sounds.keys()),
   };
+  collectCollectionStateFields(state.program.root, names.collectionStateFields);
 
   if (entity.stateFields.length > 0) {
     lines.push(buildStateStorageInitialization(entity, binding, bindingMap, names).join("\n"));
@@ -622,12 +630,12 @@ function emitCollectionMapper(
     return "__item";
   }
 
-  const locals = new Map<string, string>();
+  const locals = new Map<string, LocalBinding>();
   if (collection.with.itemName) {
-    locals.set(collection.with.itemName, "__item");
+    locals.set(collection.with.itemName, { kind: "value", emitted: "__item" });
   }
   if (collection.with.indexName) {
-    locals.set(collection.with.indexName, "__index");
+    locals.set(collection.with.indexName, { kind: "value", emitted: "__index" });
   }
 
   if (collection.with.statements.length === 0) {

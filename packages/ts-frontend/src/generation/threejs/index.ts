@@ -5,6 +5,7 @@ import { generateHudEntities } from "./hud";
 import { generateCameraSetup, generateRuntimeBinding, generateRuntimeImports } from "./runtime";
 import { emitStatements } from "./statements";
 import {
+  collectCollectionStateFields,
   collectEntityBindings,
   type GeneratorNames,
   type GeneratorState,
@@ -16,8 +17,11 @@ import {
 export const generateThreeJsProgram = (program: LoweredProgramModel): string => {
   const bindingMap = new Map<string, string>();
   collectEntityBindings(program.root, bindingMap);
+  const collectionStateFields = new Map();
+  collectCollectionStateFields(program.root, collectionStateFields);
 
   const names: GeneratorNames = {
+    collectionStateFields,
     modelNames: new Set(program.models.keys()),
     soundNames: new Set(program.sounds.keys()),
   };

@@ -1,4 +1,4 @@
-import { ArrowFunction, FunctionExpression, Node, type Expression } from "ts-morph";
+import { ArrowFunction, FunctionExpression, Node, type Expression, type Statement } from "ts-morph";
 
 import type {
   SemanticComponent,
@@ -10,6 +10,7 @@ import { extractEventRuntimeOperations, extractSystemRuntimeOperations } from "@
 
 import { getPropertyAccessChain, lowerExpression } from "./expressions";
 import type { LoweringNames } from "./shared";
+import { extendLoweringNames } from "./shared";
 import { lowerStatementList } from "./statements";
 import { lowerFunctionBody } from "./statements";
 import type {
@@ -79,16 +80,20 @@ function lowerCollectionMapper(
   const params = mapper.getParameters();
   const itemName = params[0]?.getName();
   const indexName = params[1]?.getName();
+  const mapperNames = extendLoweringNames(
+    names,
+    [itemName, indexName].filter((name): name is string => !!name),
+  );
   const body = mapper.getBody();
   const value = Node.isExpression(body)
-    ? lowerExpression(body, entity, names)
-    : lowerCollectionMapperBlock(body, entity, names);
+    ? lowerExpression(body, entity, mapperNames)
+    : lowerCollectionMapperBlock(body, entity, mapperNames);
 
   return {
     itemName,
     indexName,
     statements: Node.isBlock(body)
-      ? lowerCollectionMapperStatements(body.getStatements(), entity, names)
+      ? lowerCollectionMapperStatements(body.getStatements(), entity, mapperNames)
       : [],
     value,
   };

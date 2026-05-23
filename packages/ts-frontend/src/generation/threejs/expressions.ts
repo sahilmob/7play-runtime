@@ -1,7 +1,87 @@
 import type { LoweredEntityModel, LoweredExpression } from "@/lowered-model";
 
-import type { GeneratorNames } from "./shared";
+import type { GeneratorNames, LocalBinding } from "./shared";
+import { findEntity, sanitizeRenderName } from "./shared";
 import { resolveCanonicalStateStore } from "./state";
+
+function unsupportedStateTarget(target: LoweredExpression): never {
+  throw new Error(
+    `Unsupported indirect state access target during threejs generation: ${target.kind}`,
+  );
+}
+
+function getLocalBinding(
+  locals: Map<string, LocalBinding>,
+  name: string,
+): LocalBinding | undefined {
+  return locals.get(name);
+}
+
+function getEntityStateCategory(
+  entity: LoweredEntityModel,
+  entityName: string,
+  stateKey: string,
+): "string" | "structured" | "boolean" | "scalar" | "vector" | undefined {
+  const target = findEntity(entity, entityName);
+  return target?.stateFields.find((field) => field.name === stateKey)?.category;
+}
+
+function emitCollectionItemEntityExpression(
+  collectionName: string,
+  indexExpression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const index = emitExpression(
+    indexExpression,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  return `world.${collectionName}[${index}].entity`;
+}
+
+function emitCollectionStateAccessor(
+  collectionName: string,
+  stateKey: string,
+  category: "string" | "structured" | "boolean" | "scalar" | "vector" | undefined,
+  indexExpression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const resolvedCategory =
+    category ?? names.collectionStateFields.get(collectionName)?.get(stateKey);
+  const itemEntity = emitCollectionItemEntityExpression(
+    collectionName,
+    indexExpression,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const storeBinding = `${sanitizeRenderName(collectionName)}_item`;
+  const storeSuffix =
+    resolvedCategory === "string"
+      ? "_state_strings"
+      : resolvedCategory === "structured"
+        ? "_state_objects"
+        : "_state";
+  const accessor = `${storeBinding}${storeSuffix}.${stateKey}[${itemEntity}]`;
+  return resolvedCategory === "string" ? `__resolveRuntimeString(world, ${accessor})` : accessor;
+}
 
 export function emitExpression(
   expression: LoweredExpression,
@@ -9,7 +89,7 @@ export function emitExpression(
   binding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
-  locals: Map<string, string> = new Map(),
+  locals: Map<string, LocalBinding> = new Map(),
   selfStoreBinding = binding,
 ): string {
   switch (expression.kind) {
@@ -22,8 +102,8 @@ export function emitExpression(
     case "delta-time":
       return `__runtime.world.time.delta`;
     case "identifier": {
-      const local = locals.get(expression.name);
-      return local ?? expression.name;
+      const local = getLocalBinding(locals, expression.name);
+      return local?.emitted ?? expression.name;
     }
     case "pointer":
       return `__runtime.world.input.pointerPosition.clone()`;
@@ -34,17 +114,20 @@ export function emitExpression(
     case "state-access": {
       if (expression.target) {
         if (expression.target.kind === "collection-item") {
-          const index = emitExpression(
+          return emitCollectionStateAccessor(
+            expression.target.collectionName,
+            expression.stateKey,
+            expression.category,
             expression.target.index,
             entity,
             binding,
             bindingMap,
             names,
             locals,
+            selfStoreBinding,
           );
-          return `world.${expression.target.collectionName}[${index}].state.${expression.stateKey}`;
         }
-        const target = emitExpression(
+        const _target = emitExpression(
           expression.target,
           entity,
           binding,
@@ -53,7 +136,7 @@ export function emitExpression(
           locals,
           selfStoreBinding,
         );
-        return `${target}.state.${expression.stateKey}`;
+        unsupportedStateTarget(expression.target);
       }
       const targetBinding =
         expression.entityName === entity.name
@@ -78,6 +161,65 @@ export function emitExpression(
         : accessor;
     }
     case "property-access":
+      if (
+        expression.target.kind === "property-access" &&
+        expression.target.property === "state" &&
+        expression.target.target.kind === "collection-item"
+      ) {
+        return emitCollectionStateAccessor(
+          expression.target.target.collectionName,
+          expression.property,
+          names.collectionStateFields
+            .get(expression.target.target.collectionName)
+            ?.get(expression.property),
+          expression.target.target.index,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+      }
+      if (
+        expression.target.kind === "property-access" &&
+        expression.target.property === "state" &&
+        expression.target.target.kind === "identifier"
+      ) {
+        const local = getLocalBinding(locals, expression.target.target.name);
+        if (local?.kind === "entity") {
+          if (local.collectionName) {
+            return emitCollectionStateAccessor(
+              local.collectionName,
+              expression.property,
+              names.collectionStateFields.get(local.collectionName)?.get(expression.property),
+              { kind: "raw", text: local.emitted },
+              entity,
+              binding,
+              bindingMap,
+              names,
+              locals,
+              selfStoreBinding,
+            );
+          }
+          const canonicalStore = local.entityName
+            ? resolveCanonicalStateStore(entity, local.entityName, expression.property)
+            : undefined;
+          const category = local.entityName
+            ? getEntityStateCategory(entity, local.entityName, expression.property)
+            : undefined;
+          const storeSuffix =
+            category === "string"
+              ? "_state_strings"
+              : category === "structured"
+                ? "_state_objects"
+                : "_state";
+          const accessor = canonicalStore
+            ? `${canonicalStore}[${local.emitted}]`
+            : `${local.storeBinding ?? local.entityName ?? local.emitted}${storeSuffix}.${expression.property}[${local.emitted}]`;
+          return category === "string" ? `__resolveRuntimeString(world, ${accessor})` : accessor;
+        }
+      }
       if (expression.property === "state" && expression.target.kind === "collection-item") {
         return `world.${expression.target.collectionName}[${emitExpression(expression.target.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].state`;
       }
@@ -88,6 +230,9 @@ export function emitExpression(
         expression.target.target.kind === "collection-item"
       ) {
         return `world.${expression.target.target.collectionName}[${emitExpression(expression.target.target.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].state`;
+      }
+      if (expression.property === "state") {
+        unsupportedStateTarget(expression.target);
       }
       return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}.${expression.property}`;
     case "unary":
@@ -142,7 +287,7 @@ export function emitSoundOptions(
   binding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
   selfStoreBinding = binding,
 ): string {
   if (!expression || expression.kind !== "object-literal") {
@@ -163,7 +308,7 @@ function emitBinaryExpression(
   binding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
-  locals: Map<string, string>,
+  locals: Map<string, LocalBinding>,
   selfStoreBinding: string,
 ): string {
   const left = wrapBinaryOperand(
@@ -195,7 +340,7 @@ export function emitVectorAxisExpression(
   binding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
-  locals: Map<string, string> = new Map(),
+  locals: Map<string, LocalBinding> = new Map(),
   selfStoreBinding = binding,
 ): string {
   if (expression.kind === "vector-constructor") {

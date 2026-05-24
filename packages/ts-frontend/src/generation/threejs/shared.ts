@@ -25,7 +25,20 @@ export type LocalBinding =
       emitted: string;
     }
   | {
-      kind: "entity";
+      kind: "collectionRuntimeObject";
+      emitted: string;
+      collectionName: string;
+      entityName?: string;
+      storeBinding?: string;
+    }
+  | {
+      kind: "namedRuntimeObject";
+      emitted: string;
+      worldEntityName: string;
+      entityName?: string;
+    }
+  | {
+      kind: "entityRef";
       emitted: string;
       entityName?: string;
       collectionName?: string;
@@ -33,6 +46,7 @@ export type LocalBinding =
     };
 
 export type GeneratorState = {
+  nextSyntheticBindingId: number;
   nextRenderStatementId: number;
   program: LoweredProgramModel;
   renderTemplateDeclarations: string[];

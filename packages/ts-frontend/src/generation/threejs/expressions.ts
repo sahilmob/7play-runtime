@@ -1,7 +1,7 @@
 import type { LoweredEntityModel, LoweredExpression } from "@/lowered-model";
 
 import type { GeneratorNames, LocalBinding } from "./shared";
-import { findEntity, sanitizeRenderName } from "./shared";
+import { findEntity } from "./shared";
 import { resolveCanonicalStateStore } from "./state";
 
 function unsupportedStateTarget(target: LoweredExpression): never {
@@ -60,9 +60,10 @@ function getEntityStateCategory(
   return target?.stateFields.find((field) => field.name === stateKey)?.category;
 }
 
-function emitCollectionItemEntityExpression(
-  collectionName: string,
-  indexExpression: LoweredExpression,
+function emitRuntimeObjectEntityExpression(
+  runtimeObject:
+    | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
+    | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
@@ -70,8 +71,8 @@ function emitCollectionItemEntityExpression(
   locals: Map<string, LocalBinding>,
   selfStoreBinding: string,
 ): string {
-  const index = emitExpression(
-    indexExpression,
+  const item = emitRuntimeObjectWrapperExpression(
+    runtimeObject,
     entity,
     binding,
     bindingMap,
@@ -79,14 +80,58 @@ function emitCollectionItemEntityExpression(
     locals,
     selfStoreBinding,
   );
-  return `world.${collectionName}[${index}].entity`;
+  return `__resolveRuntimeObjectEntity(${item})`;
 }
 
-function emitCollectionStateAccessor(
-  collectionName: string,
+function emitRuntimeObjectWrapperExpression(
+  runtimeObject:
+    | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
+    | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  if (runtimeObject.kind === "named-runtime-object") {
+    return `world.${runtimeObject.worldEntityName}`;
+  }
+  const index = emitExpression(
+    runtimeObject.index,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  return `world.${runtimeObject.collectionName}[${index}]`;
+}
+
+function emitCollectionStateFallback(
+  category: "string" | "structured" | "boolean" | "scalar" | "vector" | undefined,
+): string {
+  switch (category) {
+    case "string":
+      return `""`;
+    case "structured":
+      return `({})`;
+    case "boolean":
+      return `false`;
+    case "scalar":
+      return `0`;
+    default:
+      return `undefined`;
+  }
+}
+
+function emitRuntimeObjectStateAccessor(
+  runtimeObject:
+    | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
+    | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
   stateKey: string,
   category: "string" | "structured" | "boolean" | "scalar" | "vector" | undefined,
-  indexExpression: LoweredExpression,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
@@ -95,10 +140,12 @@ function emitCollectionStateAccessor(
   selfStoreBinding: string,
 ): string {
   const resolvedCategory =
-    category ?? names.collectionStateFields.get(collectionName)?.get(stateKey);
-  const itemEntity = emitCollectionItemEntityExpression(
-    collectionName,
-    indexExpression,
+    category ??
+    (runtimeObject.kind === "collection-runtime-object"
+      ? names.collectionStateFields.get(runtimeObject.collectionName)?.get(stateKey)
+      : undefined);
+  const item = emitRuntimeObjectWrapperExpression(
+    runtimeObject,
     entity,
     binding,
     bindingMap,
@@ -106,15 +153,7 @@ function emitCollectionStateAccessor(
     locals,
     selfStoreBinding,
   );
-  const storeBinding = `${sanitizeRenderName(collectionName)}_item`;
-  const storeSuffix =
-    resolvedCategory === "string"
-      ? "_state_strings"
-      : resolvedCategory === "structured"
-        ? "_state_objects"
-        : "_state";
-  const accessor = `${storeBinding}${storeSuffix}.${stateKey}[${itemEntity}]`;
-  return resolvedCategory === "string" ? `__resolveRuntimeString(world, ${accessor})` : accessor;
+  return `__readRuntimeObjectState(${item}, ${JSON.stringify(stateKey)}, ${emitCollectionStateFallback(resolvedCategory)})`;
 }
 
 export function emitExpression(
@@ -150,12 +189,14 @@ export function emitExpression(
       return JSON.stringify(expression.name);
     case "state-access": {
       if (expression.target) {
-        if (expression.target.kind === "collection-item") {
-          return emitCollectionStateAccessor(
-            expression.target.collectionName,
+        if (
+          expression.target.kind === "collection-runtime-object" ||
+          expression.target.kind === "named-runtime-object"
+        ) {
+          return emitRuntimeObjectStateAccessor(
+            expression.target,
             expression.stateKey,
             expression.category,
-            expression.target.index,
             entity,
             binding,
             bindingMap,
@@ -163,6 +204,43 @@ export function emitExpression(
             locals,
             selfStoreBinding,
           );
+        }
+        if (
+          expression.target.kind === "property-access" &&
+          expression.target.property === "state" &&
+          expression.target.target.kind === "identifier"
+        ) {
+          const local = getLocalBinding(locals, expression.target.target.name);
+          if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
+            const localCategory =
+              expression.category ??
+              ("collectionName" in local
+                ? names.collectionStateFields.get(local.collectionName)?.get(expression.stateKey)
+                : local.entityName
+                  ? getEntityStateCategory(entity, local.entityName, expression.stateKey)
+                  : undefined);
+            return `__readRuntimeObjectState(${local.emitted}, ${JSON.stringify(expression.stateKey)}, ${emitCollectionStateFallback(localCategory)})`;
+          }
+          if (local?.kind === "entityRef") {
+            const canonicalStore = local.entityName
+              ? resolveCanonicalStateStore(entity, local.entityName, expression.stateKey)
+              : undefined;
+            const category =
+              expression.category ??
+              (local.entityName
+                ? getEntityStateCategory(entity, local.entityName, expression.stateKey)
+                : undefined);
+            const storeSuffix =
+              category === "string"
+                ? "_state_strings"
+                : category === "structured"
+                  ? "_state_objects"
+                  : "_state";
+            const accessor = canonicalStore
+              ? `${canonicalStore}[${local.emitted}]`
+              : `${local.storeBinding ?? local.entityName ?? local.emitted}${storeSuffix}.${expression.stateKey}[${local.emitted}]`;
+            return category === "string" ? `__resolveRuntimeString(world, ${accessor})` : accessor;
+          }
         }
         const _target = emitExpression(
           expression.target,
@@ -201,15 +279,17 @@ export function emitExpression(
       if (
         expression.target.kind === "property-access" &&
         expression.target.property === "state" &&
-        expression.target.target.kind === "collection-item"
+        (expression.target.target.kind === "collection-runtime-object" ||
+          expression.target.target.kind === "named-runtime-object")
       ) {
-        return emitCollectionStateAccessor(
-          expression.target.target.collectionName,
+        return emitRuntimeObjectStateAccessor(
+          expression.target.target,
           expression.property,
-          names.collectionStateFields
-            .get(expression.target.target.collectionName)
-            ?.get(expression.property),
-          expression.target.target.index,
+          expression.target.target.kind === "collection-runtime-object"
+            ? names.collectionStateFields
+                .get(expression.target.target.collectionName)
+                ?.get(expression.property)
+            : undefined,
           entity,
           binding,
           bindingMap,
@@ -224,20 +304,18 @@ export function emitExpression(
         expression.target.target.kind === "identifier"
       ) {
         const local = getLocalBinding(locals, expression.target.target.name);
-        if (local?.kind === "entity") {
+        if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
+          const localCategory =
+            local.kind === "collectionRuntimeObject"
+              ? names.collectionStateFields.get(local.collectionName)?.get(expression.property)
+              : local.entityName
+                ? getEntityStateCategory(entity, local.entityName, expression.property)
+                : undefined;
+          return `__readRuntimeObjectState(${local.emitted}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(localCategory)})`;
+        }
+        if (local?.kind === "entityRef") {
           if (local.collectionName) {
-            return emitCollectionStateAccessor(
-              local.collectionName,
-              expression.property,
-              names.collectionStateFields.get(local.collectionName)?.get(expression.property),
-              { kind: "raw", text: local.emitted },
-              entity,
-              binding,
-              bindingMap,
-              names,
-              locals,
-              selfStoreBinding,
-            );
+            return `__readRuntimeObjectState(${local.emitted}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(names.collectionStateFields.get(local.collectionName)?.get(expression.property))})`;
           }
           const canonicalStore = local.entityName
             ? resolveCanonicalStateStore(entity, local.entityName, expression.property)
@@ -257,16 +335,47 @@ export function emitExpression(
           return category === "string" ? `__resolveRuntimeString(world, ${accessor})` : accessor;
         }
       }
-      if (expression.property === "state" && expression.target.kind === "collection-item") {
-        return `world.${expression.target.collectionName}[${emitExpression(expression.target.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].state`;
+      if (
+        expression.property === "state" &&
+        (expression.target.kind === "collection-runtime-object" ||
+          expression.target.kind === "named-runtime-object")
+      ) {
+        return `(${emitRuntimeObjectWrapperExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.state ?? {})`;
       }
       if (
         expression.property === "state" &&
         expression.target.kind === "property-access" &&
         expression.target.property === "entity" &&
-        expression.target.target.kind === "collection-item"
+        (expression.target.target.kind === "collection-runtime-object" ||
+          expression.target.target.kind === "named-runtime-object")
       ) {
-        return `world.${expression.target.target.collectionName}[${emitExpression(expression.target.target.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].state`;
+        return `(${emitRuntimeObjectWrapperExpression(expression.target.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.state ?? {})`;
+      }
+      if (
+        expression.property === "entity" &&
+        (expression.target.kind === "collection-runtime-object" ||
+          expression.target.kind === "named-runtime-object")
+      ) {
+        return emitRuntimeObjectEntityExpression(
+          expression.target,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+      }
+      if (expression.target.kind === "identifier") {
+        const local = getLocalBinding(locals, expression.target.name);
+        if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
+          if (expression.property === "entity") {
+            return `__resolveRuntimeObjectEntity(${local.emitted})`;
+          }
+          if (expression.property === "state") {
+            return `(${local.emitted}?.state ?? {})`;
+          }
+        }
       }
       if (expression.property === "state") {
         unsupportedStateTarget(expression.target);
@@ -308,9 +417,34 @@ export function emitExpression(
         .join(", ")}]`;
     case "element-access":
       return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}[${emitExpression(expression.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}]`;
-    case "collection-item":
-      return `world.${expression.collectionName}[${emitExpression(expression.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}].entity`;
+    case "collection-runtime-object":
+    case "named-runtime-object":
+      return emitRuntimeObjectWrapperExpression(
+        expression,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
     case "helper-call":
+      if (expression.helper === "none") {
+        return `null`;
+      }
+      if (expression.helper === "some") {
+        return expression.args[0]
+          ? emitExpression(
+              expression.args[0],
+              entity,
+              binding,
+              bindingMap,
+              names,
+              locals,
+              selfStoreBinding,
+            )
+          : `null`;
+      }
       if (expression.helper === "soundController") {
         return `__createSoundController(${emitExpression(expression.args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitSoundOptions(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
@@ -339,13 +473,27 @@ export function emitEntityExpression(
   locals: Map<string, LocalBinding> = new Map(),
   selfStoreBinding = binding,
 ): string {
-  if (expression.kind === "collection-item") {
-    return emitExpression(expression, entity, binding, bindingMap, names, locals, selfStoreBinding);
+  if (
+    expression.kind === "collection-runtime-object" ||
+    expression.kind === "named-runtime-object"
+  ) {
+    return emitRuntimeObjectEntityExpression(
+      expression,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      locals,
+      selfStoreBinding,
+    );
   }
 
   if (expression.kind === "identifier") {
     const local = getLocalBinding(locals, expression.name);
-    if (local?.kind === "entity") {
+    if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
+      return `__resolveRuntimeObjectEntity(${local.emitted})`;
+    }
+    if (local?.kind === "entityRef") {
       return local.emitted;
     }
   }

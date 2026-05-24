@@ -191,6 +191,7 @@ export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EV
 export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);
 
 export const GLOBAL_HELPER_SIGNATURES = {
+  map: "function map<TItem, TResult>(source: readonly TItem[], mapper: (item: TItem, index: Scalar) => TResult): readonly TResult[]",
   collection:
     "function collection<TItem>(target: unknown, options: CollectionOptions<TItem>): CollectionDescriptor",
   range: "function range(count: Scalar): readonly Scalar[]",
@@ -255,7 +256,6 @@ export type Scalar = number;
 export type Bool = boolean;
 export type Str = string;
 export type Vector = ReturnType<typeof vec2> | ReturnType<typeof vec3>;
-
 export type State = string | boolean | number | Vector | { [key: string]: State } | State[];
 export type StateMap = Record<string, any>;
 export type RaycastHit = {

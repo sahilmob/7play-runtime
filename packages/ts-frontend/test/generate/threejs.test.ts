@@ -183,7 +183,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __queueDestroyEntity = (entity) => __queueRuntimeEntityDestroyHelper(__runtime, entity);`,
+      `const __queueDestroyEntity = (entity) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity); };`,
     );
     expect(result.code).toContain(`runner_state.removed[runner] = true;`);
     expect(result.code).toContain(`__queueDestroyEntity(runner);`);
@@ -213,13 +213,13 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __activateEntity = (entity) => __activateRuntimeEntityHelper(__runtime, entity);`,
+      `const __activateEntity = (entity) => { if (entity != null) __activateRuntimeEntityHelper(__runtime, entity); };`,
     );
     expect(result.code).toContain(
-      `const __deactivateEntity = (entity) => __deactivateRuntimeEntityHelper(__runtime, entity);`,
+      `const __deactivateEntity = (entity) => { if (entity != null) __deactivateRuntimeEntityHelper(__runtime, entity); };`,
     );
     expect(result.code).toContain(`__deactivateEntity(worker);`);
-    expect(result.code).toContain(`__activateEntity(worker);`);
+    expect(result.code).toContain(`__activateEntity(__resolveRuntimeObjectEntity(world.worker));`);
   });
 
   it("should lower named sprite resources through a shared sprite manifest", () => {
@@ -433,10 +433,12 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const __cellsRef = { entity: __cellsItem, state: {} };`);
     expect(result.code).toContain(`Object.defineProperty(__cellsRef.state, "goal", {`);
     expect(result.code).toContain(`Object.defineProperty(__cellsRef.state, "tint", {`);
-    expect(result.code).toContain(`cells_item_state.goal[world.cells[0].entity] = 3;`);
-    expect(result.code).toContain(`const goal = cells_item_state.goal[world.cells[0].entity];`);
+    expect(result.code).toContain(`__writeRuntimeObjectState(world.cells[0], "goal", 3);`);
     expect(result.code).toContain(
-      `const tint = __resolveRuntimeString(world, cells_item_state_strings.tint[world.cells[0].entity]);`,
+      `const goal = __readRuntimeObjectState(world.cells[0], "goal", 0);`,
+    );
+    expect(result.code).toContain(
+      `const tint = __readRuntimeObjectState(world.cells[0], "tint", "");`,
     );
     expect(result.code).toContain(
       `if (__resolved && typeof __resolved === "object" && "goal" in __resolved) { cells_item_state.goal[__cellsItem] = __resolved.goal; }`,
@@ -444,8 +446,12 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(
       `if (__resolved && typeof __resolved === "object" && "tint" in __resolved) { cells_item_state_strings.tint[__cellsItem] = __internRuntimeString(world, __resolved.tint); }`,
     );
-    expect(result.code).toContain(`__deactivateEntity(world.cells[0].entity);`);
-    expect(result.code).toContain(`__queueDestroyEntity(world.cells[1].entity);`);
+    expect(result.code).toContain(
+      `__deactivateEntity(__resolveRuntimeObjectEntity(world.cells[0]));`,
+    );
+    expect(result.code).toContain(
+      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[1]));`,
+    );
   });
 
   it("should isolate authored system scopes inside one generated entity update", () => {
@@ -1780,7 +1786,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
     expect(result.code).toContain(`token_state.placed[token] = false;`);
     expect(result.code).toContain(
-      `RuntimeFlags.visible[indicator] = token_state.placed[token] ? 1 : 0;`,
+      `RuntimeFlags.visible[indicator] = __readRuntimeObjectState(world.token, "placed", false) ? 1 : 0;`,
     );
   });
 
@@ -1813,7 +1819,7 @@ describe("generate/threejs", () => {
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
     expect(result.code).toContain(`token_state.placed[token] = false;`);
-    expect(result.code).toContain(`token_state.placed[token] = true;`);
+    expect(result.code).toContain(`__writeRuntimeObjectState(world.token, "placed", true);`);
   });
 
   it("should prune optional runtime modules for a minimal program", () => {
@@ -2444,10 +2450,93 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`const cell = world.cells[0].entity;`);
-    expect(result.code).toContain(`console.log(cells_item_state.goal[cell]);`);
-    expect(result.code).toContain(`cells_item_state.goal[cell] = 3;`);
-    expect(result.code).toContain(`__queueDestroyEntity(cell);`);
-    expect(result.code).toContain(`__deactivateEntity(cell);`);
+    expect(result.code).toContain(`const cell = world.cells[0];`);
+    expect(result.code).toContain(`console.log(__readRuntimeObjectState(cell, "goal", 0));`);
+    expect(result.code).toContain(`__writeRuntimeObjectState(cell, "goal", 3);`);
+    expect(result.code).toContain(`__queueDestroyEntity(__resolveRuntimeObjectEntity(cell));`);
+    expect(result.code).toContain(`__deactivateEntity(__resolveRuntimeObjectEntity(cell));`);
+  });
+
+  it("should treat named world entity bindings as runtime objects at helper and state boundaries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            worker: {
+              state: {
+                goal: 0
+              }
+            },
+            runner: {
+              systems: {
+                update(self, world) {
+                  const worker = world.worker;
+                  log(worker.state.goal);
+                  worker.state.goal = 3;
+                  activate(worker);
+                  destroy(worker);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const worker = world.worker;`);
+    expect(result.code).toContain(
+      `console.log(__readRuntimeObjectState(worker, "goal", undefined));`,
+    );
+    expect(result.code).toContain(`__writeRuntimeObjectState(worker, "goal", 3);`);
+    expect(result.code).toContain(`__activateEntity(__resolveRuntimeObjectEntity(worker));`);
+    expect(result.code).toContain(`__queueDestroyEntity(__resolveRuntimeObjectEntity(worker));`);
+  });
+
+  it("should allow maybe-absent raycast targets at entity helper boundaries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            target: {
+              components: {
+                raycastable: {}
+              }
+            },
+            runner: {
+              systems: {
+                step(self, world) {
+                  const hits = raycast({
+                    origin: vec3(0, 0, 0),
+                    direction: vec3(1, 0, 0),
+                  });
+                  const firstHit = hits[0];
+                  const target = firstHit.target;
+                  destroy(target);
+                  deactivate(target);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const hits = __raycast({ origin: new Vector3(0, 0, 0), direction: new Vector3(1, 0, 0) });`,
+    );
+    expect(result.code).toContain(`const firstHit = hits[0];`);
+    expect(result.code).toContain(`const target = firstHit.target;`);
+    expect(result.code).toContain(`__queueDestroyEntity(target);`);
+    expect(result.code).toContain(`__deactivateEntity(target);`);
   });
 });

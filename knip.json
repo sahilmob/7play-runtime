@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["deadfile"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"]
+    },
+    "packages/language-extension": {
+      "entry": ["src/extension/main.ts", "src/language/main.ts"]
+    },
+    "packages/ts-frontend": {
+      "entry": ["src/runtime-types-source.generated.ts"]
+    }
+  }
+}

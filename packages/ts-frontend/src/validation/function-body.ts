@@ -135,6 +135,16 @@ export const validateFunctionBody = (
   declareFunctionScopeBinding(scope, "self", "entity");
   declareFunctionScopeBinding(scope, "world", "world");
   const currentEntityName = getEntityBindingName(ownerEntityPath);
+  validateFunctionBodyWithScope(systemPath, fn, ctx, scope, currentEntityName);
+};
+
+const validateFunctionBodyWithScope = (
+  systemPath: string,
+  fn: FunctionLikeSystem,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+) => {
   const body = fn.getBody();
   if (!body) {
     return;
@@ -473,7 +483,8 @@ const isAllowedStateMutationTarget = (expression: Expression, scope: FunctionSco
   return (
     (chain[0] === "self" && chain[1] === "state" && chain.length === 3) ||
     (chain[0] === "world" && chain[2] === "state" && chain.length === 4) ||
-    (getKnownFunctionScopeCategory(scope, chain[0]!) === "entity" &&
+    ((getKnownFunctionScopeCategory(scope, chain[0]!) === "entity" ||
+      getKnownFunctionScopeCategory(scope, chain[0]!) === "runtimeObject") &&
       chain[1] === "state" &&
       chain.length === 3)
   );
@@ -507,7 +518,11 @@ const getStateMutationTargetInfo = (
     };
   }
 
-  if (getKnownFunctionScopeCategory(scope, chain[0]!) === "entity" && chain[1] === "state") {
+  if (
+    (getKnownFunctionScopeCategory(scope, chain[0]!) === "entity" ||
+      getKnownFunctionScopeCategory(scope, chain[0]!) === "runtimeObject") &&
+    chain[1] === "state"
+  ) {
     return {
       entityName: chain[0]!,
       stateKey: chain[2],
@@ -695,11 +710,11 @@ const validateWhileOverlappingHelperCall = (
       scope,
       currentEntityName,
     });
-    if (isCategoryMismatch("entity", inferred.category)) {
+    if (isCategoryMismatch(["entity", "runtimeObject"], inferred.category)) {
       pushDiagnostic(
         ctx,
         targetArg,
-        `${systemPath}.whileOverlapping argument 1 must be an entity expression.`,
+        `${systemPath}.whileOverlapping argument 1 must be "entity" or "runtimeObject".`,
       );
     }
   }

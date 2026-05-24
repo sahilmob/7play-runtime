@@ -223,6 +223,28 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
+  if (rootCategory === "runtimeObject") {
+    if (segments[0] === "state") {
+      return;
+    }
+
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath} can only access runtime object bindings through ".state".`,
+    );
+    return;
+  }
+
+  if (rootCategory === "entityRef") {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath} cannot access maybe-absent entity bindings directly.`,
+    );
+    return;
+  }
+
   if (rootCategory === "structured") {
     return;
   }

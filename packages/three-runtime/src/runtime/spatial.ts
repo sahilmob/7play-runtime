@@ -145,7 +145,7 @@ export function raycastRuntimeEntities(
       point: new Vector3(hit.pointX, hit.pointY, origin.z),
       key,
       itemIndex:
-        runtime.world.metadata.collectionItemIndexes?.[entity] ??
+        runtime.world.metadata.runtimeObjectIndexes?.[entity] ??
         (key ? (parseRepeatedRenderItemIndex(key) ?? -1) : -1),
       template,
     });

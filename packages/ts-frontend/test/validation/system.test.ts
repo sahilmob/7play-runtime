@@ -327,6 +327,121 @@ describe("validation/system", () => {
     );
   });
 
+  it("should reject direct state access on maybe-absent raycast targets", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          children: {
+            target: {
+              state: {
+                ready: true
+              },
+              components: {
+                raycastable: {}
+              }
+            },
+            runner: {
+              systems: {
+                move(self, world) {
+                  const hits = raycast({
+                    origin: vec3(0, 0, 0),
+                    direction: vec3(1, 0, 0),
+                  });
+                  const firstHit = hits[0];
+                  const target = firstHit.target;
+                  log(target.state.ready);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.children.runner.systems.move cannot access maybe-absent entity bindings directly.",
+    );
+  });
+
+  it("should allow collection item aliases to expose state and helper boundaries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          cell: {
+            state: {
+              goal: 0
+            }
+          }
+        };
+
+        const ${ROOT} = {
+          children: {
+            board: {
+              children: {
+                cells: collection(prefabs.cell, {
+                  from: map(range(1), (_item, index) => ({
+                    pos: vec3(index, 0, 0),
+                    goal: index
+                  }))
+                })
+              },
+              systems: {
+                update(self, world) {
+                  const cell = world.cells[0];
+                  log(cell.state.goal);
+                  cell.state.goal = 3;
+                  destroy(cell);
+                  deactivate(cell);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should allow named world entity aliases to expose state and helper boundaries", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          children: {
+            worker: {
+              state: {
+                goal: 0
+              }
+            },
+            runner: {
+              systems: {
+                update(self, world) {
+                  const worker = world.worker;
+                  log(worker.state.goal);
+                  worker.state.goal = 3;
+                  destroy(worker);
+                  deactivate(worker);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
   it("should reject scalar expressions where vector expressions are required", () => {
     const result = compileSevenPlayTs(
       `

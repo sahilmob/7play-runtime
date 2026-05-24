@@ -34,6 +34,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     soundNames: new Set(program.sounds.keys()),
   };
   const state: GeneratorState = {
+    nextSyntheticBindingId: 0,
     nextRenderStatementId: 0,
     program,
     renderTemplateDeclarations: [],

@@ -68,6 +68,7 @@ function buildEntityInternal(
   storeBinding: string,
 ): string {
   const lines: string[] = [];
+  const wrapperBinding = `__${sanitizeRenderName(binding)}Ref`;
 
   lines.push(
     `const ${binding} = __createRuntimeEntity(new Group()${parentBinding ? `, ${parentBinding}` : ""});`,
@@ -79,6 +80,12 @@ function buildEntityInternal(
   if (entity.stateFields.length > 0) {
     lines.push(buildStateStorage(entity, binding, bindingMap, names, storeBinding));
   }
+  lines.push(`const ${wrapperBinding} = { entity: ${binding}, state: {} };`);
+  lines.push(...buildNamedEntityStateProxyLines(entity, binding, storeBinding, wrapperBinding));
+  lines.push(`world.${entity.name} = ${wrapperBinding};`);
+  lines.push(
+    `world.metadata.namedEntitySlots[${binding}] = { owner: world, key: ${JSON.stringify(entity.name)} };`,
+  );
 
   for (const component of entity.components) {
     const emitted = emitComponent(component, binding, entity, bindingMap, names, storeBinding);
@@ -482,7 +489,8 @@ function buildCollection(
           state,
           emitStatements,
         ),
-        `world.metadata.collectionItemIndexes[${itemBinding}] = __index;`,
+        `world.metadata.runtimeObjectIndexes[${itemBinding}] = __index;`,
+        `world.metadata.runtimeObjectSlots[${itemBinding}] = { items: ${collectionBinding}, index: __index };`,
         `Position.x[${itemBinding}] = __position.x;`,
         `Position.y[${itemBinding}] = __position.y;`,
         `Position.z[${itemBinding}] = __position.z;`,
@@ -569,11 +577,43 @@ function buildCollectionStateProxyLines(
   wrapperBinding: string,
 ): string[] {
   return entity.stateFields.flatMap((field) => {
-    if (isCanonicalNumericStateField(entity, field.name)) {
-      return [];
-    }
-    const storeAccessor =
+    const canonicalStore = resolveCanonicalStateStore(entity, entity.name, field.name);
+    const storeAccessor = canonicalStore
+      ? `${canonicalStore}[${binding}]`
+      : field.category === "string"
+        ? `${storeBinding}_state_strings.${field.name}[${binding}]`
+        : field.category === "structured"
+          ? `${storeBinding}_state_objects.${field.name}[${binding}]`
+          : `${storeBinding}_state.${field.name}[${binding}]`;
+    const getter =
       field.category === "string"
+        ? `() => __resolveRuntimeString(world, ${storeAccessor})`
+        : `() => ${storeAccessor}`;
+    const setter =
+      field.category === "string"
+        ? `(value) => { ${storeAccessor} = __internRuntimeString(world, value); }`
+        : `(value) => { ${storeAccessor} = value; }`;
+    return [
+      `Object.defineProperty(${wrapperBinding}.state, ${JSON.stringify(field.name)}, {`,
+      `  enumerable: true,`,
+      `  get: ${getter},`,
+      `  set: ${setter},`,
+      `});`,
+    ];
+  });
+}
+
+function buildNamedEntityStateProxyLines(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  wrapperBinding: string,
+): string[] {
+  return entity.stateFields.flatMap((field) => {
+    const canonicalStore = resolveCanonicalStateStore(entity, entity.name, field.name);
+    const storeAccessor = canonicalStore
+      ? `${canonicalStore}[${binding}]`
+      : field.category === "string"
         ? `${storeBinding}_state_strings.${field.name}[${binding}]`
         : field.category === "structured"
           ? `${storeBinding}_state_objects.${field.name}[${binding}]`

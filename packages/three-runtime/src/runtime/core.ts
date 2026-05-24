@@ -413,8 +413,18 @@ function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   runtime.world.repeatedRender.owners.delete(entity);
   runtime.world.instances.clearOwner(entity);
   runtime.world.instances.deleteEntity(entity);
-  if (runtime.world.metadata.collectionItemIndexes) {
-    runtime.world.metadata.collectionItemIndexes[entity] = undefined;
+  const runtimeObjectSlot = runtime.world.metadata.runtimeObjectSlots?.[entity];
+  if (runtimeObjectSlot) {
+    runtimeObjectSlot.items[runtimeObjectSlot.index] = null;
+    runtime.world.metadata.runtimeObjectSlots[entity] = undefined;
+  }
+  if (runtime.world.metadata.runtimeObjectIndexes) {
+    runtime.world.metadata.runtimeObjectIndexes[entity] = undefined;
+  }
+  const namedEntitySlot = runtime.world.metadata.namedEntitySlots?.[entity];
+  if (namedEntitySlot) {
+    namedEntitySlot.owner[namedEntitySlot.key] = null;
+    runtime.world.metadata.namedEntitySlots[entity] = undefined;
   }
   runtime.world.registry.unregisterObject3D(entity);
   RuntimeFlags.alive[entity] = 0;

@@ -32,10 +32,15 @@ export type LoweredExpression =
   | { kind: "array-literal"; items: LoweredExpression[] }
   | { kind: "element-access"; target: LoweredExpression; index: LoweredExpression }
   | {
-      kind: "collection-item";
+      kind: "collection-runtime-object";
       collectionName: string;
       itemEntityName?: string;
       index: LoweredExpression;
+    }
+  | {
+      kind: "named-runtime-object";
+      worldEntityName: string;
+      itemEntityName?: string;
     }
   | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
   | {

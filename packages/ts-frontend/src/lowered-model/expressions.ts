@@ -96,7 +96,11 @@ export function lowerExpression(
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
     if (chain?.[0] === "world" && chain.length === 2) {
-      return { kind: "identifier", name: chain[1]! };
+      return {
+        kind: "named-runtime-object",
+        worldEntityName: chain[1]!,
+        itemEntityName: chain[1]!,
+      };
     }
     if (chain?.[0] === "pointer") {
       const axis = chain[1];
@@ -156,14 +160,14 @@ export function lowerExpression(
   }
 
   if (Node.isElementAccessExpression(expression)) {
-    const collectionItem = getCollectionItemAccess(expression);
-    if (collectionItem) {
+    const runtimeObject = getRuntimeObjectAccess(expression);
+    if (runtimeObject) {
       return {
-        kind: "collection-item",
-        collectionName: collectionItem.collectionName,
-        itemEntityName: names.analysis?.collectionsByName?.get(collectionItem.collectionName)
+        kind: "collection-runtime-object",
+        collectionName: runtimeObject.collectionName,
+        itemEntityName: names.analysis?.collectionsByName?.get(runtimeObject.collectionName)
           ?.itemEntityName,
-        index: lowerExpression(collectionItem.indexExpression, entity, names),
+        index: lowerExpression(runtimeObject.indexExpression, entity, names),
       };
     }
     return {
@@ -228,6 +232,16 @@ export function getStateAssignmentTarget(
     return null;
   }
 
+  const collectionStateTarget = getCollectionStateAssignmentTarget(expression, entity, names);
+  if (collectionStateTarget?.stateKey) {
+    return collectionStateTarget;
+  }
+
+  const aliasedStateTarget = getAliasedStateAssignmentTarget(expression, entity, names);
+  if (aliasedStateTarget?.stateKey) {
+    return aliasedStateTarget;
+  }
+
   const chain = getPropertyAccessChain(expression);
   if (!chain) {
     return null;
@@ -248,12 +262,12 @@ export function getStateAssignmentTarget(
       entityName: chain[1],
       stateKey: chain[3],
       category: currentEntity?.stateFields.get(chain[3]),
+      target: {
+        kind: "named-runtime-object",
+        worldEntityName: chain[1],
+        itemEntityName: chain[1],
+      },
     };
-  }
-
-  const collectionStateTarget = getCollectionStateAssignmentTarget(expression, entity, names);
-  if (collectionStateTarget?.stateKey) {
-    return collectionStateTarget;
   }
 
   return null;
@@ -273,7 +287,7 @@ export function getPropertyAccessChain(expression: PropertyAccessExpression): st
   return segments;
 }
 
-function getCollectionItemAccess(
+function getRuntimeObjectAccess(
   expression: ElementAccessExpression,
 ): { collectionName: string; indexExpression: Expression } | null {
   const target = expression.getExpression();
@@ -313,23 +327,59 @@ function getCollectionStateAssignmentTarget(
   }
 
   const collectionTarget = stateAccess.getExpression();
-  const collectionItem = Node.isElementAccessExpression(collectionTarget)
-    ? getCollectionItemAccess(collectionTarget)
+  const runtimeObject = Node.isElementAccessExpression(collectionTarget)
+    ? getRuntimeObjectAccess(collectionTarget)
     : null;
-  if (!collectionItem) {
+  if (!runtimeObject) {
     return null;
   }
 
-  const collectionInfo = names.analysis?.collectionsByName?.get(collectionItem.collectionName);
+  const collectionInfo = names.analysis?.collectionsByName?.get(runtimeObject.collectionName);
   return {
-    entityName: collectionInfo?.itemEntityName ?? collectionItem.collectionName,
+    entityName: collectionInfo?.itemEntityName ?? runtimeObject.collectionName,
     stateKey: expression.getName(),
     category: collectionInfo?.itemStateFields.get(expression.getName()),
     target: {
-      kind: "collection-item",
-      collectionName: collectionItem.collectionName,
+      kind: "collection-runtime-object",
+      collectionName: runtimeObject.collectionName,
       itemEntityName: collectionInfo?.itemEntityName,
-      index: lowerExpression(collectionItem.indexExpression, entity, names),
+      index: lowerExpression(runtimeObject.indexExpression, entity, names),
     },
+  };
+}
+
+function getAliasedStateAssignmentTarget(
+  expression: Expression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): {
+  entityName: string;
+  stateKey?: string;
+  category?: LoweredStateField["category"];
+  target?: LoweredExpression;
+} | null {
+  if (!Node.isPropertyAccessExpression(expression) || expression.getName() === "state") {
+    return null;
+  }
+
+  const stateAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+    return null;
+  }
+
+  const aliasTarget = stateAccess.getExpression();
+  if (!Node.isIdentifier(aliasTarget)) {
+    return null;
+  }
+
+  const aliasName = aliasTarget.getText();
+  if (!names.localBindings?.has(aliasName)) {
+    return null;
+  }
+
+  return {
+    entityName: aliasName,
+    stateKey: expression.getName(),
+    target: lowerExpression(stateAccess, entity, names),
   };
 }

@@ -115,7 +115,9 @@ function createTestWorld() {
     },
     instances: undefined as never,
     metadata: {
-      collectionItemIndexes: [],
+      runtimeObjectIndexes: [],
+      runtimeObjectSlots: [],
+      namedEntitySlots: [],
       entityNames: [],
       stringValues: [""],
       stringIds: new Map([["", 0]]),
@@ -239,6 +241,32 @@ describe("three-runtime/destroy-runtime", () => {
     expect(child.parent).toBeNull();
   });
 
+  it("nulls destroyed collection slots in runtime metadata-backed containers", () => {
+    const runtime = createTestRuntime();
+    const entity = createAliveEntity(runtime);
+    const items = [{ entity }, { entity: -1 }];
+    runtime.world.metadata.runtimeObjectIndexes[entity] = 0;
+    runtime.world.metadata.runtimeObjectSlots[entity] = { items, index: 0 };
+
+    destroyRuntimeEntity(runtime, entity);
+
+    expect(items[0]).toBeNull();
+    expect(runtime.world.metadata.runtimeObjectSlots[entity]).toBeUndefined();
+    expect(runtime.world.metadata.runtimeObjectIndexes[entity]).toBeUndefined();
+  });
+
+  it("nulls destroyed named entity slots in runtime metadata-backed stores", () => {
+    const runtime = createTestRuntime();
+    const entity = createAliveEntity(runtime);
+    const owner: Record<string, unknown> = { runner: { entity } };
+    runtime.world.metadata.namedEntitySlots[entity] = { owner, key: "runner" };
+
+    destroyRuntimeEntity(runtime, entity);
+
+    expect(owner.runner).toBeNull();
+    expect(runtime.world.metadata.namedEntitySlots[entity]).toBeUndefined();
+  });
+
   it("supports activation and deactivation without destroying the entity", () => {
     const runtime = createTestRuntime();
     const entity = createAliveEntity(runtime);
@@ -280,7 +308,7 @@ describe("three-runtime/destroy-runtime", () => {
   it("returns collection item indexes for collection-backed raycast targets", () => {
     const runtime = createTestRuntime();
     const entity = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
-    runtime.world.metadata.collectionItemIndexes[entity] = 6;
+    runtime.world.metadata.runtimeObjectIndexes[entity] = 6;
 
     const hits = raycastRuntimeEntities(runtime, {
       origin: new Vector3(-1, 0, 0),

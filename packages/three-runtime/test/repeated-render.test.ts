@@ -103,7 +103,9 @@ function createTestWorld() {
     },
     instances: undefined as never,
     metadata: {
-      collectionItemIndexes: [],
+      runtimeObjectIndexes: [],
+      runtimeObjectSlots: [],
+      namedEntitySlots: [],
       entityNames: [],
       stringValues: [""],
       stringIds: new Map([["", 0]]),

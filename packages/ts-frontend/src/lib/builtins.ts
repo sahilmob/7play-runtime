@@ -7,6 +7,10 @@ export type FunctionBodyArgCategory =
   | "soundController"
   | "prefab"
   | "entity"
+  | "runtimeObject"
+  | "entityRef"
+  | "raycastHit"
+  | "raycastHits"
   | "structured";
 
 export type FunctionBodyArgExpectation =
@@ -41,7 +45,7 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     args: ["structured"],
     minArgs: 1,
     maxArgs: 1,
-    returnCategory: "structured",
+    returnCategory: "raycastHits",
   },
   moveBy: {
     args: ["vector"],
@@ -82,17 +86,17 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 2,
   },
   destroy: {
-    args: ["entity"],
+    args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
     maxArgs: 1,
   },
   activate: {
-    args: ["entity"],
+    args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
     maxArgs: 1,
   },
   deactivate: {
-    args: ["entity"],
+    args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
     maxArgs: 1,
   },

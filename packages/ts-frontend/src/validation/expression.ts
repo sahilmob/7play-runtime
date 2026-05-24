@@ -25,6 +25,10 @@ export type ExpressionCategory =
   | "soundController"
   | "prefab"
   | "entity"
+  | "runtimeObject"
+  | "entityRef"
+  | "raycastHit"
+  | "raycastHits"
   | "world"
   | "unknown";
 
@@ -87,9 +91,12 @@ export const inferExpressionCategory = (
 
   if (Node.isElementAccessExpression(expression)) {
     if (isCollectionItemAccess(expression, ctx)) {
-      return { category: "entity" };
+      return { category: "runtimeObject" };
     }
     const target = inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
+    if (target.category === "raycastHits") {
+      return { category: "raycastHit" };
+    }
     if (target.category === "structured") {
       return { category: "structured" };
     }
@@ -141,7 +148,7 @@ export const inferExpressionCategory = (
   }
 
   if (Node.isPropertyAccessExpression(expression)) {
-    return inferPropertyAccessCategory(expression, ctx, options.currentEntityName);
+    return inferPropertyAccessCategory(expression, ctx, options);
   }
 
   return { category: "unknown" };
@@ -200,7 +207,7 @@ const inferCallExpressionCategory = (
   }
 
   if (helperName === "raycast") {
-    return { category: "structured" };
+    return { category: "raycastHits" };
   }
 
   return { category: "unknown" };
@@ -345,8 +352,12 @@ const isNegativeNumericLiteral = (expression: PrefixUnaryExpression): boolean =>
 const inferPropertyAccessCategory = (
   expression: PropertyAccessExpression,
   ctx: ValidationCtx,
-  currentEntityName = ROOT,
+  options: {
+    scope?: FunctionScope;
+    currentEntityName?: string;
+  } = {},
 ): ExpressionCategoryResult => {
+  const currentEntityName = options.currentEntityName ?? ROOT;
   const chain = getPropertyAccessChain(expression);
   if (!chain) {
     return { category: "unknown" };
@@ -384,20 +395,49 @@ const inferPropertyAccessCategory = (
     return { category: entityInfo.stateFields.get(stateKey) ?? "unknown" };
   }
 
-  const collectionAccess = getCollectionStateAccess(expression, ctx);
+  const collectionAccess = getCollectionStateAccess(expression, ctx, {
+    scope: options.scope,
+  });
   if (collectionAccess) {
     return { category: collectionAccess.category ?? "unknown" };
   }
 
   const target = inferExpressionCategory("", expression.getExpression(), ctx, {
+    scope: options.scope,
     currentEntityName,
   });
+  if (target.category === "raycastHit") {
+    switch (expression.getName()) {
+      case "target":
+        return { category: "entityRef" };
+      case "distance":
+      case "itemIndex":
+        return { category: "scalar" };
+      case "point":
+        return { category: "vector" };
+      case "key":
+      case "template":
+        return { category: "string" };
+      default:
+        return { category: "unknown" };
+    }
+  }
+  if (target.category === "runtimeObject") {
+    switch (expression.getName()) {
+      case "entity":
+        return { category: "entityRef" };
+      case "state":
+        return { category: "structured" };
+      default:
+        return { category: "unknown" };
+    }
+  }
   if (target.category === "structured") {
     return { category: "unknown" };
   }
 
   if (chain[0] === "world" && chain.length === 2 && ctx.analysis.entitiesByName.has(chain[1]!)) {
-    return { category: "entity" };
+    return { category: "runtimeObject" };
   }
 
   return { category: "unknown" };
@@ -437,6 +477,9 @@ function isCollectionItemAccess(expression: ElementAccessExpression, ctx: Valida
 function getCollectionStateAccess(
   expression: PropertyAccessExpression,
   ctx: ValidationCtx,
+  options?: {
+    scope?: FunctionScope;
+  },
 ): { category?: ExpressionCategory } | null {
   if (expression.getName() === "state") {
     return null;
@@ -446,11 +489,21 @@ function getCollectionStateAccess(
   if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
     return null;
   }
-  const itemAccess = stateAccess.getExpression();
-  if (!Node.isElementAccessExpression(itemAccess) || !isCollectionItemAccess(itemAccess, ctx)) {
+
+  const itemTarget = stateAccess.getExpression();
+  if (Node.isIdentifier(itemTarget)) {
+    const category = options?.scope
+      ? getKnownFunctionScopeCategory(options.scope, itemTarget.getText())
+      : undefined;
+    if (category === "runtimeObject") {
+      return { category: undefined };
+    }
+  }
+
+  if (!Node.isElementAccessExpression(itemTarget) || !isCollectionItemAccess(itemTarget, ctx)) {
     return null;
   }
-  const target = itemAccess.getExpression();
+  const target = itemTarget.getExpression();
   if (!Node.isPropertyAccessExpression(target)) {
     return null;
   }

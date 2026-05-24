@@ -140,6 +140,23 @@ Auto-fix style issues:
 pnpm fix
 ```
 
+Dependency and dead-code checks:
+
+```bash
+pnpm knip
+pnpm knip:files
+pnpm knip:deps
+pnpm deadfile
+pnpm npm-check
+```
+
+Notes:
+
+- `pnpm knip` is the primary workspace-aware unused code and dependency check.
+- `pnpm deadfile` runs a repo wrapper that feeds the monorepo entrypoints into `deadfile`.
+- `deadfile` is not workspace-aware in the way `knip` is, so expect exploratory output and some false positives on package internals.
+- `pnpm npm-check` is configured for non-interactive outdated-package reporting (`--skip-unused`), since unused dependency detection is already covered better by `knip`.
+
 ## Package-Level Commands
 
 Examples:

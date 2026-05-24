@@ -200,13 +200,20 @@ export function generateRuntimeBinding(
     `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
   );
   lines.push(
-    `const __queueDestroyEntity = (entity) => __queueRuntimeEntityDestroyHelper(__runtime, entity);`,
+    `const __queueDestroyEntity = (entity) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity); };`,
   );
   lines.push(
-    `const __activateEntity = (entity) => __activateRuntimeEntityHelper(__runtime, entity);`,
+    `const __activateEntity = (entity) => { if (entity != null) __activateRuntimeEntityHelper(__runtime, entity); };`,
   );
   lines.push(
-    `const __deactivateEntity = (entity) => __deactivateRuntimeEntityHelper(__runtime, entity);`,
+    `const __deactivateEntity = (entity) => { if (entity != null) __deactivateRuntimeEntityHelper(__runtime, entity); };`,
+  );
+  lines.push(`const __resolveRuntimeObjectEntity = (item) => item?.entity ?? null;`);
+  lines.push(
+    `const __readRuntimeObjectState = (item, key, fallback) => item?.state?.[key] ?? fallback;`,
+  );
+  lines.push(
+    `const __writeRuntimeObjectState = (item, key, value) => { if (item != null) item.state[key] = value; };`,
   );
   if (features.raycast) {
     lines.push(`const __raycast = (query) => __raycastRuntimeEntitiesHelper(__runtime, query);`);

@@ -66,7 +66,7 @@ function createRuntimeInputState(): RuntimeInputState {
     pointerPressed: false,
     pointerReleased: false,
     moveX: 0,
-    moveZ: 0,
+    moveY: 0,
     moveActive: false,
   };
 }

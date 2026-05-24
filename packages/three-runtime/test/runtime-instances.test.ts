@@ -33,7 +33,7 @@ function createTestWorld() {
       pointerPressed: boolean;
       pointerReleased: boolean;
       moveX: number;
-      moveZ: number;
+      moveY: number;
       moveActive: boolean;
     };
     interaction: RuntimeInteractionRegistry;
@@ -58,7 +58,7 @@ function createTestWorld() {
       pointerPressed: false,
       pointerReleased: false,
       moveX: 0,
-      moveZ: 0,
+      moveY: 0,
       moveActive: false,
     },
     interaction: {

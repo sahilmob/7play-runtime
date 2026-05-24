@@ -49,25 +49,7 @@ export function buildSpriteManifest(program: LoweredProgramModel): string {
   return `const __spriteUrls = {\n${entries}\n};`;
 }
 
-export function generateLayoutHelpers(profile: GeneratorSpatialProfile): string {
-  const horizontalAxis = profile.horizontalAxis;
-  const verticalAxis = profile.verticalAxis;
-  const depthAxis = profile.depthAxis;
-  const colStep = `(step.${horizontalAxis} !== 0 ? step.${horizontalAxis} : step.${verticalAxis})`;
-  const rowStep = `(step.${verticalAxis} !== 0 ? step.${verticalAxis} : step.${horizontalAxis})`;
-  const axisRingExpr = (axis: "x" | "y" | "z") =>
-    axis === horizontalAxis
-      ? `center.${horizontalAxis} + Math.cos(__angle) * radius`
-      : axis === verticalAxis
-        ? `center.${verticalAxis} + Math.sin(__angle) * radius`
-        : `center.${depthAxis}`;
-  const axisGridExpr = (axis: "x" | "y" | "z") =>
-    axis === horizontalAxis
-      ? `origin.${horizontalAxis} + __col * ${colStep}`
-      : axis === verticalAxis
-        ? `origin.${verticalAxis} + __row * ${rowStep}`
-        : `origin.${depthAxis}`;
-
+export function generateLayoutHelpers(_profile: GeneratorSpatialProfile): string {
   return [
     `const range = (count) => {`,
     `  const __count = Math.max(0, Math.floor(count));`,
@@ -82,7 +64,7 @@ export function generateLayoutHelpers(profile: GeneratorSpatialProfile): string 
     `  const __items = [];`,
     `  for (let __index = 0; __index < __count; __index += 1) {`,
     `    const __angle = ((startAngle + (__index / __count) * 360) * Math.PI) / 180;`,
-    `    __items.push(new Vector3(${axisRingExpr("x")}, ${axisRingExpr("y")}, ${axisRingExpr("z")}));`,
+    `    __items.push(new Vector3(center.x + Math.cos(__angle) * radius, center.y + Math.sin(__angle) * radius, center.z));`,
     `  }`,
     `  return __items;`,
     `};`,
@@ -92,7 +74,7 @@ export function generateLayoutHelpers(profile: GeneratorSpatialProfile): string 
     `  const __items = [];`,
     `  for (let __row = 0; __row < __rows; __row += 1) {`,
     `    for (let __col = 0; __col < __cols; __col += 1) {`,
-    `      __items.push(new Vector3(${axisGridExpr("x")}, ${axisGridExpr("y")}, ${axisGridExpr("z")}));`,
+    `      __items.push(new Vector3(origin.x + __col * step.x, origin.y + __row * step.y, origin.z));`,
     `    }`,
     `  }`,
     `  return __items;`,

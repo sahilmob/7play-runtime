@@ -9,11 +9,7 @@ const DEFAULT_WORLD3D_PROFILE: ResolvedSpatialProfile = {
   projection: "perspective",
   cameraOffset: [0, 1.5, 8],
   cameraUp: [0, 1, 0],
-  planeXAxis: "x",
-  planeYAxis: "z",
-  depthAxis: "y",
   rotationAxis: "y",
-  worldSpriteAlign: "ground",
   worldSpriteEuler: [-Math.PI / 2, 0, 0],
 };
 
@@ -23,11 +19,7 @@ const BOARD2D_PROFILE: ResolvedSpatialProfile = {
   cameraOffset: [0, 0, 16],
   cameraUp: [0, 1, 0],
   orthographicHeight: 18,
-  planeXAxis: "x",
-  planeYAxis: "y",
-  depthAxis: "z",
   rotationAxis: "z",
-  worldSpriteAlign: "vertical",
   worldSpriteEuler: [0, 0, 0],
 };
 
@@ -37,11 +29,7 @@ const SIDE2D_PROFILE: ResolvedSpatialProfile = {
   cameraOffset: [0, 0, 8.5],
   cameraUp: [0, 1, 0],
   orthographicHeight: 12,
-  planeXAxis: "x",
-  planeYAxis: "y",
-  depthAxis: "z",
   rotationAxis: "z",
-  worldSpriteAlign: "vertical",
   worldSpriteEuler: [0, 0, 0],
 };
 

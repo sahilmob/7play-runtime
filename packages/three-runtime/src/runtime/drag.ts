@@ -36,8 +36,7 @@ export function attachDrag(runtime: ThreeRuntime): void {
     object.getWorldPosition(dragPlanePoint);
 
     if (runtime.space !== "world3d") {
-      dragPlaneNormal.set(0, 0, 0);
-      dragPlaneNormal[runtime.spatialProfile.depthAxis] = 1;
+      dragPlaneNormal.set(0, 0, 1);
     } else {
       runtime.camera.getWorldDirection(dragPlaneNormal);
     }

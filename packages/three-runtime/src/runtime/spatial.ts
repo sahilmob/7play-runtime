@@ -94,11 +94,8 @@ export function raycastRuntimeEntities(
   query: RuntimeRaycastQuery,
 ): RuntimeRaycastHit[] {
   const { origin, direction, maxDistance } = query;
-  const axisX = runtime.spatialProfile.planeXAxis;
-  const axisY = runtime.spatialProfile.planeYAxis;
-  const depthAxis = runtime.spatialProfile.depthAxis;
-  const dirX = getAxisValue(direction, axisX);
-  const dirY = getAxisValue(direction, axisY);
+  const dirX = direction.x;
+  const dirY = direction.y;
   const length = Math.hypot(dirX, dirY);
   if (length <= 1e-6) {
     return [];
@@ -127,15 +124,7 @@ export function raycastRuntimeEntities(
       continue;
     }
 
-    const hit = intersectPlaneRayBox(
-      getAxisValue(origin, axisX),
-      getAxisValue(origin, axisY),
-      normalX,
-      normalY,
-      bounds,
-      axisX,
-      axisY,
-    );
+    const hit = intersectPlaneRayBox(origin.x, origin.y, normalX, normalY, bounds);
     if (!hit) {
       continue;
     }
@@ -153,7 +142,7 @@ export function raycastRuntimeEntities(
     hits.push({
       target: entity,
       distance: hit.distance,
-      point: createPlanePoint(origin, axisX, axisY, depthAxis, hit.pointX, hit.pointY),
+      point: new Vector3(hit.pointX, hit.pointY, origin.z),
       key,
       itemIndex:
         runtime.world.metadata.collectionItemIndexes?.[entity] ??
@@ -171,8 +160,6 @@ export function createEntityOverlapChecker(
 ): (left: number, right: number) => boolean {
   const leftOverlapBox = new Box3();
   const rightOverlapBox = new Box3();
-  const axisX = runtime.spatialProfile.planeXAxis;
-  const axisY = runtime.spatialProfile.planeYAxis;
 
   return (left: number, right: number) => {
     const leftObject = getRuntimeObject3D(runtime, left);
@@ -194,7 +181,7 @@ export function createEntityOverlapChecker(
     rightObject.updateWorldMatrix(true, true);
     setBoundsFromSpatialObject(leftOverlapBox, leftObject);
     setBoundsFromSpatialObject(rightOverlapBox, rightObject);
-    return intersectsPlane(leftOverlapBox, rightOverlapBox, axisX, axisY);
+    return intersectsPlane(leftOverlapBox, rightOverlapBox);
   };
 }
 
@@ -214,18 +201,11 @@ function intersectPlaneRayBox(
   dirX: number,
   dirY: number,
   box: Box3,
-  axisX: "x" | "y" | "z",
-  axisY: "x" | "y" | "z",
 ): { distance: number; pointX: number; pointY: number } | null {
   let tMin = -Infinity;
   let tMax = Infinity;
 
-  const xHit = intersectPlaneAxis(
-    originX,
-    dirX,
-    getAxisValue(box.min, axisX),
-    getAxisValue(box.max, axisX),
-  );
+  const xHit = intersectPlaneAxis(originX, dirX, box.min.x, box.max.x);
   if (!xHit) {
     return null;
   }
@@ -235,12 +215,7 @@ function intersectPlaneRayBox(
     return null;
   }
 
-  const yHit = intersectPlaneAxis(
-    originY,
-    dirY,
-    getAxisValue(box.min, axisY),
-    getAxisValue(box.max, axisY),
-  );
+  const yHit = intersectPlaneAxis(originY, dirY, box.min.y, box.max.y);
   if (!yHit) {
     return null;
   }
@@ -290,39 +265,11 @@ function parseRepeatedRenderItemIndex(key: string): number | undefined {
   return Number.isInteger(parsed) ? parsed : undefined;
 }
 
-function intersectsPlane(
-  left: Box3,
-  right: Box3,
-  axisX: "x" | "y" | "z",
-  axisY: "x" | "y" | "z",
-): boolean {
+function intersectsPlane(left: Box3, right: Box3): boolean {
   return (
-    getAxisValue(left.min, axisX) <= getAxisValue(right.max, axisX) &&
-    getAxisValue(left.max, axisX) >= getAxisValue(right.min, axisX) &&
-    getAxisValue(left.min, axisY) <= getAxisValue(right.max, axisY) &&
-    getAxisValue(left.max, axisY) >= getAxisValue(right.min, axisY)
+    left.min.x <= right.max.x &&
+    left.max.x >= right.min.x &&
+    left.min.y <= right.max.y &&
+    left.max.y >= right.min.y
   );
-}
-
-function getAxisValue(vector: Vector3, axis: "x" | "y" | "z"): number {
-  return vector[axis];
-}
-
-function setAxisValue(vector: Vector3, axis: "x" | "y" | "z", value: number): void {
-  vector[axis] = value;
-}
-
-function createPlanePoint(
-  origin: Vector3,
-  axisX: "x" | "y" | "z",
-  axisY: "x" | "y" | "z",
-  depthAxis: "x" | "y" | "z",
-  pointX: number,
-  pointY: number,
-): Vector3 {
-  const point = new Vector3(origin.x, origin.y, origin.z);
-  setAxisValue(point, axisX, pointX);
-  setAxisValue(point, axisY, pointY);
-  setAxisValue(point, depthAxis, getAxisValue(origin, depthAxis));
-  return point;
 }

@@ -29,11 +29,7 @@ export type ResolvedSpatialProfile = {
   cameraOffset: readonly [number, number, number];
   cameraUp: readonly [number, number, number];
   orthographicHeight?: number;
-  planeXAxis: SpatialAxis;
-  planeYAxis: SpatialAxis;
-  depthAxis: SpatialAxis;
   rotationAxis: SpatialAxis;
-  worldSpriteAlign: "ground" | "vertical";
   worldSpriteEuler: readonly [number, number, number];
 };
 
@@ -174,7 +170,7 @@ export type RuntimeInputState = {
   pointerPressed: boolean;
   pointerReleased: boolean;
   moveX: number;
-  moveZ: number;
+  moveY: number;
   moveActive: boolean;
 };
 

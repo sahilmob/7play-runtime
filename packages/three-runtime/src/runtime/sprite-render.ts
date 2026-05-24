@@ -152,7 +152,7 @@ function resolveWorldSpriteEuler(
       return VERTICAL_EULER;
     case SPRITE_ALIGN_PROFILE:
     default:
-      return runtime.spatialProfile.worldSpriteAlign === "vertical" ? VERTICAL_EULER : GROUND_EULER;
+      return runtime.spatialProfile.worldSpriteEuler;
   }
 }
 

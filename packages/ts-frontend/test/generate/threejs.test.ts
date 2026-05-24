@@ -382,15 +382,14 @@ describe("generate/threejs", () => {
             board: {
               children: {
                 cells: collection(prefabs.cell, {
-                  from: range(2),
-                  with: (_item, index) => {
+                  from: map(range(2), (_item, index) => {
                     const goal = index + 1;
                     return {
                       pos: vec3(index, 0, 0),
                       goal,
                       tint: goal === 1 ? "#ff0000" : "#00ff00",
                     };
-                  }
+                  })
                 })
               },
               systems: {
@@ -511,11 +510,10 @@ describe("generate/threejs", () => {
             board: {
               children: {
                 cells: collection(prefabs.cell, {
-                  from: range(1),
-                  with: (_item, index) => ({
+                  from: map(range(1), (_item, index) => ({
                     pos: vec3(index, 0, 0),
                     tint: "#ff0000",
-                  })
+                  }))
                 })
               }
             }
@@ -2208,7 +2206,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `__items.push(new Vector3(origin.x + __col * (step.x !== 0 ? step.x : step.y), origin.y + __row * (step.y !== 0 ? step.y : step.x), origin.z));`,
+      `__items.push(new Vector3(origin.x + __col * step.x, origin.y + __row * step.y, origin.z));`,
     );
     expect(result.code).toContain(
       `for (const pos of gridPositions({ origin: new Vector3(-2, -1, 0), cols: 2, rows: 2, step: new Vector3(3, 4, 0) })) {`,
@@ -2420,11 +2418,10 @@ describe("generate/threejs", () => {
             board: {
               children: {
                 cells: collection(prefabs.cell, {
-                  from: range(1),
-                  with: (_item, index) => ({
+                  from: map(range(1), (_item, index) => ({
                     pos: vec3(index, 0, 0),
                     goal: index
-                  })
+                  }))
                 })
               },
               systems: {

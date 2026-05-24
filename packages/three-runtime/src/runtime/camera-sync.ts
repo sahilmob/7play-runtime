@@ -23,16 +23,10 @@ export function attachCameraSync(runtime: ThreeRuntime): void {
           CameraBounds.minX[entity],
           CameraBounds.maxX[entity],
         );
-        const secondaryAxis = runtime.spatialProfile.planeYAxis;
-        const currentValue = getAxisValue(cameraTarget, secondaryAxis);
-        setAxisValue(
-          cameraTarget,
-          secondaryAxis,
-          clampAxis(
-            currentValue,
-            getAxisMin(entity, secondaryAxis),
-            getAxisMax(entity, secondaryAxis),
-          ),
+        cameraTarget.y = clampAxis(
+          cameraTarget.y,
+          CameraBounds.minY[entity],
+          CameraBounds.maxY[entity],
         );
       }
 
@@ -64,34 +58,4 @@ function resolveEntityWorldPosition(runtime: ThreeRuntime, entity: number, targe
 
 function clampAxis(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
-}
-
-function getAxisMin(entity: number, axis: "x" | "y" | "z"): number {
-  switch (axis) {
-    case "x":
-      return CameraBounds.minX[entity];
-    case "y":
-      return CameraBounds.minY[entity];
-    case "z":
-      return CameraBounds.minZ[entity];
-  }
-}
-
-function getAxisMax(entity: number, axis: "x" | "y" | "z"): number {
-  switch (axis) {
-    case "x":
-      return CameraBounds.maxX[entity];
-    case "y":
-      return CameraBounds.maxY[entity];
-    case "z":
-      return CameraBounds.maxZ[entity];
-  }
-}
-
-function getAxisValue(vector: Vector3, axis: "x" | "y" | "z"): number {
-  return vector[axis];
-}
-
-function setAxisValue(vector: Vector3, axis: "x" | "y" | "z", value: number): void {
-  vector[axis] = value;
 }

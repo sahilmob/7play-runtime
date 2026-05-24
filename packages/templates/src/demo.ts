@@ -663,32 +663,33 @@ const root = {
       },
     },
     cells: collection(prefabs.boardPixel, {
-      from: gridPositions({
-        origin: ${pixelFlowVec2(pixelFlowBoardOrigin.x, pixelFlowBoardOrigin.y)},
-        cols: ${pixelFlowBoardCols},
-        rows: ${pixelFlowBoardRows},
-        step: ${pixelFlowVec2(pixelFlowBoardStep.x, pixelFlowBoardStep.y)},
-      }),
-      with: (cellPos, cellIndex) => {
-        const cellCol = cellIndex % ${pixelFlowBoardCols};
-        const cellRow = (cellIndex - cellCol) / ${pixelFlowBoardCols};
-        const cellGoal = (cellCol - cellRow + 4) % 4;
-        return {
-          pos: vec3(cellPos.x, cellPos.y, 0.24),
-          goal: cellGoal,
-          tint: cellGoal === 0
-            ? "${pixelFlowColorTint(0)}"
-            : cellGoal === 1
-              ? "${pixelFlowColorTint(1)}"
-              : cellGoal === 2
-                ? "${pixelFlowColorTint(2)}"
-                : "${pixelFlowColorTint(3)}",
-        };
-      },
+      from: map(
+        gridPositions({
+          origin: ${pixelFlowVec2(pixelFlowBoardOrigin.x, pixelFlowBoardOrigin.y)},
+          cols: ${pixelFlowBoardCols},
+          rows: ${pixelFlowBoardRows},
+          step: ${pixelFlowVec2(pixelFlowBoardStep.x, pixelFlowBoardStep.y)},
+        }),
+        (cellPos, cellIndex) => {
+          const cellCol = cellIndex % ${pixelFlowBoardCols};
+          const cellRow = (cellIndex - cellCol) / ${pixelFlowBoardCols};
+          const cellGoal = (cellCol - cellRow + 4) % 4;
+          return {
+            pos: vec3(cellPos.x, cellPos.y, 0.24),
+            goal: cellGoal,
+            tint: cellGoal === 0
+              ? "${pixelFlowColorTint(0)}"
+              : cellGoal === 1
+                ? "${pixelFlowColorTint(1)}"
+                : cellGoal === 2
+                  ? "${pixelFlowColorTint(2)}"
+                  : "${pixelFlowColorTint(3)}",
+          };
+        },
+      ),
     }),
     rackPads: collection(prefabs.rackPad, {
-      from: range(${pixelFlowPropDefs.length}),
-      with: (_pad, padIndex) => {
+      from: map(range(${pixelFlowPropDefs.length}), (_pad, padIndex) => {
         const padCol = padIndex % 2;
         const padRow = (padIndex - padCol) / 2;
         return {
@@ -701,7 +702,7 @@ const root = {
                 ? "${pixelFlowPropDefs[2]!.rackTint}"
                 : "${pixelFlowPropDefs[3]!.rackTint}",
         };
-      },
+      }),
     }),
     rack: {
       state: {
@@ -773,8 +774,7 @@ const root = {
       },
     },
     plates: collection(prefabs.beltPlate, {
-      from: range(${pixelFlowParkedPlateStops.length}),
-      with: (_plate, plateIndex) => {
+      from: map(range(${pixelFlowParkedPlateStops.length}), (_plate, plateIndex) => {
         const parkedX = -4.15;
         const parkedY = plateIndex === 0 ? -5.9 : plateIndex === 1 ? -4.95 : -4.0;
         return {
@@ -782,11 +782,10 @@ const root = {
           parkedX,
           parkedY,
         };
-      },
+      }),
     }),
     props: collection(prefabs.prop, {
-      from: range(${pixelFlowPropDefs.length}),
-      with: (_prop, propIndex) => {
+      from: map(range(${pixelFlowPropDefs.length}), (_prop, propIndex) => {
         const propCol = propIndex % 2;
         const propRow = (propIndex - propCol) / 2;
         const propTint = propIndex === 0
@@ -805,16 +804,15 @@ const root = {
           homeX,
           homeY,
         };
-      },
+      }),
     }),
     propCounters: collection(prefabs.propCounter, {
-      from: range(${pixelFlowPropDefs.length}),
-      with: (_counter, counterIndex) => {
+      from: map(range(${pixelFlowPropDefs.length}), (_counter, counterIndex) => {
         return {
           pos: vec3(0, 0, 0),
           goal: counterIndex,
         };
-      },
+      }),
     }),
     hudScore: {
       components: {
@@ -999,11 +997,10 @@ const root = {
       },
     },
     targets: collection(prefabs.laneTarget, {
-      from: range(3),
-      with: (_item, index) => ({
+      from: map(range(3), (_item, index) => ({
         pos: vec3((-0.8 + (index * 1.2)), 0.35, 0),
         points: index + 1,
-      }),
+      })),
     }),
   },
 };

@@ -227,21 +227,9 @@ function collectCollections(
         );
       const fromInitializer = fromProperty?.getInitializer();
       if (fromInitializer && Node.isExpression(fromInitializer)) {
-        from = fromInitializer;
-      }
-
-      const withProperty = optionsArg
-        .getProperties()
-        .find(
-          (property): property is PropertyAssignment =>
-            Node.isPropertyAssignment(property) && property.getName() === "with",
-        );
-      const withInitializer = withProperty?.getInitializer();
-      if (
-        withInitializer &&
-        (Node.isArrowFunction(withInitializer) || Node.isFunctionExpression(withInitializer))
-      ) {
-        withMapper = withInitializer;
+        const mapped = resolveMappedCollectionSource(fromInitializer);
+        from = mapped?.source ?? fromInitializer;
+        withMapper = mapped?.mapper;
       }
     }
 
@@ -256,6 +244,34 @@ function collectCollections(
   }
 
   return collections;
+}
+
+function resolveMappedCollectionSource(
+  expression: Expression,
+): { source: Expression; mapper?: ArrowFunction | FunctionExpression } | null {
+  if (!Node.isCallExpression(expression) || !Node.isIdentifier(expression.getExpression())) {
+    return null;
+  }
+
+  if (expression.getExpression().getText() !== "map") {
+    return null;
+  }
+
+  const sourceArg = expression.getArguments()[0];
+  const mapperArg = expression.getArguments()[1];
+  if (!sourceArg || !Node.isExpression(sourceArg)) {
+    return null;
+  }
+
+  const mapper =
+    mapperArg && (Node.isArrowFunction(mapperArg) || Node.isFunctionExpression(mapperArg))
+      ? mapperArg
+      : undefined;
+
+  return {
+    source: sourceArg,
+    mapper,
+  };
 }
 
 function resolveCollectionTargetName(target: Expression | undefined): string | undefined {

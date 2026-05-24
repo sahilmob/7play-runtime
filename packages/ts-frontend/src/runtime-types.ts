@@ -14,6 +14,10 @@ declare global {
   const self: RuntimeEntityBinding;
   const world: RuntimeWorldBinding;
   const dt: number;
+  function map<TItem, TResult>(
+    source: readonly TItem[],
+    mapper: (item: TItem, index: Scalar) => TResult,
+  ): readonly TResult[];
   function collection<TItem>(
     target: unknown,
     options: CollectionOptions<TItem>,
@@ -264,7 +268,6 @@ export type RaycastHit = {
 };
 export type CollectionOptions<TItem = unknown> = {
   from: readonly TItem[];
-  with?: (item: TItem, index: Scalar) => unknown;
 };
 export type CollectionDescriptor = {
   readonly __kind: "collection";

@@ -19,27 +19,27 @@ export function attachController(runtime: ThreeRuntime): void {
   const pressedKeys = new Set<string>();
   let hasKeyboardInput = false;
 
-  const setMoveIntent = (x: number, z: number) => {
+  const setMoveIntent = (x: number, y: number) => {
     runtime.world.input.moveX = x;
-    runtime.world.input.moveZ = z;
-    runtime.world.input.moveActive = Math.hypot(x, z) > JOYSTICK_DEADZONE;
+    runtime.world.input.moveY = y;
+    runtime.world.input.moveActive = Math.hypot(x, y) > JOYSTICK_DEADZONE;
   };
 
   const updateKeyboardIntent = () => {
     const moveX =
       (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight") ? 1 : 0) -
       (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft") ? 1 : 0);
-    const moveZ =
-      (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown") ? 1 : 0) -
-      (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp") ? 1 : 0);
-    hasKeyboardInput = moveX !== 0 || moveZ !== 0;
+    const moveY =
+      (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp") ? 1 : 0) -
+      (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown") ? 1 : 0);
+    hasKeyboardInput = moveX !== 0 || moveY !== 0;
     if (!hasKeyboardInput && !runtime.world.input.pointerDown) {
       setMoveIntent(0, 0);
       return;
     }
     if (hasKeyboardInput) {
-      const magnitude = Math.hypot(moveX, moveZ) || 1;
-      setMoveIntent(moveX / magnitude, moveZ / magnitude);
+      const magnitude = Math.hypot(moveX, moveY) || 1;
+      setMoveIntent(moveX / magnitude, moveY / magnitude);
     }
   };
 
@@ -71,8 +71,8 @@ export function attachController(runtime: ThreeRuntime): void {
 
   addFrameSystem(runtime, () => {
     const inputX = runtime.world.input.moveX;
-    const inputZ = runtime.world.input.moveZ;
-    const inputMagnitude = Math.min(1, Math.hypot(inputX, inputZ));
+    const inputY = runtime.world.input.moveY;
+    const inputMagnitude = Math.min(1, Math.hypot(inputX, inputY));
     const steering = runtime.world.input.moveActive && inputMagnitude > JOYSTICK_DEADZONE;
     const dt = runtime.world.time.delta;
     const cameraEntity = getPrimaryCameraEntity(runtime);
@@ -81,8 +81,8 @@ export function attachController(runtime: ThreeRuntime): void {
         ? {
             minX: CameraBounds.minX[cameraEntity],
             maxX: CameraBounds.maxX[cameraEntity],
-            minZ: CameraBounds.minZ[cameraEntity],
-            maxZ: CameraBounds.maxZ[cameraEntity],
+            minY: CameraBounds.minY[cameraEntity],
+            maxY: CameraBounds.maxY[cameraEntity],
           }
         : undefined;
 
@@ -93,13 +93,21 @@ export function attachController(runtime: ThreeRuntime): void {
 
       const maxSpeed = JoystickControl.speed[entity];
       let currentSpeed = JoystickState.speed[entity] || 0;
-      let heading = Rotation.y[entity];
+      const rotationAxis = runtime.spatialProfile.rotationAxis;
+      let heading =
+        rotationAxis === "x"
+          ? Rotation.x[entity]
+          : rotationAxis === "y"
+            ? Rotation.y[entity]
+            : Rotation.z[entity];
       if (steering) {
-        const desiredHeading = Math.atan2(inputX, inputZ);
+        const desiredHeading = Math.atan2(inputX, inputY);
         const headingDelta = normalizeAngle(desiredHeading - heading);
         const nextHeadingDelta = clamp(headingDelta, -TURN_SPEED * dt, TURN_SPEED * dt);
         heading += nextHeadingDelta;
-        Rotation.y[entity] = heading;
+        Rotation.x[entity] = rotationAxis === "x" ? heading : 0;
+        Rotation.y[entity] = rotationAxis === "y" ? heading : 0;
+        Rotation.z[entity] = rotationAxis === "z" ? heading : 0;
 
         const turnAlignment = Math.max(
           MIN_TURN_SPEED_FACTOR,
@@ -113,17 +121,17 @@ export function attachController(runtime: ThreeRuntime): void {
 
       if (currentSpeed > 0) {
         Position.x[entity] += Math.sin(heading) * currentSpeed * dt;
-        Position.z[entity] += Math.cos(heading) * currentSpeed * dt;
+        Position.y[entity] += Math.cos(heading) * currentSpeed * dt;
         if (clampToCameraBounds) {
           Position.x[entity] = clamp(
             Position.x[entity],
             clampToCameraBounds.minX,
             clampToCameraBounds.maxX,
           );
-          Position.z[entity] = clamp(
-            Position.z[entity],
-            clampToCameraBounds.minZ,
-            clampToCameraBounds.maxZ,
+          Position.y[entity] = clamp(
+            Position.y[entity],
+            clampToCameraBounds.minY,
+            clampToCameraBounds.maxY,
           );
         }
       }

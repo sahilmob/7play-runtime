@@ -43,7 +43,7 @@ function createTestWorld() {
       pointerPressed: boolean;
       pointerReleased: boolean;
       moveX: number;
-      moveZ: number;
+      moveY: number;
       moveActive: boolean;
     };
     interaction: RuntimeInteractionRegistry;
@@ -68,7 +68,7 @@ function createTestWorld() {
       pointerPressed: false,
       pointerReleased: false,
       moveX: 0,
-      moveZ: 0,
+      moveY: 0,
       moveActive: false,
     },
     interaction: {
@@ -147,11 +147,7 @@ function createTestRuntime(): ThreeRuntime {
       projection: "perspective",
       cameraOffset: [0, 1.5, 8],
       cameraUp: [0, 1, 0],
-      planeXAxis: "x",
-      planeYAxis: "z",
-      depthAxis: "y",
       rotationAxis: "y",
-      worldSpriteAlign: "ground",
       worldSpriteEuler: [-Math.PI / 2, 0, 0],
     },
     scene: undefined as never,

@@ -451,6 +451,21 @@ export function emitExpression(
       if (expression.helper === "raycast") {
         return `__raycast(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
       }
+      if (expression.helper === "pathPosition") {
+        return `__pathPosition(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "pathHeading") {
+        return `__pathHeading(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "pathSegment") {
+        return `__pathSegment(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "pathActive") {
+        return `__pathActive(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "pathComplete") {
+        return `__pathComplete(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
       return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "object-literal":
       return `{ ${expression.entries
@@ -489,6 +504,9 @@ export function emitEntityExpression(
   }
 
   if (expression.kind === "identifier") {
+    if (expression.name === "self" || expression.name === entity.name) {
+      return binding;
+    }
     const local = getLocalBinding(locals, expression.name);
     if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
       return `__resolveRuntimeObjectEntity(${local.emitted})`;

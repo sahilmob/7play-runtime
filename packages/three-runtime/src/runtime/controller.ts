@@ -10,9 +10,10 @@ import { getPrimaryCameraEntity } from "./core";
 const JOYSTICK_DEADZONE = 0.18;
 const MOVE_ACCELERATION = 11;
 const MOVE_DECELERATION = 16;
-const TURN_SPEED = 5.6;
+const TURN_SPEED = 320;
 const MIN_TURN_SPEED_FACTOR = 0.22;
 const MOVING_SPEED_EPSILON = 0.08;
+const DEG_TO_RAD = Math.PI / 180;
 
 export function attachController(runtime: ThreeRuntime): void {
   const controlledQuery = queryRuntime([JoystickControl, RuntimeFlags]);
@@ -101,7 +102,7 @@ export function attachController(runtime: ThreeRuntime): void {
             ? Rotation.y[entity]
             : Rotation.z[entity];
       if (steering) {
-        const desiredHeading = Math.atan2(inputX, inputY);
+        const desiredHeading = Math.atan2(inputX, inputY) * (180 / Math.PI);
         const headingDelta = normalizeAngle(desiredHeading - heading);
         const nextHeadingDelta = clamp(headingDelta, -TURN_SPEED * dt, TURN_SPEED * dt);
         heading += nextHeadingDelta;
@@ -111,7 +112,7 @@ export function attachController(runtime: ThreeRuntime): void {
 
         const turnAlignment = Math.max(
           MIN_TURN_SPEED_FACTOR,
-          Math.cos(Math.min(Math.abs(headingDelta), Math.PI / 2)),
+          Math.cos(Math.min(Math.abs(headingDelta), 90) * DEG_TO_RAD),
         );
         const targetSpeed = maxSpeed * inputMagnitude * turnAlignment;
         currentSpeed = approach(currentSpeed, targetSpeed, MOVE_ACCELERATION * dt);
@@ -120,8 +121,9 @@ export function attachController(runtime: ThreeRuntime): void {
       }
 
       if (currentSpeed > 0) {
-        Position.x[entity] += Math.sin(heading) * currentSpeed * dt;
-        Position.y[entity] += Math.cos(heading) * currentSpeed * dt;
+        const headingRadians = heading * DEG_TO_RAD;
+        Position.x[entity] += Math.sin(headingRadians) * currentSpeed * dt;
+        Position.y[entity] += Math.cos(headingRadians) * currentSpeed * dt;
         if (clampToCameraBounds) {
           Position.x[entity] = clamp(
             Position.x[entity],
@@ -154,8 +156,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function normalizeAngle(angle: number): number {
-  if (angle > Math.PI || angle < -Math.PI) {
-    angle = ((((angle + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+  if (angle > 180 || angle < -180) {
+    angle = ((((angle + 180) % 360) + 360) % 360) - 180;
   }
   return angle;
 }

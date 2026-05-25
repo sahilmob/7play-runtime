@@ -41,8 +41,15 @@ declare global {
     direction: Vector;
     maxDistance?: Scalar;
   }): readonly RaycastHit[];
+  function pathPosition(target: Entity): Vector;
+  function pathHeading(target: Entity): Scalar;
+  function pathSegment(target: Entity): Scalar;
+  function pathActive(target: Entity): Bool;
+  function pathComplete(target: Entity): Bool;
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
+  function startPath(target: Entity, distance?: Scalar): void;
+  function stopPath(target: Entity): void;
   function setText(value: Str): void;
   function rotateTo(amount: Scalar): void;
   function rotateBy(amount: Scalar): void;
@@ -132,6 +139,13 @@ export const COMPONENT_OPTION_CATEGORIES = {
   follow: {
     target: "entity",
   },
+  pathFollow: {
+    points: "structured",
+    speed: "scalar",
+    loop: "boolean",
+    orient: "string",
+    offset: "vector",
+  },
   sprite: {
     source: "string",
     align: "string",
@@ -205,8 +219,15 @@ export const GLOBAL_HELPER_SIGNATURES = {
   log: "function log(value: unknown): void",
   raycast:
     "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar }): readonly RaycastHit[]",
+  pathPosition: "function pathPosition(target: Entity): Vector",
+  pathHeading: "function pathHeading(target: Entity): Scalar",
+  pathSegment: "function pathSegment(target: Entity): Scalar",
+  pathActive: "function pathActive(target: Entity): Bool",
+  pathComplete: "function pathComplete(target: Entity): Bool",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
+  startPath: "function startPath(target: Entity, distance?: Scalar): void",
+  stopPath: "function stopPath(target: Entity): void",
   setText: "function setText(value: Str): void",
   rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
@@ -353,6 +374,13 @@ export type ComponentConfigMap = {
   };
   follow?: {
     target: Entity;
+  };
+  pathFollow?: {
+    points: readonly Vector[];
+    speed: Scalar;
+    loop?: Bool;
+    orient?: Str;
+    offset?: Vector;
   };
   sprite?: {
     source: Str;

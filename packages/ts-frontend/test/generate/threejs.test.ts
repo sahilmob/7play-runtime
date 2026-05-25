@@ -263,6 +263,67 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`Sprite.align[tile] = -1;`);
   });
 
+  it("should lower path-follow components and helpers into the runtime capability", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            plate: {
+              components: {
+                pathFollow: {
+                  points: [vec2(0, 0), vec2(2, 0), vec2(2, 2)],
+                  speed: 2,
+                  orient: "tangent",
+                  offset: vec3(0, 0, 0.2),
+                }
+              },
+              systems: {
+                tick(self, world) {
+                  startPath(self);
+                  const pos = pathPosition(self);
+                  const heading = pathHeading(self);
+                  const segment = pathSegment(self);
+                  const active = pathActive(self);
+                  const complete = pathComplete(self);
+                  log(pos.x + heading + segment + (active ? 1 : 0) + (complete ? 1 : 0));
+                  stopPath(self);
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { PathFollow } from "@7play/three-runtime/runtime/components/path";`,
+    );
+    expect(result.code).toContain(
+      `import { attachPathFollow, getRuntimePathHeading as __getRuntimePathHeadingHelper, getRuntimePathPosition as __getRuntimePathPositionHelper, getRuntimePathSegment as __getRuntimePathSegmentHelper, isRuntimePathActive as __isRuntimePathActiveHelper, isRuntimePathComplete as __isRuntimePathCompleteHelper, registerRuntimePath as __registerRuntimePathHelper, startRuntimePath as __startRuntimePathHelper, stopRuntimePath as __stopRuntimePathHelper } from "@7play/three-runtime/runtime/path-follow";`,
+    );
+    expect(result.code).toContain(`attachPathFollow(__runtime);`);
+    expect(result.code).toContain(`addComponent(world, PathFollow, plate);`);
+    expect(result.code).toContain(
+      `PathFollow.pathId[plate] = __registerRuntimePath([new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(2, 2, 0)]);`,
+    );
+    expect(result.code).toContain(`PathFollow.speed[plate] = 2;`);
+    expect(result.code).toContain(
+      `PathFollow.orient[plate] = (("tangent") === "tangent" ? 1 : 0);`,
+    );
+    expect(result.code).toContain(`__startPath(plate);`);
+    expect(result.code).toContain(`const pos = __pathPosition(plate);`);
+    expect(result.code).toContain(`const heading = __pathHeading(plate);`);
+    expect(result.code).toContain(`const segment = __pathSegment(plate);`);
+    expect(result.code).toContain(`const active = __pathActive(plate);`);
+    expect(result.code).toContain(`const complete = __pathComplete(plate);`);
+    expect(result.code).toContain(`__stopPath(plate);`);
+  });
+
   it("should lower explicit sprite alignment modes", () => {
     const result = compileSevenPlayTs(
       `

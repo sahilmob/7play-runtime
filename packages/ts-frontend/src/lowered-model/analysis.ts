@@ -20,6 +20,7 @@ export function collectProgramFeatures(
     joystick: false,
     model: program.models.size > 0,
     motion: false,
+    pathFollow: false,
     raycast: false,
     repeatedRender: false,
     sound: program.sounds.size > 0,
@@ -40,6 +41,7 @@ export function collectProgramFeatures(
     features.joystick ||= entity.features.interactions.joystick;
     features.model ||= entity.features.render.model;
     features.motion ||= hasStaticMotionStatements(entity);
+    features.pathFollow ||= entity.components.some((component) => component.kind === "pathFollow");
     features.raycast ||= entity.features.render.raycastable || hasRaycastStatements(entity);
     features.repeatedRender ||=
       hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);

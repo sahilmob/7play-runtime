@@ -206,12 +206,37 @@ export type RuntimeInteractionRegistry = {
 };
 
 export type RuntimeMetadataRegistry = {
+  pathDefinitions: RuntimePathDefinition[];
+  pathIds: Map<string, number>;
   runtimeObjectIndexes: Array<number | undefined>;
   runtimeObjectSlots: Array<{ items: unknown[]; index: number } | undefined>;
   namedEntitySlots: Array<{ owner: Record<string, unknown>; key: string } | undefined>;
   entityNames: string[];
   stringValues: string[];
   stringIds: Map<string, number>;
+};
+
+export type RuntimePathPoint = {
+  x: number;
+  y: number;
+  z: number;
+};
+
+export type RuntimePathSample = {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  segment: number;
+  distance: number;
+  progress: number;
+  completed: boolean;
+};
+
+export type RuntimePathDefinition = {
+  points: RuntimePathPoint[];
+  segmentLengths: number[];
+  totalLength: number;
 };
 
 export type RuntimeDebugRegistry = {

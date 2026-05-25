@@ -91,6 +91,13 @@ export function generateRuntimeImports(
     imports.push(`import { attachMotion } from "@7play/three-runtime/runtime/motion";`);
   }
 
+  if (features.pathFollow) {
+    imports.push(`import { PathFollow } from "@7play/three-runtime/runtime/components/path";`);
+    imports.push(
+      `import { attachPathFollow, getRuntimePathHeading as __getRuntimePathHeadingHelper, getRuntimePathPosition as __getRuntimePathPositionHelper, getRuntimePathSegment as __getRuntimePathSegmentHelper, isRuntimePathActive as __isRuntimePathActiveHelper, isRuntimePathComplete as __isRuntimePathCompleteHelper, registerRuntimePath as __registerRuntimePathHelper, startRuntimePath as __startRuntimePathHelper, stopRuntimePath as __stopRuntimePathHelper } from "@7play/three-runtime/runtime/path-follow";`,
+    );
+  }
+
   imports.push(
     `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
   );
@@ -157,6 +164,9 @@ export function generateRuntimeBinding(
   if (features.motion) {
     lines.push(`attachMotion(__runtime);`);
   }
+  if (features.pathFollow) {
+    lines.push(`attachPathFollow(__runtime);`);
+  }
   if (features.sound) {
     lines.push(`attachSound(__runtime);`);
   }
@@ -215,6 +225,20 @@ export function generateRuntimeBinding(
   lines.push(
     `const __writeRuntimeObjectState = (item, key, value) => { if (item != null) item.state[key] = value; };`,
   );
+  if (features.pathFollow) {
+    lines.push(
+      `const __registerRuntimePath = (points) => __registerRuntimePathHelper(world, points);`,
+    );
+    lines.push(
+      `const __startPath = (entity, distance) => __startRuntimePathHelper(world, entity, distance);`,
+    );
+    lines.push(`const __stopPath = (entity) => __stopRuntimePathHelper(world, entity);`);
+    lines.push(`const __pathPosition = (entity) => __getRuntimePathPositionHelper(world, entity);`);
+    lines.push(`const __pathHeading = (entity) => __getRuntimePathHeadingHelper(world, entity);`);
+    lines.push(`const __pathSegment = (entity) => __getRuntimePathSegmentHelper(world, entity);`);
+    lines.push(`const __pathActive = (entity) => __isRuntimePathActiveHelper(world, entity);`);
+    lines.push(`const __pathComplete = (entity) => __isRuntimePathCompleteHelper(world, entity);`);
+  }
   if (features.raycast) {
     lines.push(`const __raycast = (query) => __raycastRuntimeEntitiesHelper(__runtime, query);`);
   }

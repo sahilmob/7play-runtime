@@ -435,6 +435,10 @@ function emitHelperCall(
         names,
         selfStoreBinding,
       );
+    case "startPath":
+      return `__startPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
+    case "stopPath":
+      return `__stopPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "setText": {
       const value = emitExpression(
         args[0],

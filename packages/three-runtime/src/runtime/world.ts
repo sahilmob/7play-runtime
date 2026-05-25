@@ -140,6 +140,8 @@ function createRuntimeSystemRegistry(): RuntimeSystemRegistry {
 
 function createRuntimeMetadataRegistry(): RuntimeMetadataRegistry {
   return {
+    pathDefinitions: [],
+    pathIds: new Map(),
     runtimeObjectIndexes: [],
     runtimeObjectSlots: [],
     namedEntitySlots: [],

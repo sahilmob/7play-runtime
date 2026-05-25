@@ -200,6 +200,7 @@ export type LoweredProgramFeatures = {
   joystick: boolean;
   model: boolean;
   motion: boolean;
+  pathFollow: boolean;
   raycast: boolean;
   repeatedRender: boolean;
   sound: boolean;

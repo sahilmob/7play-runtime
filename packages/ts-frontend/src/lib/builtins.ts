@@ -47,11 +47,51 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "raycastHits",
   },
+  pathPosition: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "vector",
+  },
+  pathHeading: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "scalar",
+  },
+  pathSegment: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "scalar",
+  },
+  pathActive: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "boolean",
+  },
+  pathComplete: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "boolean",
+  },
   moveBy: {
     args: ["vector"],
   },
   moveTo: {
     args: ["vector"],
+  },
+  startPath: {
+    args: [["entity", "runtimeObject", "entityRef"], "scalar"],
+    minArgs: 1,
+    maxArgs: 2,
+  },
+  stopPath: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
   },
   setText: {
     args: ["string"],

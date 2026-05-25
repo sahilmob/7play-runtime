@@ -18,6 +18,7 @@ import { addFrameSystem } from "./systems";
 import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
 import { getRuntimeObject3D } from "./core";
 import { resolveRuntimeString } from "./string-table";
+import { toRadians } from "@/lib/helpers";
 
 type OverlaySpriteNode = {
   frameCount: number;
@@ -141,7 +142,7 @@ function updateOverlaySpriteNode(
   node.mesh.scale.set(rect.width, rect.height, 1);
   node.mesh.visible = RuntimeFlags.visible[entity] === 1 && !!node.texture;
   node.mesh.renderOrder = Overlay.zIndex[entity] || 0;
-  node.mesh.rotation.set(0, 0, Rotation.z[entity] || 0);
+  node.mesh.rotation.set(0, 0, toRadians(Rotation.z[entity] || 0));
 
   updateOverlaySpriteAnimation(runtime, entity, node);
 }
@@ -231,7 +232,7 @@ function updateOverlayTextNode(runtime: ThreeRuntime, entity: number, node: Over
     runtime.renderer.domElement.clientHeight - rect.top - rect.height / 2,
     0,
   );
-  node.text.rotation.set(0, 0, Rotation.z[entity] || 0);
+  node.text.rotation.set(0, 0, toRadians(Rotation.z[entity] || 0));
   node.text.renderOrder = Overlay.zIndex[entity] || 0;
   node.text.visible = RuntimeFlags.visible[entity] === 1 && text.length > 0;
 }

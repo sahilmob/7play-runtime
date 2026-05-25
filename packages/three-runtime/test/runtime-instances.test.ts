@@ -98,6 +98,8 @@ function createTestWorld() {
     },
     instances: undefined as never,
     metadata: {
+      pathDefinitions: [],
+      pathIds: new Map(),
       runtimeObjectIndexes: [],
       runtimeObjectSlots: [],
       namedEntitySlots: [],

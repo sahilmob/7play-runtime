@@ -8,6 +8,7 @@ import {
   THREE_ADDITIONS_PREFIX,
   THREE_MESH_BVH_MODULE_ID,
   THREE_MESH_BVH_ROOT_MODULE,
+  THREE_RUNTIME_LIB_PREFIX,
   THREE_RUNTIME_PREFIX,
   THREE_MODULE_NAMESPACE,
   THREE_ROOT_MODULE,
@@ -62,8 +63,11 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
       };
     });
 
-    build.onResolve({ filter: /^@7play\/three-runtime\/runtime(?:\/.+)?$/ }, (args) => {
-      if (!args.path.startsWith(THREE_RUNTIME_PREFIX)) {
+    build.onResolve({ filter: /^@7play\/three-runtime\/(?:runtime|lib)(?:\/.+)?$/ }, (args) => {
+      if (
+        !args.path.startsWith(THREE_RUNTIME_PREFIX) &&
+        !args.path.startsWith(THREE_RUNTIME_LIB_PREFIX)
+      ) {
         return;
       }
 
@@ -79,7 +83,10 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
     }));
 
     build.onLoad({ filter: /.*/, namespace: THREE_MODULE_NAMESPACE }, (args) => {
-      if (args.path.startsWith(THREE_RUNTIME_PREFIX)) {
+      if (
+        args.path.startsWith(THREE_RUNTIME_PREFIX) ||
+        args.path.startsWith(THREE_RUNTIME_LIB_PREFIX)
+      ) {
         return {
           contents: threeRuntimeTsSources[args.path],
           loader: "ts",

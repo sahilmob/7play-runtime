@@ -206,6 +206,7 @@ export type LoweredProgramFeatures = {
   sound: boolean;
   sprite: boolean;
   tint: boolean;
+  transformAuthority: boolean;
   touch: boolean;
   overlap: boolean;
 };

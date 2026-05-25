@@ -5,6 +5,7 @@ import * as esbuild from "esbuild";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const runtimeDirPath = path.join(projectRoot, "src/runtime");
+const libDirPath = path.join(projectRoot, "src/lib");
 
 const threeRoot = path.resolve(path.dirname(requireResolveFromProject("three")), "..");
 const bitecsEntry = requireResolveFromProject("bitecs");
@@ -127,15 +128,20 @@ function collectRelativeSpecifiers(source) {
 function collectRuntimeSources() {
   const sources = {};
 
-  for (const filePath of collectFiles(runtimeDirPath)) {
-    if (!filePath.endsWith(".ts")) continue;
-
-    const relativePath = path.relative(runtimeDirPath, filePath).replaceAll(path.sep, "/");
-    const moduleId = `@7play/three-runtime/runtime/${relativePath.replace(/\.ts$/, "")}`;
-    sources[moduleId] = readFileSync(filePath, "utf8");
-  }
+  collectTsSources(sources, runtimeDirPath, "@7play/three-runtime/runtime");
+  collectTsSources(sources, libDirPath, "@7play/three-runtime/lib");
 
   return sources;
+}
+
+function collectTsSources(sources, rootDirPath, modulePrefix) {
+  for (const filePath of collectFiles(rootDirPath)) {
+    if (!filePath.endsWith(".ts")) continue;
+
+    const relativePath = path.relative(rootDirPath, filePath).replaceAll(path.sep, "/");
+    const moduleId = `${modulePrefix}/${relativePath.replace(/\.ts$/, "")}`;
+    sources[moduleId] = readFileSync(filePath, "utf8");
+  }
 }
 
 function collectFiles(dirPath) {

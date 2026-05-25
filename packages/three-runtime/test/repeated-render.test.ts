@@ -10,50 +10,10 @@ import {
   endRepeatedRenderFrame,
   reconcileRepeatedEntity,
 } from "@/runtime/repeated-render";
-import type {
-  RuntimeAnimationRegistry,
-  RuntimeAssets,
-  RuntimeCleanupRegistry,
-  RuntimeDestroyRegistry,
-  RuntimeDebugRegistry,
-  RuntimeInstanceRegistry,
-  RuntimeInteractionRegistry,
-  RuntimeMetadataRegistry,
-  RuntimeRegistry,
-  RuntimeRepeatedRenderRegistry,
-  RuntimeSpatial,
-  RuntimeSystemRegistry,
-  RuntimeClock,
-  ThreeRuntime,
-} from "@/runtime/types";
+import type { ThreeRuntime, ThreeRuntimeWorldState } from "@/runtime/types";
 
 function createTestWorld() {
-  const world = createWorld<{
-    time: RuntimeClock;
-    input: {
-      pointerPosition: Vector3;
-      pointerScreenX: number;
-      pointerScreenY: number;
-      pointerDown: boolean;
-      pointerPressed: boolean;
-      pointerReleased: boolean;
-      moveX: number;
-      moveY: number;
-      moveActive: boolean;
-    };
-    interaction: RuntimeInteractionRegistry;
-    registry: RuntimeRegistry;
-    assets: RuntimeAssets;
-    spatial: RuntimeSpatial;
-    cleanup: RuntimeCleanupRegistry;
-    destroy: RuntimeDestroyRegistry;
-    systems: RuntimeSystemRegistry;
-    instances: RuntimeInstanceRegistry;
-    metadata: RuntimeMetadataRegistry;
-    repeatedRender: RuntimeRepeatedRenderRegistry;
-    animation: RuntimeAnimationRegistry;
-    debug: RuntimeDebugRegistry;
-  }>({
+  const world = createWorld<ThreeRuntimeWorldState>({
     time: { delta: 0, elapsed: 0 },
     input: {
       pointerPosition: new Vector3(),
@@ -100,6 +60,10 @@ function createTestWorld() {
     systems: {
       frame: [],
       update: [],
+    },
+    authority: {
+      movement: { active: [], owner: [], x: [], y: [], z: [] },
+      rotation: { active: [], owner: [], x: [], y: [], z: [] },
     },
     instances: undefined as never,
     metadata: {

@@ -26,6 +26,7 @@ export function collectProgramFeatures(
     sound: program.sounds.size > 0,
     sprite: false,
     tint: false,
+    transformAuthority: false,
     touch: false,
     overlap: false,
   };
@@ -47,6 +48,11 @@ export function collectProgramFeatures(
       hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);
     features.sprite ||= entity.features.render.sprite;
     features.tint ||= entity.features.render.tint;
+    features.transformAuthority ||=
+      entity.features.interactions.dragSource ||
+      entity.features.interactions.joystick ||
+      entity.components.some((component) => component.kind === "pathFollow") ||
+      hasTransformAuthorityStatements(entity);
     features.touch ||= entity.events.some((event) => event.kind === "touchStart");
     features.overlap ||=
       entity.events.some((event) => event.kind === "enter" || event.kind === "exit") ||
@@ -107,6 +113,40 @@ function hasWhileOverlappingStatements(entity: LoweredEntityModel): boolean {
     entity.systems.some((system) => hasWhileOverlappingStatementsInBody(system.body)) ||
     entity.events.some((event) => hasWhileOverlappingStatementsInBody(event.body))
   );
+}
+
+function hasTransformAuthorityStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.systems.some((system) => hasTransformAuthorityStatementsInBody(system.body)) ||
+    entity.events.some((event) => hasTransformAuthorityStatementsInBody(event.body))
+  );
+}
+
+function hasTransformAuthorityStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "helper-call") {
+      return (
+        statement.helper === "moveBy" ||
+        statement.helper === "moveTo" ||
+        statement.helper === "rotateBy" ||
+        statement.helper === "rotateTo"
+      );
+    }
+    if (statement.kind === "if") {
+      return (
+        hasTransformAuthorityStatementsInBody(statement.thenBody) ||
+        hasTransformAuthorityStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (
+      statement.kind === "for" ||
+      statement.kind === "for-of" ||
+      statement.kind === "while-overlapping"
+    ) {
+      return hasTransformAuthorityStatementsInBody(statement.body);
+    }
+    return false;
+  });
 }
 
 function hasRaycastStatements(entity: LoweredEntityModel): boolean {

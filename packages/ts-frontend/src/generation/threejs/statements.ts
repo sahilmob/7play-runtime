@@ -1,8 +1,12 @@
 import type { LoweredEntityModel, LoweredExpression, LoweredStatement } from "@/lowered-model";
 import type { StateFieldCategory } from "@/analysis/program";
 
-import { emitEntityExpression, emitExpression, emitSoundOptions } from "./expressions";
-import { emitMoveLike } from "./motion";
+import {
+  emitEntityExpression,
+  emitExpression,
+  emitSoundOptions,
+  emitVectorAxisExpression,
+} from "./expressions";
 import { emitRenderCall } from "./render-templates";
 import { resolveCanonicalStateStore } from "./state";
 import { indent, sanitizeRenderName } from "./shared";
@@ -412,9 +416,8 @@ function emitHelperCall(
 ): string {
   switch (helper) {
     case "moveBy":
-      return emitMoveLike(
-        "Position",
-        "+=",
+      return emitAuthorityMoveLike(
+        "__moveEntityBy",
         args[0],
         entity,
         binding,
@@ -424,9 +427,8 @@ function emitHelperCall(
         selfStoreBinding,
       );
     case "moveTo":
-      return emitMoveLike(
-        "Position",
-        "=",
+      return emitAuthorityMoveLike(
+        "__moveEntityTo",
         args[0],
         entity,
         binding,
@@ -452,9 +454,8 @@ function emitHelperCall(
       return `Text.text[${binding}] = __internRuntimeString(world, ${value});`;
     }
     case "rotateBy":
-      return emitMoveLike(
-        "Rotation",
-        "+=",
+      return emitAuthorityMoveLike(
+        "__rotateEntityBy",
         args[0],
         entity,
         binding,
@@ -464,9 +465,8 @@ function emitHelperCall(
         selfStoreBinding,
       );
     case "rotateTo":
-      return emitMoveLike(
-        "Rotation",
-        "=",
+      return emitAuthorityMoveLike(
+        "__rotateEntityTo",
         args[0],
         entity,
         binding,
@@ -541,6 +541,89 @@ function emitHelperCall(
     default:
       return "";
   }
+}
+
+function emitAuthorityMoveLike(
+  helperName: "__moveEntityBy" | "__moveEntityTo" | "__rotateEntityBy" | "__rotateEntityTo",
+  vector: LoweredExpression | undefined,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  selfStoreBinding = binding,
+): string {
+  if (!vector) {
+    return "";
+  }
+
+  if (helperName === "__rotateEntityBy" || helperName === "__rotateEntityTo") {
+    return emitAuthorityRotationMoveLike(
+      helperName,
+      vector,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      selfStoreBinding,
+    );
+  }
+
+  const x = emitVectorAxisExpression(
+    vector,
+    "x",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const y = emitVectorAxisExpression(
+    vector,
+    "y",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const z = emitVectorAxisExpression(
+    vector,
+    "z",
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  return `${helperName}(${binding}, ${x}, ${y}, ${z});`;
+}
+
+function emitAuthorityRotationMoveLike(
+  helperName: "__rotateEntityBy" | "__rotateEntityTo",
+  amount: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  selfStoreBinding = binding,
+): string {
+  const emitted = emitExpression(
+    amount,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const rotationAxis = names.spatialProfile.rotationAxis;
+  return `${helperName}(${binding}, ${rotationAxis === "x" ? emitted : "0"}, ${rotationAxis === "y" ? emitted : "0"}, ${rotationAxis === "z" ? emitted : "0"});`;
 }
 
 function getLocalBindingForInitializer(

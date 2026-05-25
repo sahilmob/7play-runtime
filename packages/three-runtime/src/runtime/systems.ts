@@ -1,7 +1,9 @@
 import type { RuntimeSystemRegistry, ThreeRuntime } from "./types";
 
-export function addFrameSystem(runtime: ThreeRuntime, system: () => void): void {
-  getRuntimeSystemRegistry(runtime).frame.push(system);
+export function addFrameSystem(runtime: ThreeRuntime, system: () => void, priority = 0): void {
+  const registry = getRuntimeSystemRegistry(runtime);
+  registry.frame.push({ priority, system });
+  registry.frame.sort((left, right) => left.priority - right.priority);
 }
 
 export function setRuntimeEntityUpdate(
@@ -18,7 +20,7 @@ export function runRuntimeEntityUpdate(runtime: ThreeRuntime, entity: number): v
 
 export function runRuntimeFrameSystems(runtime: ThreeRuntime): void {
   for (const frameSystem of getRuntimeSystemRegistry(runtime).frame) {
-    frameSystem();
+    frameSystem.system();
   }
 }
 

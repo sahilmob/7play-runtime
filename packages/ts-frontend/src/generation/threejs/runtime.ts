@@ -91,6 +91,12 @@ export function generateRuntimeImports(
     imports.push(`import { attachMotion } from "@7play/three-runtime/runtime/motion";`);
   }
 
+  if (features.transformAuthority) {
+    imports.push(
+      `import { attachTransformAuthority, moveRuntimeEntityBy as __moveRuntimeEntityByHelper, moveRuntimeEntityTo as __moveRuntimeEntityToHelper, rotateRuntimeEntityBy as __rotateRuntimeEntityByHelper, rotateRuntimeEntityTo as __rotateRuntimeEntityToHelper } from "@7play/three-runtime/runtime/transform-authority";`,
+    );
+  }
+
   if (features.pathFollow) {
     imports.push(`import { PathFollow } from "@7play/three-runtime/runtime/components/path";`);
     imports.push(
@@ -164,6 +170,9 @@ export function generateRuntimeBinding(
   if (features.motion) {
     lines.push(`attachMotion(__runtime);`);
   }
+  if (features.transformAuthority) {
+    lines.push(`attachTransformAuthority(__runtime);`);
+  }
   if (features.pathFollow) {
     lines.push(`attachPathFollow(__runtime);`);
   }
@@ -218,6 +227,20 @@ export function generateRuntimeBinding(
   lines.push(
     `const __deactivateEntity = (entity) => { if (entity != null) __deactivateRuntimeEntityHelper(__runtime, entity); };`,
   );
+  if (features.transformAuthority) {
+    lines.push(
+      `const __moveEntityTo = (entity, x, y, z) => __moveRuntimeEntityToHelper(world, entity, x, y, z);`,
+    );
+    lines.push(
+      `const __moveEntityBy = (entity, x, y, z) => __moveRuntimeEntityByHelper(world, entity, x, y, z);`,
+    );
+    lines.push(
+      `const __rotateEntityTo = (entity, x, y, z) => __rotateRuntimeEntityToHelper(world, entity, x, y, z);`,
+    );
+    lines.push(
+      `const __rotateEntityBy = (entity, x, y, z) => __rotateRuntimeEntityByHelper(world, entity, x, y, z);`,
+    );
+  }
   lines.push(`const __resolveRuntimeObjectEntity = (item) => item?.entity ?? null;`);
   lines.push(
     `const __readRuntimeObjectState = (item, key, fallback) => item?.state?.[key] ?? fallback;`,

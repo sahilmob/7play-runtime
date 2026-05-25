@@ -132,13 +132,14 @@ function emitMotionAxisAssignments(
         bindingMap,
         names,
         options,
+        new Map(),
       ),
     );
     return `${store}.${axis}[${binding}] = ${terms.join(" + ")};`;
   });
 }
 
-function emitStaticMotionAxis(
+export function emitStaticMotionAxis(
   helper: "moveBy" | "rotateBy",
   expression: LoweredExpression | undefined,
   axisIndex: number,
@@ -149,6 +150,7 @@ function emitStaticMotionAxis(
   options: {
     stripDelta: boolean;
   },
+  locals: Map<string, LocalBinding>,
   selfStoreBinding = binding,
 ): string {
   if (helper === "rotateBy") {
@@ -168,7 +170,7 @@ function emitStaticMotionAxis(
       binding,
       bindingMap,
       names,
-      new Map(),
+      locals,
       selfStoreBinding,
     );
     return options.stripDelta ? stripDeltaFactor(emitted) : emitted;

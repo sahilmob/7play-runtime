@@ -110,8 +110,21 @@ export type RuntimeDestroyRegistry = {
 };
 
 export type RuntimeSystemRegistry = {
-  frame: Array<() => void>;
+  frame: Array<{ priority: number; system: () => void }>;
   update: Array<(() => void) | undefined>;
+};
+
+export type RuntimeTransformChannel = {
+  active: Array<number | undefined>;
+  owner: Array<number | undefined>;
+  x: Array<number | undefined>;
+  y: Array<number | undefined>;
+  z: Array<number | undefined>;
+};
+
+export type RuntimeTransformAuthorityRegistry = {
+  movement: RuntimeTransformChannel;
+  rotation: RuntimeTransformChannel;
 };
 
 export type RuntimeRepeatedRenderOwnerState = {
@@ -255,6 +268,7 @@ export type ThreeRuntimeWorldState = {
   cleanup: RuntimeCleanupRegistry;
   destroy: RuntimeDestroyRegistry;
   systems: RuntimeSystemRegistry;
+  authority: RuntimeTransformAuthorityRegistry;
   instances: RuntimeInstanceRegistry;
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;

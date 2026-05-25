@@ -6,49 +6,10 @@ import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { OwnedInstance } from "@/runtime/components/instances";
 import { RuntimeFlags } from "@/runtime/components/core";
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
-import type {
-  RuntimeAnimationRegistry,
-  RuntimeAssets,
-  RuntimeCleanupRegistry,
-  RuntimeDestroyRegistry,
-  RuntimeDebugRegistry,
-  RuntimeInteractionRegistry,
-  RuntimeInstanceRegistry,
-  RuntimeMetadataRegistry,
-  RuntimeRegistry,
-  RuntimeRepeatedRenderRegistry,
-  RuntimeClock,
-  RuntimeSpatial,
-  RuntimeSystemRegistry,
-} from "@/runtime/types";
+import type { ThreeRuntimeWorldState } from "@/runtime/types";
 
 function createTestWorld() {
-  const world = createWorld<{
-    time: RuntimeClock;
-    input: {
-      pointerPosition: Vector3;
-      pointerScreenX: number;
-      pointerScreenY: number;
-      pointerDown: boolean;
-      pointerPressed: boolean;
-      pointerReleased: boolean;
-      moveX: number;
-      moveY: number;
-      moveActive: boolean;
-    };
-    interaction: RuntimeInteractionRegistry;
-    registry: RuntimeRegistry;
-    assets: RuntimeAssets;
-    spatial: RuntimeSpatial;
-    cleanup: RuntimeCleanupRegistry;
-    destroy: RuntimeDestroyRegistry;
-    systems: RuntimeSystemRegistry;
-    instances: RuntimeInstanceRegistry;
-    metadata: RuntimeMetadataRegistry;
-    repeatedRender: RuntimeRepeatedRenderRegistry;
-    animation: RuntimeAnimationRegistry;
-    debug: RuntimeDebugRegistry;
-  }>({
+  const world = createWorld<ThreeRuntimeWorldState>({
     time: { delta: 0, elapsed: 0 },
     input: {
       pointerPosition: new Vector3(),
@@ -95,6 +56,10 @@ function createTestWorld() {
     systems: {
       frame: [],
       update: [],
+    },
+    authority: {
+      movement: { active: [], owner: [], x: [], y: [], z: [] },
+      rotation: { active: [], owner: [], x: [], y: [], z: [] },
     },
     instances: undefined as never,
     metadata: {

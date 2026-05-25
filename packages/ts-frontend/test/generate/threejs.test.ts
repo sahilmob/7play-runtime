@@ -743,7 +743,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`addComponent(world, OverlapLifecycle, source);`);
     expect(result.code).toContain(`__registerOverlapWhile(source, worker, () => {`);
     expect(result.code).toContain(`source_state.active[source] = true;`);
-    expect(result.code).toContain(`Position.x[source] += 1;`);
+    expect(result.code).toContain(`__moveEntityBy(source, 1, 0, 0);`);
   });
 
   it("should register gated overlap boolean flags from enter guards on target state", () => {
@@ -1040,7 +1040,7 @@ describe("generate/threejs", () => {
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).not.toContain(`addComponent(world, LinearMotion, token);`);
     expect(result.code).toContain(`addComponent(world, Updatable, token);`);
-    expect(result.code).toContain(`Position.x[token] += token_state.speed[token];`);
+    expect(result.code).toContain(`__moveEntityBy(token, token_state.speed[token], 0, 0);`);
   });
 
   it("should lower dt-scaled motion into velocity components", () => {
@@ -1125,9 +1125,7 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`Rotation.x[collectible] = 0;`);
-    expect(result.code).toContain(`Rotation.y[collectible] = 90;`);
-    expect(result.code).toContain(`Rotation.z[collectible] = 0;`);
+    expect(result.code).toContain(`__rotateEntityTo(collectible, 0, 90, 0);`);
   });
 
   it("should generate scalar rotateTo calls on the rotation z axis for board2d", () => {
@@ -1156,9 +1154,7 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`Rotation.x[collectible] = 0;`);
-    expect(result.code).toContain(`Rotation.y[collectible] = 0;`);
-    expect(result.code).toContain(`Rotation.z[collectible] = 90;`);
+    expect(result.code).toContain(`__rotateEntityTo(collectible, 0, 0, 90);`);
   });
 
   it("should preserve native for and for-of control flow in generated system bodies", () => {
@@ -1652,7 +1648,7 @@ describe("generate/threejs", () => {
       `__renderRoot_state.bob[__renderRoot] = __renderRoot_state.bob[__renderRoot] + 1;`,
     );
     expect(result.code).toContain(
-      `Position.y[__renderRoot] += __renderRoot_state.bob[__renderRoot];`,
+      `__moveEntityBy(__renderRoot, 0, __renderRoot_state.bob[__renderRoot], 0);`,
     );
   });
 
@@ -2309,9 +2305,9 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(
       `const pathStops = [new Vector3(0, 0, 0), new Vector3(1, 0, 2)];`,
     );
-    expect(result.code).toContain(`Position.x[token] = pathStops[token_state.progress[token]].x;`);
-    expect(result.code).toContain(`Position.y[token] = pathStops[token_state.progress[token]].y;`);
-    expect(result.code).toContain(`Position.z[token] = pathStops[token_state.progress[token]].z;`);
+    expect(result.code).toContain(
+      `__moveEntityTo(token, pathStops[token_state.progress[token]].x, pathStops[token_state.progress[token]].y, pathStops[token_state.progress[token]].z);`,
+    );
   });
 
   it("should generate structured state object stores and local nested mutation", () => {

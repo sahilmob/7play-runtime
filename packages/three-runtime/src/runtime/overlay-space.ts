@@ -18,7 +18,7 @@ import { addFrameSystem } from "./systems";
 import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
 import { getRuntimeObject3D } from "./core";
 import { resolveRuntimeString } from "./string-table";
-import { toRadians } from "@/lib/helpers";
+import { toRadians } from "../lib/helpers";
 
 type OverlaySpriteNode = {
   frameCount: number;
@@ -64,16 +64,20 @@ export function attachOverlay(runtime: ThreeRuntime): void {
     textNodes.clear();
   });
 
-  addFrameSystem(runtime, () => {
-    for (const entity of overlaySpriteQuery(runtime.world)) {
-      const node = ensureOverlaySpriteNode(runtime, entity, overlayScene, spriteNodes, loader);
-      updateOverlaySpriteNode(runtime, entity, node);
-    }
-    for (const entity of overlayTextQuery(runtime.world)) {
-      const node = ensureOverlayTextNode(overlayScene, textNodes, entity);
-      updateOverlayTextNode(runtime, entity, node);
-    }
-  });
+  addFrameSystem(
+    runtime,
+    () => {
+      for (const entity of overlaySpriteQuery(runtime.world)) {
+        const node = ensureOverlaySpriteNode(runtime, entity, overlayScene, spriteNodes, loader);
+        updateOverlaySpriteNode(runtime, entity, node);
+      }
+      for (const entity of overlayTextQuery(runtime.world)) {
+        const node = ensureOverlayTextNode(overlayScene, textNodes, entity);
+        updateOverlayTextNode(runtime, entity, node);
+      }
+    },
+    1000,
+  );
 }
 
 function ensureOverlaySpriteNode(

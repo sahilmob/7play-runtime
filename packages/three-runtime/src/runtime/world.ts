@@ -12,6 +12,8 @@ import type {
   RuntimeRegistry,
   RuntimeRepeatedRenderRegistry,
   RuntimeSpatial,
+  RuntimeTransformAuthorityRegistry,
+  RuntimeTransformChannel,
   RuntimeSystemRegistry,
   ThreeRuntimeOptions,
   ThreeRuntimeWorld,
@@ -29,6 +31,7 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
     cleanup: undefined as never,
     destroy: undefined as never,
     systems: undefined as never,
+    authority: undefined as never,
     instances: undefined as never,
     metadata: undefined as never,
     repeatedRender: undefined as never,
@@ -42,6 +45,7 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
   world.cleanup = createRuntimeCleanupRegistry();
   world.destroy = createRuntimeDestroyRegistry();
   world.systems = createRuntimeSystemRegistry();
+  world.authority = createRuntimeTransformAuthorityRegistry();
   world.metadata = createRuntimeMetadataRegistry();
   world.repeatedRender = createRuntimeRepeatedRenderRegistry();
   world.animation = createRuntimeAnimationRegistry();
@@ -135,6 +139,23 @@ function createRuntimeSystemRegistry(): RuntimeSystemRegistry {
   return {
     frame: [],
     update: [],
+  };
+}
+
+function createRuntimeTransformChannel(): RuntimeTransformChannel {
+  return {
+    active: [],
+    owner: [],
+    x: [],
+    y: [],
+    z: [],
+  };
+}
+
+function createRuntimeTransformAuthorityRegistry(): RuntimeTransformAuthorityRegistry {
+  return {
+    movement: createRuntimeTransformChannel(),
+    rotation: createRuntimeTransformChannel(),
   };
 }
 

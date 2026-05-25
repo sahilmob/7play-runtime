@@ -68,7 +68,7 @@ describe("lowered-model", () => {
               moveTo(vec3(0, 0, 0));
             })
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               moveBy(vec3(1, 0, 0));
             }
@@ -122,14 +122,17 @@ describe("lowered-model", () => {
     expect(lowered.features).toEqual({
       animation: true,
       drag: true,
+      fsm: false,
       joystick: true,
       model: true,
       motion: true,
+      pathFollow: false,
       raycast: false,
       repeatedRender: false,
       sound: true,
       sprite: false,
       tint: true,
+      transformWrites: true,
       touch: true,
       overlap: true,
     });

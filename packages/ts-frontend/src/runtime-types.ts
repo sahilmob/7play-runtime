@@ -46,6 +46,8 @@ declare global {
   function pathSegment(target: Entity): Scalar;
   function pathActive(target: Entity): Bool;
   function pathComplete(target: Entity): Bool;
+  function sendState(target: Entity, event: Str): Bool;
+  function matchesState(target: Entity, state: Str): Bool;
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
   function startPath(target: Entity, distance?: Scalar): void;
@@ -61,6 +63,7 @@ declare global {
   function playSoundOnce(sound: unknown, options?: SoundOptions): void;
   function render(target: unknown, overrides?: ComponentConfigMap): void;
   function whileOverlapping(target: unknown, callback: EventCallback): void;
+  function isOverlapping(target: Entity): Bool;
   function destroy(target: Entity): void;
   function activate(target: Entity): void;
   function deactivate(target: Entity): void;
@@ -89,7 +92,6 @@ declare global {
   function dragStart(callback: EventCallback): EventDescriptor<"dragStart">;
   function dragMove(callback: EventCallback): EventDescriptor<"dragMove">;
   function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">;
-  function update(callback: EventCallback): EventDescriptor<"update">;
   function enter(target: unknown, callback: EventCallback): EventDescriptor<"enter">;
   function exit(target: unknown, callback: EventCallback): EventDescriptor<"exit">;
 }
@@ -195,10 +197,6 @@ export const EVENT_SPECS = {
     targetArgs: 1,
     callbackArgs: 1,
   },
-  update: {
-    targetArgs: 0,
-    callbackArgs: 1,
-  },
 } as const;
 
 export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EVENT_SPECS>;
@@ -245,9 +243,9 @@ export const GLOBAL_HELPER_SIGNATURES = {
     "function soundController(sound: unknown, options?: SoundOptions): SoundControllerHandle",
   toggleSound: "function toggleSound(controller: SoundControllerHandle): void",
   touchStart: 'function touchStart(callback: EventCallback): EventDescriptor<"touchStart">',
-  update: 'function update(callback: EventCallback): EventDescriptor<"update">',
   vec2: 'function vec2(x: number, y: number): { readonly __kind: "vec2"; readonly x: number; readonly y: number; readonly z: number }',
   vec3: 'function vec3(x: number, y: number, z: number): { readonly __kind: "vec3"; readonly x: number; readonly y: number; readonly z: number }',
+  isOverlapping: "function isOverlapping(target: Entity): Bool",
   whileOverlapping: "function whileOverlapping(target: unknown, callback: EventCallback): void",
 } as const satisfies Record<string, string>;
 
@@ -260,7 +258,7 @@ export const ENTITY_FIELD_SCHEMA = {
   state: "state-map",
   components: "component-map",
   events: "event-map",
-  systems: "system-map",
+  onUpdate: "system-map",
 } as const;
 
 export const TOP_LEVEL_DECLARATIVE_SCHEMA = {
@@ -326,9 +324,19 @@ export type Event =
   | EventDescriptor<"dragStart">
   | EventDescriptor<"dragMove">
   | EventDescriptor<"dragEnd">
-  | EventDescriptor<"update">
   | EventDescriptor<"enter">
   | EventDescriptor<"exit">;
+
+export type StateMachineTransitionMap = Record<Str, Record<Str, Str>>;
+export type StateMachineLifecycleMap = Record<Str, System>;
+export type StateMachineConfig = {
+  initial: Str;
+  states: StateMachineTransitionMap;
+  context?: StateMap;
+  onEnter?: StateMachineLifecycleMap;
+  onExit?: StateMachineLifecycleMap;
+  onUpdate?: StateMachineLifecycleMap;
+};
 
 export type ComponentConfigMap = {
   animate?: {
@@ -410,9 +418,10 @@ export type Component = ComponentConfigMap[keyof ComponentConfigMap];
 
 export type Entity = {
   events?: Record<string, Event>;
-  systems?: Record<string, System>;
+  onUpdate?: Record<string, System>;
   components?: ComponentConfigMap;
   state?: StateMap;
+  fsm?: StateMachineConfig;
   children?: Record<string, Entity | CollectionDescriptor>;
 };
 

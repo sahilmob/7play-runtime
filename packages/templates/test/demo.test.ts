@@ -59,26 +59,37 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const rackPads = [];`);
     expect(result.code).toContain(`world.rackPads = rackPads;`);
     expect(result.code).toContain(
-      `const props_item_state = createStoreComponent({ overDropZone: "ui8", stock: "f32", goal: "f32", homeX: "f32", homeY: "f32" });`,
+      `const props_item_state = createStoreComponent({ stock: "f32", goal: "f32", homeX: "f32", homeY: "f32" });`,
     );
     expect(result.code).toContain(
       `const props_item_state_strings = createStoreComponent({ tint: "ui32" });`,
     );
-    expect(result.code).toContain(`DragState.active[__propsItem] = false;`);
+    expect(result.code).toContain(`addComponent(world, DragState, __propsItem);`);
+    expect(result.code).toContain(
+      `__attachEntityStateMachine(__propsItem, __registerStateMachine({`,
+    );
     expect(result.code).toContain(
       `Sprite.source[__propsItem] = __internRuntimeString(world, __spriteUrls.propSquare);`,
     );
     expect(result.code).toContain(`addComponent(world, PathFollow, __propsItem);`);
     expect(result.code).toContain(`__setEntityUpdate(__propsItem, () => {`);
-    expect(result.code).toContain(`dropZone_state.occupied[dropZone]`);
     expect(result.code).toContain(
-      `__readRuntimeObjectState(world.dropZone, "propId", 0) === props_item_state.goal[__propsItem]`,
+      `const __isOverlapping = (entity, target) => !!world.spatial.entitiesOverlap?.(entity, target);`,
     );
+    expect(result.code).toContain(`attachOverlap(__runtime);`);
+    expect(result.code).toContain(`dropZone_state.occupied[dropZone]`);
+    expect(result.code).toContain(`if (__matchesState(__propsItem, "inDropZone")) {`);
+    expect(result.code).toContain(`if (__matchesState(__propsItem, "onBelt")) {`);
+    expect(result.code).toContain(`__createSoundController("collect", { volume: 0.35 });`);
+    expect(result.code).toContain(`__sendState(__propsItem, "DROP_TO_ZONE");`);
     expect(result.code).toContain(
       `const rack_state_objects = createObjectStoreComponent({ activePlateByPropId: true });`,
     );
     expect(result.code).toContain(
       `const activePlateByPropId = rack_state_objects.activePlateByPropId[rack];`,
+    );
+    expect(result.code).toContain(
+      `__attachEntityStateMachine(rack, __registerStateMachine({ initial: "idle", states: { idle: { QUEUE_READY: "dispatching" }, dispatching: { DISPATCHED: "idle" } }, context: {} }));`,
     );
     expect(result.code).toContain(`const plateIndexes = range(3);`);
     expect(result.code).toContain(`for (const plateIndex of plateIndexes) {`);
@@ -86,12 +97,23 @@ describe("@7play/templates/demo", () => {
       `!__pathActive(__resolveRuntimeObjectEntity(world.plates[plateIndex]))`,
     );
     expect(result.code).toContain(
-      `__startPath(__resolveRuntimeObjectEntity(world.plates[plateIndex]));`,
+      `(__readRuntimeObjectState(world.plates[plateIndex], "propId", 0) < 0)`,
+    );
+    expect(result.code).toContain(
+      `__sendState(__resolveRuntimeObjectEntity(world.plates[plateIndex]), "DISPATCH_TO_BELT");`,
     );
     expect(result.code).toContain(
       `__startPath(__resolveRuntimeObjectEntity(world.props[__readRuntimeObjectState(world.dropZone, "propId", 0)]));`,
     );
+    expect(result.code).toContain(
+      `__sendState(__resolveRuntimeObjectEntity(world.props[__readRuntimeObjectState(world.dropZone, "propId", 0)]), "DISPATCH_TO_BELT");`,
+    );
+    expect(result.code).toContain(`__sendState(rack, "QUEUE_READY");`);
+    expect(result.code).toContain(`__sendState(rack, "DISPATCHED");`);
     expect(result.code).toContain(`addComponent(world, PathFollow, __platesItem);`);
+    expect(result.code).toContain(
+      `__attachEntityStateMachine(__platesItem, __registerStateMachine({ initial: "parked", states: { parked: { DISPATCH_TO_BELT: "carrying" }, carrying: { COMPLETE: "parked", DEPLETE: "parked" } }, context: {} }));`,
+    );
     expect(result.code).not.toContain(`plate1_state.active[plate1]`);
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
     expect(result.code).not.toContain(`plates_item_state.progress`);
@@ -122,6 +144,11 @@ describe("@7play/templates/demo", () => {
       `__writeRuntimeObjectState(world.props[plates_item_state.propId[__platesItem]], "stock", plates_item_state.stock[__platesItem]);`,
     );
     expect(result.code).toContain(
+      `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "RETURN_HOME");`,
+    );
+    expect(result.code).toContain(`__sendState(__platesItem, "COMPLETE");`);
+    expect(result.code).toContain(`__sendState(__platesItem, "DEPLETE");`);
+    expect(result.code).not.toContain(
       `__stopPath(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]));`,
     );
     expect(result.code).not.toContain(`candidateCells`);
@@ -160,6 +187,9 @@ describe("@7play/templates/demo", () => {
       `__writeRuntimeObjectState(world.props[plates_item_state.propId[__platesItem]], "stock", 0);`,
     );
     expect(result.code).toContain(
+      `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "DEPLETE");`,
+    );
+    expect(result.code).not.toContain(
       `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]));`,
     );
     expect(result.code).not.toContain(`Position.x[redProp] = -18;`);

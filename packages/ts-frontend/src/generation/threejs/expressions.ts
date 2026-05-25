@@ -466,6 +466,15 @@ export function emitExpression(
       if (expression.helper === "pathComplete") {
         return `__pathComplete(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
+      if (expression.helper === "sendState") {
+        return `__sendState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "matchesState") {
+        return `__matchesState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "isOverlapping") {
+        return `__isOverlapping(${emitEntityExpression({ kind: "identifier", name: "self" }, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
       return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "object-literal":
       return `{ ${expression.entries

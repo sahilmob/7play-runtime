@@ -411,6 +411,13 @@ function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   runtime.world.interaction.overlapBooleanFlagRules[entity] = [];
   runtime.world.interaction.dragBooleanFlagRules[entity] = [];
   runtime.world.repeatedRender.owners.delete(entity);
+  if (runtime.world.fsm) {
+    runtime.world.fsm.instances[entity] = undefined;
+    runtime.world.fsm.machineIds[entity] = undefined;
+    if (runtime.world.fsm.lifecycleHooks) {
+      runtime.world.fsm.lifecycleHooks[entity] = undefined;
+    }
+  }
   runtime.world.instances.clearOwner(entity);
   runtime.world.instances.deleteEntity(entity);
   const runtimeObjectSlot = runtime.world.metadata.runtimeObjectSlots?.[entity];

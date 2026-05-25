@@ -2,6 +2,7 @@ import type {
   LoweredCollectionModel,
   LoweredEntityModel,
   LoweredExpression,
+  LoweredStateMachine,
 } from "@/lowered-model";
 
 import { emitComponent } from "./components";
@@ -87,6 +88,21 @@ function buildEntityInternal(
     `world.metadata.namedEntitySlots[${binding}] = { owner: world, key: ${JSON.stringify(entity.name)} };`,
   );
 
+  if (entity.fsm) {
+    lines.push(
+      emitStateMachine(
+        entity.fsm,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        state,
+        emitStatements,
+        storeBinding,
+      ),
+    );
+  }
+
   for (const component of entity.components) {
     const emitted = emitComponent(component, binding, entity, bindingMap, names, storeBinding);
     if (emitted) {
@@ -124,6 +140,109 @@ function buildEntityInternal(
   for (const collection of entity.collections.values()) {
     lines.push(buildCollection(collection, binding, bindingMap, names, state, emitStatements));
   }
+
+  return lines.join("\n");
+}
+
+function emitStateMachine(
+  fsm: LoweredStateMachine,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+  storeBinding: string,
+): string {
+  const lines = [
+    `__attachEntityStateMachine(${binding}, __registerStateMachine({ initial: ${emitExpression(fsm.initial, entity, binding, bindingMap, names, new Map(), storeBinding)}, states: ${emitExpression(fsm.states, entity, binding, bindingMap, names, new Map(), storeBinding)}, context: ${fsm.context ? emitExpression(fsm.context, entity, binding, bindingMap, names, new Map(), storeBinding) : "{}"} }));`,
+  ];
+
+  if (fsm.onEnter.length > 0 || fsm.onExit.length > 0) {
+    lines.push(
+      `__registerEntityStateLifecycle(${binding}, {\n${indent(
+        [
+          fsm.onEnter.length > 0
+            ? `onEnter: (__world, __transition) => {\n${indent(emitLifecycleSwitch("to", fsm.onEnter, entity, binding, bindingMap, names, state, emitStatements, storeBinding))}\n},`
+            : "",
+          fsm.onExit.length > 0
+            ? `onExit: (__world, __transition) => {\n${indent(emitLifecycleSwitch("from", fsm.onExit, entity, binding, bindingMap, names, state, emitStatements, storeBinding))}\n},`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )}\n});`,
+    );
+  }
+
+  return lines.join("\n");
+}
+
+function emitStateMachineUpdateBodies(
+  fsm: LoweredStateMachine,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+  storeBinding: string,
+): string[] {
+  const updateBodies: string[] = [];
+
+  for (const handler of fsm.onUpdate) {
+    const body = emitStatements(
+      stripStaticMotionStatements(handler.body),
+      entity,
+      binding,
+      bindingMap,
+      names,
+      state,
+      new Map(),
+      [],
+      storeBinding,
+    );
+    if (!body.trim()) {
+      continue;
+    }
+    updateBodies.push(
+      `if (__matchesState(${binding}, ${JSON.stringify(handler.state)})) {\n${indent(body)}\n}`,
+    );
+  }
+
+  return updateBodies;
+}
+
+function emitLifecycleSwitch(
+  transitionKey: "from" | "to",
+  handlers: LoweredStateMachine["onEnter"] | LoweredStateMachine["onExit"],
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  emitStatements: EmitStatementsFn,
+  storeBinding: string,
+): string {
+  const lines: string[] = [];
+
+  handlers.forEach((handler: LoweredStateMachine["onEnter"][number], index: number) => {
+    const condition = `__transition.${transitionKey} === ${JSON.stringify(handler.state)}`;
+    const body = emitStatements(
+      handler.body,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      state,
+      new Map(),
+      [],
+      storeBinding,
+    );
+    lines.push(`${index === 0 ? "if" : "else if"} (${condition}) {`);
+    lines.push(indent(body || ""));
+    lines.push(`}`);
+  });
 
   return lines.join("\n");
 }
@@ -407,25 +526,19 @@ function emitInteractionAndMotionSetup(
     }
   }
 
-  for (const event of entity.events) {
-    if (event.kind !== "update") {
-      continue;
-    }
-
-    const body = emitStatements(
-      stripStaticMotionStatements(event.body),
-      entity,
-      binding,
-      bindingMap,
-      names,
-      state,
-      new Map(),
-      [],
-      storeBinding,
+  if (entity.fsm) {
+    updateBodies.push(
+      ...emitStateMachineUpdateBodies(
+        entity.fsm,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        state,
+        emitStatements,
+        storeBinding,
+      ),
     );
-    if (body.trim()) {
-      updateBodies.push(`{\n${indent(body)}\n}`);
-    }
   }
 
   if (updateBodies.length > 0) {
@@ -530,6 +643,21 @@ function buildCollectionItemBody(
       ...buildStateStorageInitialization(entity, binding, bindingMap, names, storeBinding),
     );
     lines.push(...buildCollectionStateInitializationOverrides(entity, binding, storeBinding));
+  }
+
+  if (entity.fsm) {
+    lines.push(
+      emitStateMachine(
+        entity.fsm,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        state,
+        emitStatements,
+        storeBinding,
+      ),
+    );
   }
 
   for (const component of entity.components) {

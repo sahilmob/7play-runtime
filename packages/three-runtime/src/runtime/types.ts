@@ -12,6 +12,7 @@ import type {
   WebGLRenderer,
   Object3D,
 } from "three";
+import type { RuntimeFsmInstance, RuntimeFsmMachine } from "./fsm";
 
 export type SoundControllerOptions = {
   detune?: number;
@@ -116,15 +117,53 @@ export type RuntimeSystemRegistry = {
 
 export type RuntimeTransformChannel = {
   active: Array<number | undefined>;
-  owner: Array<number | undefined>;
+  writer: Array<string | undefined>;
   x: Array<number | undefined>;
   y: Array<number | undefined>;
   z: Array<number | undefined>;
 };
 
-export type RuntimeTransformAuthorityRegistry = {
+export type RuntimeTransformWriteRegistry = {
   movement: RuntimeTransformChannel;
   rotation: RuntimeTransformChannel;
+};
+
+export type RuntimeEntityStateMachineDefinition = {
+  initial: string;
+  states: Record<string, Record<string, string>>;
+  context?: Record<string, unknown>;
+};
+
+export type RuntimeEntityStateMachine = RuntimeFsmMachine<
+  Record<string, unknown>,
+  string,
+  { type: string; payload: undefined }
+>;
+
+export type RuntimeEntityStateMachineInstance = RuntimeFsmInstance<
+  Record<string, unknown>,
+  string,
+  { type: string; payload: undefined }
+>;
+
+export type RuntimeEntityStateLifecycleContext = {
+  entity: number;
+  event: string | null;
+  from: string | null;
+  to: string;
+};
+
+export type RuntimeEntityStateLifecycleHooks = {
+  onEnter?: (world: ThreeRuntimeWorld, context: RuntimeEntityStateLifecycleContext) => void;
+  onExit?: (world: ThreeRuntimeWorld, context: RuntimeEntityStateLifecycleContext) => void;
+};
+
+export type RuntimeFsmRegistry = {
+  definitions: RuntimeEntityStateMachine[];
+  ids: Map<string, number>;
+  instances: Array<RuntimeEntityStateMachineInstance | undefined>;
+  machineIds: Array<number | undefined>;
+  lifecycleHooks: Array<RuntimeEntityStateLifecycleHooks | undefined>;
 };
 
 export type RuntimeRepeatedRenderOwnerState = {
@@ -256,6 +295,7 @@ export type RuntimeDebugRegistry = {
   inspector: boolean;
   overlaps: boolean;
   overlapsVerbose: boolean;
+  transformConflicts: boolean;
 };
 
 export type ThreeRuntimeWorldState = {
@@ -268,7 +308,8 @@ export type ThreeRuntimeWorldState = {
   cleanup: RuntimeCleanupRegistry;
   destroy: RuntimeDestroyRegistry;
   systems: RuntimeSystemRegistry;
-  authority: RuntimeTransformAuthorityRegistry;
+  transformWrites: RuntimeTransformWriteRegistry;
+  fsm: RuntimeFsmRegistry;
   instances: RuntimeInstanceRegistry;
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;

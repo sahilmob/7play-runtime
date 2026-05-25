@@ -25,8 +25,8 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: update((self, world) => {}),
-            onTick: update((self, world) => {})
+            onTouch: touchStart((self, world) => {}),
+            onTouch: touchStart((self, world) => {})
           }
         };
       `,
@@ -61,7 +61,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: banana(() => {})
+            onTouch: banana(() => {})
           }
         };
       `,
@@ -115,7 +115,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: update(123)
+            onTouch: touchStart(123)
           }
         };
       `,
@@ -134,7 +134,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: update((step) => {
+            onTouch: touchStart((step) => {
               moveBy(vec3(1, 0, 0));
             })
           }
@@ -147,7 +147,7 @@ describe("validation/event", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.events.onTick.update must declare exactly 2 parameters: (self, world).",
+      "root.events.onTouch.touchStart must declare exactly 2 parameters: (self, world).",
     );
   });
 
@@ -159,7 +159,7 @@ describe("validation/event", () => {
             tree: {}
           },
           events: {
-            onTick: update((self, world) => {
+            onTouch: touchStart((self, world) => {
               moveBy(vec3(1, 0, 0));
             }),
             onEnterTree: enter(tree, (self, world) => {
@@ -201,7 +201,7 @@ describe("validation/event", () => {
       `
         const ${ROOT} = {
           events: {
-            onTick: update((self, world) => {
+            onTouch: touchStart((self, world) => {
               banana();
             })
           }
@@ -214,7 +214,7 @@ describe("validation/event", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.events.onTick.update uses unsupported helper "banana".',
+      'root.events.onTouch.touchStart uses unsupported helper "banana".',
     );
   });
 });

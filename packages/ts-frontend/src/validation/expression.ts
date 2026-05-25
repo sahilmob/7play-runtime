@@ -1,5 +1,6 @@
 import { ROOT } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
+import { FUNCTION_BODY_HELPER_SPECS } from "@/lib/builtins";
 import {
   BinaryExpression,
   CallExpression,
@@ -208,6 +209,17 @@ const inferCallExpressionCategory = (
 
   if (helperName === "raycast") {
     return { category: "raycastHits" };
+  }
+
+  const helperSpec = FUNCTION_BODY_HELPER_SPECS[
+    helperName as keyof typeof FUNCTION_BODY_HELPER_SPECS
+  ] as
+    | {
+        returnCategory?: ExpressionCategory;
+      }
+    | undefined;
+  if (helperSpec?.returnCategory) {
+    return { category: helperSpec.returnCategory };
   }
 
   return { category: "unknown" };

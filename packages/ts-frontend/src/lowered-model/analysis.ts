@@ -17,6 +17,7 @@ export function collectProgramFeatures(
   const features: LoweredProgramFeatures = {
     animation: false,
     drag: false,
+    fsm: false,
     joystick: false,
     model: program.models.size > 0,
     motion: false,
@@ -26,7 +27,7 @@ export function collectProgramFeatures(
     sound: program.sounds.size > 0,
     sprite: false,
     tint: false,
-    transformAuthority: false,
+    transformWrites: false,
     touch: false,
     overlap: false,
   };
@@ -39,6 +40,7 @@ export function collectProgramFeatures(
         (event) =>
           event.kind === "dragStart" || event.kind === "dragMove" || event.kind === "dragEnd",
       );
+    features.fsm ||= !!entity.fsm;
     features.joystick ||= entity.features.interactions.joystick;
     features.model ||= entity.features.render.model;
     features.motion ||= hasStaticMotionStatements(entity);
@@ -48,15 +50,16 @@ export function collectProgramFeatures(
       hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);
     features.sprite ||= entity.features.render.sprite;
     features.tint ||= entity.features.render.tint;
-    features.transformAuthority ||=
+    features.transformWrites ||=
       entity.features.interactions.dragSource ||
       entity.features.interactions.joystick ||
       entity.components.some((component) => component.kind === "pathFollow") ||
-      hasTransformAuthorityStatements(entity);
+      hasTransformWriteStatements(entity);
     features.touch ||= entity.events.some((event) => event.kind === "touchStart");
     features.overlap ||=
       entity.events.some((event) => event.kind === "enter" || event.kind === "exit") ||
-      hasWhileOverlappingStatements(entity);
+      hasWhileOverlappingStatements(entity) ||
+      hasOverlapChecks(entity);
 
     for (const child of entity.children.values()) {
       visit(child);
@@ -115,14 +118,28 @@ function hasWhileOverlappingStatements(entity: LoweredEntityModel): boolean {
   );
 }
 
-function hasTransformAuthorityStatements(entity: LoweredEntityModel): boolean {
+function hasOverlapChecks(entity: LoweredEntityModel): boolean {
   return (
-    entity.systems.some((system) => hasTransformAuthorityStatementsInBody(system.body)) ||
-    entity.events.some((event) => hasTransformAuthorityStatementsInBody(event.body))
+    entity.systems.some((system) => hasOverlapChecksInBody(system.body)) ||
+    entity.events.some((event) => hasOverlapChecksInBody(event.body)) ||
+    (entity.fsm
+      ? [
+          ...entity.fsm.onEnter.map((handler) => handler.body),
+          ...entity.fsm.onExit.map((handler) => handler.body),
+          ...entity.fsm.onUpdate.map((handler) => handler.body),
+        ].some((body) => hasOverlapChecksInBody(body))
+      : false)
   );
 }
 
-function hasTransformAuthorityStatementsInBody(statements: LoweredStatement[]): boolean {
+function hasTransformWriteStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.systems.some((system) => hasTransformWriteStatementsInBody(system.body)) ||
+    entity.events.some((event) => hasTransformWriteStatementsInBody(event.body))
+  );
+}
+
+function hasTransformWriteStatementsInBody(statements: LoweredStatement[]): boolean {
   return statements.some((statement) => {
     if (statement.kind === "helper-call") {
       return (
@@ -134,8 +151,8 @@ function hasTransformAuthorityStatementsInBody(statements: LoweredStatement[]): 
     }
     if (statement.kind === "if") {
       return (
-        hasTransformAuthorityStatementsInBody(statement.thenBody) ||
-        hasTransformAuthorityStatementsInBody(statement.elseBody ?? [])
+        hasTransformWriteStatementsInBody(statement.thenBody) ||
+        hasTransformWriteStatementsInBody(statement.elseBody ?? [])
       );
     }
     if (
@@ -143,7 +160,7 @@ function hasTransformAuthorityStatementsInBody(statements: LoweredStatement[]): 
       statement.kind === "for-of" ||
       statement.kind === "while-overlapping"
     ) {
-      return hasTransformAuthorityStatementsInBody(statement.body);
+      return hasTransformWriteStatementsInBody(statement.body);
     }
     return false;
   });
@@ -235,6 +252,70 @@ function hasWhileOverlappingStatementsInBody(statements: LoweredStatement[]): bo
     }
     return false;
   });
+}
+
+function hasOverlapChecksInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "helper-call") {
+      return statement.helper === "isOverlapping";
+    }
+    if (statement.kind === "expression") {
+      return hasOverlapExpression(statement.expression);
+    }
+    if (statement.kind === "const") {
+      return hasOverlapExpression(statement.initializer);
+    }
+    if (statement.kind === "state-assignment") {
+      return hasOverlapExpression(statement.value);
+    }
+    if (statement.kind === "if") {
+      return (
+        hasOverlapExpression(statement.condition) ||
+        hasOverlapChecksInBody(statement.thenBody) ||
+        hasOverlapChecksInBody(statement.elseBody ?? [])
+      );
+    }
+    if (
+      statement.kind === "for" ||
+      statement.kind === "for-of" ||
+      statement.kind === "while-overlapping"
+    ) {
+      return hasOverlapChecksInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function hasOverlapExpression(expression: LoweredExpression): boolean {
+  switch (expression.kind) {
+    case "helper-call":
+      return (
+        expression.helper === "isOverlapping" ||
+        expression.args.some((arg) => hasOverlapExpression(arg))
+      );
+    case "property-access":
+      return hasOverlapExpression(expression.target);
+    case "unary":
+      return hasOverlapExpression(expression.operand);
+    case "binary":
+      return hasOverlapExpression(expression.left) || hasOverlapExpression(expression.right);
+    case "conditional":
+      return (
+        hasOverlapExpression(expression.condition) ||
+        hasOverlapExpression(expression.whenTrue) ||
+        hasOverlapExpression(expression.whenFalse)
+      );
+    case "vector-constructor":
+      return expression.args.some((arg) => hasOverlapExpression(arg));
+    case "array-literal":
+      return expression.items.some((item) => hasOverlapExpression(item));
+    case "element-access":
+      return hasOverlapExpression(expression.target) || hasOverlapExpression(expression.index);
+    case "object-literal":
+      return expression.entries.some((entry) => hasOverlapExpression(entry.value));
+    default:
+      return false;
+  }
 }
 
 function isMotionStatement(

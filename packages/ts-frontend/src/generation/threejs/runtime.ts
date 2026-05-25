@@ -91,9 +91,9 @@ export function generateRuntimeImports(
     imports.push(`import { attachMotion } from "@7play/three-runtime/runtime/motion";`);
   }
 
-  if (features.transformAuthority) {
+  if (features.transformWrites) {
     imports.push(
-      `import { attachTransformAuthority, moveRuntimeEntityBy as __moveRuntimeEntityByHelper, moveRuntimeEntityTo as __moveRuntimeEntityToHelper, rotateRuntimeEntityBy as __rotateRuntimeEntityByHelper, rotateRuntimeEntityTo as __rotateRuntimeEntityToHelper } from "@7play/three-runtime/runtime/transform-authority";`,
+      `import { attachTransformConflictDebug, attachTransformWrites, moveRuntimeEntityBy as __moveRuntimeEntityByHelper, moveRuntimeEntityTo as __moveRuntimeEntityToHelper, rotateRuntimeEntityBy as __rotateRuntimeEntityByHelper, rotateRuntimeEntityTo as __rotateRuntimeEntityToHelper } from "@7play/three-runtime/runtime/transform-writes";`,
     );
   }
 
@@ -101,6 +101,12 @@ export function generateRuntimeImports(
     imports.push(`import { PathFollow } from "@7play/three-runtime/runtime/components/path";`);
     imports.push(
       `import { attachPathFollow, getRuntimePathHeading as __getRuntimePathHeadingHelper, getRuntimePathPosition as __getRuntimePathPositionHelper, getRuntimePathSegment as __getRuntimePathSegmentHelper, isRuntimePathActive as __isRuntimePathActiveHelper, isRuntimePathComplete as __isRuntimePathCompleteHelper, registerRuntimePath as __registerRuntimePathHelper, startRuntimePath as __startRuntimePathHelper, stopRuntimePath as __stopRuntimePathHelper } from "@7play/three-runtime/runtime/path-follow";`,
+    );
+  }
+
+  if (features.fsm) {
+    imports.push(
+      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
     );
   }
 
@@ -170,8 +176,9 @@ export function generateRuntimeBinding(
   if (features.motion) {
     lines.push(`attachMotion(__runtime);`);
   }
-  if (features.transformAuthority) {
-    lines.push(`attachTransformAuthority(__runtime);`);
+  if (features.transformWrites) {
+    lines.push(`attachTransformWrites(__runtime);`);
+    lines.push(`if (import.meta.env?.DEV) { attachTransformConflictDebug(__runtime); }`);
   }
   if (features.pathFollow) {
     lines.push(`attachPathFollow(__runtime);`);
@@ -227,7 +234,7 @@ export function generateRuntimeBinding(
   lines.push(
     `const __deactivateEntity = (entity) => { if (entity != null) __deactivateRuntimeEntityHelper(__runtime, entity); };`,
   );
-  if (features.transformAuthority) {
+  if (features.transformWrites) {
     lines.push(
       `const __moveEntityTo = (entity, x, y, z) => __moveRuntimeEntityToHelper(world, entity, x, y, z);`,
     );
@@ -248,6 +255,26 @@ export function generateRuntimeBinding(
   lines.push(
     `const __writeRuntimeObjectState = (item, key, value) => { if (item != null) item.state[key] = value; };`,
   );
+  lines.push(
+    `const __isOverlapping = (entity, target) => !!world.spatial.entitiesOverlap?.(entity, target);`,
+  );
+  if (features.fsm) {
+    lines.push(
+      `const __registerStateMachine = (definition) => __registerRuntimeStateMachineHelper(world, definition);`,
+    );
+    lines.push(
+      `const __attachEntityStateMachine = (entity, machineId) => __attachRuntimeEntityStateMachineHelper(world, entity, machineId);`,
+    );
+    lines.push(
+      `const __registerEntityStateLifecycle = (entity, hooks) => __registerRuntimeEntityStateLifecycleHelper(world, entity, hooks);`,
+    );
+    lines.push(
+      `const __sendState = (entity, event) => __sendRuntimeEntityStateEventHelper(world, entity, event);`,
+    );
+    lines.push(
+      `const __matchesState = (entity, state) => __matchesRuntimeEntityStateHelper(world, entity, state);`,
+    );
+  }
   if (features.pathFollow) {
     lines.push(
       `const __registerRuntimePath = (points) => __registerRuntimePathHelper(world, points);`,

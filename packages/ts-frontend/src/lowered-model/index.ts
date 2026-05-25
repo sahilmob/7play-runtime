@@ -50,6 +50,8 @@ export type {
   LoweredProgramFeatures,
   LoweredProgramModel,
   LoweredRuntimeConfig,
+  LoweredStateMachine,
+  LoweredStateMachineLifecycleHandler,
   LoweredStateField,
   LoweredStatement,
   LoweredSystemModel,

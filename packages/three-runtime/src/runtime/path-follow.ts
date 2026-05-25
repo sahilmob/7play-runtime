@@ -10,14 +10,7 @@ import type {
   ThreeRuntimeWorld,
 } from "./types";
 import { queryRuntime } from "./bitecs";
-import {
-  claimMovementAuthority,
-  claimRotationAuthority,
-  MOVEMENT_AUTHORITY_PATH_FOLLOW,
-  releaseMovementAuthority,
-  releaseRotationAuthority,
-  ROTATION_AUTHORITY_PATH_FOLLOW,
-} from "./transform-authority";
+import { stageRuntimeEntityMovement, stageRuntimeEntityRotation } from "./transform-writes";
 
 const ZERO_PATH_SAMPLE: RuntimePathSample = {
   x: 0,
@@ -38,18 +31,15 @@ export function attachPathFollow(runtime: ThreeRuntime): void {
     () => {
       for (const entity of pathQuery(runtime.world)) {
         if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) {
-          releasePathAuthority(runtime.world, entity);
           continue;
         }
 
         const definition = getRuntimePathDefinition(runtime.world, PathFollow.pathId[entity]);
         if (!definition) {
-          releasePathAuthority(runtime.world, entity);
           continue;
         }
 
         if (PathFollow.active[entity] !== 1) {
-          releasePathAuthority(runtime.world, entity);
           continue;
         }
 
@@ -77,26 +67,24 @@ export function attachPathFollow(runtime: ThreeRuntime): void {
         PathFollow.heading[entity] = sample.heading;
         PathFollow.segment[entity] = sample.segment;
         PathFollow.progress[entity] = sample.progress;
-        claimMovementAuthority(
+        stageRuntimeEntityMovement(
           runtime.world,
           entity,
-          MOVEMENT_AUTHORITY_PATH_FOLLOW,
           sample.x,
           sample.y,
           sample.z,
+          "pathFollow",
         );
 
         if (PathFollow.orient[entity] === 1) {
-          claimRotationAuthority(
+          stageRuntimeEntityRotation(
             runtime.world,
             entity,
-            ROTATION_AUTHORITY_PATH_FOLLOW,
             Rotation.x[entity],
             Rotation.y[entity],
             sample.heading,
+            "pathFollow",
           );
-        } else {
-          releaseRotationAuthority(runtime.world, entity, ROTATION_AUTHORITY_PATH_FOLLOW);
         }
 
         const completed = sample.completed && PathFollow.loop[entity] !== 1;
@@ -149,11 +137,11 @@ export function startRuntimePath(
 }
 
 export function stopRuntimePath(world: ThreeRuntimeWorld, entity: number | null | undefined): void {
+  void world;
   if (entity == null) {
     return;
   }
   PathFollow.active[entity] = 0;
-  releasePathAuthority(world, entity);
 }
 
 export function isRuntimePathActive(
@@ -196,11 +184,6 @@ export function getRuntimePathPosition(
     PathFollow.sampleY[entity] ?? 0,
     PathFollow.sampleZ[entity] ?? 0,
   );
-}
-
-function releasePathAuthority(world: ThreeRuntimeWorld, entity: number): void {
-  releaseMovementAuthority(world, entity, MOVEMENT_AUTHORITY_PATH_FOLLOW);
-  releaseRotationAuthority(world, entity, ROTATION_AUTHORITY_PATH_FOLLOW);
 }
 
 function getRuntimePathDefinition(

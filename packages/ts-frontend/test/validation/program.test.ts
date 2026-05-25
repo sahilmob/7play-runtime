@@ -192,7 +192,7 @@ describe("validation/program", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               moveBy(vec3(1, 0, 0));
             },

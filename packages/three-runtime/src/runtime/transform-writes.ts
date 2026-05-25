@@ -3,28 +3,20 @@ import { addFrameSystem } from "./systems";
 import type { ThreeRuntime, ThreeRuntimeWorld } from "./types";
 import { queryRuntime } from "./bitecs";
 
-export const MOVEMENT_AUTHORITY_MANUAL = 1;
-export const MOVEMENT_AUTHORITY_DRAG = 2;
-export const MOVEMENT_AUTHORITY_CONTROLLER = 3;
-export const MOVEMENT_AUTHORITY_PATH_FOLLOW = 4;
-
-export const ROTATION_AUTHORITY_MANUAL = 1;
-export const ROTATION_AUTHORITY_DRAG = 2;
-export const ROTATION_AUTHORITY_CONTROLLER = 3;
-export const ROTATION_AUTHORITY_PATH_FOLLOW = 4;
-
-export function attachTransformAuthority(runtime: ThreeRuntime): void {
+export function attachTransformWrites(runtime: ThreeRuntime): void {
   const transformQuery = queryRuntime([Transform, RuntimeFlags]);
 
   addFrameSystem(
     runtime,
     () => {
-      const { movement, rotation } = runtime.world.authority;
+      const { movement, rotation } = runtime.world.transformWrites;
 
       for (const entity of transformQuery(runtime.world)) {
         if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) {
           movement.active[entity] = 0;
+          movement.writer[entity] = undefined;
           rotation.active[entity] = 0;
+          rotation.writer[entity] = undefined;
           continue;
         }
 
@@ -33,6 +25,7 @@ export function attachTransformAuthority(runtime: ThreeRuntime): void {
           Position.y[entity] = movement.y[entity] ?? Position.y[entity];
           Position.z[entity] = movement.z[entity] ?? Position.z[entity];
           movement.active[entity] = 0;
+          movement.writer[entity] = undefined;
         }
 
         if (rotation.active[entity] === 1) {
@@ -40,6 +33,7 @@ export function attachTransformAuthority(runtime: ThreeRuntime): void {
           Rotation.y[entity] = rotation.y[entity] ?? Rotation.y[entity];
           Rotation.z[entity] = rotation.z[entity] ?? Rotation.z[entity];
           rotation.active[entity] = 0;
+          rotation.writer[entity] = undefined;
         }
       }
     },
@@ -47,78 +41,48 @@ export function attachTransformAuthority(runtime: ThreeRuntime): void {
   );
 }
 
-export function claimMovementAuthority(
+export function attachTransformConflictDebug(runtime: ThreeRuntime): void {
+  runtime.world.debug.transformConflicts = true;
+}
+
+export function stageRuntimeEntityMovement(
   world: ThreeRuntimeWorld,
-  entity: number,
-  owner: number,
+  entity: number | null | undefined,
   x: number,
   y: number,
   z: number,
+  writer: string,
 ): void {
-  const movement = world.authority.movement;
-  if (movement.active[entity] === 1 && movement.owner[entity] !== owner) {
-    throw new Error(
-      `Movement authority conflict on entity ${entity}: ${movement.owner[entity]} vs ${owner}`,
-    );
+  if (entity == null) {
+    return;
   }
-  movement.owner[entity] = owner;
+  const movement = world.transformWrites.movement;
+  assertTransformConflict(world, "movement", entity, movement.writer[entity], writer);
+  movement.writer[entity] = writer;
   movement.active[entity] = 1;
   movement.x[entity] = x;
   movement.y[entity] = y;
   movement.z[entity] = z;
 }
 
-export function releaseMovementAuthority(
+export function stageRuntimeEntityRotation(
   world: ThreeRuntimeWorld,
   entity: number | null | undefined,
-  owner: number,
+  x: number,
+  y: number,
+  z: number,
+  writer: string,
 ): void {
   if (entity == null) {
     return;
   }
-  const movement = world.authority.movement;
-  if (movement.owner[entity] !== owner) {
-    return;
-  }
-  movement.active[entity] = 0;
-  movement.owner[entity] = 0;
-}
-
-export function claimRotationAuthority(
-  world: ThreeRuntimeWorld,
-  entity: number,
-  owner: number,
-  x: number,
-  y: number,
-  z: number,
-): void {
-  const rotation = world.authority.rotation;
-  if (rotation.active[entity] === 1 && rotation.owner[entity] !== owner) {
-    throw new Error(
-      `Rotation authority conflict on entity ${entity}: ${rotation.owner[entity]} vs ${owner}`,
-    );
-  }
-  rotation.owner[entity] = owner;
+  const rotation = world.transformWrites.rotation;
+  assertTransformConflict(world, "rotation", entity, rotation.writer[entity], writer);
+  rotation.writer[entity] = writer;
   rotation.active[entity] = 1;
   rotation.x[entity] = x;
   rotation.y[entity] = y;
   rotation.z[entity] = z;
-}
-
-export function releaseRotationAuthority(
-  world: ThreeRuntimeWorld,
-  entity: number | null | undefined,
-  owner: number,
-): void {
-  if (entity == null) {
-    return;
-  }
-  const rotation = world.authority.rotation;
-  if (rotation.owner[entity] !== owner) {
-    return;
-  }
-  rotation.active[entity] = 0;
-  rotation.owner[entity] = 0;
 }
 
 export function moveRuntimeEntityTo(
@@ -128,10 +92,7 @@ export function moveRuntimeEntityTo(
   y: number,
   z: number,
 ): void {
-  if (entity == null) {
-    return;
-  }
-  claimMovementAuthority(world, entity, MOVEMENT_AUTHORITY_MANUAL, x, y, z);
+  stageRuntimeEntityMovement(world, entity, x, y, z, "manual");
 }
 
 export function moveRuntimeEntityBy(
@@ -144,15 +105,8 @@ export function moveRuntimeEntityBy(
   if (entity == null) {
     return;
   }
-  const base = resolveMovementBase(world, entity, MOVEMENT_AUTHORITY_MANUAL);
-  claimMovementAuthority(
-    world,
-    entity,
-    MOVEMENT_AUTHORITY_MANUAL,
-    base.x + x,
-    base.y + y,
-    base.z + z,
-  );
+  const base = resolveMovementBase(world, entity, "manual");
+  stageRuntimeEntityMovement(world, entity, base.x + x, base.y + y, base.z + z, "manual");
 }
 
 export function rotateRuntimeEntityTo(
@@ -162,10 +116,7 @@ export function rotateRuntimeEntityTo(
   y: number,
   z: number,
 ): void {
-  if (entity == null) {
-    return;
-  }
-  claimRotationAuthority(world, entity, ROTATION_AUTHORITY_MANUAL, x, y, z);
+  stageRuntimeEntityRotation(world, entity, x, y, z, "manual");
 }
 
 export function rotateRuntimeEntityBy(
@@ -178,24 +129,17 @@ export function rotateRuntimeEntityBy(
   if (entity == null) {
     return;
   }
-  const base = resolveRotationBase(world, entity, ROTATION_AUTHORITY_MANUAL);
-  claimRotationAuthority(
-    world,
-    entity,
-    ROTATION_AUTHORITY_MANUAL,
-    base.x + x,
-    base.y + y,
-    base.z + z,
-  );
+  const base = resolveRotationBase(world, entity, "manual");
+  stageRuntimeEntityRotation(world, entity, base.x + x, base.y + y, base.z + z, "manual");
 }
 
 function resolveMovementBase(
   world: ThreeRuntimeWorld,
   entity: number,
-  owner: number,
+  writer: string,
 ): { x: number; y: number; z: number } {
-  const movement = world.authority.movement;
-  if (movement.active[entity] === 1 && movement.owner[entity] === owner) {
+  const movement = world.transformWrites.movement;
+  if (movement.active[entity] === 1 && movement.writer[entity] === writer) {
     return {
       x: movement.x[entity] ?? Position.x[entity] ?? 0,
       y: movement.y[entity] ?? Position.y[entity] ?? 0,
@@ -212,10 +156,10 @@ function resolveMovementBase(
 function resolveRotationBase(
   world: ThreeRuntimeWorld,
   entity: number,
-  owner: number,
+  writer: string,
 ): { x: number; y: number; z: number } {
-  const rotation = world.authority.rotation;
-  if (rotation.active[entity] === 1 && rotation.owner[entity] === owner) {
+  const rotation = world.transformWrites.rotation;
+  if (rotation.active[entity] === 1 && rotation.writer[entity] === writer) {
     return {
       x: rotation.x[entity] ?? Rotation.x[entity] ?? 0,
       y: rotation.y[entity] ?? Rotation.y[entity] ?? 0,
@@ -227,4 +171,22 @@ function resolveRotationBase(
     y: Rotation.y[entity] ?? 0,
     z: Rotation.z[entity] ?? 0,
   };
+}
+
+function assertTransformConflict(
+  world: ThreeRuntimeWorld,
+  channel: "movement" | "rotation",
+  entity: number,
+  currentWriter: string | undefined,
+  nextWriter: string,
+): void {
+  if (!world.debug.transformConflicts) {
+    return;
+  }
+  if (!currentWriter || currentWriter === nextWriter) {
+    return;
+  }
+  throw new Error(
+    `${channel} write conflict on entity ${entity}: ${currentWriter} vs ${nextWriter}`,
+  );
 }

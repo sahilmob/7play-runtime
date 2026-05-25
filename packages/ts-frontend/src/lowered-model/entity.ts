@@ -4,6 +4,7 @@ import type {
   SemanticComponent,
   SemanticEntityModel,
   SemanticEvent,
+  SemanticStateMachine,
   SemanticSystem,
 } from "@/semantic-model";
 import { extractEventRuntimeOperations, extractSystemRuntimeOperations } from "@/runtime-ops";
@@ -21,6 +22,8 @@ import type {
   LoweredEntityFeatures,
   LoweredEntityModel,
   LoweredEventModel,
+  LoweredStateMachine,
+  LoweredStateMachineLifecycleHandler,
   LoweredSystemModel,
 } from "./types";
 
@@ -41,6 +44,7 @@ export function buildLoweredEntityModel(
     ),
     systems: [...entity.systems.values()].map((system) => lowerSystem(system, entity, names)),
     events: [...entity.events.values()].map((event) => lowerEvent(event, entity, names)),
+    fsm: entity.fsm ? lowerStateMachine(entity.fsm, entity, names) : undefined,
     children: new Map(
       [...entity.children.entries()].map(([name, child]) => [
         name,
@@ -54,6 +58,39 @@ export function buildLoweredEntityModel(
       ]),
     ),
     features: collectEntityFeatures(entity),
+  };
+}
+
+function lowerStateMachine(
+  fsm: SemanticStateMachine,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStateMachine {
+  return {
+    initial: lowerExpression(fsm.initial!, entity, names),
+    states: lowerExpression(fsm.states!, entity, names),
+    context: fsm.context ? lowerExpression(fsm.context, entity, names) : undefined,
+    onEnter: [...fsm.onEnter.values()].map((handler) =>
+      lowerStateMachineLifecycleHandler(handler, entity, names),
+    ),
+    onExit: [...fsm.onExit.values()].map((handler) =>
+      lowerStateMachineLifecycleHandler(handler, entity, names),
+    ),
+    onUpdate: [...fsm.onUpdate.values()].map((handler) =>
+      lowerStateMachineLifecycleHandler(handler, entity, names),
+    ),
+  };
+}
+
+function lowerStateMachineLifecycleHandler(
+  handler: SemanticSystem,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredStateMachineLifecycleHandler {
+  return {
+    state: handler.name,
+    body: lowerFunctionBody(handler.fn, entity, names),
+    operations: extractSystemRuntimeOperations(handler, entity.entity.name),
   };
 }
 

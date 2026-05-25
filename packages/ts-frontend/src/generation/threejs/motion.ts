@@ -282,12 +282,6 @@ export function collectStaticMotionStatements(entity: LoweredEntityModel): Lower
     visit(system.body);
   }
 
-  for (const event of entity.events) {
-    if (event.kind === "update") {
-      visit(event.body);
-    }
-  }
-
   return lines;
 }
 

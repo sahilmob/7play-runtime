@@ -10,13 +10,7 @@ import { addRuntimeCleanup } from "./cleanup";
 import { hasRuntimeComponent, observeRuntimeOnRemove, queryRuntime } from "./bitecs";
 import { PathFollow } from "./components/path";
 import { stopRuntimePath } from "./path-follow";
-import {
-  claimMovementAuthority,
-  MOVEMENT_AUTHORITY_DRAG,
-  MOVEMENT_AUTHORITY_CONTROLLER,
-  MOVEMENT_AUTHORITY_MANUAL,
-  releaseMovementAuthority,
-} from "./transform-authority";
+import { stageRuntimeEntityMovement } from "./transform-writes";
 
 export function attachDrag(runtime: ThreeRuntime): void {
   const draggableQuery = queryRuntime([Draggable, DragState, RuntimeFlags]);
@@ -156,8 +150,6 @@ export function attachDrag(runtime: ThreeRuntime): void {
           if (hasRuntimeComponent(runtime.world, dragEntity, PathFollow)) {
             stopRuntimePath(runtime.world, dragEntity);
           }
-          releaseMovementAuthority(runtime.world, dragEntity, MOVEMENT_AUTHORITY_MANUAL);
-          releaseMovementAuthority(runtime.world, dragEntity, MOVEMENT_AUTHORITY_CONTROLLER);
           draggedEntity = dragEntity;
           const object = getRuntimeObject3D(runtime, dragEntity);
           if (object) {
@@ -201,7 +193,6 @@ export function attachDrag(runtime: ThreeRuntime): void {
           draggedEntity = undefined;
           dragOffset.set(0, 0, 0);
           DragState.active[entity] = 0;
-          releaseMovementAuthority(runtime.world, entity, MOVEMENT_AUTHORITY_DRAG);
           for (const rule of runtime.world.interaction.dragBooleanFlagRules[entity] ?? []) {
             rule.flagStore[rule.flagIndex] = 0;
           }
@@ -218,13 +209,13 @@ export function attachDrag(runtime: ThreeRuntime): void {
           DragState.active[entity] !== 1
         )
           continue;
-        claimMovementAuthority(
+        stageRuntimeEntityMovement(
           runtime.world,
           entity,
-          MOVEMENT_AUTHORITY_DRAG,
           pointerPosition.x,
           pointerPosition.y,
           pointerPosition.z,
+          "drag",
         );
       }
       for (const entity of draggableQuery(runtime.world)) {

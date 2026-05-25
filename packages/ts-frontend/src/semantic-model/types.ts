@@ -51,12 +51,22 @@ export type SemanticEvent = {
   targetArgs: readonly Expression[];
 };
 
+export type SemanticStateMachine = {
+  initial?: Expression;
+  states?: Expression;
+  context?: Expression;
+  onEnter: Map<string, SemanticSystem>;
+  onExit: Map<string, SemanticSystem>;
+  onUpdate: Map<string, SemanticSystem>;
+};
+
 export type SemanticEntityModel = {
   entity: SemanticEntity;
   stateFields: Map<string, SemanticStateField>;
   components: Map<string, SemanticComponent>;
   systems: Map<string, SemanticSystem>;
   events: Map<string, SemanticEvent>;
+  fsm?: SemanticStateMachine;
   children: Map<string, SemanticEntityModel>;
   collections: Map<string, SemanticCollectionModel>;
 };

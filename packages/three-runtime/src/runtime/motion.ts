@@ -1,7 +1,7 @@
 import { RuntimeFlags } from "./components/core";
 import { AngularMotion, AngularVelocity, LinearMotion, LinearVelocity } from "./components/motion";
 import { addFrameSystem } from "./systems";
-import { moveRuntimeEntityBy, rotateRuntimeEntityBy } from "./transform-authority";
+import { moveRuntimeEntityBy, rotateRuntimeEntityBy } from "./transform-writes";
 import type { ThreeRuntime } from "./types";
 import { queryRuntime } from "./bitecs";
 

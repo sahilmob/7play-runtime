@@ -93,6 +93,13 @@ const pixelFlowBoardStep = { x: 0.72, y: -0.72 };
 const pixelFlowDropZone = { x: 0, y: -3.4 };
 const pixelFlowBoardCenter = { x: 0, y: 0.6 };
 const pixelFlowBoardSize = { x: 7.2, y: 5.4 };
+const pixelFlowConveyorTopY = 3.2;
+const pixelFlowConveyorBottomY = -1.6;
+const pixelFlowConveyorRailX = 3.8;
+const pixelFlowConveyorRailWidth = 0.78;
+const pixelFlowConveyorRailHeight = pixelFlowConveyorTopY - pixelFlowConveyorBottomY;
+const pixelFlowConveyorRailCenterY = (pixelFlowConveyorTopY + pixelFlowConveyorBottomY) / 2;
+const pixelFlowConveyorTopWidth = pixelFlowConveyorRailX * 2;
 const pixelFlowBoardRows = pixelFlowGrid.length;
 const pixelFlowBoardCols = pixelFlowGrid[0].length;
 function pixelFlowVec2(x: number, y: number) {
@@ -188,7 +195,7 @@ const prefabs = {
       scale: { scalar: 0.52 },
       visible: { visible: !self.state.depleted },
     },
-    systems: {
+    onUpdate: {
       updateTree(self, world) {
         if (self.state.stock <= 0 && !self.state.depleted) {
           self.state.depleted = true;
@@ -249,7 +256,7 @@ const root = {
         rotate: { rotation: vec3(0, 42, 0) },
         scale: { vec3: vec3(0.64, 0.64, 0.64) },
       },
-      systems: {
+      onUpdate: {
         updateCamp(self, world) {
           if (!self.state.complete && self.state.progress >= self.state.goal) {
             self.state.complete = true;
@@ -275,7 +282,7 @@ const root = {
       },
     },
     grove: {
-      systems: {
+      onUpdate: {
         renderForest(self, world) {
           for (const pos of ringPositions(vec3(0, 0, 0), 4.6, 9, 20)) {
             render(treeNode, {
@@ -306,7 +313,7 @@ const root = {
         rotate: { rotation: vec3(0, 180, 0) },
         scale: { vec3: vec3(0.72, 0.72, 0.72) },
       },
-      systems: {
+      onUpdate: {
         updateWorker(self, world) {
           self.state.animation = self.state.dragging ? "Jog_Fwd_Loop" : "Idle_Loop";
 
@@ -356,12 +363,17 @@ function buildPixelFlowTemplate() {
 const sprites = {
   beltStrip: "./pixelflow/belt/belt-strip.png",
   beltStripVertical: "./pixelflow/belt/belt-strip-vertical.png",
+  beltTile: "./pixelflow/belt/belt-tile.png",
   propSquare: "./pixelflow/props/prop-square.png",
   propSquareInset: "./pixelflow/props/prop-square-inset.png",
   pixelRed: "./pixelflow/pixels/pixel-red.png",
   pixelYellow: "./pixelflow/pixels/pixel-yellow.png",
   pixelGreen: "./pixelflow/pixels/pixel-green.png",
   pixelBlue: "./pixelflow/pixels/pixel-blue.png",
+};
+
+const sounds = {
+  collect: "./collect.mp3",
 };
 
 const prefabs = {
@@ -395,32 +407,53 @@ const prefabs = {
       scale: { vec3: vec3(0.58, 1, 0.58) },
       tint: { color: "#71778f" },
     },
-    systems: {
-      cycle(self, world) {
-        ${buildPixelFlowAttackLogic("self.state")}
-
-        if (pathActive(self) && self.state.stock <= 0) {
-          world.props[self.state.propId].state.stock = 0;
-          destroy(world.props[self.state.propId]);
-          world.rack.state.activePlateByPropId[self.state.propId] = -1;
+    fsm: {
+      initial: "parked",
+      states: {
+        parked: {
+          DISPATCH_TO_BELT: "carrying",
+        },
+        carrying: {
+          COMPLETE: "parked",
+          DEPLETE: "parked",
+        },
+      },
+      onEnter: {
+        carrying(self, world) {
+          startPath(self);
+        },
+      },
+      onExit: {
+        carrying(self, world) {
           stopPath(self);
-          self.state.goal = 0;
-          self.state.stock = 0;
-          self.state.propId = -1;
-        } else if (pathComplete(self)) {
-          world.props[self.state.propId].state.stock = self.state.stock;
-          stopPath(world.props[self.state.propId]);
-          world.rack.state.activePlateByPropId[self.state.propId] = -1;
-          stopPath(self);
-          self.state.goal = 0;
-          self.state.stock = 0;
-          self.state.propId = -1;
-        }
-
-        if (!pathActive(self)) {
+        },
+      },
+      onUpdate: {
+        parked(self, world) {
           rotateTo(0);
           moveTo(vec3(self.state.parkedX, self.state.parkedY, 0.2));
-        }
+        },
+        carrying(self, world) {
+          ${buildPixelFlowAttackLogic("self.state")}
+
+          if (self.state.stock <= 0) {
+            world.props[self.state.propId].state.stock = 0;
+            sendState(world.props[self.state.propId], "DEPLETE");
+            world.rack.state.activePlateByPropId[self.state.propId] = -1;
+            self.state.goal = 0;
+            self.state.stock = 0;
+            self.state.propId = -1;
+            sendState(self, "DEPLETE");
+          } else if (pathComplete(self)) {
+            world.props[self.state.propId].state.stock = self.state.stock;
+            sendState(world.props[self.state.propId], "RETURN_HOME");
+            world.rack.state.activePlateByPropId[self.state.propId] = -1;
+            self.state.goal = 0;
+            self.state.stock = 0;
+            self.state.propId = -1;
+            sendState(self, "COMPLETE");
+          }
+        },
       },
     },
   },
@@ -456,8 +489,6 @@ const prefabs = {
   },
   prop: {
     state: {
-      dragging: false,
-      overDropZone: false,
       stock: 20,
       goal: 0,
       tint: "#ffffff",
@@ -465,7 +496,7 @@ const prefabs = {
       homeY: 0,
     },
     components: {
-      draggable: { dragging: self.state.dragging },
+      draggable: {},
       pathFollow: {
         points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
         speed: 1.72,
@@ -476,41 +507,90 @@ const prefabs = {
       scale: { scalar: 0.58 },
       tint: { color: self.state.tint },
     },
-    systems: {
-      settleHome(self, world) {
-        if (world.dropZone.state.occupied && world.dropZone.state.propId === self.state.goal) {
+    fsm: {
+      initial: "atHome",
+      states: {
+        atHome: {
+          START_DRAG: "dragging",
+          DEPLETE: "depleted",
+        },
+        dragging: {
+          DROP_TO_ZONE: "inDropZone",
+          CANCEL_DRAG: "atHome",
+          DEPLETE: "depleted",
+        },
+        inDropZone: {
+          START_DRAG: "dragging",
+          DISPATCH_TO_BELT: "onBelt",
+          DEPLETE: "depleted",
+        },
+        onBelt: {
+          RETURN_HOME: "atHome",
+          DEPLETE: "depleted",
+        },
+        depleted: {},
+      },
+      onEnter: {
+        onBelt(self, world) {
+          startPath(self);
+        },
+        depleted(self, world) {
+          destroy(self);
+        },
+      },
+      onExit: {
+        onBelt(self, world) {
+          stopPath(self);
+        },
+      },
+      onUpdate: {
+        inDropZone(self, world) {
           rotateTo(0);
           moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.54)});
-        } else if (!self.state.dragging && !pathActive(self)) {
+        },
+        atHome(self, world) {
           rotateTo(0);
           moveTo(vec3(self.state.homeX, self.state.homeY, 0.26));
-        }
+        },
+        onBelt(self, world) {
+          const plateIndex = world.rack.state.activePlateByPropId[self.state.goal];
+          if (plateIndex >= 0) {
+            const liveStock = world.plates[plateIndex].state.stock;
+            if (liveStock < self.state.stock) {
+              playSoundOnce("collect", { volume: 0.35 });
+            }
+            self.state.stock = liveStock;
+          }
+        },
       },
     },
     events: {
       startDrag: dragStart((self, world) => {
-        self.state.dragging = true;
-      }),
-      enterDropZone: enter(dropZone, (self, world) => {
-        self.state.overDropZone = true;
-      }),
-      exitDropZone: exit(dropZone, (self, world) => {
-        self.state.overDropZone = false;
+        if (matchesState(self, "depleted")) {
+          return;
+        }
+
+        if (matchesState(self, "inDropZone")) {
+          world.dropZone.state.occupied = false;
+          world.dropZone.state.goal = 0;
+          world.dropZone.state.stock = 0;
+          world.dropZone.state.propId = -1;
+        }
+
+        sendState(self, "START_DRAG");
       }),
       followDrag: dragMove((self, world) => {
         moveTo(pointer);
       }),
       endDrag: dragEnd((self, world) => {
-        self.state.dragging = false;
-
-        if (self.state.stock > 0 && !world.dropZone.state.occupied && self.state.overDropZone) {
+        if (self.state.stock > 0 && !world.dropZone.state.occupied && isOverlapping(dropZone)) {
           world.dropZone.state.occupied = true;
           world.dropZone.state.goal = self.state.goal;
           world.dropZone.state.stock = self.state.stock;
           world.dropZone.state.propId = self.state.goal;
-          self.state.overDropZone = false;
+          sendState(self, "DROP_TO_ZONE");
         } else {
-          moveTo(vec3(self.state.homeX, self.state.homeY, 0.26));
+          sendState(self, "CANCEL_DRAG");
         }
       }),
     },
@@ -545,7 +625,7 @@ const prefabs = {
         target: world.props[self.state.goal],
       },
     },
-    systems: {
+    onUpdate: {
       sync(self, world) {
         const propId = self.state.goal;
         const activePlateIndex = world.rack.state.activePlateByPropId[propId];
@@ -575,7 +655,7 @@ const root = {
         timeLeft: 45,
         tickCooldown: 1,
       },
-      systems: {
+      onUpdate: {
         tick(self, world) {
           if (self.state.timeLeft > 0) {
             self.state.tickCooldown = self.state.tickCooldown - dt;
@@ -644,52 +724,92 @@ const root = {
       state: {
         activePlateByPropId: [${defaultActivePlateByPropId}],
       },
-      systems: {
-        dispatchWaitingProp(self, world) {
-          const activePlateByPropId = self.state.activePlateByPropId;
-          const plateIndexes = range(${pixelFlowParkedPlateStops.length});
+      fsm: {
+        initial: "idle",
+        states: {
+          idle: {
+            QUEUE_READY: "dispatching",
+          },
+          dispatching: {
+            DISPATCHED: "idle",
+          },
+        },
+        onUpdate: {
+          idle(self, world) {
+            if (world.dropZone.state.occupied) {
+              sendState(self, "QUEUE_READY");
+            }
+          },
+          dispatching(self, world) {
+            const activePlateByPropId = self.state.activePlateByPropId;
+            const plateIndexes = range(${pixelFlowParkedPlateStops.length});
 
-          if (world.dropZone.state.occupied) {
-            for (const plateIndex of plateIndexes) {
-              if (world.dropZone.state.occupied && !pathActive(world.plates[plateIndex])) {
-                world.plates[plateIndex].state.goal = world.dropZone.state.goal;
-                world.plates[plateIndex].state.stock = world.dropZone.state.stock;
-                world.plates[plateIndex].state.propId = world.dropZone.state.propId;
-                activePlateByPropId[world.plates[plateIndex].state.propId] = plateIndex;
-                startPath(world.plates[plateIndex]);
-                startPath(world.props[world.dropZone.state.propId]);
-                world.dropZone.state.occupied = false;
-                world.dropZone.state.goal = 0;
-                world.dropZone.state.stock = 0;
-                world.dropZone.state.propId = -1;
+            if (!world.dropZone.state.occupied) {
+              sendState(self, "DISPATCHED");
+            } else {
+              for (const plateIndex of plateIndexes) {
+                if (
+                  world.dropZone.state.occupied &&
+                  !pathActive(world.plates[plateIndex]) &&
+                  world.plates[plateIndex].state.propId < 0
+                ) {
+                  world.plates[plateIndex].state.goal = world.dropZone.state.goal;
+                  world.plates[plateIndex].state.stock = world.dropZone.state.stock;
+                  world.plates[plateIndex].state.propId = world.dropZone.state.propId;
+                  activePlateByPropId[world.plates[plateIndex].state.propId] = plateIndex;
+                  sendState(world.plates[plateIndex], "DISPATCH_TO_BELT");
+                  startPath(world.props[world.dropZone.state.propId]);
+                  sendState(world.props[world.dropZone.state.propId], "DISPATCH_TO_BELT");
+                  world.dropZone.state.occupied = false;
+                  world.dropZone.state.goal = 0;
+                  world.dropZone.state.stock = 0;
+                  world.dropZone.state.propId = -1;
+                  sendState(self, "DISPATCHED");
+                }
               }
             }
-          }
+          },
         },
       },
     },
     leftBelt: {
       components: {
         sprite: { source: beltStripVertical },
-        pos: { pos: vec3(-3.8, 0.2, 0.16) },
-        scale: { vec3: vec3(0.72, 3.95, 1) },
+        pos: { pos: vec3(-${pixelFlowConveyorRailX}, ${pixelFlowConveyorRailCenterY}, 0.16) },
+        scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailHeight}, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
       },
     },
     topBelt: {
       components: {
         sprite: { source: beltStrip },
-        pos: { pos: vec3(0.04, 3.2, 0.16) },
-        scale: { vec3: vec3(4.6, 0.72, 1) },
+        pos: { pos: vec3(0, ${pixelFlowConveyorTopY}, 0.16) },
+        scale: { vec3: vec3(${pixelFlowConveyorTopWidth}, ${pixelFlowConveyorRailWidth}, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
       },
     },
     rightBelt: {
       components: {
         sprite: { source: beltStripVertical },
-        pos: { pos: vec3(3.8, 0.2, 0.16) },
-        scale: { vec3: vec3(0.72, 3.95, 1) },
+        pos: { pos: vec3(${pixelFlowConveyorRailX}, ${pixelFlowConveyorRailCenterY}, 0.16) },
+        scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailHeight}, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
+      },
+    },
+    leftBeltCorner: {
+      components: {
+        sprite: { source: beltTile },
+        pos: { pos: vec3(-${pixelFlowConveyorRailX}, ${pixelFlowConveyorTopY}, 0.16) },
+        scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailWidth}, 1) },
+        rotate: { rotation: vec3(0, 0, 0) },
+      },
+    },
+    rightBeltCorner: {
+      components: {
+        sprite: { source: beltTile },
+        pos: { pos: vec3(${pixelFlowConveyorRailX}, ${pixelFlowConveyorTopY}, 0.16) },
+        scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailWidth}, 1) },
+        rotate: { rotation: vec3(0, 0, 90) },
       },
     },
     dropZone: {
@@ -772,7 +892,7 @@ const root = {
           align: "left",
         },
       },
-      systems: {
+      onUpdate: {
         sync(self, world) {
           setText("SCORE: " + world.game.state.score);
         },
@@ -802,7 +922,7 @@ const root = {
           align: "right",
         },
       },
-      systems: {
+      onUpdate: {
         sync(self, world) {
           setText("TIME: " + world.game.state.timeLeft);
         },
@@ -846,7 +966,7 @@ const root = {
         rotate: { rotation: vec3(0, 180, 0) },
         scale: { vec3: vec3(0.9, 0.9, 0.9) },
       },
-      systems: {
+      onUpdate: {
         spin(self, world) {
           rotateBy(45);
         },

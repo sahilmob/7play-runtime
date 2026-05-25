@@ -8,7 +8,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: 123
+          onUpdate: 123
         };
       `,
       {
@@ -26,7 +26,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {},
             move(self, world) {}
           }
@@ -44,7 +44,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move: 123
           }
         };
@@ -65,7 +65,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (self.state.ready) {
                 moveBy(vec3(1, 0, 0));
@@ -86,7 +86,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (1) {
                 moveBy(vec3(1, 0, 0));
@@ -102,7 +102,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.if must be a boolean expression.",
+      "root.onUpdate.move.if must be a boolean expression.",
     );
   });
 
@@ -110,7 +110,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               while ("nope") {
                 moveBy(vec3(1, 0, 0));
@@ -126,7 +126,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.while must be a boolean expression.",
+      "root.onUpdate.move.while must be a boolean expression.",
     );
   });
 
@@ -134,7 +134,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (1 < 2 && !false) {
                 moveBy(vec3(1, 0, 0));
@@ -158,7 +158,7 @@ describe("validation/system", () => {
           state: {
             speed: 1
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (self.state.speed) {
                 moveBy(vec3(1, 0, 0));
@@ -174,7 +174,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.if must be a boolean expression.",
+      "root.onUpdate.move.if must be a boolean expression.",
     );
   });
 
@@ -187,7 +187,7 @@ describe("validation/system", () => {
               state: {
                 ready: true
               },
-              systems: {
+              onUpdate: {
                 move(self, world) {
                   if (self.state.ready && world.worker.state.ready) {
                     moveBy(vec3(1, 0, 0));
@@ -210,7 +210,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move: (self, world) => {
               moveBy(vec3(1, 0, 0));
             }
@@ -229,7 +229,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move: async () => {}
           }
         };
@@ -240,14 +240,14 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot be async.");
+    expect(result.diagnostics[0].messageText).toBe("root.onUpdate.move cannot be async.");
   });
 
   it("should reject generator systems", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             *move() {}
           }
         };
@@ -258,14 +258,14 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe("root.systems.move cannot be a generator.");
+    expect(result.diagnostics[0].messageText).toBe("root.onUpdate.move cannot be a generator.");
   });
 
   it("should surface unsupported identifiers from system parameters", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(step) {
               moveBy(vec3(1, 0, 0));
             }
@@ -279,7 +279,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move must declare exactly 2 parameters: (self, world).",
+      "root.onUpdate.move must declare exactly 2 parameters: (self, world).",
     );
   });
 
@@ -287,7 +287,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               banana();
             }
@@ -301,7 +301,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move uses unsupported helper "banana".',
+      'root.onUpdate.move uses unsupported helper "banana".',
     );
   });
 
@@ -309,7 +309,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               moveBy();
             }
@@ -323,7 +323,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.moveBy must receive exactly 1 argument.",
+      "root.onUpdate.move.moveBy must receive exactly 1 argument.",
     );
   });
 
@@ -341,7 +341,7 @@ describe("validation/system", () => {
               }
             },
             runner: {
-              systems: {
+              onUpdate: {
                 move(self, world) {
                   const hits = raycast({
                     origin: vec3(0, 0, 0),
@@ -363,7 +363,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.children.runner.systems.move cannot access maybe-absent entity bindings directly.",
+      "root.children.runner.onUpdate.move cannot access maybe-absent entity bindings directly.",
     );
   });
 
@@ -389,7 +389,7 @@ describe("validation/system", () => {
                   }))
                 })
               },
-              systems: {
+              onUpdate: {
                 update(self, world) {
                   const cell = world.cells[0];
                   log(cell.state.goal);
@@ -421,7 +421,7 @@ describe("validation/system", () => {
               }
             },
             runner: {
-              systems: {
+              onUpdate: {
                 update(self, world) {
                   const worker = world.worker;
                   log(worker.state.goal);
@@ -446,7 +446,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               moveTo(1);
             }
@@ -460,7 +460,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.moveTo argument 1 must be a vector expression.",
+      "root.onUpdate.move.moveTo argument 1 must be a vector expression.",
     );
   });
 
@@ -468,7 +468,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               moveBy(vec3(1, 0));
             }
@@ -482,7 +482,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.vec3 must receive exactly 3 arguments.",
+      "root.onUpdate.move.vec3 must receive exactly 3 arguments.",
     );
   });
 
@@ -490,7 +490,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               rotateBy(1, 2);
             }
@@ -504,7 +504,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.rotateBy must receive exactly 1 argument.",
+      "root.onUpdate.move.rotateBy must receive exactly 1 argument.",
     );
   });
 
@@ -512,7 +512,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               rotateBy(vec3(1, 0, 0));
             }
@@ -526,7 +526,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.rotateBy argument 1 must be a scalar expression.",
+      "root.onUpdate.move.rotateBy argument 1 must be a scalar expression.",
     );
   });
 
@@ -534,7 +534,7 @@ describe("validation/system", () => {
     const arityResult = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               rotateTo();
             }
@@ -548,13 +548,13 @@ describe("validation/system", () => {
 
     expect(arityResult.diagnostics).toHaveLength(1);
     expect(arityResult.diagnostics[0].messageText).toBe(
-      "root.systems.move.rotateTo must receive exactly 1 argument.",
+      "root.onUpdate.move.rotateTo must receive exactly 1 argument.",
     );
 
     const typeResult = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               rotateTo(vec3(1, 0, 0));
             }
@@ -568,7 +568,7 @@ describe("validation/system", () => {
 
     expect(typeResult.diagnostics).toHaveLength(1);
     expect(typeResult.diagnostics[0].messageText).toBe(
-      "root.systems.move.rotateTo argument 1 must be a scalar expression.",
+      "root.onUpdate.move.rotateTo argument 1 must be a scalar expression.",
     );
   });
 
@@ -576,7 +576,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               worker.goal = 1;
             }
@@ -590,7 +590,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move can only mutate state targets.",
+      "root.onUpdate.move can only mutate state targets.",
     );
   });
 
@@ -601,7 +601,7 @@ describe("validation/system", () => {
           children: {
             worker: {}
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               self.state.ready = true;
               world.worker.state.goal = vec3(1, 0, 0);
@@ -627,7 +627,7 @@ describe("validation/system", () => {
               { active: false, progress: 0 }
             ]
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               const plates = self.state.plates;
               const plate = plates[0];
@@ -654,7 +654,7 @@ describe("validation/system", () => {
             label: "idle",
             speed: 1
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               self.state.ready = 1;
               self.state.label = false;
@@ -670,13 +670,13 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(3);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.root.state.ready must be a boolean expression.",
+      "root.onUpdate.move.root.state.ready must be a boolean expression.",
     );
     expect(result.diagnostics[1].messageText).toBe(
-      "root.systems.move.root.state.label must be a string expression.",
+      "root.onUpdate.move.root.state.label must be a string expression.",
     );
     expect(result.diagnostics[2].messageText).toBe(
-      "root.systems.move.root.state.speed must be a scalar expression.",
+      "root.onUpdate.move.root.state.speed must be a scalar expression.",
     );
   });
 
@@ -691,7 +691,7 @@ describe("validation/system", () => {
               }
             }
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               world.worker.state.ready = 1;
             }
@@ -705,7 +705,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move.worker.state.ready must be a boolean expression.",
+      "root.onUpdate.move.worker.state.ready must be a boolean expression.",
     );
   });
 
@@ -713,7 +713,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               self.state.missing = vec3(1, 0, 0);
             }
@@ -732,7 +732,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               let step = 1;
             }
@@ -746,7 +746,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move only supports const variable declarations.",
+      "root.onUpdate.move only supports const variable declarations.",
     );
   });
 
@@ -754,7 +754,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               return;
             }
@@ -768,7 +768,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move contains unsupported statement kind "ReturnStatement".',
+      'root.onUpdate.move contains unsupported statement kind "ReturnStatement".',
     );
   });
 
@@ -776,7 +776,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               const step = vec3(1, 0, 0);
               moveBy(step);
@@ -796,7 +796,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               const delta = vec3(1, 0, 0);
               moveBy(delta);
@@ -820,7 +820,7 @@ describe("validation/system", () => {
           state: {
             ready: true
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               const delta = self.state.ready ? vec3(1, 0, 0) : vec3(0, 0, 0);
               moveBy(delta);
@@ -862,7 +862,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (ready) {
                 moveBy(vec3(1, 0, 0));
@@ -878,7 +878,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move uses unsupported identifier "ready".',
+      'root.onUpdate.move uses unsupported identifier "ready".',
     );
   });
 
@@ -889,7 +889,7 @@ describe("validation/system", () => {
           children: {
             worker: {}
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (world.worker.state.ready) {
                 self.state.ready = world.worker.state.ready;
@@ -913,7 +913,7 @@ describe("validation/system", () => {
           children: {
             worker: {}
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (worker.goal) {
                 self.state.ready = true;
@@ -929,7 +929,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move can only access entity bindings through ".state".',
+      'root.onUpdate.move can only access entity bindings through ".state".',
     );
   });
 
@@ -937,7 +937,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (world.worker.state.ready) {
                 self.state.ready = true;
@@ -953,7 +953,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.move can only access world entity bindings through "world.<entity>.state".',
+      'root.onUpdate.move can only access world entity bindings through "world.<entity>.state".',
     );
   });
 
@@ -970,7 +970,7 @@ describe("validation/system", () => {
             volume: 0.5,
             looping: true
           },
-          systems: {
+          onUpdate: {
             audio(self, world) {
               const ambience = soundController(hum, {
                 volume: self.state.volume,
@@ -1000,7 +1000,7 @@ describe("validation/system", () => {
         };
 
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             audio(self, world) {
               const ambience = soundController(hum, {
                 volume: "loud"
@@ -1018,10 +1018,10 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(2);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.audio.soundController.volume must be a scalar expression.",
+      "root.onUpdate.audio.soundController.volume must be a scalar expression.",
     );
     expect(result.diagnostics[1].messageText).toBe(
-      "root.systems.audio.toggleSound argument 1 must be a soundController expression.",
+      "root.onUpdate.audio.toggleSound argument 1 must be a soundController expression.",
     );
   });
 
@@ -1039,7 +1039,7 @@ describe("validation/system", () => {
           children: {
             worker: {}
           },
-          systems: {
+          onUpdate: {
             draw(self, world) {
               render(boardPixel, {
                 visible: {
@@ -1063,7 +1063,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             move(self, world) {
               moveTo(pointer);
               if (pointer.x > 1) {
@@ -1085,7 +1085,7 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
-          systems: {
+          onUpdate: {
             tick(self, world) {
               moveBy(vec3(dt * 2, 0, 0));
               if (dt > 0) {
@@ -1111,7 +1111,7 @@ describe("validation/system", () => {
         };
 
         const ${ROOT} = {
-          systems: {
+          onUpdate: {
             draw(self, world) {
               render(1, {
                 pos: {
@@ -1129,10 +1129,10 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(2);
     expect(result.diagnostics[0].messageText).toBe(
-      'root.systems.draw.render argument 1 must be "prefab" or "entity".',
+      'root.onUpdate.draw.render argument 1 must be "prefab" or "entity".',
     );
     expect(result.diagnostics[1].messageText).toBe(
-      "root.systems.draw.render.pos.pos must be a vector expression.",
+      "root.onUpdate.draw.render.pos.pos must be a vector expression.",
     );
   });
 
@@ -1145,7 +1145,7 @@ describe("validation/system", () => {
               { active: false, progress: 0 }
             ]
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               const plates = self.state.plates;
               plates[0] = {
@@ -1163,7 +1163,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.systems.move does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.",
+      "root.onUpdate.move does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.",
     );
   });
 });

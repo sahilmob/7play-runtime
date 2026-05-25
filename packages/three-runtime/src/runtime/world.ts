@@ -6,13 +6,14 @@ import type {
   RuntimeCleanupRegistry,
   RuntimeDebugRegistry,
   RuntimeDestroyRegistry,
+  RuntimeFsmRegistry,
   RuntimeInputState,
   RuntimeInteractionRegistry,
   RuntimeMetadataRegistry,
   RuntimeRegistry,
   RuntimeRepeatedRenderRegistry,
   RuntimeSpatial,
-  RuntimeTransformAuthorityRegistry,
+  RuntimeTransformWriteRegistry,
   RuntimeTransformChannel,
   RuntimeSystemRegistry,
   ThreeRuntimeOptions,
@@ -31,7 +32,8 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
     cleanup: undefined as never,
     destroy: undefined as never,
     systems: undefined as never,
-    authority: undefined as never,
+    transformWrites: undefined as never,
+    fsm: undefined as never,
     instances: undefined as never,
     metadata: undefined as never,
     repeatedRender: undefined as never,
@@ -45,7 +47,8 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
   world.cleanup = createRuntimeCleanupRegistry();
   world.destroy = createRuntimeDestroyRegistry();
   world.systems = createRuntimeSystemRegistry();
-  world.authority = createRuntimeTransformAuthorityRegistry();
+  world.transformWrites = createRuntimeTransformWriteRegistry();
+  world.fsm = createRuntimeFsmRegistry();
   world.metadata = createRuntimeMetadataRegistry();
   world.repeatedRender = createRuntimeRepeatedRenderRegistry();
   world.animation = createRuntimeAnimationRegistry();
@@ -145,17 +148,27 @@ function createRuntimeSystemRegistry(): RuntimeSystemRegistry {
 function createRuntimeTransformChannel(): RuntimeTransformChannel {
   return {
     active: [],
-    owner: [],
+    writer: [],
     x: [],
     y: [],
     z: [],
   };
 }
 
-function createRuntimeTransformAuthorityRegistry(): RuntimeTransformAuthorityRegistry {
+function createRuntimeTransformWriteRegistry(): RuntimeTransformWriteRegistry {
   return {
     movement: createRuntimeTransformChannel(),
     rotation: createRuntimeTransformChannel(),
+  };
+}
+
+function createRuntimeFsmRegistry(): RuntimeFsmRegistry {
+  return {
+    definitions: [],
+    ids: new Map(),
+    instances: [],
+    machineIds: [],
+    lifecycleHooks: [],
   };
 }
 
@@ -190,5 +203,6 @@ function createRuntimeDebugRegistry(options: ThreeRuntimeOptions): RuntimeDebugR
     inspector: options.debug?.inspector === true,
     overlaps: options.debug?.overlaps === true,
     overlapsVerbose: options.debug?.overlapsVerbose === true,
+    transformConflicts: false,
   };
 }

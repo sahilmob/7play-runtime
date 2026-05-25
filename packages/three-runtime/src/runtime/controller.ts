@@ -8,14 +8,7 @@ import { addRuntimeCleanup } from "./cleanup";
 import { hasRuntimeComponent, queryRuntime } from "./bitecs";
 import { getPrimaryCameraEntity } from "./core";
 import { stopRuntimePath } from "./path-follow";
-import {
-  claimMovementAuthority,
-  claimRotationAuthority,
-  MOVEMENT_AUTHORITY_CONTROLLER,
-  ROTATION_AUTHORITY_CONTROLLER,
-  releaseMovementAuthority,
-  releaseRotationAuthority,
-} from "./transform-authority";
+import { stageRuntimeEntityMovement, stageRuntimeEntityRotation } from "./transform-writes";
 
 const JOYSTICK_DEADZONE = 0.18;
 const MOVE_ACCELERATION = 11;
@@ -124,13 +117,13 @@ export function attachController(runtime: ThreeRuntime): void {
           const headingDelta = normalizeAngle(desiredHeading - heading);
           const nextHeadingDelta = clamp(headingDelta, -TURN_SPEED * dt, TURN_SPEED * dt);
           heading += nextHeadingDelta;
-          claimRotationAuthority(
+          stageRuntimeEntityRotation(
             runtime.world,
             entity,
-            ROTATION_AUTHORITY_CONTROLLER,
             rotationAxis === "x" ? heading : 0,
             rotationAxis === "y" ? heading : 0,
             rotationAxis === "z" ? heading : 0,
+            "controller",
           );
 
           const turnAlignment = Math.max(
@@ -140,7 +133,6 @@ export function attachController(runtime: ThreeRuntime): void {
           const targetSpeed = maxSpeed * inputMagnitude * turnAlignment;
           currentSpeed = approach(currentSpeed, targetSpeed, MOVE_ACCELERATION * dt);
         } else {
-          releaseRotationAuthority(runtime.world, entity, ROTATION_AUTHORITY_CONTROLLER);
           currentSpeed = approach(currentSpeed, 0, MOVE_DECELERATION * dt);
         }
 
@@ -153,16 +145,7 @@ export function attachController(runtime: ThreeRuntime): void {
             nextX = clamp(nextX, clampToCameraBounds.minX, clampToCameraBounds.maxX);
             nextY = clamp(nextY, clampToCameraBounds.minY, clampToCameraBounds.maxY);
           }
-          claimMovementAuthority(
-            runtime.world,
-            entity,
-            MOVEMENT_AUTHORITY_CONTROLLER,
-            nextX,
-            nextY,
-            nextZ,
-          );
-        } else {
-          releaseMovementAuthority(runtime.world, entity, MOVEMENT_AUTHORITY_CONTROLLER);
+          stageRuntimeEntityMovement(runtime.world, entity, nextX, nextY, nextZ, "controller");
         }
 
         JoystickState.speed[entity] = currentSpeed;

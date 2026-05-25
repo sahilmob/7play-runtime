@@ -4,6 +4,7 @@ import { EntityKeys } from "@/runtime-types";
 import { ENTITY_KEY_SET, ROOT } from "@/lib/constants";
 import { ValidationCtx } from "./shared";
 import { validateEventsObject } from "./event";
+import { validateStateMachineObject } from "./fsm";
 import { validateSystemsObject } from "./system";
 
 export const validateEntity = (name: string, init: ObjectLiteralExpression, ctx: ValidationCtx) => {
@@ -26,8 +27,11 @@ export const validateEntity = (name: string, init: ObjectLiteralExpression, ctx:
       case "events":
         validateEventsObject(name, initializer, ctx);
         break;
-      case "systems":
-        validateSystemsObject(`${name}.systems`, initializer, ctx);
+      case "onUpdate":
+        validateSystemsObject(`${name}.onUpdate`, initializer, ctx);
+        break;
+      case "fsm":
+        validateStateMachineObject(name, initializer, ctx);
         break;
       case "children":
         validateChildrenObject(name, initializer, ctx);

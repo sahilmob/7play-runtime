@@ -39,7 +39,7 @@ describe("semantic-model", () => {
               visible: state.ready
             }
           },
-          systems: {
+          onUpdate: {
             move() {
               moveBy(vec3(1, 0, 0));
             },

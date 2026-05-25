@@ -166,6 +166,21 @@ export type LoweredEventModel = {
   operations: RuntimeOperation[];
 };
 
+export type LoweredStateMachineLifecycleHandler = {
+  state: string;
+  body: LoweredStatement[];
+  operations: RuntimeOperation[];
+};
+
+export type LoweredStateMachine = {
+  initial: LoweredExpression;
+  states: LoweredExpression;
+  context?: LoweredExpression;
+  onEnter: LoweredStateMachineLifecycleHandler[];
+  onExit: LoweredStateMachineLifecycleHandler[];
+  onUpdate: LoweredStateMachineLifecycleHandler[];
+};
+
 export type LoweredEntityModel = {
   name: string;
   path: string;
@@ -173,6 +188,7 @@ export type LoweredEntityModel = {
   components: LoweredComponent[];
   systems: LoweredSystemModel[];
   events: LoweredEventModel[];
+  fsm?: LoweredStateMachine;
   children: Map<string, LoweredEntityModel>;
   collections: Map<string, LoweredCollectionModel>;
   features: LoweredEntityFeatures;
@@ -197,6 +213,7 @@ export type LoweredCollectionMapper = {
 export type LoweredProgramFeatures = {
   animation: boolean;
   drag: boolean;
+  fsm: boolean;
   joystick: boolean;
   model: boolean;
   motion: boolean;
@@ -206,7 +223,7 @@ export type LoweredProgramFeatures = {
   sound: boolean;
   sprite: boolean;
   tint: boolean;
-  transformAuthority: boolean;
+  transformWrites: boolean;
   touch: boolean;
   overlap: boolean;
 };

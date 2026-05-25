@@ -73,9 +73,16 @@ function createTestWorld() {
       frame: [],
       update: [],
     },
-    authority: {
-      movement: { active: [], owner: [], x: [], y: [], z: [] },
-      rotation: { active: [], owner: [], x: [], y: [], z: [] },
+    transformWrites: {
+      movement: { active: [], writer: [], x: [], y: [], z: [] },
+      rotation: { active: [], writer: [], x: [], y: [], z: [] },
+    },
+    fsm: {
+      definitions: [],
+      ids: new Map(),
+      instances: [],
+      machineIds: [],
+      lifecycleHooks: [],
     },
     instances: undefined as never,
     metadata: {
@@ -99,6 +106,7 @@ function createTestWorld() {
       inspector: false,
       overlaps: false,
       overlapsVerbose: false,
+      transformConflicts: false,
     },
   });
   world.instances = createRuntimeInstanceRegistry(world);

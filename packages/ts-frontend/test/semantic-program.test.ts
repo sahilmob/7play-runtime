@@ -40,7 +40,7 @@ describe("semantic-program", () => {
               model: orb
             }
           },
-          systems: {
+          onUpdate: {
             move(self, world) {
               if (self.state.ready) {
                 moveBy(vec3(1, 0, 0));

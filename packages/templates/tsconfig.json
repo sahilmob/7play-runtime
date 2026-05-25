@@ -7,7 +7,7 @@
     "paths": {
       "@7play/templates": ["src/index.ts"],
       "@7play/templates/demo": ["src/demo.ts"],
-      "@7play/ts-frontend": ["../ts-frontend/dist/index.d.mts"]
+      "@7play/ts-frontend": ["../ts-frontend"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

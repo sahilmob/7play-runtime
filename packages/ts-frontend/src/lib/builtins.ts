@@ -77,6 +77,18 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "boolean",
   },
+  sendState: {
+    args: [["entity", "runtimeObject", "entityRef"], "string"],
+    minArgs: 2,
+    maxArgs: 2,
+    returnCategory: "boolean",
+  },
+  matchesState: {
+    args: [["entity", "runtimeObject", "entityRef"], "string"],
+    minArgs: 2,
+    maxArgs: 2,
+    returnCategory: "boolean",
+  },
   moveBy: {
     args: ["vector"],
   },
@@ -149,6 +161,12 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     args: ["entity"],
     minArgs: 2,
     maxArgs: 2,
+  },
+  isOverlapping: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "boolean",
   },
 } as const satisfies Record<string, FunctionBodyHelperSpec>;
 

@@ -43,11 +43,14 @@ const pixelFlowPropDefs = [
 ] as const;
 
 const pixelFlowGrid = [
-  [0, 1, 2, 3, 0, 1, 2],
-  [3, 0, 1, 2, 3, 0, 1],
-  [2, 3, 0, 1, 2, 3, 0],
-  [1, 2, 3, 0, 1, 2, 3],
-  [0, 1, 2, 3, 0, 1, 2],
+  [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3],
+  [3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2],
+  [2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1],
+  [1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0],
+  [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3],
+  [3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2],
+  [2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1],
+  [1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0],
 ] as const;
 
 const pixelFlowConveyorStops = [
@@ -88,8 +91,8 @@ const pixelFlowParkedPlateStops = [
   { x: -4.15, y: -4.0 },
 ] as const;
 
-const pixelFlowBoardOrigin = { x: -2.1, y: 2.0 };
-const pixelFlowBoardStep = { x: 0.72, y: -0.72 };
+const pixelFlowBoardOrigin = { x: -2.09, y: 1.98 };
+const pixelFlowBoardStep = { x: 0.38, y: -0.38 };
 const pixelFlowDropZone = { x: 0, y: -3.4 };
 const pixelFlowBoardCenter = { x: 0, y: 0.6 };
 const pixelFlowBoardSize = { x: 7.2, y: 5.4 };
@@ -463,7 +466,7 @@ const prefabs = {
     },
     components: {
       sprite: { source: propSquareInset },
-      scale: { vec3: vec3(0.96, 1, 0.96) },
+      scale: { vec3: vec3(1.04, 1, 1.04) },
       tint: { color: self.state.tint },
     },
   },
@@ -482,7 +485,7 @@ const prefabs = {
               ? pixelBlue
               : pixelYellow,
       },
-      scale: { scalar: 0.3 },
+      scale: { scalar: 0.26 },
       raycastable: {},
       tint: { color: self.state.tint },
     },
@@ -504,7 +507,7 @@ const prefabs = {
         offset: vec3(0, 0, 0.34),
       },
       sprite: { source: propSquare },
-      scale: { scalar: 0.58 },
+      scale: { scalar: 0.62 },
       tint: { color: self.state.tint },
     },
     fsm: {
@@ -546,11 +549,11 @@ const prefabs = {
       onUpdate: {
         inDropZone(self, world) {
           rotateTo(0);
-          moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.54)});
+          moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.58)});
         },
         atHome(self, world) {
           rotateTo(0);
-          moveTo(vec3(self.state.homeX, self.state.homeY, 0.26));
+          moveTo(vec3(self.state.homeX, self.state.homeY, 0.3));
         },
         onBelt(self, world) {
           const plateIndex = world.rack.state.activePlateByPropId[self.state.goal];
@@ -772,6 +775,14 @@ const root = {
         },
       },
     },
+    rackShelf: {
+      components: {
+        sprite: { source: propSquareInset },
+        pos: { pos: vec3(0, -5.85, 0.12) },
+        scale: { vec3: vec3(7.1, 3.15, 1) },
+        tint: { color: "#1c2231" },
+      },
+    },
     leftBelt: {
       components: {
         sprite: { source: beltStripVertical },
@@ -812,6 +823,14 @@ const root = {
         rotate: { rotation: vec3(0, 0, 90) },
       },
     },
+    dropZoneFrame: {
+      components: {
+        sprite: { source: propSquareInset },
+        pos: { pos: ${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.14)} },
+        scale: { vec3: vec3(1.58, 1.58, 1) },
+        tint: { color: "#252c3f" },
+      },
+    },
     dropZone: {
       state: {
         occupied: false,
@@ -823,8 +842,8 @@ const root = {
         droppable: {},
         sprite: { source: propSquareInset },
         pos: { pos: ${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.18)} },
-        scale: { vec3: vec3(1.16, 1.16, 1) },
-        tint: { color: "#41465c" },
+        scale: { vec3: vec3(1.24, 1.24, 1) },
+        tint: { color: "#4f5872" },
       },
     },
     plates: collection(prefabs.beltPlate, {

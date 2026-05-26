@@ -36,11 +36,11 @@ describe("@7play/templates/demo", () => {
       `const cells_item_state_strings = createStoreComponent({ tint: "ui32" });`,
     );
     expect(result.code).toContain(
-      `const __cellsPositions = gridPositions({ origin: new Vector3(-2.1, 2, 0), cols: 7, rows: 5, step: new Vector3(0.72, -0.72, 0) });`,
+      `const __cellsPositions = gridPositions({ origin: new Vector3(-2.09, 1.98, 0), cols: 12, rows: 8, step: new Vector3(0.38, -0.38, 0) });`,
     );
     expect(result.code).toContain(`const __mapped = (() => {`);
-    expect(result.code).toContain(`const cellCol = __index % 7;`);
-    expect(result.code).toContain(`const cellRow = (__index - cellCol) / 7;`);
+    expect(result.code).toContain(`const cellCol = __index % 12;`);
+    expect(result.code).toContain(`const cellRow = (__index - cellCol) / 12;`);
     expect(result.code).toContain(`const cellGoal = ((cellCol - cellRow) + 4) % 4;`);
     expect(result.code).toContain(`pos: new Vector3(__item.x, __item.y, 0.24)`);
     expect(result.code).toContain(`const __spriteUrls = {`);
@@ -120,6 +120,10 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`plates_item_state.cooldown`);
     expect(result.code).not.toContain(`plates_item_state.heading`);
     expect(result.code).toContain(`const leftBelt = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`const rackShelf = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(
+      `const dropZoneFrame = __createRuntimeEntity(new Group(), root);`,
+    );
     expect(result.code).toContain(
       `Sprite.source[leftBelt] = __internRuntimeString(world, __spriteUrls.beltStripVertical);`,
     );

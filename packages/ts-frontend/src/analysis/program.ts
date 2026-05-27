@@ -19,6 +19,7 @@ export type EntityInfo = {
   parentName?: string;
   childNames: string[];
   stateFields: Map<string, StateFieldCategory>;
+  fsmContextFields: Map<string, StateFieldCategory>;
 };
 
 export type CollectionInfo = {
@@ -26,6 +27,7 @@ export type CollectionInfo = {
   path: string;
   itemEntityName?: string;
   itemStateFields: Map<string, StateFieldCategory>;
+  itemFsmContextFields: Map<string, StateFieldCategory>;
 };
 
 export type ProgramAnalysis = {
@@ -36,6 +38,7 @@ export type ProgramAnalysis = {
   collectionsByName: Map<string, CollectionInfo>;
   prefabNames: Set<string>;
   prefabStateFieldsByName: Map<string, Map<string, StateFieldCategory>>;
+  prefabFsmContextFieldsByName: Map<string, Map<string, StateFieldCategory>>;
   spriteNames: Set<string>;
   soundNames: Set<string>;
 };
@@ -49,6 +52,7 @@ export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
     collectionsByName: new Map(),
     prefabNames: new Set(),
     prefabStateFieldsByName: new Map(),
+    prefabFsmContextFieldsByName: new Map(),
     spriteNames: new Set(),
     soundNames: new Set(),
   };
@@ -92,6 +96,7 @@ const analyzeTopLevelInitializer = (
     case PREFABS:
       collectNamedObjectEntries(initializer, analysis.prefabNames);
       collectPrefabStateFields(initializer, analysis.prefabStateFieldsByName);
+      collectPrefabFsmContextFields(initializer, analysis.prefabFsmContextFieldsByName);
       return;
     case SOUNDS:
       collectNamedObjectEntries(initializer, analysis.soundNames);
@@ -127,6 +132,7 @@ const collectEntityInfo = ({
 }) => {
   const childNames: string[] = [];
   const stateFields = collectStateFieldCategories(entity);
+  const fsmContextFields = collectFsmContextFieldCategories(entity);
 
   analysis.entityNames.add(name);
   analysis.entitiesByName.set(name, {
@@ -136,6 +142,7 @@ const collectEntityInfo = ({
     parentName,
     childNames,
     stateFields,
+    fsmContextFields,
   });
 
   const childrenProperty = entity
@@ -203,6 +210,24 @@ const collectPrefabStateFields = (
   }
 };
 
+const collectPrefabFsmContextFields = (
+  objectLiteral: ObjectLiteralExpression,
+  target: Map<string, Map<string, StateFieldCategory>>,
+) => {
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    target.set(property.getName(), collectFsmContextFieldCategories(initializer));
+  }
+};
+
 const buildCollectionInfo = ({
   name,
   path,
@@ -223,9 +248,12 @@ const buildCollectionInfo = ({
 
   const target = initializer.getArguments()[0];
   const itemEntityName =
-    target && Node.isExpression(target) ? resolveCollectionTargetName(target) : undefined;
+    target && Node.isExpression(target) ? resolveCollectionTargetEntityName(target) : undefined;
   const itemStateFields = itemEntityName
     ? new Map(analysis.prefabStateFieldsByName.get(itemEntityName) ?? [])
+    : new Map<string, StateFieldCategory>();
+  const itemFsmContextFields = itemEntityName
+    ? new Map(analysis.prefabFsmContextFieldsByName.get(itemEntityName) ?? [])
     : new Map<string, StateFieldCategory>();
 
   return {
@@ -233,10 +261,11 @@ const buildCollectionInfo = ({
     path,
     itemEntityName,
     itemStateFields,
+    itemFsmContextFields,
   };
 };
 
-const resolveCollectionTargetName = (target: Expression | undefined): string | undefined => {
+const resolveCollectionTargetEntityName = (target: Expression | undefined): string | undefined => {
   if (!target) {
     return undefined;
   }
@@ -278,7 +307,7 @@ const collectStateFieldCategories = (
     }
 
     const initializer = property.getInitializer();
-    const category = initializer ? inferStateFieldCategory(initializer) : null;
+    const category = initializer ? inferProgramStateFieldCategory(initializer) : null;
     if (category) {
       stateFields.set(property.getName(), category);
     }
@@ -287,7 +316,40 @@ const collectStateFieldCategories = (
   return stateFields;
 };
 
-const inferStateFieldCategory = (expression: Expression): StateFieldCategory | null => {
+const collectFsmContextFieldCategories = (
+  entity: ObjectLiteralExpression,
+): Map<string, StateFieldCategory> => {
+  const fields = new Map<string, StateFieldCategory>();
+  const fsmProperty = entity
+    .getChildrenOfKind(SyntaxKind.PropertyAssignment)
+    .find((property) => property.getName() === "fsm");
+  const fsmInitializer = fsmProperty?.getInitializer();
+  if (!fsmInitializer || !Node.isObjectLiteralExpression(fsmInitializer)) {
+    return fields;
+  }
+  const contextProperty = fsmInitializer
+    .getChildrenOfKind(SyntaxKind.PropertyAssignment)
+    .find((property) => property.getName() === "context");
+  const contextInitializer = contextProperty?.getInitializer();
+  if (!contextInitializer || !Node.isObjectLiteralExpression(contextInitializer)) {
+    return fields;
+  }
+  for (const property of contextInitializer.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    const category = initializer ? inferProgramStateFieldCategory(initializer) : null;
+    if (category) {
+      fields.set(property.getName(), category);
+    }
+  }
+
+  return fields;
+};
+
+const inferProgramStateFieldCategory = (expression: Expression): StateFieldCategory | null => {
   if (Node.isStringLiteral(expression) || Node.isNoSubstitutionTemplateLiteral(expression)) {
     return "string";
   }

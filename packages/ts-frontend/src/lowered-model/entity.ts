@@ -3,13 +3,12 @@ import { ArrowFunction, FunctionExpression, Node, type Expression, type Statemen
 import type {
   SemanticComponent,
   SemanticEntityModel,
-  SemanticEvent,
   SemanticStateMachine,
   SemanticSystem,
 } from "@/semantic-model";
-import { extractEventRuntimeOperations, extractSystemRuntimeOperations } from "@/runtime-ops";
-
-import { getPropertyAccessChain, lowerExpression } from "./expressions";
+import { getPropertyAccessChain } from "@/lib/property-access";
+import { extractSystemRuntimeOperations } from "@/runtime-ops";
+import { lowerExpression } from "./expressions";
 import type { LoweringNames } from "./shared";
 import { extendLoweringNames } from "./shared";
 import { lowerStatementList } from "./statements";
@@ -21,7 +20,6 @@ import type {
   LoweredCollectionMapper,
   LoweredEntityFeatures,
   LoweredEntityModel,
-  LoweredEventModel,
   LoweredStateMachine,
   LoweredStateMachineLifecycleHandler,
   LoweredSystemModel,
@@ -39,11 +37,16 @@ export function buildLoweredEntityModel(
       category: field.category,
       initializer: lowerExpression(field.initializer, entity, names),
     })),
+    fsmContextFields: [...entity.fsmContextFields.values()].map((field) => ({
+      name: field.name,
+      category: field.category,
+      initializer: lowerExpression(field.initializer, entity, names),
+    })),
     components: [...entity.components.values()].map((component) =>
       lowerComponent(component, entity, names),
     ),
-    systems: [...entity.systems.values()].map((system) => lowerSystem(system, entity, names)),
-    events: [...entity.events.values()].map((event) => lowerEvent(event, entity, names)),
+    onStart: [...entity.onStart.values()].map((system) => lowerSystem(system, entity, names)),
+    onUpdate: [...entity.onUpdate.values()].map((system) => lowerSystem(system, entity, names)),
     fsm: entity.fsm ? lowerStateMachine(entity.fsm, entity, names) : undefined,
     children: new Map(
       [...entity.children.entries()].map(([name, child]) => [
@@ -193,23 +196,8 @@ function lowerSystem(
   };
 }
 
-function lowerEvent(
-  event: SemanticEvent,
-  entity: SemanticEntityModel,
-  names: LoweringNames,
-): LoweredEventModel {
-  return {
-    name: event.name,
-    kind: event.kind,
-    targetArgs: event.targetArgs.map((arg) => lowerExpression(arg, entity, names)),
-    body: lowerFunctionBody(event.callback, entity, names),
-    operations: extractEventRuntimeOperations(event, entity.entity.name),
-  };
-}
-
 function collectEntityFeatures(entity: SemanticEntityModel): LoweredEntityFeatures {
   const components = [...entity.components.values()];
-  const events = [...entity.events.values()];
   const dragComponent = components.find((component) => component.kind === "draggable");
   const joystickComponent = components.find((component) => component.kind === "joystick");
   const dragActive = getSelfStateBindingName(dragComponent?.options.get("dragging")?.initializer);
@@ -232,13 +220,7 @@ function collectEntityFeatures(entity: SemanticEntityModel): LoweredEntityFeatur
       dragSource: hasComponent(components, "draggable"),
       dropTarget: hasComponent(components, "droppable"),
       joystick: hasComponent(components, "joystick"),
-      hasPointerTargetEvents: events.some(
-        (event) =>
-          event.kind === "touchStart" ||
-          event.kind === "dragStart" ||
-          event.kind === "dragMove" ||
-          event.kind === "dragEnd",
-      ),
+      hasPointerTargetEvents: false,
     },
     render: {
       model: hasComponent(components, "model"),

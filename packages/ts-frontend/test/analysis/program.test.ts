@@ -12,8 +12,10 @@ describe("analysis/program", () => {
       "playable.sp",
       `
         const root = {
-          events: {
-            onEnterTree: enter(tree, () => {})
+          onStart: {
+            watch(self, world) {
+              observe(overlapChanges(tree), (change) => {});
+            }
           },
           children: {
             tree: {

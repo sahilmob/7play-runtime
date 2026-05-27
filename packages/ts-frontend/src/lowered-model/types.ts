@@ -9,11 +9,10 @@ export type LoweredExpression =
   | { kind: "boolean-literal"; value: boolean }
   | { kind: "delta-time" }
   | { kind: "identifier"; name: string }
-  | { kind: "pointer" }
-  | { kind: "pointer-axis"; axis: "x" | "y" | "z" }
   | { kind: "resource"; resource: "model" | "prefab" | "sound" | "sprite"; name: string }
   | {
       kind: "state-access";
+      storeKind: "state" | "fsm-context";
       entityName: string;
       stateKey: string;
       category?: StateFieldCategory;
@@ -43,6 +42,21 @@ export type LoweredExpression =
       itemEntityName?: string;
     }
   | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
+  | {
+      kind: "pipe-step";
+      paramName: string;
+      body: LoweredStatement[];
+    }
+  | {
+      kind: "pipe-filter";
+      paramName: string;
+      predicate: LoweredExpression;
+    }
+  | {
+      kind: "observe-callback";
+      paramName: string;
+      body: LoweredStatement[];
+    }
   | {
       kind: "object-literal";
       entries: Array<{ key: string; value: LoweredExpression }>;
@@ -100,12 +114,13 @@ export type LoweredStatement =
       args: LoweredExpression[];
     }
   | {
-      kind: "while-overlapping";
-      target: LoweredExpression;
-      body: LoweredStatement[];
+      kind: "observe";
+      source: LoweredExpression;
+      callback: Extract<LoweredExpression, { kind: "observe-callback" }>;
     }
   | {
       kind: "state-assignment";
+      storeKind: "state" | "fsm-context";
       entityName: string;
       stateKey?: string;
       category?: StateFieldCategory;
@@ -158,14 +173,6 @@ export type LoweredSystemModel = {
   operations: RuntimeOperation[];
 };
 
-export type LoweredEventModel = {
-  name: string;
-  kind: string;
-  targetArgs: LoweredExpression[];
-  body: LoweredStatement[];
-  operations: RuntimeOperation[];
-};
-
 export type LoweredStateMachineLifecycleHandler = {
   state: string;
   body: LoweredStatement[];
@@ -185,9 +192,10 @@ export type LoweredEntityModel = {
   name: string;
   path: string;
   stateFields: LoweredStateField[];
+  fsmContextFields: LoweredStateField[];
   components: LoweredComponent[];
-  systems: LoweredSystemModel[];
-  events: LoweredEventModel[];
+  onStart: LoweredSystemModel[];
+  onUpdate: LoweredSystemModel[];
   fsm?: LoweredStateMachine;
   children: Map<string, LoweredEntityModel>;
   collections: Map<string, LoweredCollectionModel>;
@@ -217,6 +225,9 @@ export type LoweredProgramFeatures = {
   joystick: boolean;
   model: boolean;
   motion: boolean;
+  observation: boolean;
+  pointer: boolean;
+  pipe: boolean;
   pathFollow: boolean;
   raycast: boolean;
   repeatedRender: boolean;

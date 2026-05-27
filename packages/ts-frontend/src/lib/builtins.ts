@@ -11,6 +11,7 @@ export type FunctionBodyArgCategory =
   | "entityRef"
   | "raycastHit"
   | "raycastHits"
+  | "pipeOperator"
   | "structured";
 
 export type FunctionBodyArgExpectation =
@@ -47,6 +48,97 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "raycastHits",
   },
+  query: {
+    args: [["structured", "runtimeObject"]],
+    minArgs: 1,
+    maxArgs: 2,
+    returnCategory: "structured",
+  },
+  queryChanges: {
+    args: [["structured", "runtimeObject"]],
+    minArgs: 1,
+    maxArgs: 2,
+    returnCategory: "structured",
+  },
+  overlapChanges: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
+  overlap: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
+  fromEvent: {
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
+  hitsPointer: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "boolean",
+  },
+  timer: {
+    args: ["scalar"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "scalar",
+  },
+  interval: {
+    args: ["scalar"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "scalar",
+  },
+  observe: {
+    minArgs: 2,
+  },
+  pipe: {
+    minArgs: 2,
+    returnCategory: "structured",
+  },
+  spawn: {
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "pipeOperator",
+  },
+  claimEntity: {
+    minArgs: 1,
+    maxArgs: 2,
+    returnCategory: "pipeOperator",
+  },
+  take: {
+    args: ["scalar"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "pipeOperator",
+  },
+  filter: {
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "pipeOperator",
+  },
+  delay: {
+    args: ["scalar"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "pipeOperator",
+  },
+  animate: {
+    minArgs: 2,
+    maxArgs: 2,
+    returnCategory: "pipeOperator",
+  },
+  destroyTarget: {
+    minArgs: 0,
+    maxArgs: 0,
+    returnCategory: "pipeOperator",
+  },
   pathPosition: {
     args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
@@ -77,11 +169,29 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "boolean",
   },
-  sendState: {
-    args: [["entity", "runtimeObject", "entityRef"], "string"],
-    minArgs: 2,
+  transition: {
+    args: ["string", "structured"],
+    minArgs: 1,
     maxArgs: 2,
     returnCategory: "boolean",
+  },
+  sendState: {
+    args: [["entity", "runtimeObject", "entityRef"], "string", "structured"],
+    minArgs: 2,
+    maxArgs: 3,
+    returnCategory: "boolean",
+  },
+  currentState: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "string",
+  },
+  stateChanges: {
+    args: [["entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
   },
   matchesState: {
     args: [["entity", "runtimeObject", "entityRef"], "string"],
@@ -155,11 +265,6 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   render: {
     args: [["prefab", "entity"]],
     minArgs: 1,
-    maxArgs: 2,
-  },
-  whileOverlapping: {
-    args: ["entity"],
-    minArgs: 2,
     maxArgs: 2,
   },
   isOverlapping: {

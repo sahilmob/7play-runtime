@@ -21,19 +21,50 @@ export function buildStateStorageDeclarations(
   entity: LoweredEntityModel,
   binding: string,
 ): string[] {
-  const numericFields = entity.stateFields.filter(
-    (field) =>
-      field.category !== "string" &&
-      field.category !== "structured" &&
-      !isCanonicalNumericStateField(entity, field.name),
+  return buildFieldStorageDeclarations(
+    entity.stateFields.filter(
+      (field) =>
+        field.category !== "string" &&
+        field.category !== "structured" &&
+        !isCanonicalNumericStateField(entity, field.name),
+    ),
+    entity.stateFields.filter((field) => field.category === "string"),
+    entity.stateFields.filter((field) => field.category === "structured"),
+    `${binding}_state`,
+    `${binding}_state_strings`,
+    `${binding}_state_objects`,
   );
-  const stringFields = entity.stateFields.filter((field) => field.category === "string");
-  const objectFields = entity.stateFields.filter((field) => field.category === "structured");
+}
+
+export function buildFsmContextStorageDeclarations(
+  entity: LoweredEntityModel,
+  binding: string,
+): string[] {
+  return buildFieldStorageDeclarations(
+    entity.fsmContextFields.filter(
+      (field) => field.category !== "string" && field.category !== "structured",
+    ),
+    entity.fsmContextFields.filter((field) => field.category === "string"),
+    entity.fsmContextFields.filter((field) => field.category === "structured"),
+    `${binding}_fsm_context_state`,
+    `${binding}_fsm_context_state_strings`,
+    `${binding}_fsm_context_state_objects`,
+  );
+}
+
+function buildFieldStorageDeclarations(
+  numericFields: LoweredEntityModel["stateFields"],
+  stringFields: LoweredEntityModel["stateFields"],
+  objectFields: LoweredEntityModel["stateFields"],
+  numericStoreId: string,
+  stringStoreId: string,
+  objectStoreId: string,
+): string[] {
   const lines: string[] = [];
 
   if (numericFields.length > 0) {
     lines.push(
-      `const ${binding}_state = createStoreComponent({ ${numericFields
+      `const ${numericStoreId} = createStoreComponent({ ${numericFields
         .map((field) => `${field.name}: "${field.category === "boolean" ? "ui8" : "f32"}"`)
         .join(", ")} });`,
     );
@@ -41,7 +72,7 @@ export function buildStateStorageDeclarations(
 
   if (stringFields.length > 0) {
     lines.push(
-      `const ${binding}_state_strings = createStoreComponent({ ${stringFields
+      `const ${stringStoreId} = createStoreComponent({ ${stringFields
         .map((field) => `${field.name}: "ui32"`)
         .join(", ")} });`,
     );
@@ -49,7 +80,7 @@ export function buildStateStorageDeclarations(
 
   if (objectFields.length > 0) {
     lines.push(
-      `const ${binding}_state_objects = createObjectStoreComponent({ ${objectFields
+      `const ${objectStoreId} = createObjectStoreComponent({ ${objectFields
         .map((field) => `${field.name}: true`)
         .join(", ")} });`,
     );
@@ -65,39 +96,85 @@ export function buildStateStorageInitialization(
   names: GeneratorNames,
   storeBinding = binding,
 ): string[] {
-  const numericFields = entity.stateFields.filter(
-    (field) =>
-      field.category !== "string" &&
-      field.category !== "structured" &&
-      !isCanonicalNumericStateField(entity, field.name),
+  return buildFieldStorageInitialization(
+    entity.stateFields.filter(
+      (field) =>
+        field.category !== "string" &&
+        field.category !== "structured" &&
+        !isCanonicalNumericStateField(entity, field.name),
+    ),
+    entity.stateFields.filter((field) => field.category === "string"),
+    entity.stateFields.filter((field) => field.category === "structured"),
+    entity,
+    binding,
+    bindingMap,
+    names,
+    `${storeBinding}_state`,
+    `${storeBinding}_state_strings`,
+    `${storeBinding}_state_objects`,
   );
-  const stringFields = entity.stateFields.filter((field) => field.category === "string");
-  const objectFields = entity.stateFields.filter((field) => field.category === "structured");
+}
+
+export function buildFsmContextStorageInitialization(
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  storeBinding = binding,
+): string[] {
+  return buildFieldStorageInitialization(
+    entity.fsmContextFields.filter(
+      (field) => field.category !== "string" && field.category !== "structured",
+    ),
+    entity.fsmContextFields.filter((field) => field.category === "string"),
+    entity.fsmContextFields.filter((field) => field.category === "structured"),
+    entity,
+    binding,
+    bindingMap,
+    names,
+    `${storeBinding}_fsm_context_state`,
+    `${storeBinding}_fsm_context_state_strings`,
+    `${storeBinding}_fsm_context_state_objects`,
+  );
+}
+
+function buildFieldStorageInitialization(
+  numericFields: LoweredEntityModel["stateFields"],
+  stringFields: LoweredEntityModel["stateFields"],
+  objectFields: LoweredEntityModel["stateFields"],
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  numericStoreId: string,
+  stringStoreId: string,
+  objectStoreId: string,
+): string[] {
   const lines: string[] = [];
 
   if (numericFields.length > 0) {
-    lines.push(`addComponent(world, ${storeBinding}_state, ${binding});`);
+    lines.push(`addComponent(world, ${numericStoreId}, ${binding});`);
     for (const field of numericFields) {
       lines.push(
-        `${storeBinding}_state.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
+        `${numericStoreId}.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
       );
     }
   }
 
   if (stringFields.length > 0) {
-    lines.push(`addComponent(world, ${storeBinding}_state_strings, ${binding});`);
+    lines.push(`addComponent(world, ${stringStoreId}, ${binding});`);
     for (const field of stringFields) {
       lines.push(
-        `${storeBinding}_state_strings.${field.name}[${binding}] = __internRuntimeString(world, ${emitExpression(field.initializer, entity, binding, bindingMap, names)});`,
+        `${stringStoreId}.${field.name}[${binding}] = __internRuntimeString(world, ${emitExpression(field.initializer, entity, binding, bindingMap, names)});`,
       );
     }
   }
 
   if (objectFields.length > 0) {
-    lines.push(`addComponent(world, ${storeBinding}_state_objects, ${binding});`);
+    lines.push(`addComponent(world, ${objectStoreId}, ${binding});`);
     for (const field of objectFields) {
       lines.push(
-        `${storeBinding}_state_objects.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
+        `${objectStoreId}.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names)};`,
       );
     }
   }

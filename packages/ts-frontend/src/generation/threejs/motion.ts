@@ -278,7 +278,7 @@ export function collectStaticMotionStatements(entity: LoweredEntityModel): Lower
     }
   };
 
-  for (const system of entity.systems) {
+  for (const system of entity.onUpdate) {
     visit(system.body);
   }
 

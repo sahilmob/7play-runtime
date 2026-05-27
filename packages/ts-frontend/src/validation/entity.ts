@@ -3,7 +3,6 @@ import { Expression, Node, ObjectLiteralExpression } from "ts-morph";
 import { EntityKeys } from "@/runtime-types";
 import { ENTITY_KEY_SET, ROOT } from "@/lib/constants";
 import { ValidationCtx } from "./shared";
-import { validateEventsObject } from "./event";
 import { validateStateMachineObject } from "./fsm";
 import { validateSystemsObject } from "./system";
 
@@ -24,8 +23,8 @@ export const validateEntity = (name: string, init: ObjectLiteralExpression, ctx:
     }
 
     switch (key) {
-      case "events":
-        validateEventsObject(name, initializer, ctx);
+      case "onStart":
+        validateSystemsObject(`${name}.onStart`, initializer, ctx);
         break;
       case "onUpdate":
         validateSystemsObject(`${name}.onUpdate`, initializer, ctx);

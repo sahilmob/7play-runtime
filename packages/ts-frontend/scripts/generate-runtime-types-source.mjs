@@ -2,9 +2,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 
-const packageDir = path.resolve(import.meta.dirname, "..");
-const sourcePath = path.join(packageDir, "src/runtime-types.ts");
-const outputPath = path.join(packageDir, "src/generated/runtime-types-source.generated.ts");
+const tsFrontendProjectRoot = path.resolve(import.meta.dirname, "..");
+const sourcePath = path.join(tsFrontendProjectRoot, "src/runtime-types.ts");
+const generatedRuntimeTypesOutputPath = path.join(
+  tsFrontendProjectRoot,
+  "src/generated/runtime-types-source.generated.ts",
+);
 
 const sourceText = await readFile(sourcePath, "utf8");
 const sourceFile = ts.createSourceFile(
@@ -48,8 +51,8 @@ export const RUNTIME_TYPES_VIRTUAL_MODULE_SPECIFIER = "./__7play_runtime_types__
 export const RUNTIME_TYPES_SOURCE_TEXT = ${JSON.stringify(emittedSource)};
 `;
 
-await mkdir(path.dirname(outputPath), { recursive: true });
-await writeFile(outputPath, generatedModule);
+await mkdir(path.dirname(generatedRuntimeTypesOutputPath), { recursive: true });
+await writeFile(generatedRuntimeTypesOutputPath, generatedModule);
 
 function slice(node) {
   return sourceText.slice(node.getFullStart(), node.end).trim();

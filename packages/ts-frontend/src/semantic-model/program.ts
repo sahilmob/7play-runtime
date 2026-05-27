@@ -21,10 +21,10 @@ export type SemanticEntity = {
   sections: {
     children?: ObjectLiteralExpression;
     components?: ObjectLiteralExpression;
-    events?: ObjectLiteralExpression;
     fsm?: ObjectLiteralExpression;
+    onStart?: ObjectLiteralExpression;
     state?: ObjectLiteralExpression;
-    systems?: ObjectLiteralExpression;
+    onUpdate?: ObjectLiteralExpression;
   };
 };
 
@@ -164,10 +164,10 @@ function buildSemanticEntity({
     sections: {
       children: getEntitySection(node, "children"),
       components: getEntitySection(node, "components"),
-      events: getEntitySection(node, "events"),
       fsm: getEntitySection(node, "fsm"),
+      onStart: getEntitySection(node, "onStart"),
       state: getEntitySection(node, "state"),
-      systems: getEntitySection(node, "onUpdate"),
+      onUpdate: getEntitySection(node, "onUpdate"),
     },
   };
 

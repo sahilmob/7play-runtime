@@ -3,7 +3,7 @@ import type { ThreeRuntime } from "./types";
 import { Draggable, DragFollowPointer, DragState } from "./components/interaction";
 import { RuntimeFlags } from "./components/core";
 import { Space } from "./components/overlay";
-import { createPointerRaycastHelpers } from "./spatial";
+import { createPointerRaycastHelpers, pointerHitsRuntimeEntity } from "./spatial";
 import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import { addRuntimeCleanup } from "./cleanup";
@@ -11,11 +11,12 @@ import { hasRuntimeComponent, observeRuntimeOnRemove, queryRuntime } from "./bit
 import { PathFollow } from "./components/path";
 import { stopRuntimePath } from "./path-follow";
 import { stageRuntimeEntityMovement } from "./transform-writes";
+import { commitRuntimeStateWrite } from "./state-signals";
 
 export function attachDrag(runtime: ThreeRuntime): void {
   const draggableQuery = queryRuntime([Draggable, DragState, RuntimeFlags]);
   const dragFollowQuery = queryRuntime([Draggable, DragFollowPointer, DragState, RuntimeFlags]);
-  const { eventHitsEntity, setRayFromEvent, raycaster } = createPointerRaycastHelpers(runtime);
+  const { setRayFromScreen, raycaster } = createPointerRaycastHelpers(runtime);
   const pointerPosition = runtime.world.input.pointerPosition;
   const pointerWorldHit = new Vector3();
   const dragPlane = new Plane();
@@ -23,12 +24,6 @@ export function attachDrag(runtime: ThreeRuntime): void {
   const dragPlanePoint = new Vector3();
   const dragOffset = new Vector3();
   const dragObjectWorldPosition = new Vector3();
-  const queuedDragStartEvents: Array<PointerEvent | undefined> = [];
-  const queuedDragMoveEvents: Array<PointerEvent | undefined> = [];
-  const queuedDragEndEvents: Array<PointerEvent | undefined> = [];
-  let pendingPointerDownEvent: PointerEvent | undefined;
-  let pendingPointerMoveEvent: PointerEvent | undefined;
-  let pendingPointerReleaseEvent: PointerEvent | undefined;
   let draggedEntity: number | undefined;
 
   const updateDragPlane = (entity: number) => {
@@ -47,36 +42,69 @@ export function attachDrag(runtime: ThreeRuntime): void {
     return true;
   };
 
-  const updatePointerPosition = (event: PointerEvent, dragEntity?: number) => {
-    const rect = runtime.renderer.domElement.getBoundingClientRect();
-    runtime.world.input.pointerScreenX = event.clientX - rect.left;
-    runtime.world.input.pointerScreenY = event.clientY - rect.top;
+  const updatePointerPositionFromScreen = (
+    screenX: number,
+    screenY: number,
+    dragEntity?: number,
+  ) => {
+    runtime.world.input.pointerScreenX = screenX;
+    runtime.world.input.pointerScreenY = screenY;
 
     if (dragEntity !== undefined && hasRuntimeComponent(runtime.world, dragEntity, Space)) {
+      pointerPosition.set(screenX, screenY, 0);
       return true;
     }
-    setRayFromEvent(event);
 
-    if (dragEntity !== undefined && !updateDragPlane(dragEntity)) {
-      return false;
+    setRayFromScreen(screenX, screenY);
+
+    if (dragEntity !== undefined) {
+      if (!updateDragPlane(dragEntity)) {
+        return false;
+      }
+      if (!raycaster.ray.intersectPlane(dragPlane, pointerWorldHit)) {
+        return false;
+      }
+
+      pointerPosition.copy(pointerWorldHit);
+      if (draggedEntity !== undefined) {
+        pointerPosition.add(dragOffset);
+      }
+      return true;
     }
 
-    if (!raycaster.ray.intersectPlane(dragPlane, pointerWorldHit)) {
-      return false;
+    if (raycaster.ray.intersectPlane(dragPlane, pointerWorldHit)) {
+      pointerPosition.copy(pointerWorldHit);
     }
-
-    pointerPosition.copy(pointerWorldHit);
-    if (draggedEntity !== undefined) {
-      pointerPosition.add(dragOffset);
-    }
-
     return true;
   };
 
-  const getDragCandidate = (event: PointerEvent): number | undefined => {
+  const bindDraggedEntity = (entity: number) => {
+    if (
+      !updatePointerPositionFromScreen(
+        runtime.world.input.pointerScreenX,
+        runtime.world.input.pointerScreenY,
+        entity,
+      )
+    ) {
+      return false;
+    }
+    draggedEntity = entity;
+    const object = getRuntimeObject3D(runtime, entity);
+    if (object && !hasRuntimeComponent(runtime.world, entity, Space)) {
+      object.updateWorldMatrix(true, true);
+      object.getWorldPosition(dragObjectWorldPosition);
+      dragOffset.copy(dragObjectWorldPosition).sub(pointerWorldHit);
+      pointerPosition.copy(pointerWorldHit).add(dragOffset);
+    } else {
+      dragOffset.set(0, 0, 0);
+    }
+    return true;
+  };
+
+  const getDragCandidateAtPointer = (): number | undefined => {
     for (const entity of draggableQuery(runtime.world)) {
       if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
-      if (!eventHitsEntity(event, entity)) continue;
+      if (!pointerHitsRuntimeEntity(runtime, entity)) continue;
       return entity;
     }
 
@@ -88,118 +116,112 @@ export function attachDrag(runtime: ThreeRuntime): void {
       draggedEntity = undefined;
       dragOffset.set(0, 0, 0);
     }
+    const prev = DragState.active[entity] ?? 0;
     DragState.active[entity] = 0;
-    for (const rule of runtime.world.interaction.dragBooleanFlagRules[entity] ?? []) {
-      rule.flagStore[rule.flagIndex] = 0;
-    }
+    commitRuntimeStateWrite(runtime.world, "DragState.active", "dragging", entity, prev, 0);
   });
-  const handlePointerDown = (event: PointerEvent) => {
-    pendingPointerDownEvent = event;
-    const rect = runtime.renderer.domElement.getBoundingClientRect();
-    runtime.world.input.pointerScreenX = event.clientX - rect.left;
-    runtime.world.input.pointerScreenY = event.clientY - rect.top;
-    runtime.world.input.pointerDown = true;
-    runtime.world.input.pointerPressed = true;
-  };
-  runtime.renderer.domElement.addEventListener("pointerdown", handlePointerDown);
-
-  const handlePointerMove = (event: PointerEvent) => {
-    pendingPointerMoveEvent = event;
-    const rect = runtime.renderer.domElement.getBoundingClientRect();
-    runtime.world.input.pointerScreenX = event.clientX - rect.left;
-    runtime.world.input.pointerScreenY = event.clientY - rect.top;
-  };
-  window.addEventListener("pointermove", handlePointerMove);
-
-  const finishDrag = (event: PointerEvent) => {
-    pendingPointerReleaseEvent = event;
-    const rect = runtime.renderer.domElement.getBoundingClientRect();
-    runtime.world.input.pointerScreenX = event.clientX - rect.left;
-    runtime.world.input.pointerScreenY = event.clientY - rect.top;
-    runtime.world.input.pointerDown = false;
-    runtime.world.input.pointerReleased = true;
-  };
-
-  window.addEventListener("pointerup", finishDrag);
-  window.addEventListener("pointercancel", finishDrag);
   addRuntimeCleanup(runtime, () => {
     stopDragRemoveObserver();
-    runtime.renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
-    window.removeEventListener("pointermove", handlePointerMove);
-    window.removeEventListener("pointerup", finishDrag);
-    window.removeEventListener("pointercancel", finishDrag);
-    pendingPointerDownEvent = undefined;
-    pendingPointerMoveEvent = undefined;
-    pendingPointerReleaseEvent = undefined;
     draggedEntity = undefined;
     dragOffset.set(0, 0, 0);
-    queuedDragStartEvents.length = 0;
-    queuedDragMoveEvents.length = 0;
-    queuedDragEndEvents.length = 0;
   });
 
   addFrameSystem(
     runtime,
     () => {
-      if (runtime.world.input.pointerPressed && pendingPointerDownEvent) {
-        const dragEntity = getDragCandidate(pendingPointerDownEvent);
-        if (
-          dragEntity !== undefined &&
-          updatePointerPosition(pendingPointerDownEvent, dragEntity)
-        ) {
+      if (runtime.world.input.pointerPressed) {
+        const dragEntity = getDragCandidateAtPointer();
+        if (dragEntity !== undefined) {
+          if (
+            !updatePointerPositionFromScreen(
+              runtime.world.input.pointerScreenX,
+              runtime.world.input.pointerScreenY,
+              dragEntity,
+            )
+          ) {
+            return;
+          }
           if (hasRuntimeComponent(runtime.world, dragEntity, PathFollow)) {
             stopRuntimePath(runtime.world, dragEntity);
           }
-          draggedEntity = dragEntity;
-          const object = getRuntimeObject3D(runtime, dragEntity);
-          if (object) {
-            object.updateWorldMatrix(true, true);
-            object.getWorldPosition(dragObjectWorldPosition);
-            dragOffset.copy(dragObjectWorldPosition).sub(pointerWorldHit);
-            pointerPosition.copy(pointerWorldHit).add(dragOffset);
-          } else {
-            dragOffset.set(0, 0, 0);
+          bindDraggedEntity(dragEntity);
+          if (DragState.active[dragEntity] !== 1) {
+            const prev = DragState.active[dragEntity] ?? 0;
+            DragState.active[dragEntity] = 1;
+            commitRuntimeStateWrite(
+              runtime.world,
+              "DragState.active",
+              "dragging",
+              dragEntity,
+              prev,
+              1,
+            );
           }
-          DragState.active[dragEntity] = 1;
-          for (const rule of runtime.world.interaction.dragBooleanFlagRules[dragEntity] ?? []) {
-            rule.flagStore[rule.flagIndex] = 1;
-          }
-          DragState.queuedStart[dragEntity] = 1;
-          queuedDragStartEvents[dragEntity] = pendingPointerDownEvent;
         }
-        pendingPointerDownEvent = undefined;
       }
 
       if (
         draggedEntity !== undefined &&
         RuntimeFlags.alive[draggedEntity] === 1 &&
         RuntimeFlags.active[draggedEntity] === 1 &&
-        pendingPointerMoveEvent
+        runtime.world.input.pointerDown
       ) {
-        if (updatePointerPosition(pendingPointerMoveEvent, draggedEntity)) {
-          DragState.queuedMove[draggedEntity] = 1;
-          queuedDragMoveEvents[draggedEntity] = pendingPointerMoveEvent;
-        }
-        pendingPointerMoveEvent = undefined;
-      }
-      if (draggedEntity === undefined) {
-        pendingPointerMoveEvent = undefined;
+        updatePointerPositionFromScreen(
+          runtime.world.input.pointerScreenX,
+          runtime.world.input.pointerScreenY,
+          draggedEntity,
+        );
       }
 
-      if (runtime.world.input.pointerReleased && pendingPointerReleaseEvent) {
+      if (draggedEntity === undefined && runtime.world.input.pointerDown) {
+        for (const entity of draggableQuery(runtime.world)) {
+          if (
+            RuntimeFlags.alive[entity] !== 1 ||
+            RuntimeFlags.active[entity] !== 1 ||
+            DragState.active[entity] !== 1
+          ) {
+            continue;
+          }
+          if (hasRuntimeComponent(runtime.world, entity, PathFollow)) {
+            stopRuntimePath(runtime.world, entity);
+          }
+          if (bindDraggedEntity(entity)) {
+            updatePointerPositionFromScreen(
+              runtime.world.input.pointerScreenX,
+              runtime.world.input.pointerScreenY,
+              entity,
+            );
+            break;
+          }
+        }
+      }
+
+      if (
+        draggedEntity !== undefined &&
+        (RuntimeFlags.alive[draggedEntity] !== 1 ||
+          RuntimeFlags.active[draggedEntity] !== 1 ||
+          DragState.active[draggedEntity] !== 1)
+      ) {
+        draggedEntity = undefined;
+        dragOffset.set(0, 0, 0);
+      }
+
+      if (runtime.world.input.pointerReleased) {
         if (draggedEntity !== undefined) {
           const entity = draggedEntity;
-          updatePointerPosition(pendingPointerReleaseEvent, entity);
+          updatePointerPositionFromScreen(
+            runtime.world.input.pointerScreenX,
+            runtime.world.input.pointerScreenY,
+            entity,
+          );
           draggedEntity = undefined;
           dragOffset.set(0, 0, 0);
-          DragState.active[entity] = 0;
-          for (const rule of runtime.world.interaction.dragBooleanFlagRules[entity] ?? []) {
-            rule.flagStore[rule.flagIndex] = 0;
+          if (DragState.active[entity] !== 0) {
+            const prev = DragState.active[entity] ?? 0;
+            DragState.active[entity] = 0;
+            commitRuntimeStateWrite(runtime.world, "DragState.active", "dragging", entity, prev, 0);
           }
-          DragState.queuedEnd[entity] = 1;
-          queuedDragEndEvents[entity] = pendingPointerReleaseEvent;
         }
-        pendingPointerReleaseEvent = undefined;
       }
 
       for (const entity of dragFollowQuery(runtime.world)) {
@@ -217,33 +239,6 @@ export function attachDrag(runtime: ThreeRuntime): void {
           pointerPosition.z,
           "drag",
         );
-      }
-      for (const entity of draggableQuery(runtime.world)) {
-        if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
-        if (DragState.queuedStart[entity] === 1) {
-          DragState.queuedStart[entity] = 0;
-          const event = queuedDragStartEvents[entity];
-          queuedDragStartEvents[entity] = undefined;
-          if (event) {
-            runtime.world.interaction.dragStartHandlers[entity]?.(event);
-          }
-        }
-        if (DragState.queuedMove[entity] === 1) {
-          DragState.queuedMove[entity] = 0;
-          const event = queuedDragMoveEvents[entity];
-          queuedDragMoveEvents[entity] = undefined;
-          if (event) {
-            runtime.world.interaction.dragMoveHandlers[entity]?.(event);
-          }
-        }
-        if (DragState.queuedEnd[entity] === 1) {
-          DragState.queuedEnd[entity] = 0;
-          const event = queuedDragEndEvents[entity];
-          queuedDragEndEvents[entity] = undefined;
-          if (event) {
-            runtime.world.interaction.dragEndHandlers[entity]?.(event);
-          }
-        }
       }
     },
     200,

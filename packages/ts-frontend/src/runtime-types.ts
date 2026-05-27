@@ -14,6 +14,7 @@ declare global {
   const self: RuntimeEntityBinding;
   const world: RuntimeWorldBinding;
   const dt: number;
+  const $1: any;
   function map<TItem, TResult>(
     source: readonly TItem[],
     mapper: (item: TItem, index: Scalar) => TResult,
@@ -40,18 +41,52 @@ declare global {
     origin: Vector;
     direction: Vector;
     maxDistance?: Scalar;
+    filters?: {
+      excludeClaimedIn?: Str;
+    };
   }): readonly RaycastHit[];
-  function pathPosition(target: Entity): Vector;
-  function pathHeading(target: Entity): Scalar;
-  function pathSegment(target: Entity): Scalar;
-  function pathActive(target: Entity): Bool;
-  function pathComplete(target: Entity): Bool;
-  function sendState(target: Entity, event: Str): Bool;
-  function matchesState(target: Entity, state: Str): Bool;
+  function query<TValue>(
+    target: readonly TValue[],
+    predicate?: (value: TValue) => Bool,
+  ): readonly TValue[];
+  function query<TValue>(target: TValue, predicate?: (value: TValue) => Bool): readonly TValue[];
+  function queryChanges<TValue>(
+    target: readonly TValue[],
+    predicate?: (value: TValue) => Bool,
+  ): QueryChange<TValue>;
+  function queryChanges<TValue>(
+    target: TValue,
+    predicate?: (value: TValue) => Bool,
+  ): QueryChange<TValue>;
+  function overlapChanges<TValue>(target: TValue): QueryChange<TValue>;
+  function overlap<TValue>(target: TValue): readonly TValue[];
+  function fromEvent(type: Str): InputEventPayload;
+  function hitsPointer(target: EntityRef): Bool;
+  function timer(delayMs: Scalar): Scalar;
+  function interval(delayMs: Scalar): Scalar;
+  function observe<TValue>(source: TValue, callback: (value: TValue) => void): void;
+  function pipe(source: unknown, ...operators: readonly unknown[]): void;
+  function spawn(target: unknown): unknown;
+  function claimEntity(target: EntityRef, channel?: Str): unknown;
+  function take(count: Scalar): unknown;
+  function filter<TValue>(predicate: (value: TValue) => Bool): unknown;
+  function delay(milliseconds: Scalar): unknown;
+  function animate(step: unknown, options: { duration: Scalar }): unknown;
+  function destroyTarget(): unknown;
+  function pathPosition(target: EntityRef): Vector;
+  function pathHeading(target: EntityRef): Scalar;
+  function pathSegment(target: EntityRef): Scalar;
+  function pathActive(target: EntityRef): Bool;
+  function pathComplete(target: EntityRef): Bool;
+  function transition(event: Str, payload?: StateMap): Bool;
+  function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool;
+  function currentState(target: EntityRef): Str;
+  function stateChanges(target: EntityRef): StateChange;
+  function matchesState(target: EntityRef, state: Str): Bool;
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
-  function startPath(target: Entity, distance?: Scalar): void;
-  function stopPath(target: Entity): void;
+  function startPath(target: EntityRef, distance?: Scalar): void;
+  function stopPath(target: EntityRef): void;
   function setText(value: Str): void;
   function rotateTo(amount: Scalar): void;
   function rotateBy(amount: Scalar): void;
@@ -62,12 +97,10 @@ declare global {
   function soundController(sound: unknown, options?: SoundOptions): SoundControllerHandle;
   function playSoundOnce(sound: unknown, options?: SoundOptions): void;
   function render(target: unknown, overrides?: ComponentConfigMap): void;
-  function whileOverlapping(target: unknown, callback: EventCallback): void;
-  function isOverlapping(target: Entity): Bool;
-  function destroy(target: Entity): void;
-  function activate(target: Entity): void;
-  function deactivate(target: Entity): void;
-
+  function isOverlapping(target: EntityRef): Bool;
+  function destroy(target: EntityRef): void;
+  function activate(target: EntityRef): void;
+  function deactivate(target: EntityRef): void;
   function vec2(
     x: number,
     y: number,
@@ -87,13 +120,6 @@ declare global {
     readonly y: number;
     readonly z: number;
   };
-
-  function touchStart(callback: EventCallback): EventDescriptor<"touchStart">;
-  function dragStart(callback: EventCallback): EventDescriptor<"dragStart">;
-  function dragMove(callback: EventCallback): EventDescriptor<"dragMove">;
-  function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">;
-  function enter(target: unknown, callback: EventCallback): EventDescriptor<"enter">;
-  function exit(target: unknown, callback: EventCallback): EventDescriptor<"exit">;
 }
 
 export const COMPONENT_OPTION_CATEGORIES = {
@@ -104,6 +130,7 @@ export const COMPONENT_OPTION_CATEGORIES = {
   },
   draggable: {
     dragging: "boolean",
+    followPointer: "boolean",
   },
   joystick: {
     speed: "scalar",
@@ -172,67 +199,50 @@ export const COMPONENT_KEYS_LIST = Object.keys(COMPONENT_OPTION_CATEGORIES) as A
 >;
 export const COMPONENT_KEY_SET = new Set<string>(COMPONENT_KEYS_LIST);
 
-export const EVENT_SPECS = {
-  touchStart: {
-    targetArgs: 0,
-    callbackArgs: 1,
-  },
-  dragStart: {
-    targetArgs: 0,
-    callbackArgs: 1,
-  },
-  dragMove: {
-    targetArgs: 0,
-    callbackArgs: 1,
-  },
-  dragEnd: {
-    targetArgs: 0,
-    callbackArgs: 1,
-  },
-  enter: {
-    targetArgs: 1,
-    callbackArgs: 1,
-  },
-  exit: {
-    targetArgs: 1,
-    callbackArgs: 1,
-  },
-} as const;
-
-export const EVENT_KEYS_LIST = Object.keys(EVENT_SPECS) as Array<keyof typeof EVENT_SPECS>;
-export const EVENT_KEY_SET = new Set<string>(EVENT_KEYS_LIST);
-
 export const GLOBAL_HELPER_SIGNATURES = {
   map: "function map<TItem, TResult>(source: readonly TItem[], mapper: (item: TItem, index: Scalar) => TResult): readonly TResult[]",
   collection:
     "function collection<TItem>(target: unknown, options: CollectionOptions<TItem>): CollectionDescriptor",
   range: "function range(count: Scalar): readonly Scalar[]",
-  dragEnd: 'function dragEnd(callback: EventCallback): EventDescriptor<"dragEnd">',
-  dragMove: 'function dragMove(callback: EventCallback): EventDescriptor<"dragMove">',
-  dragStart: 'function dragStart(callback: EventCallback): EventDescriptor<"dragStart">',
-  enter: 'function enter(target: unknown, callback: EventCallback): EventDescriptor<"enter">',
-  exit: 'function exit(target: unknown, callback: EventCallback): EventDescriptor<"exit">',
   gridPositions:
     "function gridPositions(options: { origin: Vector; cols: Scalar; rows: Scalar; step: Vector }): readonly Vector[]",
   log: "function log(value: unknown): void",
+  query:
+    "function query<TValue>(target: readonly TValue[] | TValue, predicate?: (value: TValue) => Bool): readonly TValue[]",
+  queryChanges:
+    "function queryChanges<TValue>(target: readonly TValue[] | TValue, predicate?: (value: TValue) => Bool): QueryChange<TValue>",
+  overlapChanges: "function overlapChanges<TValue>(target: TValue): QueryChange<TValue>",
+  overlap: "function overlap<TValue>(target: TValue): readonly TValue[]",
+  fromEvent: "function fromEvent(type: Str): InputEventPayload",
+  hitsPointer: "function hitsPointer(target: EntityRef): Bool",
   raycast:
-    "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar }): readonly RaycastHit[]",
-  pathPosition: "function pathPosition(target: Entity): Vector",
-  pathHeading: "function pathHeading(target: Entity): Scalar",
-  pathSegment: "function pathSegment(target: Entity): Scalar",
-  pathActive: "function pathActive(target: Entity): Bool",
-  pathComplete: "function pathComplete(target: Entity): Bool",
+    "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar; filters?: { excludeClaimedIn?: Str } }): readonly RaycastHit[]",
+  pipe: "function pipe(source: unknown, ...operators: readonly unknown[]): void",
+  claimEntity: "function claimEntity(target: EntityRef, channel?: Str): unknown",
+  take: "function take(count: Scalar): unknown",
+  filter: "function filter<TValue>(predicate: (value: TValue) => Bool): unknown",
+  delay: "function delay(milliseconds: Scalar): unknown",
+  destroyTarget: "function destroyTarget(): unknown",
+  pathPosition: "function pathPosition(target: EntityRef): Vector",
+  pathHeading: "function pathHeading(target: EntityRef): Scalar",
+  pathSegment: "function pathSegment(target: EntityRef): Scalar",
+  pathActive: "function pathActive(target: EntityRef): Bool",
+  pathComplete: "function pathComplete(target: EntityRef): Bool",
+  transition: "function transition(event: Str, payload?: StateMap): Bool",
+  sendState: "function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool",
+  currentState: "function currentState(target: EntityRef): Str",
+  stateChanges: "function stateChanges(target: EntityRef): StateChange",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
-  startPath: "function startPath(target: Entity, distance?: Scalar): void",
-  stopPath: "function stopPath(target: Entity): void",
+  startPath: "function startPath(target: EntityRef, distance?: Scalar): void",
+  stopPath: "function stopPath(target: EntityRef): void",
   setText: "function setText(value: Str): void",
   rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
-  destroy: "function destroy(target: Entity): void",
-  activate: "function activate(target: Entity): void",
-  deactivate: "function deactivate(target: Entity): void",
+  destroy: "function destroy(target: EntityRef): void",
+  activate: "function activate(target: EntityRef): void",
+  deactivate: "function deactivate(target: EntityRef): void",
   render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
   ringPositions:
     "function ringPositions(center: Vector, radius: Scalar, count: Scalar, startAngle?: Scalar): readonly Vector[]",
@@ -242,11 +252,9 @@ export const GLOBAL_HELPER_SIGNATURES = {
   soundController:
     "function soundController(sound: unknown, options?: SoundOptions): SoundControllerHandle",
   toggleSound: "function toggleSound(controller: SoundControllerHandle): void",
-  touchStart: 'function touchStart(callback: EventCallback): EventDescriptor<"touchStart">',
   vec2: 'function vec2(x: number, y: number): { readonly __kind: "vec2"; readonly x: number; readonly y: number; readonly z: number }',
   vec3: 'function vec3(x: number, y: number, z: number): { readonly __kind: "vec3"; readonly x: number; readonly y: number; readonly z: number }',
-  isOverlapping: "function isOverlapping(target: Entity): Bool",
-  whileOverlapping: "function whileOverlapping(target: unknown, callback: EventCallback): void",
+  isOverlapping: "function isOverlapping(target: EntityRef): Bool",
 } as const satisfies Record<string, string>;
 
 export const GLOBAL_HELPER_NAMES = Object.keys(GLOBAL_HELPER_SIGNATURES) as Array<
@@ -257,7 +265,7 @@ export const ENTITY_FIELD_SCHEMA = {
   children: "entity-map",
   state: "state-map",
   components: "component-map",
-  events: "event-map",
+  onStart: "system-map",
   onUpdate: "system-map",
 } as const;
 
@@ -285,6 +293,40 @@ export type RaycastHit = {
   itemIndex: Scalar;
   template?: Str;
 };
+export type StateChange = {
+  entity: Entity;
+  event: Str | null;
+  from: Str | null;
+  to: Str;
+};
+export type QueryChange<TValue = unknown> = {
+  current: readonly TValue[];
+  added: readonly TValue[];
+  removed: readonly TValue[];
+};
+export type PointerState = {
+  screenX: Scalar;
+  screenY: Scalar;
+  down: Bool;
+  pressed: Bool;
+  released: Bool;
+};
+export type InputEventPayload = {
+  type: Str;
+  current: PointerState | null;
+  previous: PointerState | null;
+  moved: Bool;
+  downChanged: Bool;
+  pressed: Bool;
+  released: Bool;
+  key: Str;
+  code: Str;
+  altKey: Bool;
+  ctrlKey: Bool;
+  metaKey: Bool;
+  shiftKey: Bool;
+  repeat: Bool;
+};
 export type CollectionOptions<TItem = unknown> = {
   from: readonly TItem[];
 };
@@ -304,7 +346,12 @@ export type SoundOptions = {
 
 export type RuntimeEntityBinding = {
   state: Record<string, any>;
+  fsm: {
+    context: Record<string, any>;
+  };
 };
+
+export type EntityRef = Entity | RuntimeEntityBinding;
 
 export type RuntimeCollectionBinding = {
   [index: number]: RuntimeEntityBinding;
@@ -314,18 +361,6 @@ export type RuntimeCollectionBinding = {
 export type RuntimeWorldBinding = Record<string, any>;
 
 export type System = (self: RuntimeEntityBinding, world: RuntimeWorldBinding) => unknown;
-export type EventCallback = (self: RuntimeEntityBinding, world: RuntimeWorldBinding) => unknown;
-export type EventDescriptor<Name extends string> = {
-  readonly __event: Name;
-};
-
-export type Event =
-  | EventDescriptor<"touchStart">
-  | EventDescriptor<"dragStart">
-  | EventDescriptor<"dragMove">
-  | EventDescriptor<"dragEnd">
-  | EventDescriptor<"enter">
-  | EventDescriptor<"exit">;
 
 export type StateMachineTransitionMap = Record<Str, Record<Str, Str>>;
 export type StateMachineLifecycleMap = Record<Str, System>;
@@ -346,6 +381,7 @@ export type ComponentConfigMap = {
   };
   draggable?: {
     dragging?: Bool;
+    followPointer?: Bool;
   };
   joystick?: {
     speed: Scalar;
@@ -417,7 +453,7 @@ export type ComponentConfigMap = {
 export type Component = ComponentConfigMap[keyof ComponentConfigMap];
 
 export type Entity = {
-  events?: Record<string, Event>;
+  onStart?: Record<string, System>;
   onUpdate?: Record<string, System>;
   components?: ComponentConfigMap;
   state?: StateMap;
@@ -495,4 +531,3 @@ export type DeclarativeProgram = {
 export type TopLevelObjectNames = (typeof TOP_LEVEL_DECLARATION_IDENTIFIER_LIST)[number];
 export type EntityKeys = (typeof ENTITY_KEYS_LIST)[number];
 export type ComponentKeys = (typeof COMPONENT_KEYS_LIST)[number];
-export type EventKeys = (typeof EVENT_KEYS_LIST)[number];

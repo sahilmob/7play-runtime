@@ -13,6 +13,7 @@ import {
   resolveRuntimeEntityState,
   sendRuntimeFsmEvent,
   sendRuntimeEntityStateEvent,
+  subscribeRuntimeStateChanges,
 } from "@/runtime/fsm";
 import { resolveRuntimeString } from "@/runtime/string-table";
 import { createRuntimeWorld } from "@/runtime/world";
@@ -36,10 +37,10 @@ describe("three-runtime/fsm", () => {
       },
     });
 
-    const instance = createRuntimeFsmInstance(machine);
+    const context = structuredClone(machine.context);
+    createRuntimeFsmInstance(machine, { context });
 
-    expect(instance.state).toBe("idle");
-    expect(instance.context).toEqual({ count: 0 });
+    expect(context).toEqual({ count: 0 });
     expect(visited).toEqual(["null->idle"]);
   });
 
@@ -75,17 +76,17 @@ describe("three-runtime/fsm", () => {
       },
     });
 
-    const instance = createRuntimeFsmInstance(machine);
+    const context = structuredClone(machine.context);
+    const instance = createRuntimeFsmInstance(machine, { context });
     calls.length = 0;
 
-    const transitioned = sendRuntimeFsmEvent(instance, {
+    const nextState = sendRuntimeFsmEvent(instance, "idle", context, {
       type: "START",
       payload: undefined,
     });
 
-    expect(transitioned).toBe(true);
-    expect(instance.state).toBe("moving");
-    expect(instance.context.count).toBe(1);
+    expect(nextState).toBe("moving");
+    expect(context.count).toBe(1);
     expect(calls).toEqual(["exit", "effect", "enter"]);
   });
 
@@ -112,15 +113,16 @@ describe("three-runtime/fsm", () => {
       },
     });
 
-    const instance = createRuntimeFsmInstance(machine);
+    const context = structuredClone(machine.context);
+    const instance = createRuntimeFsmInstance(machine, { context });
 
     expect(
-      sendRuntimeFsmEvent(instance, {
+      sendRuntimeFsmEvent(instance, "idle", context, {
         type: "START",
         payload: undefined,
       }),
-    ).toBe(false);
-    expect(matchesRuntimeFsmState(instance, "idle")).toBe(true);
+    ).toBe(null);
+    expect(matchesRuntimeFsmState("idle", "idle")).toBe(true);
   });
 
   it("clones default context per instance", () => {
@@ -145,13 +147,15 @@ describe("three-runtime/fsm", () => {
       },
     });
 
-    const first = createRuntimeFsmInstance(machine);
-    const second = createRuntimeFsmInstance(machine);
+    const firstContext = structuredClone(machine.context);
+    const secondContext = structuredClone(machine.context);
+    const first = createRuntimeFsmInstance(machine, { context: firstContext });
+    createRuntimeFsmInstance(machine, { context: secondContext });
 
-    sendRuntimeFsmEvent(first, { type: "BUMP", payload: undefined });
+    sendRuntimeFsmEvent(first, "idle", firstContext, { type: "BUMP", payload: undefined });
 
-    expect(first.context.nested.count).toBe(1);
-    expect(second.context.nested.count).toBe(0);
+    expect(firstContext.nested.count).toBe(1);
+    expect(secondContext.nested.count).toBe(0);
     expect(machine.context.nested.count).toBe(0);
   });
 
@@ -213,5 +217,38 @@ describe("three-runtime/fsm", () => {
       "exit:idle->moving:START",
       "enter:idle->moving:START",
     ]);
+  });
+
+  it("emits stateChanges only for real transitions with full payload", () => {
+    const world = createRuntimeWorld();
+    const entity = addRuntimeEntity(world);
+    const changes: string[] = [];
+    const machineId = registerRuntimeStateMachine(world, {
+      initial: "idle",
+      states: {
+        idle: {
+          START: "moving",
+        },
+        moving: {
+          STOP: "idle",
+        },
+      },
+    });
+
+    attachRuntimeEntityStateMachine(world, entity, machineId);
+    const unsubscribe = subscribeRuntimeStateChanges(world, entity, (change) => {
+      changes.push(
+        `${change.from ?? "null"}->${change.to}:${change.event ?? "null"}:${change.entity}`,
+      );
+    });
+
+    expect(changes).toEqual([]);
+    expect(sendRuntimeEntityStateEvent(world, entity, "START")).toBe(true);
+    expect(sendRuntimeEntityStateEvent(world, entity, "STOP")).toBe(true);
+    expect(changes).toEqual([`idle->moving:START:${entity}`, `moving->idle:STOP:${entity}`]);
+
+    unsubscribe();
+    expect(sendRuntimeEntityStateEvent(world, entity, "START")).toBe(true);
+    expect(changes).toEqual([`idle->moving:START:${entity}`, `moving->idle:STOP:${entity}`]);
   });
 });

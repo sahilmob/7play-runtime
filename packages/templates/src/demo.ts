@@ -121,30 +121,54 @@ function pixelFlowColorTint(goal: number) {
   return pixelFlowPropDefs[goal]!.tint;
 }
 
-function buildPixelFlowAttackLogic(plateRef: string) {
-  return `if (pathActive(self) && ${plateRef}.stock > 0) {
-            const plateSegment = pathSegment(self);
-            const platePosition = pathPosition(self);
-            const attackDirection = plateSegment <= ${pixelFlowRightRailLastSegment}
-              ? vec2(-1, 0)
-              : plateSegment <= ${pixelFlowTopRailLastSegment}
-                ? vec2(0, -1)
-                : vec2(1, 0);
-
-            const hits = raycast({
-              origin: vec3(platePosition.x, platePosition.y, platePosition.z),
-              direction: attackDirection,
-            });
-            if (hits.length > 0) {
-              const firstHit = hits[0];
-              const hitIndex = firstHit.itemIndex;
-              if (hitIndex >= 0 && world.cells[hitIndex].state.goal === ${plateRef}.goal) {
-                destroy(world.cells[hitIndex]);
-                world.game.state.score = world.game.state.score + 1;
-                ${plateRef}.stock = ${plateRef}.stock - 1;
+function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
+  const shotClaimChannel = "projectile-impact";
+  const plateFireChannel = "plate-shot-inflight";
+  return `observe(
+            interval(90),
+            (_tick: any) => {
+              if (
+                !pathActive(self) ||
+                ${plateRef}.propId < 0 ||
+                ${propRef}.stock <= 0
+              ) {
+                return;
               }
+
+              const hits = raycast({
+                origin: vec3(pathPosition(self).x, pathPosition(self).y, pathPosition(self).z),
+                direction: pathSegment(self) <= ${pixelFlowRightRailLastSegment}
+                  ? vec2(-1, 0)
+                  : pathSegment(self) <= ${pixelFlowTopRailLastSegment}
+                    ? vec2(0, -1)
+                    : vec2(1, 0),
+                filters: {
+                  excludeClaimedIn: "${shotClaimChannel}",
+                },
+              });
+
+              pipe(
+                hits,
+                take(1),
+                filter(
+                  (hit: any) =>
+                    hit.itemIndex >= 0 &&
+                    world.cells[hit.itemIndex].state.goal === ${propRef}.goal
+                ),
+                claimEntity(self, "${plateFireChannel}"),
+                claimEntity($1.target, "${shotClaimChannel}"),
+                spawn(prefabs.shotTracer),
+                animate(moveTo($1.point), { duration: 75 }),
+                playSoundOnce("collect", { volume: 0.35 }),
+                (hit: any) => {
+                  destroy(world.cells[hit.itemIndex]);
+                  sendState(world.props[${plateRef}.propId], "CONSUME_STOCK", {
+                    stockDelta: -1,
+                  });
+                }
+              );
             }
-          }`;
+          );`;
 }
 
 function buildWhiteoutSurvivalTemplate() {
@@ -189,44 +213,53 @@ const prefabs = {
     state: {
       stock: 1,
       regrowDelay: 3.5,
-      regrowTimer: 0,
-      depleted: false,
+    },
+    fsm: {
+      initial: "grown",
+      states: {
+        grown: {
+          DEPLETE: "depleted",
+        },
+        depleted: {
+          REGROW: "grown",
+        },
+      },
+      onEnter: {
+        depleted(self, world) {
+          observe(timer(self.state.regrowDelay * 1000), (_elapsed) => {
+            self.state.stock = 1;
+            sendState(self, "REGROW");
+          });
+        },
+      },
     },
     components: {
       model: { model: tree },
       pos: { pos: vec3(0, 0.1, 0) },
       scale: { scalar: 0.52 },
-      visible: { visible: !self.state.depleted },
+      visible: { visible: !matchesState(self, "depleted") },
     },
     onUpdate: {
       updateTree(self, world) {
-        if (self.state.stock <= 0 && !self.state.depleted) {
-          self.state.depleted = true;
-          self.state.regrowTimer = self.state.regrowDelay;
+        if (self.state.stock <= 0 && !matchesState(self, "depleted")) {
+          sendState(self, "DEPLETE");
         }
 
-        if (self.state.depleted && self.state.regrowTimer > 0) {
-          self.state.regrowTimer = self.state.regrowTimer - dt;
-        }
-
-        if (self.state.depleted && self.state.regrowTimer <= 0) {
-          self.state.stock = 1;
-          self.state.depleted = false;
-          self.state.regrowTimer = 0;
-        }
-
-        if (self.state.depleted) {
+        if (matchesState(self, "depleted")) {
           render(bareStump, {
             pos: { pos: vec3(0, 0.1, 0) },
           });
         }
 
-        whileOverlapping(worker, (self, world) => {
-          if (world.worker.state.carried < world.worker.state.capacity && self.state.stock > 0) {
-            self.state.stock = 0;
-            world.worker.state.carried = world.worker.state.carried + 1;
-          }
-        });
+        const overlappingWorkers = overlap(world.worker);
+        if (
+          overlappingWorkers.length > 0 &&
+          world.worker.state.carried < world.worker.state.capacity &&
+          self.state.stock > 0
+        ) {
+          self.state.stock = 0;
+          sendState(world.worker, "PICK_WOOD", { carriedDelta: 1 });
+        }
       },
     },
   },
@@ -266,19 +299,22 @@ const root = {
           }
 
           if (self.state.progress >= 3) {
-            world.worker.state.capacity = 3;
+            sendState(world.worker, "SET_CAPACITY", { capacityTarget: 3 });
           }
 
           if (self.state.progress >= 7) {
-            world.worker.state.capacity = 4;
+            sendState(world.worker, "SET_CAPACITY", { capacityTarget: 4 });
           }
 
-          whileOverlapping(worker, (self, world) => {
-            if (world.worker.state.carried > 0 && self.state.progress < self.state.goal) {
-              self.state.progress = self.state.progress + 1;
-              world.worker.state.carried = world.worker.state.carried - 1;
-            }
-          });
+          const overlappingWorkers = overlap(world.worker);
+          if (
+            overlappingWorkers.length > 0 &&
+            world.worker.state.carried > 0 &&
+            self.state.progress < self.state.goal
+          ) {
+            self.state.progress = self.state.progress + 1;
+            sendState(world.worker, "DEPOSIT_WOOD", { carriedDelta: -1 });
+          }
 
         ${campBundleRender}
         },
@@ -307,6 +343,33 @@ const root = {
         dragging: false,
         carried: 0,
         capacity: 2,
+      },
+      fsm: {
+        initial: "active",
+        states: {
+          active: {},
+        },
+        context: {
+          carriedDelta: 0,
+          capacityTarget: 2,
+        },
+        onUpdate: {
+          active(self, world) {
+            if (self.fsm.context.capacityTarget > self.state.capacity) {
+              self.state.capacity = self.fsm.context.capacityTarget;
+            }
+
+            if (self.fsm.context.carriedDelta !== 0) {
+              const nextCarried = self.state.carried + self.fsm.context.carriedDelta;
+              self.state.carried = nextCarried < 0
+                ? 0
+                : nextCarried > self.state.capacity
+                  ? self.state.capacity
+                  : nextCarried;
+              self.fsm.context.carriedDelta = 0;
+            }
+          },
+        },
       },
       components: {
         joystick: { speed: 3.8, moving: self.state.dragging },
@@ -360,8 +423,6 @@ const root = {
 }
 
 function buildPixelFlowTemplate() {
-  const defaultActivePlateByPropId = pixelFlowPropDefs.map(() => "-1").join(", ");
-
   return `
 const sprites = {
   beltStrip: "./pixelflow/belt/belt-strip.png",
@@ -392,11 +453,17 @@ const prefabs = {
       tint: { color: "#71778f" },
     },
   },
+  shotTracer: {
+    components: {
+      sprite: { source: propSquare },
+      scale: { scalar: 0.12 },
+      tint: { color: "#f6f8ff" },
+    },
+  },
   beltPlate: {
     state: {
-      goal: 0,
-      stock: 0,
       propId: -1,
+      plateIndex: -1,
       parkedX: 0,
       parkedY: 0,
     },
@@ -414,16 +481,25 @@ const prefabs = {
       initial: "parked",
       states: {
         parked: {
-          DISPATCH_TO_BELT: "carrying",
+          LOAD: "carrying",
         },
         carrying: {
           COMPLETE: "parked",
           DEPLETE: "parked",
         },
       },
+      context: {
+        nextPropId: -1,
+      },
       onEnter: {
+        parked(self, world) {
+          self.state.propId = -1;
+        },
         carrying(self, world) {
+          self.state.propId = self.fsm.context.nextPropId;
+          self.fsm.context.nextPropId = -1;
           startPath(self);
+          ${buildPixelFlowAttackObserver("self.state", "world.props[self.state.propId].state")}
         },
       },
       onExit: {
@@ -437,24 +513,12 @@ const prefabs = {
           moveTo(vec3(self.state.parkedX, self.state.parkedY, 0.2));
         },
         carrying(self, world) {
-          ${buildPixelFlowAttackLogic("self.state")}
-
-          if (self.state.stock <= 0) {
-            world.props[self.state.propId].state.stock = 0;
+          if (world.props[self.state.propId].state.stock <= 0) {
             sendState(world.props[self.state.propId], "DEPLETE");
-            world.rack.state.activePlateByPropId[self.state.propId] = -1;
-            self.state.goal = 0;
-            self.state.stock = 0;
-            self.state.propId = -1;
-            sendState(self, "DEPLETE");
+            transition("DEPLETE");
           } else if (pathComplete(self)) {
-            world.props[self.state.propId].state.stock = self.state.stock;
             sendState(world.props[self.state.propId], "RETURN_HOME");
-            world.rack.state.activePlateByPropId[self.state.propId] = -1;
-            self.state.goal = 0;
-            self.state.stock = 0;
-            self.state.propId = -1;
-            sendState(self, "COMPLETE");
+            transition("COMPLETE");
           }
         },
       },
@@ -494,12 +558,16 @@ const prefabs = {
     state: {
       stock: 20,
       goal: 0,
+      dragging: false,
       tint: "#ffffff",
       homeX: 0,
       homeY: 0,
     },
     components: {
-      draggable: {},
+      draggable: {
+        dragging: self.state.dragging,
+        followPointer: true,
+      },
       pathFollow: {
         points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
         speed: 1.72,
@@ -533,6 +601,9 @@ const prefabs = {
         },
         depleted: {},
       },
+      context: {
+        stockDelta: 0,
+      },
       onEnter: {
         onBelt(self, world) {
           startPath(self);
@@ -555,47 +626,55 @@ const prefabs = {
           rotateTo(0);
           moveTo(vec3(self.state.homeX, self.state.homeY, 0.3));
         },
-        onBelt(self, world) {
-          const plateIndex = world.rack.state.activePlateByPropId[self.state.goal];
-          if (plateIndex >= 0) {
-            const liveStock = world.plates[plateIndex].state.stock;
-            if (liveStock < self.state.stock) {
-              playSoundOnce("collect", { volume: 0.35 });
-            }
-            self.state.stock = liveStock;
-          }
-        },
       },
     },
-    events: {
-      startDrag: dragStart((self, world) => {
-        if (matchesState(self, "depleted")) {
-          return;
-        }
+    onStart: {
+      attachDrag(self, world) {
+        observe(self.fsm.context.stockDelta, (stockDelta) => {
+          if (stockDelta !== 0) {
+            self.state.stock = self.state.stock + stockDelta < 0 ? 0 : self.state.stock + stockDelta;
+            self.fsm.context.stockDelta = 0;
+            if (self.state.stock <= 0 && !matchesState(self, "depleted")) {
+              transition("DEPLETE");
+            }
+          }
+        });
 
-        if (matchesState(self, "inDropZone")) {
-          world.dropZone.state.occupied = false;
-          world.dropZone.state.goal = 0;
-          world.dropZone.state.stock = 0;
-          world.dropZone.state.propId = -1;
-        }
+        observe(fromEvent("pointerdown"), (_event) => {
+          if (hitsPointer(self) && !matchesState(self, "depleted")) {
+            self.state.dragging = true;
+          }
+        });
 
-        sendState(self, "START_DRAG");
-      }),
-      followDrag: dragMove((self, world) => {
-        moveTo(pointer);
-      }),
-      endDrag: dragEnd((self, world) => {
-        if (self.state.stock > 0 && !world.dropZone.state.occupied && isOverlapping(dropZone)) {
-          world.dropZone.state.occupied = true;
-          world.dropZone.state.goal = self.state.goal;
-          world.dropZone.state.stock = self.state.stock;
-          world.dropZone.state.propId = self.state.goal;
-          sendState(self, "DROP_TO_ZONE");
-        } else {
-          sendState(self, "CANCEL_DRAG");
-        }
-      }),
+        observe(fromEvent("pointerup"), (_event) => {
+          if (self.state.dragging) {
+            self.state.dragging = false;
+          }
+        });
+
+        observe(self.state.dragging, (dragging) => {
+          if (dragging) {
+            if (!matchesState(self, "depleted")) {
+              if (matchesState(self, "inDropZone")) {
+                sendState(world.dropZone, "CLEAR");
+              }
+
+              transition("START_DRAG");
+            }
+          } else if (matchesState(self, "dragging")) {
+            if (
+              self.state.stock > 0 &&
+              !matchesState(world.dropZone, "occupied") &&
+              isOverlapping(world.dropZone)
+            ) {
+              sendState(world.dropZone, "OCCUPY", { nextPropId: self.state.goal });
+              transition("DROP_TO_ZONE");
+            } else {
+              transition("CANCEL_DRAG");
+            }
+          }
+        });
+      },
     },
   },
   propCounter: {
@@ -630,16 +709,7 @@ const prefabs = {
     },
     onUpdate: {
       sync(self, world) {
-        const propId = self.state.goal;
-        const activePlateIndex = world.rack.state.activePlateByPropId[propId];
-
-        if (world.dropZone.state.occupied && world.dropZone.state.propId === propId) {
-          setText("" + world.dropZone.state.stock);
-        } else if (activePlateIndex >= 0) {
-          setText("" + world.plates[activePlateIndex].state.stock);
-        } else {
-          setText("" + world.props[propId].state.stock);
-        }
+        setText("" + world.props[self.state.goal].state.stock);
       },
     },
   },
@@ -656,19 +726,37 @@ const root = {
       state: {
         score: 0,
         timeLeft: 45,
-        tickCooldown: 1,
       },
-      onUpdate: {
-        tick(self, world) {
-          if (self.state.timeLeft > 0) {
-            self.state.tickCooldown = self.state.tickCooldown - dt;
-            if (self.state.tickCooldown <= 0) {
-              self.state.timeLeft = self.state.timeLeft - 1;
-              self.state.tickCooldown = self.state.tickCooldown + 1;
-              if (self.state.timeLeft < 0) {
-                self.state.timeLeft = 0;
-              }
+      onStart: {
+        trackScore(self, world) {
+          observe(queryChanges(world.cells), (change) => {
+            if (change.removed.length > 0) {
+              self.state.score = self.state.score + change.removed.length;
             }
+          });
+        },
+      },
+      fsm: {
+        initial: "running",
+        states: {
+          running: {
+            TIME_UP: "complete",
+          },
+          complete: {},
+        },
+        onEnter: {
+          running(self, world) {
+            observe(interval(1000), (_tick) => {
+              if (self.state.timeLeft <= 0) {
+                transition("TIME_UP");
+              } else {
+                self.state.timeLeft = self.state.timeLeft - 1;
+                if (self.state.timeLeft <= 0) {
+                  self.state.timeLeft = 0;
+                  transition("TIME_UP");
+                }
+              }
+            });
           }
         },
       },
@@ -725,7 +813,7 @@ const root = {
     }),
     rack: {
       state: {
-        activePlateByPropId: [${defaultActivePlateByPropId}],
+        dispatchPlateIndex: -1,
       },
       fsm: {
         initial: "idle",
@@ -739,35 +827,34 @@ const root = {
         },
         onUpdate: {
           idle(self, world) {
-            if (world.dropZone.state.occupied) {
-              sendState(self, "QUEUE_READY");
+            if (matchesState(world.dropZone, "occupied")) {
+              transition("QUEUE_READY");
             }
           },
           dispatching(self, world) {
-            const activePlateByPropId = self.state.activePlateByPropId;
             const plateIndexes = range(${pixelFlowParkedPlateStops.length});
 
-            if (!world.dropZone.state.occupied) {
-              sendState(self, "DISPATCHED");
+            if (!matchesState(world.dropZone, "occupied")) {
+              transition("DISPATCHED");
+            } else if (self.state.dispatchPlateIndex >= 0) {
+              if (pathActive(world.plates[self.state.dispatchPlateIndex])) {
+                self.state.dispatchPlateIndex = -1;
+                transition("DISPATCHED");
+              }
             } else {
               for (const plateIndex of plateIndexes) {
                 if (
-                  world.dropZone.state.occupied &&
+                  matchesState(world.dropZone, "occupied") &&
                   !pathActive(world.plates[plateIndex]) &&
                   world.plates[plateIndex].state.propId < 0
                 ) {
-                  world.plates[plateIndex].state.goal = world.dropZone.state.goal;
-                  world.plates[plateIndex].state.stock = world.dropZone.state.stock;
-                  world.plates[plateIndex].state.propId = world.dropZone.state.propId;
-                  activePlateByPropId[world.plates[plateIndex].state.propId] = plateIndex;
-                  sendState(world.plates[plateIndex], "DISPATCH_TO_BELT");
-                  startPath(world.props[world.dropZone.state.propId]);
-                  sendState(world.props[world.dropZone.state.propId], "DISPATCH_TO_BELT");
-                  world.dropZone.state.occupied = false;
-                  world.dropZone.state.goal = 0;
-                  world.dropZone.state.stock = 0;
-                  world.dropZone.state.propId = -1;
-                  sendState(self, "DISPATCHED");
+                  const queuedPropId = world.dropZone.state.propId;
+                  self.state.dispatchPlateIndex = plateIndex;
+                  sendState(world.plates[plateIndex], "LOAD", {
+                    nextPropId: queuedPropId,
+                  });
+                  sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
+                  sendState(world.dropZone, "CLEAR");
                 }
               }
             }
@@ -833,10 +920,30 @@ const root = {
     },
     dropZone: {
       state: {
-        occupied: false,
-        goal: 0,
-        stock: 0,
         propId: -1,
+      },
+      fsm: {
+        initial: "empty",
+        states: {
+          empty: {
+            OCCUPY: "occupied",
+          },
+          occupied: {
+            CLEAR: "empty",
+          },
+        },
+        context: {
+          nextPropId: -1,
+        },
+        onEnter: {
+          empty(self, world) {
+            self.state.propId = -1;
+          },
+          occupied(self, world) {
+            self.state.propId = self.fsm.context.nextPropId;
+            self.fsm.context.nextPropId = -1;
+          },
+        },
       },
       components: {
         droppable: {},
@@ -852,6 +959,7 @@ const root = {
         const parkedY = plateIndex === 0 ? -5.9 : plateIndex === 1 ? -4.95 : -4.0;
         return {
           pos: vec3(parkedX, parkedY, 0.2),
+          plateIndex,
           parkedX,
           parkedY,
         };
@@ -985,16 +1093,19 @@ const root = {
         rotate: { rotation: vec3(0, 180, 0) },
         scale: { vec3: vec3(0.9, 0.9, 0.9) },
       },
+      onStart: {
+        attach(self, world) {
+          observe(fromEvent("pointerdown"), (_event) => {
+            if (hitsPointer(self)) {
+              destroy(self);
+            }
+          });
+        },
+      },
       onUpdate: {
         spin(self, world) {
           rotateBy(45);
         },
-      },
-      events: {
-        collectTap: touchStart((self, world) => {
-          playSoundOnce(collect, { volume: 1 });
-          destroy(self);
-        }),
       },
     },
   },
@@ -1036,17 +1147,21 @@ const root = {
         scale: { vec3: vec3(5.6, 0.5, 2.1) },
         tint: { color: "#30364d" },
       },
-      events: {
-        scanLane: touchStart((self, world) => {
-          const hits = raycast({
-            origin: vec3(-2.2, 0.35, 0),
-            direction: vec3(1, 0, 0),
+      onStart: {
+        scanLane(self, world) {
+          observe(fromEvent("pointerdown"), (_event) => {
+            if (hitsPointer(self)) {
+              const hits = raycast({
+                origin: vec3(-2.2, 0.35, 0),
+                direction: vec3(1, 0, 0),
+              });
+              if (hits.length > 0) {
+                const firstHit = hits[0];
+                destroy(firstHit.target);
+              }
+            }
           });
-          if (hits.length > 0) {
-            const firstHit = hits[0];
-            destroy(firstHit.target);
-          }
-        }),
+        },
       },
     },
     scanner: {
@@ -1056,17 +1171,21 @@ const root = {
         scale: { vec3: vec3(0.48, 0.48, 0.48) },
         tint: { color: "#5f84f2" },
       },
-      events: {
-        scan: touchStart((self, world) => {
-          const hits = raycast({
-            origin: vec3(-2.2, 0.35, 0),
-            direction: vec3(1, 0, 0),
+      onStart: {
+        scan(self, world) {
+          observe(fromEvent("pointerdown"), (_event) => {
+            if (hitsPointer(self)) {
+              const hits = raycast({
+                origin: vec3(-2.2, 0.35, 0),
+                direction: vec3(1, 0, 0),
+              });
+              if (hits.length > 0) {
+                const firstHit = hits[0];
+                destroy(firstHit.target);
+              }
+            }
           });
-          if (hits.length > 0) {
-            const firstHit = hits[0];
-            destroy(firstHit.target);
-          }
-        }),
+        },
       },
     },
     targets: collection(prefabs.laneTarget, {

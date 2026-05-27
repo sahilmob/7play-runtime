@@ -313,9 +313,19 @@ export function emitComponent(
       const activeField = activeKey
         ? entity.stateFields.find((field) => field.name === activeKey)
         : undefined;
-      return activeField
-        ? `DragState.active[${binding}] = ${emitExpression(activeField.initializer, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`
-        : "";
+      const followPointer = component.options.get("followPointer")?.value;
+      const lines: string[] = [];
+      if (activeField) {
+        lines.push(
+          `DragState.active[${binding}] = ${emitExpression(activeField.initializer, entity, binding, bindingMap, names, new Map(), selfStoreBinding)};`,
+        );
+      }
+      if (followPointer) {
+        lines.push(
+          `if (${emitExpression(followPointer, entity, binding, bindingMap, names, new Map(), selfStoreBinding)}) { addComponent(world, DragFollowPointer, ${binding}); }`,
+        );
+      }
+      return lines.join("\n");
     }
     case "joystick": {
       const speed = component.options.get("speed")?.value;
@@ -324,6 +334,7 @@ export function emitComponent(
         : "0";
       const lines = [
         `addComponent(world, JoystickControl, ${binding});`,
+        `addComponent(world, JoystickMotion, ${binding});`,
         `addComponent(world, JoystickState, ${binding});`,
         `JoystickControl.speed[${binding}] = ${emittedSpeed};`,
       ];

@@ -17,7 +17,7 @@ export const validateSystemsObject = (
   initializer: Expression,
   ctx: ValidationCtx,
 ) => {
-  const ownerEntityPath = containerName.replace(/\.onUpdate$/, "");
+  const ownerEntityPath = containerName.replace(/\.(onStart|onUpdate)$/, "");
   if (!Node.isObjectLiteralExpression(initializer)) {
     return;
   }

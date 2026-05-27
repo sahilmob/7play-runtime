@@ -1,6 +1,6 @@
 export type RuntimeStateValue = string;
 
-export type RuntimeFsmEvent<TType extends string = string, TPayload = void> = {
+export type RuntimeFsmEvent<TType extends string = string, TPayload = unknown> = {
   type: TType;
   payload: TPayload;
 };
@@ -81,6 +81,4 @@ export type RuntimeFsmInstance<
   TEvent extends RuntimeFsmEvent,
 > = {
   machine: RuntimeFsmMachine<TContext, TState, TEvent>;
-  context: TContext;
-  state: TState;
 };

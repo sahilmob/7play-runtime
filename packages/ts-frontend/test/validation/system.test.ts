@@ -367,7 +367,7 @@ describe("validation/system", () => {
     );
   });
 
-  it("should allow collection item aliases to expose state and helper boundaries", () => {
+  it("should reject collection item alias state mutation while keeping helper access", () => {
     const result = compileSevenPlayTs(
       `
         const prefabs = {
@@ -407,10 +407,13 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(0);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.children.board.onUpdate.update cannot directly mutate foreign entity state; use self.state or explicit reactive/helper surfaces instead.",
+    );
   });
 
-  it("should allow named world entity aliases to expose state and helper boundaries", () => {
+  it("should reject named world entity alias state mutation while keeping helper access", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -439,7 +442,10 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(0);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.children.runner.onUpdate.update cannot directly mutate foreign entity state; use self.state or explicit reactive/helper surfaces instead.",
+    );
   });
 
   it("should reject scalar expressions where vector expressions are required", () => {
@@ -705,7 +711,78 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.move.worker.state.ready must be a boolean expression.",
+      "root.onUpdate.move cannot directly mutate foreign entity state; use self.state or explicit reactive/helper surfaces instead.",
+    );
+  });
+
+  it("should accept direct FSM context access and observation", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            context: {
+              ready: false,
+              label: "idle"
+            },
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(self.fsm.context.ready, (ready) => {
+                  if (!ready) {
+                    self.fsm.context.ready = true;
+                    self.fsm.context.label = "active";
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject direct foreign FSM context writes", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            worker: {
+              fsm: {
+                context: {
+                  ready: false
+                },
+                initial: "idle",
+                states: {
+                  idle: {}
+                }
+              }
+            },
+            manager: {
+              onUpdate: {
+                tick(self, world) {
+                  world.worker.fsm.context.ready = true;
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(String(result.diagnostics[0].messageText)).toContain(
+      "cannot directly mutate foreign entity state",
     );
   });
 
@@ -1059,7 +1136,7 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should allow pointer vector and scalar access in systems", () => {
+  it("should reject the removed pointer global in systems", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -1078,7 +1155,9 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(0);
+    expect(result.diagnostics.map((diagnostic) => String(diagnostic.messageText))).toEqual(
+      expect.arrayContaining(['root.onUpdate.move uses unsupported identifier "pointer".']),
+    );
   });
 
   it("should allow dt as a builtin scalar in systems", () => {
@@ -1164,6 +1243,921 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
       "root.onUpdate.move does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.",
+    );
+  });
+
+  it("should accept finite pipe chains in update bodies", () => {
+    const result = compileSevenPlayTs(
+      `
+        const sounds = {
+          pop: "./pop.mp3"
+        };
+
+        const ${ROOT} = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1),
+                delay(50),
+                playSoundOnce(pop, { volume: 0.5 }),
+                destroyTarget()
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject pipe operators outside pipe(...)", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            move(self, world) {
+              take(1);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.move.take can only be used inside pipe(...).",
+    );
+  });
+
+  it("should reject pipe when used as a value expression", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            move(self, world) {
+              const result = pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1)
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.move.pipe can only be used as a statement.",
+    );
+  });
+
+  it("should accept explicit pipe step functions over raycast hits", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1),
+                (hit) => {
+                  log(hit.distance);
+                  destroy(hit.target);
+                }
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept filter predicates over raycast hits", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1),
+                filter((hit: RaycastHit) => hit.itemIndex >= 0 && hit.distance > 0),
+                (hit) => {
+                  destroy(hit.target);
+                }
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept capture-based pipe helper steps over raycast hits", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1),
+                destroy($1.target)
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject unavailable pipe capture indexes", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1),
+                destroy($2.target)
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.shoot.pipe only supplies $1 to capture-based operator steps.",
+    );
+  });
+
+  it("should reject invalid pipe step function arity", () => {
+    const result = compileSevenPlayTs(
+      `
+        const ${ROOT} = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                (hit, extra) => {
+                  log(hit);
+                }
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.shoot.pipe step functions must declare exactly 1 parameter.",
+    );
+  });
+
+  it("should accept animate pipe operators around moveTo capture steps", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {
+            components: {
+              sprite: { source: "shot" }
+            }
+          }
+        };
+
+        const root = {
+          onUpdate: {
+            shoot(self, world) {
+              pipe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                take(1),
+                claimEntity($1.target),
+                spawn(prefabs.tracer),
+                animate(moveTo($1.point), { duration: 75 }),
+                destroyTarget()
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject spawn outside pipe(...)", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {}
+        };
+
+        const root = {
+          onUpdate: {
+            shoot(self, world) {
+              spawn(prefabs.tracer);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0]?.messageText).toBe(
+      "root.onUpdate.shoot.spawn can only be used inside pipe(...).",
+    );
+  });
+
+  it("should reject claimEntity outside pipe(...)", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          onUpdate: {
+            shoot(self, world) {
+              const hits = raycast({
+                origin: vec3(0, 0, 0),
+                direction: vec3(1, 0, 0)
+              });
+              claimEntity(hits[0].target);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0]?.messageText).toBe(
+      "root.onUpdate.shoot.claimEntity can only be used inside pipe(...).",
+    );
+  });
+
+  it("should reject animate outside pipe(...)", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          onUpdate: {
+            move(self, world) {
+              animate(moveTo(vec3(1, 0, 0)), { duration: 75 });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.move.animate can only be used inside pipe(...).",
+    );
+  });
+
+  it("should accept observe inside fsm.onEnter with raycast sources", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              components: {
+                raycastable: {}
+              },
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {
+                    START: "active"
+                  },
+                  active: {}
+                },
+                onEnter: {
+                  active(self, world) {
+                    observe(
+                      raycast({
+                        origin: vec3(0, 0, 0),
+                        direction: vec3(1, 0, 0)
+                      }),
+                      (hits) => {
+                        pipe(
+                          hits,
+                          take(1),
+                          destroyTarget()
+                        );
+                      }
+                    );
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject observe outside fsm.onEnter", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          onUpdate: {
+            watch(self, world) {
+              observe(
+                raycast({
+                  origin: vec3(0, 0, 0),
+                  direction: vec3(1, 0, 0)
+                }),
+                (hits) => {
+                  log(hits.length);
+                }
+              );
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.watch.observe can only be used inside fsm.onEnter state lifecycle hooks.",
+    );
+  });
+
+  it("should accept direct state observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          state: {
+            ready: false
+          },
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(self.state.ready, (ready) => {
+                  log(ready);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept matchesState observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {
+                START: "active"
+              },
+              active: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(matchesState(self, "active"), (active) => {
+                  log(active);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept currentState observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {
+                START: "active"
+              },
+              active: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(currentState(self), (state) => {
+                  log(state);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept stateChanges observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {
+                START: "active"
+              },
+              active: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(stateChanges(self), (change) => {
+                  log(change.to);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept transition helper calls for local FSM events", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            context: {
+              nextGoal: 0
+            },
+            states: {
+              idle: {
+                START: "active"
+              },
+              active: {}
+            }
+          },
+          onUpdate: {
+            tick(self, world) {
+              transition("START", { nextGoal: 2 });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept query observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            board: {
+              children: {
+                cells: collection(
+                  {
+                    state: {
+                      goal: 0
+                    }
+                  },
+                  {
+                    from: map(range(2), (index) => ({
+                      key: "cell-" + index,
+                      at: vec3(index, 0, 0)
+                    }))
+                  }
+                )
+              },
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    observe(query(world.cells), (cells) => {
+                      log(cells.length);
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept query predicates over collection runtime objects", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            board: {
+              children: {
+                cells: collection(
+                  {
+                    state: {
+                      goal: 0
+                    }
+                  },
+                  {
+                    from: map(range(2), (index) => ({
+                      key: "cell-" + index,
+                      at: vec3(index, 0, 0)
+                    }))
+                  }
+                )
+              },
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    observe(query(world.cells, (cell) => cell.state.goal === 0), (cells) => {
+                      log(cells.length);
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept queryChanges observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            board: {
+              children: {
+                cells: collection(
+                  {
+                    state: {
+                      goal: 0
+                    }
+                  },
+                  {
+                    from: map(range(2), (index) => ({
+                      key: "cell-" + index,
+                      at: vec3(index, 0, 0)
+                    }))
+                  }
+                )
+              },
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    observe(queryChanges(world.cells, (cell) => cell.state.goal === 0), (change) => {
+                      log(change.added.length);
+                      log(change.removed.length);
+                      log(change.current.length);
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept overlapChanges observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            zone: {},
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    observe(overlapChanges(world.zone), (change) => {
+                      log(change.added.length);
+                      log(change.removed.length);
+                      log(change.current.length);
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept timer observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(timer(250), (elapsed) => {
+                  log(elapsed);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept interval observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(interval(100), (tick) => {
+                  log(tick);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept pointer and keyboard fromEvent(...) observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(fromEvent("pointerdown"), (event) => {
+                  log(event.pressed);
+                });
+                observe(fromEvent("pointermove"), (event) => {
+                  log(event.moved);
+                });
+                observe(fromEvent("keydown"), (event) => {
+                  if (event.ctrlKey) {
+                    log(event.key);
+                    log(event.code);
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should allow hitsPointer as a helper inside fromEvent pointer callbacks", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            button: {
+              components: {
+                raycastable: {}
+              }
+            }
+          },
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(fromEvent("pointerdown"), (event) => {
+                  if (hitsPointer(world.button)) {
+                    log(event.type);
+                  }
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept observe(...) inside onStart setup hooks", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          onStart: {
+            boot(self, world) {
+              observe(fromEvent("keydown"), (event) => {
+                log(event.key);
+              });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject non-raycast non-state observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(range(3), (values) => {
+                  log(values.length);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.fsm.onEnter.idle.observe argument 1 must currently be a raycast(...) source, fromEvent(...), timer(...), interval(...), overlap(...), overlapChanges(...), query(...), queryChanges(...), direct state access, currentState(...), stateChanges(...), or matchesState(...).",
     );
   });
 });

@@ -2,7 +2,6 @@ import type { SemanticProgramModel } from "@/semantic-model";
 
 import type {
   LoweredEntityModel,
-  LoweredEventModel,
   LoweredExpression,
   LoweredProgramFeatures,
   LoweredStatement,
@@ -21,6 +20,9 @@ export function collectProgramFeatures(
     joystick: false,
     model: program.models.size > 0,
     motion: false,
+    observation: false,
+    pointer: false,
+    pipe: false,
     pathFollow: false,
     raycast: false,
     repeatedRender: false,
@@ -34,20 +36,18 @@ export function collectProgramFeatures(
 
   const visit = (entity: LoweredEntityModel) => {
     features.animation ||= entity.features.interactions.animation;
-    features.drag ||=
-      entity.features.interactions.dragSource ||
-      entity.events.some(
-        (event) =>
-          event.kind === "dragStart" || event.kind === "dragMove" || event.kind === "dragEnd",
-      );
+    features.drag ||= entity.features.interactions.dragSource;
     features.fsm ||= !!entity.fsm;
     features.joystick ||= entity.features.interactions.joystick;
     features.model ||= entity.features.render.model;
     features.motion ||= hasStaticMotionStatements(entity);
+    features.observation ||= hasObserveStatements(entity);
+    features.pointer ||= hasPointerObserveStatements(entity);
+    features.pipe ||= hasPipeStatements(entity);
     features.pathFollow ||= entity.components.some((component) => component.kind === "pathFollow");
     features.raycast ||= entity.features.render.raycastable || hasRaycastStatements(entity);
     features.repeatedRender ||=
-      hasRenderStatements(entity.systems) || hasRenderEventStatements(entity.events);
+      hasRenderStatements(entity.onStart) || hasRenderStatements(entity.onUpdate);
     features.sprite ||= entity.features.render.sprite;
     features.tint ||= entity.features.render.tint;
     features.transformWrites ||=
@@ -55,11 +55,7 @@ export function collectProgramFeatures(
       entity.features.interactions.joystick ||
       entity.components.some((component) => component.kind === "pathFollow") ||
       hasTransformWriteStatements(entity);
-    features.touch ||= entity.events.some((event) => event.kind === "touchStart");
-    features.overlap ||=
-      entity.events.some((event) => event.kind === "enter" || event.kind === "exit") ||
-      hasWhileOverlappingStatements(entity) ||
-      hasOverlapChecks(entity);
+    features.overlap ||= hasOverlapChecks(entity);
 
     for (const child of entity.children.values()) {
       visit(child);
@@ -77,12 +73,122 @@ export function collectProgramFeatures(
   return features;
 }
 
-function hasStaticMotionStatements(entity: LoweredEntityModel): boolean {
-  return entity.systems.some((system) => system.body.some(isStaticMotionStatement));
+function hasPointerObserveStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.onStart.some((system) => hasPointerObserveStatementsInBody(system.body)) ||
+    entity.onUpdate.some((system) => hasPointerObserveStatementsInBody(system.body)) ||
+    collectFsmBodies(entity).some((body) => hasPointerObserveStatementsInBody(body))
+  );
 }
 
-function hasRenderEventStatements(events: LoweredEventModel[]): boolean {
-  return events.some((event) => hasRenderStatementsInBody(event.body));
+function hasPointerObserveStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (
+      statement.kind === "observe" &&
+      statement.source.kind === "helper-call" &&
+      (statement.source.helper === "fromEvent" || statement.source.helper === "hitsPointer")
+    ) {
+      return true;
+    }
+    if (statement.kind === "expression") {
+      return hasPointerExpression(statement.expression);
+    }
+    if (statement.kind === "const") {
+      return hasPointerExpression(statement.initializer);
+    }
+    if (statement.kind === "state-assignment") {
+      return hasPointerExpression(statement.value);
+    }
+    if (statement.kind === "if") {
+      return (
+        hasPointerExpression(statement.condition) ||
+        hasPointerObserveStatementsInBody(statement.thenBody) ||
+        hasPointerObserveStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (statement.kind === "for" || statement.kind === "for-of") {
+      return hasPointerObserveStatementsInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function hasPointerExpression(expression: LoweredExpression): boolean {
+  if (expression.kind === "helper-call") {
+    if (expression.helper === "fromEvent" || expression.helper === "hitsPointer") {
+      return true;
+    }
+    return expression.args.some((arg) => hasPointerExpression(arg));
+  }
+  if (expression.kind === "binary") {
+    return hasPointerExpression(expression.left) || hasPointerExpression(expression.right);
+  }
+  if (expression.kind === "unary") {
+    return hasPointerExpression(expression.operand);
+  }
+  if (expression.kind === "conditional") {
+    return (
+      hasPointerExpression(expression.condition) ||
+      hasPointerExpression(expression.whenTrue) ||
+      hasPointerExpression(expression.whenFalse)
+    );
+  }
+  if (expression.kind === "array-literal") {
+    return expression.items.some((item) => hasPointerExpression(item));
+  }
+  if (expression.kind === "vector-constructor") {
+    return expression.args.some((arg) => hasPointerExpression(arg));
+  }
+  if (expression.kind === "property-access") {
+    return hasPointerExpression(expression.target);
+  }
+  if (expression.kind === "element-access") {
+    return hasPointerExpression(expression.target) || hasPointerExpression(expression.index);
+  }
+  if (expression.kind === "object-literal") {
+    return expression.entries.some((entry) => hasPointerExpression(entry.value));
+  }
+  return false;
+}
+
+function hasPipeStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.onStart.some((system) => hasPipeStatementsInBody(system.body)) ||
+    entity.onUpdate.some((system) => hasPipeStatementsInBody(system.body)) ||
+    collectFsmBodies(entity).some((body) => hasPipeStatementsInBody(body))
+  );
+}
+
+function hasObserveStatements(entity: LoweredEntityModel): boolean {
+  return (
+    entity.onStart.some((system) => hasObserveStatementsInBody(system.body)) ||
+    entity.onUpdate.some((system) => hasObserveStatementsInBody(system.body)) ||
+    collectFsmBodies(entity).some((body) => hasObserveStatementsInBody(body))
+  );
+}
+
+function hasObserveStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "observe") {
+      return true;
+    }
+    if (statement.kind === "if") {
+      return (
+        hasObserveStatementsInBody(statement.thenBody) ||
+        hasObserveStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (statement.kind === "for" || statement.kind === "for-of") {
+      return hasObserveStatementsInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function hasStaticMotionStatements(entity: LoweredEntityModel): boolean {
+  return [...entity.onStart, ...entity.onUpdate].some((system) =>
+    system.body.some(isStaticMotionStatement),
+  );
 }
 
 function hasRenderStatements(systems: LoweredSystemModel[]): boolean {
@@ -100,42 +206,26 @@ function hasRenderStatementsInBody(statements: LoweredStatement[]): boolean {
         hasRenderStatementsInBody(statement.elseBody ?? [])
       );
     }
-    if (
-      statement.kind === "for" ||
-      statement.kind === "for-of" ||
-      statement.kind === "while-overlapping"
-    ) {
+    if (statement.kind === "for" || statement.kind === "for-of") {
       return hasRenderStatementsInBody(statement.body);
     }
     return false;
   });
 }
 
-function hasWhileOverlappingStatements(entity: LoweredEntityModel): boolean {
-  return (
-    entity.systems.some((system) => hasWhileOverlappingStatementsInBody(system.body)) ||
-    entity.events.some((event) => hasWhileOverlappingStatementsInBody(event.body))
-  );
-}
-
 function hasOverlapChecks(entity: LoweredEntityModel): boolean {
   return (
-    entity.systems.some((system) => hasOverlapChecksInBody(system.body)) ||
-    entity.events.some((event) => hasOverlapChecksInBody(event.body)) ||
-    (entity.fsm
-      ? [
-          ...entity.fsm.onEnter.map((handler) => handler.body),
-          ...entity.fsm.onExit.map((handler) => handler.body),
-          ...entity.fsm.onUpdate.map((handler) => handler.body),
-        ].some((body) => hasOverlapChecksInBody(body))
-      : false)
+    entity.onStart.some((system) => hasOverlapChecksInBody(system.body)) ||
+    entity.onUpdate.some((system) => hasOverlapChecksInBody(system.body)) ||
+    collectFsmBodies(entity).some((body) => hasOverlapChecksInBody(body))
   );
 }
 
 function hasTransformWriteStatements(entity: LoweredEntityModel): boolean {
   return (
-    entity.systems.some((system) => hasTransformWriteStatementsInBody(system.body)) ||
-    entity.events.some((event) => hasTransformWriteStatementsInBody(event.body))
+    entity.onStart.some((system) => hasTransformWriteStatementsInBody(system.body)) ||
+    entity.onUpdate.some((system) => hasTransformWriteStatementsInBody(system.body)) ||
+    collectFsmBodies(entity).some((body) => hasTransformWriteStatementsInBody(body))
   );
 }
 
@@ -155,12 +245,41 @@ function hasTransformWriteStatementsInBody(statements: LoweredStatement[]): bool
         hasTransformWriteStatementsInBody(statement.elseBody ?? [])
       );
     }
-    if (
-      statement.kind === "for" ||
-      statement.kind === "for-of" ||
-      statement.kind === "while-overlapping"
-    ) {
+    if (statement.kind === "for" || statement.kind === "for-of") {
       return hasTransformWriteStatementsInBody(statement.body);
+    }
+    return false;
+  });
+}
+
+function hasPipeStatementsInBody(statements: LoweredStatement[]): boolean {
+  return statements.some((statement) => {
+    if (statement.kind === "observe") {
+      return (
+        hasPipeStatementsInBody(statement.callback.body) || hasPipeExpression(statement.source)
+      );
+    }
+    if (statement.kind === "helper-call") {
+      return statement.helper === "pipe";
+    }
+    if (statement.kind === "expression") {
+      return hasPipeExpression(statement.expression);
+    }
+    if (statement.kind === "const") {
+      return hasPipeExpression(statement.initializer);
+    }
+    if (statement.kind === "state-assignment") {
+      return hasPipeExpression(statement.value);
+    }
+    if (statement.kind === "if") {
+      return (
+        hasPipeExpression(statement.condition) ||
+        hasPipeStatementsInBody(statement.thenBody) ||
+        hasPipeStatementsInBody(statement.elseBody ?? [])
+      );
+    }
+    if (statement.kind === "for" || statement.kind === "for-of") {
+      return hasPipeStatementsInBody(statement.body);
     }
     return false;
   });
@@ -168,13 +287,28 @@ function hasTransformWriteStatementsInBody(statements: LoweredStatement[]): bool
 
 function hasRaycastStatements(entity: LoweredEntityModel): boolean {
   return (
-    entity.systems.some((system) => hasRaycastStatementsInBody(system.body)) ||
-    entity.events.some((event) => hasRaycastStatementsInBody(event.body))
+    entity.onStart.some((system) => hasRaycastStatementsInBody(system.body)) ||
+    entity.onUpdate.some((system) => hasRaycastStatementsInBody(system.body)) ||
+    collectFsmBodies(entity).some((body) => hasRaycastStatementsInBody(body))
   );
+}
+
+function collectFsmBodies(entity: LoweredEntityModel): LoweredStatement[][] {
+  if (!entity.fsm) {
+    return [];
+  }
+  return [
+    ...entity.fsm.onEnter.map((handler) => handler.body),
+    ...entity.fsm.onExit.map((handler) => handler.body),
+    ...entity.fsm.onUpdate.map((handler) => handler.body),
+  ];
 }
 
 function hasRaycastStatementsInBody(statements: LoweredStatement[]): boolean {
   return statements.some((statement) => {
+    if (statement.kind === "observe") {
+      return hasRaycastExpression(statement.source);
+    }
     if (statement.kind === "helper-call") {
       return statement.helper === "raycast";
     }
@@ -194,11 +328,7 @@ function hasRaycastStatementsInBody(statements: LoweredStatement[]): boolean {
         hasRaycastStatementsInBody(statement.elseBody ?? [])
       );
     }
-    if (
-      statement.kind === "for" ||
-      statement.kind === "for-of" ||
-      statement.kind === "while-overlapping"
-    ) {
+    if (statement.kind === "for" || statement.kind === "for-of") {
       return hasRaycastStatementsInBody(statement.body);
     }
     return false;
@@ -236,28 +366,44 @@ function hasRaycastExpression(expression: LoweredExpression): boolean {
   }
 }
 
-function hasWhileOverlappingStatementsInBody(statements: LoweredStatement[]): boolean {
-  return statements.some((statement) => {
-    if (statement.kind === "while-overlapping") {
-      return true;
-    }
-    if (statement.kind === "if") {
+function hasPipeExpression(expression: LoweredExpression): boolean {
+  switch (expression.kind) {
+    case "helper-call":
+      return expression.helper === "pipe" || expression.args.some((arg) => hasPipeExpression(arg));
+    case "pipe-filter":
+      return hasPipeExpression(expression.predicate);
+    case "property-access":
+      return hasPipeExpression(expression.target);
+    case "unary":
+      return hasPipeExpression(expression.operand);
+    case "binary":
+      return hasPipeExpression(expression.left) || hasPipeExpression(expression.right);
+    case "conditional":
       return (
-        hasWhileOverlappingStatementsInBody(statement.thenBody) ||
-        hasWhileOverlappingStatementsInBody(statement.elseBody ?? [])
+        hasPipeExpression(expression.condition) ||
+        hasPipeExpression(expression.whenTrue) ||
+        hasPipeExpression(expression.whenFalse)
       );
-    }
-    if (statement.kind === "for" || statement.kind === "for-of") {
-      return hasWhileOverlappingStatementsInBody(statement.body);
-    }
-    return false;
-  });
+    case "vector-constructor":
+      return expression.args.some((arg) => hasPipeExpression(arg));
+    case "array-literal":
+      return expression.items.some((item) => hasPipeExpression(item));
+    case "element-access":
+      return hasPipeExpression(expression.target) || hasPipeExpression(expression.index);
+    case "object-literal":
+      return expression.entries.some((entry) => hasPipeExpression(entry.value));
+    default:
+      return false;
+  }
 }
 
 function hasOverlapChecksInBody(statements: LoweredStatement[]): boolean {
   return statements.some((statement) => {
+    if (statement.kind === "observe") {
+      return hasOverlapExpression(statement.source);
+    }
     if (statement.kind === "helper-call") {
-      return statement.helper === "isOverlapping";
+      return statement.helper === "isOverlapping" || statement.helper === "overlap";
     }
     if (statement.kind === "expression") {
       return hasOverlapExpression(statement.expression);
@@ -275,11 +421,7 @@ function hasOverlapChecksInBody(statements: LoweredStatement[]): boolean {
         hasOverlapChecksInBody(statement.elseBody ?? [])
       );
     }
-    if (
-      statement.kind === "for" ||
-      statement.kind === "for-of" ||
-      statement.kind === "while-overlapping"
-    ) {
+    if (statement.kind === "for" || statement.kind === "for-of") {
       return hasOverlapChecksInBody(statement.body);
     }
     return false;
@@ -291,6 +433,8 @@ function hasOverlapExpression(expression: LoweredExpression): boolean {
     case "helper-call":
       return (
         expression.helper === "isOverlapping" ||
+        expression.helper === "overlap" ||
+        expression.helper === "overlapChanges" ||
         expression.args.some((arg) => hasOverlapExpression(arg))
       );
     case "property-access":
@@ -344,7 +488,7 @@ function isStaticMotionVector(expression: LoweredExpression | undefined): boolea
 }
 
 function isStaticScalarExpression(expression: LoweredExpression): boolean {
-  return classifyMotionScalarExpression(expression) !== undefined;
+  return classifyLoweredMotionScalarExpression(expression) !== undefined;
 }
 
 function classifyMotionVector(
@@ -356,7 +500,7 @@ function classifyMotionVector(
 
   let sawDeltaScaled = false;
   for (const axis of expression.args) {
-    const classification = classifyMotionScalarExpression(axis);
+    const classification = classifyLoweredMotionScalarExpression(axis);
     if (!classification) {
       return undefined;
     }
@@ -368,7 +512,7 @@ function classifyMotionVector(
   return sawDeltaScaled ? "deltaScaled" : "perFrame";
 }
 
-function classifyMotionScalarExpression(
+function classifyLoweredMotionScalarExpression(
   expression: LoweredExpression,
 ): "perFrame" | "deltaScaled" | undefined {
   switch (expression.kind) {
@@ -378,20 +522,20 @@ function classifyMotionScalarExpression(
       return "deltaScaled";
     case "unary":
       return expression.operator === "-"
-        ? classifyMotionScalarExpression(expression.operand)
+        ? classifyLoweredMotionScalarExpression(expression.operand)
         : undefined;
     case "binary":
-      return classifyMotionBinaryExpression(expression);
+      return classifyLoweredMotionBinaryExpression(expression);
     default:
       return undefined;
   }
 }
 
-function classifyMotionBinaryExpression(
+function classifyLoweredMotionBinaryExpression(
   expression: Extract<LoweredExpression, { kind: "binary" }>,
 ): "perFrame" | "deltaScaled" | undefined {
-  const left = classifyMotionScalarExpression(expression.left);
-  const right = classifyMotionScalarExpression(expression.right);
+  const left = classifyLoweredMotionScalarExpression(expression.left);
+  const right = classifyLoweredMotionScalarExpression(expression.right);
 
   if (expression.operator === "+" || expression.operator === "-") {
     if (!left || !right || left !== right) {

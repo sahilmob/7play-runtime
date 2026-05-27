@@ -19,8 +19,7 @@ export type RuntimeHelperName =
   | "soundController"
   | "playSoundOnce"
   | "destroy"
-  | "render"
-  | "whileOverlapping";
+  | "render";
 
 export type RuntimeFunctionLike = MethodDeclaration | ArrowFunction | FunctionExpression;
 

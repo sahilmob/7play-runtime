@@ -115,7 +115,7 @@ function ensureOverlaySpriteNode(
       texture.colorSpace = SRGBColorSpace;
       material.map = texture;
       material.needsUpdate = true;
-      node.frameCount = inferFrameCount(entity, texture);
+      node.frameCount = inferOverlayFrameCount(entity, texture);
     });
   }
 
@@ -264,7 +264,7 @@ function updateOverlaySpriteAnimation(
   node.texture.offset.set(0, 0);
 }
 
-function inferFrameCount(entity: number, texture: Texture): number {
+function inferOverlayFrameCount(entity: number, texture: Texture): number {
   const frameWidth = Sprite.frameWidth[entity];
   const image = texture.image as { width?: number } | undefined;
   if (!image?.width || frameWidth <= 0) {

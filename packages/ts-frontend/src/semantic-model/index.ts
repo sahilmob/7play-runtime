@@ -9,19 +9,12 @@ import {
 } from "ts-morph";
 
 import type { SemanticEntity, SemanticProgram } from "@/semantic-model/program";
-import {
-  COMPONENT_KEY_SET,
-  EVENT_KEY_SET,
-  EVENT_SPECS,
-  type ComponentKeys,
-  type EventKeys,
-} from "@/runtime-types";
+import { COMPONENT_KEY_SET, type ComponentKeys } from "@/runtime-types";
 import type {
   SemanticComponent,
   SemanticComponentOption,
   SemanticCollectionModel,
   SemanticEntityModel,
-  SemanticEvent,
   SemanticProgramModel,
   SemanticStateMachine,
   SemanticStateField,
@@ -50,9 +43,10 @@ export const buildSemanticEntityModel = (
 ): SemanticEntityModel => ({
   entity,
   stateFields: collectStateFields(entity),
+  fsmContextFields: collectFsmContextFields(entity),
   components: collectComponents(entity),
-  systems: collectSystems(entity),
-  events: collectEvents(entity),
+  onStart: collectSystems(entity, "onStart"),
+  onUpdate: collectSystems(entity),
   fsm: collectStateMachine(entity),
   children: new Map(
     [...entity.children.entries()].map(([name, child]) => [
@@ -82,10 +76,10 @@ function collectPrefabs(program: SemanticProgram): Map<string, SemanticEntityMod
       sections: {
         children: getObjectSection(initializer, "children"),
         components: getObjectSection(initializer, "components"),
-        events: getObjectSection(initializer, "events"),
         fsm: getObjectSection(initializer, "fsm"),
+        onStart: getObjectSection(initializer, "onStart"),
         state: getObjectSection(initializer, "state"),
-        systems: getObjectSection(initializer, "onUpdate"),
+        onUpdate: getObjectSection(initializer, "onUpdate"),
       },
     };
 
@@ -152,10 +146,10 @@ function createChildSemanticEntity({
     sections: {
       children: getObjectSection(node, "children"),
       components: getObjectSection(node, "components"),
-      events: getObjectSection(node, "events"),
       fsm: getObjectSection(node, "fsm"),
+      onStart: getObjectSection(node, "onStart"),
       state: getObjectSection(node, "state"),
-      systems: getObjectSection(node, "onUpdate"),
+      onUpdate: getObjectSection(node, "onUpdate"),
     },
   };
 
@@ -420,9 +414,12 @@ function collectComponentOptions(
   return options;
 }
 
-function collectSystems(entity: SemanticEntity): Map<string, SemanticSystem> {
+function collectSystems(
+  entity: SemanticEntity,
+  sectionName: "onUpdate" | "onStart" = "onUpdate",
+): Map<string, SemanticSystem> {
   const systems = new Map<string, SemanticSystem>();
-  const section = entity.sections.systems;
+  const section = entity.sections[sectionName];
   if (!section) {
     return systems;
   }
@@ -456,50 +453,6 @@ function collectSystems(entity: SemanticEntity): Map<string, SemanticSystem> {
   return systems;
 }
 
-function collectEvents(entity: SemanticEntity): Map<string, SemanticEvent> {
-  const events = new Map<string, SemanticEvent>();
-  const section = entity.sections.events;
-  if (!section) {
-    return events;
-  }
-
-  for (const property of section.getProperties()) {
-    if (!Node.isPropertyAssignment(property)) {
-      continue;
-    }
-
-    const initializer = property.getInitializer();
-    if (!initializer || !Node.isCallExpression(initializer)) {
-      continue;
-    }
-
-    const expression = initializer.getExpression();
-    if (!Node.isIdentifier(expression)) {
-      continue;
-    }
-
-    const kind = expression.getText() as EventKeys;
-    if (!EVENT_KEY_SET.has(kind)) {
-      continue;
-    }
-
-    const spec = EVENT_SPECS[kind];
-    const args = initializer.getArguments().filter(Node.isExpression);
-    const callback = args.at(-1);
-
-    events.set(property.getName(), {
-      name: property.getName(),
-      kind,
-      property,
-      call: initializer,
-      callback: callback && isEventCallback(callback) ? callback : undefined,
-      targetArgs: args.slice(0, spec.targetArgs),
-    });
-  }
-
-  return events;
-}
-
 function collectStateMachine(entity: SemanticEntity): SemanticStateMachine | undefined {
   const section = entity.sections.fsm;
   if (!section) {
@@ -516,10 +469,46 @@ function collectStateMachine(entity: SemanticEntity): SemanticStateMachine | und
     initial,
     states,
     context: getSectionExpression(section, "context"),
+    contextFields: collectContextFieldsFromFsmSection(entity, section),
     onEnter: collectLifecycleHandlers(section, "onEnter"),
     onExit: collectLifecycleHandlers(section, "onExit"),
     onUpdate: collectLifecycleHandlers(section, "onUpdate"),
   };
+}
+
+function collectFsmContextFields(entity: SemanticEntity): Map<string, SemanticStateField> {
+  const section = entity.sections.fsm;
+  if (!section) {
+    return new Map();
+  }
+  return collectContextFieldsFromFsmSection(entity, section);
+}
+
+function collectContextFieldsFromFsmSection(
+  entity: SemanticEntity,
+  section: ObjectLiteralExpression,
+): Map<string, SemanticStateField> {
+  const context = getSectionExpression(section, "context");
+  if (!context || !Node.isObjectLiteralExpression(context)) {
+    return new Map();
+  }
+  const fields = new Map<string, SemanticStateField>();
+  for (const property of context.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+    const initializer = property.getInitializer();
+    if (!initializer) {
+      continue;
+    }
+    fields.set(property.getName(), {
+      name: property.getName(),
+      category: inferStateFieldCategory(initializer),
+      property,
+      initializer,
+    });
+  }
+  return fields;
 }
 
 function collectLifecycleHandlers(
@@ -599,15 +588,10 @@ function isSystemFunction(
   return Node.isArrowFunction(expression) || Node.isFunctionExpression(expression);
 }
 
-function isEventCallback(expression: Expression): expression is ArrowFunction | FunctionExpression {
-  return Node.isArrowFunction(expression) || Node.isFunctionExpression(expression);
-}
-
 export type {
   SemanticComponent,
   SemanticComponentOption,
   SemanticEntityModel,
-  SemanticEvent,
   SemanticProgramModel,
   SemanticStateMachine,
   SemanticStateField,

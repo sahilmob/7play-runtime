@@ -7,18 +7,18 @@ import {
   emitSoundOptions,
   emitVectorAxisExpression,
 } from "./expressions";
-import { emitRenderCall } from "./render-templates";
+import { emitRenderCall, ensureRenderTemplateDeclaration } from "./render-templates";
 import { resolveCanonicalStateStore } from "./state";
-import { indent, sanitizeRenderName } from "./shared";
+import { findEntity, indent, sanitizeRenderName } from "./shared";
 import type { GeneratorNames, GeneratorState, LocalBinding } from "./shared";
 
-function unsupportedStateTarget(target: LoweredExpression): never {
+function unsupportedAssignmentStateTarget(target: LoweredExpression): never {
   throw new Error(
     `Unsupported indirect state assignment target during threejs generation: ${target.kind}`,
   );
 }
 
-function getEntityStateCategory(
+function findAssignmentStateCategory(
   entity: LoweredEntityModel,
   entityName: string,
   stateKey: string,
@@ -44,7 +44,7 @@ function getEntityStateCategory(
   return visit(entity);
 }
 
-function emitRuntimeObjectWrapperExpression(
+function emitAssignmentRuntimeObjectWrapperExpression(
   runtimeObject:
     | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
     | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
@@ -70,7 +70,7 @@ function emitRuntimeObjectWrapperExpression(
   return `world.${runtimeObject.collectionName}[${index}]`;
 }
 
-function emitCollectionStateFallback(category: StateFieldCategory | undefined): string {
+function emitAssignmentCollectionStateFallback(category: StateFieldCategory | undefined): string {
   switch (category) {
     case "string":
       return `""`;
@@ -83,6 +83,40 @@ function emitCollectionStateFallback(category: StateFieldCategory | undefined): 
     default:
       return `undefined`;
   }
+}
+
+function emitAssignmentRuntimeStoreRoot(storeKind: "state" | "fsm-context"): string {
+  return storeKind === "fsm-context" ? "fsm.context" : "state";
+}
+
+function getEntityStoreCategory(
+  entity: LoweredEntityModel,
+  entityName: string,
+  stateKey: string,
+  storeKind: "state" | "fsm-context",
+): StateFieldCategory | undefined {
+  if (storeKind === "fsm-context") {
+    const visit = (current: LoweredEntityModel): StateFieldCategory | undefined => {
+      if (current.name === entityName) {
+        return current.fsmContextFields.find((field) => field.name === stateKey)?.category;
+      }
+      for (const child of current.children.values()) {
+        const found = visit(child);
+        if (found !== undefined) {
+          return found;
+        }
+      }
+      for (const collection of current.collections.values()) {
+        const found = visit(collection.item);
+        if (found !== undefined) {
+          return found;
+        }
+      }
+      return undefined;
+    };
+    return visit(entity);
+  }
+  return findAssignmentStateCategory(entity, entityName, stateKey);
 }
 
 export function emitStatements(
@@ -259,6 +293,18 @@ function emitStatement(
       locals.set(statement.name, localBinding);
       return `const ${statement.name} = ${initializer};`;
     }
+    case "observe": {
+      return emitObserveStatement(
+        statement,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+    }
     case "helper-call":
       return emitHelperCall(
         statement.helper,
@@ -272,13 +318,25 @@ function emitStatement(
         loopBindings,
         selfStoreBinding,
       );
-    case "while-overlapping":
-      return "";
     case "state-assignment": {
       if (!statement.stateKey) {
         return "";
       }
       if (statement.target) {
+        const localTargetName =
+          statement.target.kind === "property-access"
+            ? statement.storeKind === "state" &&
+              statement.target.property === "state" &&
+              statement.target.target.kind === "identifier"
+              ? statement.target.target.name
+              : statement.storeKind === "fsm-context" &&
+                  statement.target.property === "context" &&
+                  statement.target.target.kind === "property-access" &&
+                  statement.target.target.property === "fsm" &&
+                  statement.target.target.target.kind === "identifier"
+                ? statement.target.target.target.name
+                : undefined
+            : undefined;
         const assignedValue = emitExpression(
           statement.value,
           entity,
@@ -292,35 +350,42 @@ function emitStatement(
           statement.category === "structured" &&
           statement.operator === "=" &&
           statement.value.kind === "object-literal"
-            ? `Object.assign({}, ${emitCollectionStateFallback(statement.category)}, ${assignedValue})`
+            ? `Object.assign({}, ${emitAssignmentCollectionStateFallback(statement.category)}, ${assignedValue})`
             : assignedValue;
         if (
           statement.target.kind === "property-access" &&
-          statement.target.property === "state" &&
-          statement.target.target.kind === "identifier" &&
-          (locals.get(statement.target.target.name)?.kind === "collectionRuntimeObject" ||
-            locals.get(statement.target.target.name)?.kind === "namedRuntimeObject" ||
-            locals.get(statement.target.target.name)?.kind === "entityRef")
+          localTargetName &&
+          (locals.get(localTargetName)?.kind === "collectionRuntimeObject" ||
+            locals.get(localTargetName)?.kind === "namedRuntimeObject" ||
+            locals.get(localTargetName)?.kind === "entityRef")
         ) {
-          const local = locals.get(statement.target.target.name);
+          const local = locals.get(localTargetName);
           if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
-            return `__writeRuntimeObjectState(${local.emitted}, ${JSON.stringify(statement.stateKey)}, ${nextValue});`;
+            return `__writeRuntimeObjectStore(${local.emitted}, ${JSON.stringify(emitAssignmentRuntimeStoreRoot(statement.storeKind))}, ${JSON.stringify(statement.stateKey)}, ${nextValue});`;
           }
           if (local?.kind === "entityRef") {
-            const canonicalStore = local.entityName
-              ? resolveCanonicalStateStore(entity, local.entityName, statement.stateKey)
-              : undefined;
+            const canonicalStore =
+              statement.storeKind === "state" && local.entityName
+                ? resolveCanonicalStateStore(entity, local.entityName, statement.stateKey)
+                : undefined;
             const category =
               statement.category ??
               (local.entityName
-                ? getEntityStateCategory(entity, local.entityName, statement.stateKey)
+                ? getEntityStoreCategory(
+                    entity,
+                    local.entityName,
+                    statement.stateKey,
+                    statement.storeKind,
+                  )
                 : undefined);
+            const storePrefix =
+              statement.storeKind === "fsm-context" ? "_fsm_context_state" : "_state";
             const storeSuffix =
               category === "string"
-                ? "_state_strings"
+                ? `${storePrefix}_strings`
                 : category === "structured"
-                  ? "_state_objects"
-                  : "_state";
+                  ? `${storePrefix}_objects`
+                  : storePrefix;
             const targetAccessor = canonicalStore
               ? `${canonicalStore}[${local.emitted}]`
               : `${local.storeBinding ?? local.entityName ?? local.emitted}${storeSuffix}.${statement.stateKey}[${local.emitted}]`;
@@ -335,44 +400,74 @@ function emitStatement(
             return `${targetAccessor} = ${localValue};`;
           }
         }
-        const targetItem =
+        let targetItem: string;
+        if (
           statement.target.kind === "collection-runtime-object" ||
           statement.target.kind === "named-runtime-object"
-            ? emitRuntimeObjectWrapperExpression(
-                statement.target,
-                entity,
-                binding,
-                bindingMap,
-                names,
-                locals,
-                selfStoreBinding,
-              )
-            : statement.target.kind === "property-access" &&
-                statement.target.property === "state" &&
-                (statement.target.target.kind === "collection-runtime-object" ||
-                  statement.target.target.kind === "named-runtime-object")
-              ? emitRuntimeObjectWrapperExpression(
-                  statement.target.target,
-                  entity,
-                  binding,
-                  bindingMap,
-                  names,
-                  locals,
-                  selfStoreBinding,
-                )
-              : unsupportedStateTarget(statement.target);
-        return `__writeRuntimeObjectState(${targetItem}, ${JSON.stringify(statement.stateKey)}, ${nextValue});`;
+        ) {
+          targetItem = emitAssignmentRuntimeObjectWrapperExpression(
+            statement.target,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+        } else if (
+          statement.target.kind === "property-access" &&
+          statement.storeKind === "state" &&
+          statement.target.property === "state" &&
+          (statement.target.target.kind === "collection-runtime-object" ||
+            statement.target.target.kind === "named-runtime-object")
+        ) {
+          targetItem = emitAssignmentRuntimeObjectWrapperExpression(
+            statement.target.target,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+        } else if (
+          statement.target.kind === "property-access" &&
+          statement.storeKind === "fsm-context" &&
+          statement.target.property === "context" &&
+          statement.target.target.kind === "property-access" &&
+          statement.target.target.property === "fsm" &&
+          (statement.target.target.target.kind === "collection-runtime-object" ||
+            statement.target.target.target.kind === "named-runtime-object")
+        ) {
+          targetItem = emitAssignmentRuntimeObjectWrapperExpression(
+            statement.target.target.target,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+        } else {
+          targetItem = unsupportedAssignmentStateTarget(statement.target);
+        }
+        return `__writeRuntimeObjectStore(${targetItem}, ${JSON.stringify(emitAssignmentRuntimeStoreRoot(statement.storeKind))}, ${JSON.stringify(statement.stateKey)}, ${nextValue});`;
       }
       const targetBinding =
         statement.entityName === entity.name
           ? binding
           : (bindingMap.get(statement.entityName) ?? statement.entityName);
-      const canonicalStore = resolveCanonicalStateStore(
-        entity,
-        statement.entityName,
-        statement.stateKey,
-      );
-      const storeSuffix = statement.category === "string" ? "_state_strings" : "_state";
+      const canonicalStore =
+        statement.storeKind === "state"
+          ? resolveCanonicalStateStore(entity, statement.entityName, statement.stateKey)
+          : undefined;
+      const storePrefix = statement.storeKind === "fsm-context" ? "_fsm_context_state" : "_state";
+      const storeSuffix =
+        statement.category === "string"
+          ? `${storePrefix}_strings`
+          : statement.category === "structured"
+            ? `${storePrefix}_objects`
+            : storePrefix;
       const assignedValue = emitExpression(
         statement.value,
         entity,
@@ -389,17 +484,588 @@ function emitStatement(
       const targetAccessor = canonicalStore
         ? `${canonicalStore}[${targetBinding}]`
         : `${statement.entityName === entity.name ? selfStoreBinding : targetBinding}${storeSuffix}.${statement.stateKey}[${targetBinding}]`;
+      const storeId = canonicalStore
+        ? canonicalStore.replace(/\[.*$/, "")
+        : `${statement.entityName === entity.name ? selfStoreBinding : targetBinding}${storeSuffix}`;
       const nextValue =
         statement.category === "structured" &&
         statement.operator === "=" &&
         statement.value.kind === "object-literal"
           ? `Object.assign({}, ${targetAccessor}, ${wrappedValue})`
           : wrappedValue;
-      return `${targetAccessor} = ${nextValue};`;
+      return `(() => { const __prev = ${targetAccessor}; ${targetAccessor} = ${nextValue}; __commitStateWrite(${JSON.stringify(storeId)}, ${JSON.stringify(statement.stateKey)}, ${targetBinding}, __prev, ${targetAccessor}); })();`;
     }
     case "expression":
       return `${emitExpression(statement.expression, entity, binding, bindingMap, names, locals, selfStoreBinding)};`;
   }
+}
+
+function emitObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const scope = state.currentPipeScope ?? `{ kind: "entity", entity: ${binding} }`;
+  if (statement.source.kind === "state-access") {
+    return emitStateObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (statement.source.kind === "helper-call" && statement.source.helper === "currentState") {
+    return emitCurrentStateObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (statement.source.kind === "helper-call" && statement.source.helper === "stateChanges") {
+    return emitStateChangesObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (statement.source.kind === "helper-call" && statement.source.helper === "matchesState") {
+    return emitMatchesStateObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (statement.source.kind === "helper-call" && statement.source.helper === "fromEvent") {
+    return emitFromEventObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (
+    statement.source.kind === "helper-call" &&
+    (statement.source.helper === "query" || statement.source.helper === "overlap")
+  ) {
+    return emitQueryObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (
+    statement.source.kind === "helper-call" &&
+    (statement.source.helper === "queryChanges" || statement.source.helper === "overlapChanges")
+  ) {
+    return emitQueryChangesObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  if (
+    statement.source.kind === "helper-call" &&
+    (statement.source.helper === "timer" || statement.source.helper === "interval")
+  ) {
+    return emitTimerObserveStatement(
+      statement,
+      scope,
+      entity,
+      binding,
+      bindingMap,
+      locals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+  }
+  const sourceExpression = emitExpression(
+    statement.source,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: valueBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+
+  return `__observe(${scope}, () => {\n${indent(
+    `const ${valueBinding} = ${sourceExpression};\nif (${valueBinding} == null) {\n${indent("return;")}\n}\nif (Array.isArray(${valueBinding}) && ${valueBinding}.length === 0) {\n${indent("return;")}\n}\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitTimerObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
+  const delayExpression = emitExpression(
+    source.args[0]!,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: valueBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  const helper = source.helper === "timer" ? "__observeTimer" : "__observeInterval";
+  return `${helper}(${scope}, ${delayExpression}, (${valueBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitFromEventObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
+  const eventName = emitExpression(
+    source.args[0]!,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: valueBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  return `__observeInputEvent(${scope}, ${eventName}, (${valueBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitQueryObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: valueBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  const sourceExpression = emitExpression(
+    statement.source,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+
+  return `__observeQuery(${scope}, () => ${sourceExpression}, (${valueBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitQueryChangesObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: valueBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
+  const sourceExpression =
+    source.helper === "overlapChanges"
+      ? emitExpression(
+          {
+            kind: "helper-call",
+            helper: "overlap",
+            args: source.args,
+          },
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        )
+      : emitExpression(
+          {
+            kind: "helper-call",
+            helper: "query",
+            args: source.args,
+          },
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+  return `__observeQueryChanges(${scope}, () => ${sourceExpression}, (${valueBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitStateObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = statement.source as Extract<LoweredExpression, { kind: "state-access" }>;
+  const targetBinding =
+    source.target != null
+      ? emitEntityExpression(
+          source.target,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        )
+      : source.entityName === entity.name
+        ? binding
+        : (bindingMap.get(source.entityName) ?? source.entityName);
+  const storeSuffix =
+    source.category === "string"
+      ? source.storeKind === "fsm-context"
+        ? "_fsm_context_state_strings"
+        : "_state_strings"
+      : source.category === "structured"
+        ? source.storeKind === "fsm-context"
+          ? "_fsm_context_state_objects"
+          : "_state_objects"
+        : source.storeKind === "fsm-context"
+          ? "_fsm_context_state"
+          : "_state";
+  const canonicalStore =
+    source.storeKind === "state"
+      ? resolveCanonicalStateStore(entity, source.entityName, source.stateKey)
+      : undefined;
+  const storeId = canonicalStore
+    ? canonicalStore.replace(/\[.*$/, "")
+    : `${source.entityName === entity.name ? selfStoreBinding : (bindingMap.get(source.entityName) ?? source.entityName)}${storeSuffix}`;
+  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: nextBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  const resolvedValue =
+    source.category === "string" ? `__resolveRuntimeString(world, ${nextBinding})` : nextBinding;
+  return `__observeState(${scope}, ${JSON.stringify(storeId)}, ${JSON.stringify(source.stateKey)}, ${targetBinding}, (${nextBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = ${resolvedValue};\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitMatchesStateObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
+  const target = source.args[0];
+  const expectedState = source.args[1];
+  if (!target || !expectedState) {
+    return "";
+  }
+  const targetBinding = emitEntityExpression(
+    target,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const expected = emitExpression(
+    expectedState,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: nextBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  return `__observeState(${scope}, "RuntimeStateMachineState", "value", ${targetBinding}, (${nextBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = __matchesState(${targetBinding}, ${expected});\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitCurrentStateObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
+  const target = source.args[0];
+  if (!target) {
+    return "";
+  }
+  const targetBinding = emitEntityExpression(
+    target,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: nextBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  return `__observeState(${scope}, "RuntimeStateMachineState", "value", ${targetBinding}, (${nextBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = __currentState(${targetBinding});\n${callbackBody}`,
+  )}\n});`;
+}
+
+function emitStateChangesObserveStatement(
+  statement: Extract<LoweredStatement, { kind: "observe" }>,
+  scope: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
+  const target = source.args[0];
+  if (!target) {
+    return "";
+  }
+  const targetBinding = emitEntityExpression(
+    target,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
+  const callbackLocals = new Map(locals);
+  callbackLocals.set(statement.callback.paramName, {
+    kind: "value",
+    emitted: nextBinding,
+  });
+  const callbackBody = emitStatements(
+    statement.callback.body,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    state,
+    callbackLocals,
+    [],
+    selfStoreBinding,
+  );
+  return `__observeStateChanges(${scope}, ${targetBinding}, (${nextBinding}) => {\n${indent(
+    `const ${statement.callback.paramName} = ${nextBinding};\n${callbackBody}`,
+  )}\n});`;
 }
 
 function emitHelperCall(
@@ -415,6 +1081,17 @@ function emitHelperCall(
   selfStoreBinding: string,
 ): string {
   switch (helper) {
+    case "pipe":
+      return emitPipeCall(
+        args,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
     case "moveBy":
       return emitAuthorityMoveLike(
         "__moveEntityBy",
@@ -441,8 +1118,10 @@ function emitHelperCall(
       return `__startPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "stopPath":
       return `__stopPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
+    case "transition":
+      return `__sendState(${selfStoreBinding}, ${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "sendState":
-      return `__sendState(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
+      return `__sendState(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[2] ? `, ${emitExpression(args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "setText": {
       const value = emitExpression(
         args[0],
@@ -543,6 +1222,480 @@ function emitHelperCall(
     default:
       return "";
   }
+}
+
+function emitPipeCall(
+  args: LoweredExpression[],
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  const source = args[0];
+  if (!source) {
+    return "";
+  }
+
+  const pipeId = state.nextSyntheticBindingId++;
+  const pipeIdBinding = `__pipe${pipeId}`;
+  const currentBinding = `__pipeCurrent${pipeId}`;
+  const scope = state.currentPipeScope ?? `{ kind: "entity", entity: ${binding} }`;
+  const sourceExpression = emitExpression(
+    source,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+
+  const emittedStages = emitPipeStages(
+    args.slice(1),
+    currentBinding,
+    undefined,
+    pipeIdBinding,
+    entity,
+    binding,
+    bindingMap,
+    locals,
+    names,
+    state,
+    selfStoreBinding,
+  );
+
+  return `{\n${indent(`const ${pipeIdBinding} = __createPipe(${scope});\nlet ${currentBinding} = ${sourceExpression};\n${emittedStages}`)}\n}`;
+}
+
+function emitPipeStages(
+  stages: LoweredExpression[],
+  currentBinding: string,
+  subjectBinding: string | undefined,
+  pipeIdBinding: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  locals: Map<string, LocalBinding>,
+  names: GeneratorNames,
+  state: GeneratorState,
+  selfStoreBinding: string,
+): string {
+  if (stages.length === 0) {
+    return `__disposePipe(${pipeIdBinding});`;
+  }
+
+  const [stage, ...rest] = stages;
+  if (stage?.kind === "pipe-step") {
+    const stepLocals = new Map(locals);
+    stepLocals.set(stage.paramName, {
+      kind: "value",
+      emitted: currentBinding,
+    });
+    const body = emitStatements(
+      stage.body,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      state,
+      stepLocals,
+      [],
+      selfStoreBinding,
+    );
+    const remainder = emitPipeStages(
+      rest,
+      currentBinding,
+      subjectBinding,
+      pipeIdBinding,
+      entity,
+      binding,
+      bindingMap,
+      stepLocals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+    return `${body}\n${remainder}`;
+  }
+  if (stage?.kind === "pipe-filter") {
+    const filterLocals = new Map(locals);
+    filterLocals.set(stage.paramName, {
+      kind: "value",
+      emitted: currentBinding,
+    });
+    const predicate = emitExpression(
+      stage.predicate,
+      entity,
+      binding,
+      bindingMap,
+      names,
+      filterLocals,
+      selfStoreBinding,
+    );
+    const remainder = emitPipeStages(
+      rest,
+      currentBinding,
+      subjectBinding,
+      pipeIdBinding,
+      entity,
+      binding,
+      bindingMap,
+      filterLocals,
+      names,
+      state,
+      selfStoreBinding,
+    );
+    return [
+      `if (!(${predicate})) {`,
+      indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
+      `}`,
+      remainder,
+    ].join("\n");
+  }
+  if (stage?.kind !== "helper-call") {
+    return `__disposePipe(${pipeIdBinding});`;
+  }
+
+  switch (stage.helper) {
+    case "take": {
+      const count = emitExpression(
+        stage.args[0] ?? { kind: "number-literal", value: 1 },
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        subjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return [
+        `if (${currentBinding} == null) {`,
+        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
+        `}`,
+        `if (Array.isArray(${currentBinding})) {`,
+        indent(
+          `${currentBinding} = ${count} === 1 ? (${currentBinding}[0] ?? null) : ${currentBinding}.slice(0, ${count});`,
+        ),
+        `}`,
+        `if (${currentBinding} == null || (Array.isArray(${currentBinding}) && ${currentBinding}.length === 0)) {`,
+        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
+        `}`,
+        remainder,
+      ].join("\n");
+    }
+    case "delay": {
+      const delayMs = emitExpression(
+        stage.args[0] ?? { kind: "number-literal", value: 0 },
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        subjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return `__pipeDelay(${pipeIdBinding}, ${delayMs}, () => {\n${indent(remainder)}\n});`;
+    }
+    case "animate": {
+      const stepExpression = stage.args[0];
+      const optionsExpression = stage.args[1];
+      if (
+        !stepExpression ||
+        stepExpression.kind !== "helper-call" ||
+        stepExpression.helper !== "moveTo"
+      ) {
+        return `__disposePipe(${pipeIdBinding});`;
+      }
+
+      const animateLocals = new Map(locals);
+      animateLocals.set("$1", {
+        kind: "value",
+        emitted: currentBinding,
+      });
+      const duration = emitAnimateDuration(
+        optionsExpression,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        animateLocals,
+        selfStoreBinding,
+      );
+      const target = stepExpression.args[0];
+      if (!target) {
+        return `__disposePipe(${pipeIdBinding});`;
+      }
+      const targetX = emitVectorAxisExpression(
+        target,
+        "x",
+        entity,
+        binding,
+        bindingMap,
+        names,
+        animateLocals,
+        selfStoreBinding,
+      );
+      const targetY = emitVectorAxisExpression(
+        target,
+        "y",
+        entity,
+        binding,
+        bindingMap,
+        names,
+        animateLocals,
+        selfStoreBinding,
+      );
+      const targetZ = emitVectorAxisExpression(
+        target,
+        "z",
+        entity,
+        binding,
+        bindingMap,
+        names,
+        animateLocals,
+        selfStoreBinding,
+      );
+      const startId = state.nextSyntheticBindingId++;
+      const startX = `__pipeMoveStartX${startId}`;
+      const startY = `__pipeMoveStartY${startId}`;
+      const startZ = `__pipeMoveStartZ${startId}`;
+      const nextX = `__pipeMoveX${startId}`;
+      const nextY = `__pipeMoveY${startId}`;
+      const nextZ = `__pipeMoveZ${startId}`;
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        subjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return [
+        `const ${startX} = Position.x[${subjectBinding ?? binding}] ?? 0;`,
+        `const ${startY} = Position.y[${subjectBinding ?? binding}] ?? 0;`,
+        `const ${startZ} = Position.z[${subjectBinding ?? binding}] ?? 0;`,
+        `__pipeAnimate(${pipeIdBinding}, ${duration}, (__progress) => {`,
+        indent(
+          [
+            `const ${nextX} = ${startX} + ((${targetX}) - ${startX}) * __progress;`,
+            `const ${nextY} = ${startY} + ((${targetY}) - ${startY}) * __progress;`,
+            `const ${nextZ} = ${startZ} + ((${targetZ}) - ${startZ}) * __progress;`,
+            `__moveEntityTo(${subjectBinding ?? binding}, ${nextX}, ${nextY}, ${nextZ});`,
+          ].join("\n"),
+        ),
+        `}, () => {`,
+        indent(remainder),
+        `});`,
+      ].join("\n");
+    }
+    case "spawn": {
+      const target = stage.args[0];
+      if (!target) {
+        return `__disposePipe(${pipeIdBinding});`;
+      }
+      const resolved =
+        target.kind === "resource" && target.resource === "prefab"
+          ? (() => {
+              const prefabEntity = state.program.prefabs.get(target.name);
+              return prefabEntity
+                ? { kind: "prefab" as const, name: target.name, entity: prefabEntity }
+                : undefined;
+            })()
+          : target.kind === "identifier"
+            ? (() => {
+                const targetEntity = findEntity(state.program.root, target.name);
+                return targetEntity
+                  ? { kind: "entity" as const, name: target.name, entity: targetEntity }
+                  : undefined;
+              })()
+            : undefined;
+      if (!resolved) {
+        return `__disposePipe(${pipeIdBinding});`;
+      }
+      const { functionName } = ensureRenderTemplateDeclaration(resolved, state, emitStatements);
+      const subjectId = state.nextSyntheticBindingId++;
+      const nextSubjectBinding = `__pipeSubject${subjectId}`;
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        nextSubjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return [
+        `const ${nextSubjectBinding} = ${functionName}(world.root?.entity ?? ${binding});`,
+        `if (${nextSubjectBinding} == null) {`,
+        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
+        `}`,
+        `__moveEntityTo(${nextSubjectBinding}, Position.x[${binding}] ?? 0, Position.y[${binding}] ?? 0, Position.z[${binding}] ?? 0);`,
+        `__pipeAddCleanup(${pipeIdBinding}, () => __queueDestroyEntity(${nextSubjectBinding}));`,
+        remainder,
+      ].join("\n");
+    }
+    case "claimEntity": {
+      const target = stage.args[0];
+      if (!target) {
+        return `__disposePipe(${pipeIdBinding});`;
+      }
+      const channel = stage.args[1]
+        ? emitExpression(
+            stage.args[1],
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )
+        : `"default"`;
+      const claimedEntity = emitEntityExpression(
+        target,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        subjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return [
+        `if (!__pipeClaimEntity(${pipeIdBinding}, ${claimedEntity}, ${channel})) {`,
+        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
+        `}`,
+        remainder,
+      ].join("\n");
+    }
+    case "playSoundOnce": {
+      const sound = emitExpression(
+        stage.args[0]!,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const options = emitSoundOptions(
+        stage.args[1],
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        subjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return `__createSoundController(${sound}, ${options});\n${remainder}`;
+    }
+    case "destroyTarget": {
+      const targetBinding = `__pipeTarget${state.nextSyntheticBindingId++}`;
+      const remainder = emitPipeStages(
+        rest,
+        currentBinding,
+        subjectBinding,
+        pipeIdBinding,
+        entity,
+        binding,
+        bindingMap,
+        locals,
+        names,
+        state,
+        selfStoreBinding,
+      );
+      return `const ${targetBinding} = __resolvePipeTargetEntity(${currentBinding});\nif (${targetBinding} != null) {\n${indent(`__queueDestroyEntity(${targetBinding});`)}\n}\n${remainder}`;
+    }
+    default:
+      return `__disposePipe(${pipeIdBinding});`;
+  }
+}
+
+function emitAnimateDuration(
+  options: LoweredExpression | undefined,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  if (!options || options.kind !== "object-literal") {
+    return "0";
+  }
+  const durationEntry = options.entries.find((entry) => entry.key === "duration");
+  if (!durationEntry) {
+    return "0";
+  }
+  return emitExpression(
+    durationEntry.value,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
 }
 
 function emitAuthorityMoveLike(

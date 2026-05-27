@@ -45,7 +45,6 @@ export type {
   LoweredCollectionMapper,
   LoweredEntityFeatures,
   LoweredEntityModel,
-  LoweredEventModel,
   LoweredExpression,
   LoweredProgramFeatures,
   LoweredProgramModel,

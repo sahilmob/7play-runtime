@@ -1,4 +1,10 @@
 import { pushDiagnostic } from "@/lib/diagnostics";
+import {
+  isInsideImplicitPipeCaptureOperator,
+  isInsideNestedFunction,
+  PIPE_CAPTURE_IDENTIFIER,
+} from "@/lib/pipe-capture";
+import { getPropertyAccessChain } from "@/lib/property-access";
 import { Expression, Identifier, Node, PropertyAccessExpression } from "ts-morph";
 import type { ExpressionCategory } from "./expression";
 import { ValidationCtx } from "./shared";
@@ -37,6 +43,12 @@ export const validateExpressionAccess = (
   }
 
   for (const descendant of expression.getDescendants()) {
+    if (isInsideNestedFunction(descendant, expression)) {
+      continue;
+    }
+    if (isInsideImplicitPipeCaptureOperator(descendant, expression)) {
+      continue;
+    }
     if (Node.isIdentifier(descendant)) {
       validateIdentifierAccess(systemPath, descendant, scope, ctx);
       continue;
@@ -59,8 +71,13 @@ const validateIdentifierAccess = (
   }
 
   const name = identifier.getText();
+  if (PIPE_CAPTURE_IDENTIFIER.test(name)) {
+    return;
+  }
+
   if (
     ALLOWED_GLOBAL_IDENTIFIERS.has(name) ||
+    name === "prefabs" ||
     ctx.analysis.entityNames.has(name) ||
     ctx.analysis.collectionNames.has(name) ||
     ctx.analysis.prefabNames.has(name) ||
@@ -188,6 +205,10 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
+  if (rootName === "prefabs") {
+    return;
+  }
+
   const rootCategory = getKnownFunctionScopeCategory(scope, rootName);
   if (rootCategory === "world") {
     if (segments.length === 1) {
@@ -197,7 +218,7 @@ const validatePropertyAccessSemantics = (
     if (
       segments.length >= 2 &&
       ctx.analysis.entitiesByName.has(segments[0]!) &&
-      segments[1] === "state"
+      (segments[1] === "state" || (segments[1] === "fsm" && segments[2] === "context"))
     ) {
       return;
     }
@@ -209,22 +230,26 @@ const validatePropertyAccessSemantics = (
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath} can only access world entity bindings through "world.<entity>.state".`,
+      `${systemPath} can only access world entity bindings through "world.<entity>.state" or "world.<entity>.fsm.context".`,
     );
     return;
   }
 
   if (rootCategory === "entity") {
-    if (segments[0] === "state") {
+    if (segments[0] === "state" || (segments[0] === "fsm" && segments[1] === "context")) {
       return;
     }
 
-    pushDiagnostic(ctx, expression, `${systemPath} can only access self through "self.state".`);
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath} can only access self through "self.state" or "self.fsm.context".`,
+    );
     return;
   }
 
   if (rootCategory === "runtimeObject") {
-    if (segments[0] === "state") {
+    if (segments[0] === "state" || (segments[0] === "fsm" && segments[1] === "context")) {
       return;
     }
 
@@ -253,31 +278,14 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
-  if (segments[0] !== "state") {
+  if (segments[0] !== "state" && !(segments[0] === "fsm" && segments[1] === "context")) {
     pushDiagnostic(
       ctx,
       expression,
 
-      `${systemPath} can only access entity bindings through ".state".`,
+      `${systemPath} can only access entity bindings through ".state" or ".fsm.context".`,
     );
   }
-};
-
-const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] | null => {
-  const segments: string[] = [expression.getName()];
-  let current = expression.getExpression();
-
-  while (Node.isPropertyAccessExpression(current)) {
-    segments.unshift(current.getName());
-    current = current.getExpression();
-  }
-
-  if (!Node.isIdentifier(current)) {
-    return null;
-  }
-
-  segments.unshift(current.getText());
-  return segments;
 };
 
 const isAssignmentTargetExpression = (expression: Expression): boolean => {

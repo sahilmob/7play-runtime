@@ -10,14 +10,16 @@ import {
   type MethodDeclaration,
   type Statement,
 } from "ts-morph";
+import { containsPipeCapture } from "@/lib/pipe-capture";
 
 import type { SemanticEntityModel } from "@/semantic-model";
 
 import { getStateAssignmentTarget, lowerExpression } from "./expressions";
+import { DIRECT_PIPE_OPERATOR_HELPERS } from "./pipe";
 import { extendLoweringNames, type LoweringNames } from "./shared";
 import type { LoweredStatement } from "./types";
 
-const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
+const LOWERED_ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
   SyntaxKind.EqualsToken,
   SyntaxKind.PlusEqualsToken,
   SyntaxKind.MinusEqualsToken,
@@ -218,16 +220,9 @@ function lowerExpressionStatement(
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): LoweredStatement | null {
-  if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
-    const helperName = expression.getExpression().getText();
-    if (helperName === "whileOverlapping") {
-      return lowerWhileOverlappingStatement(expression, entity, names);
-    }
-  }
-
   if (
     Node.isBinaryExpression(expression) &&
-    ASSIGNMENT_OPERATORS.has(expression.getOperatorToken().getKind())
+    LOWERED_ASSIGNMENT_OPERATORS.has(expression.getOperatorToken().getKind())
   ) {
     const target = getStateAssignmentTarget(expression.getLeft(), entity, names);
     if (!target) {
@@ -239,6 +234,7 @@ function lowerExpressionStatement(
 
     return {
       kind: "state-assignment",
+      storeKind: target.storeKind,
       entityName: target.entityName,
       stateKey: target.stateKey,
       category: target.category,
@@ -249,9 +245,22 @@ function lowerExpressionStatement(
   }
 
   if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
+    const helper = expression.getExpression().getText();
+    if (helper === "observe") {
+      return lowerObserveStatement(expression, entity, names);
+    }
+    if (helper === "pipe") {
+      return {
+        kind: "helper-call",
+        helper,
+        args: expression
+          .getArguments()
+          .flatMap((arg) => lowerPipeStatementArgument(arg, entity, names)),
+      };
+    }
     return {
       kind: "helper-call",
-      helper: expression.getExpression().getText(),
+      helper,
       args: expression
         .getArguments()
         .filter(Node.isExpression)
@@ -265,25 +274,111 @@ function lowerExpressionStatement(
   };
 }
 
-function lowerWhileOverlappingStatement(
+function lowerObserveStatement(
   expression: CallExpression,
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): LoweredStatement | null {
-  const args = expression.getArguments().filter(Node.isExpression);
-  const target = args[0];
+  const args = expression.getArguments();
+  const source = args[0];
   const callback = args[1];
   if (
-    !target ||
+    !source ||
+    !Node.isExpression(source) ||
     !callback ||
     (!Node.isArrowFunction(callback) && !Node.isFunctionExpression(callback))
   ) {
     return null;
   }
 
+  const paramName = callback.getParameters()[0]?.getName() ?? "value";
   return {
-    kind: "while-overlapping",
-    target: lowerExpression(target, entity, names),
-    body: lowerFunctionBody(callback, entity, names),
+    kind: "observe",
+    source: lowerExpression(source, entity, names),
+    callback: {
+      kind: "observe-callback",
+      paramName,
+      body: lowerFunctionBody(callback, entity, extendLoweringNames(names, [paramName])),
+    },
   };
+}
+
+function lowerPipeStatementArgument(
+  arg: Node,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): import("./types").LoweredExpression[] {
+  if (Node.isArrowFunction(arg) || Node.isFunctionExpression(arg)) {
+    return [
+      {
+        kind: "pipe-step",
+        paramName: arg.getParameters()[0]?.getName() ?? "value",
+        body: lowerFunctionBody(
+          arg,
+          entity,
+          extendLoweringNames(names, [arg.getParameters()[0]?.getName() ?? "value"]),
+        ),
+      },
+    ];
+  }
+  if (
+    Node.isCallExpression(arg) &&
+    Node.isIdentifier(arg.getExpression()) &&
+    arg.getExpression().getText() === "filter"
+  ) {
+    const [predicateArg] = arg.getArguments();
+    if (
+      predicateArg &&
+      (Node.isArrowFunction(predicateArg) || Node.isFunctionExpression(predicateArg))
+    ) {
+      const paramName = predicateArg.getParameters()[0]?.getName() ?? "value";
+      const scopedNames = extendLoweringNames(names, [paramName]);
+      const body = predicateArg.getBody();
+      return [
+        {
+          kind: "pipe-filter",
+          paramName,
+          predicate:
+            body && Node.isExpression(body)
+              ? lowerExpression(body, entity, scopedNames)
+              : ({ kind: "raw", text: "false" } satisfies import("./types").LoweredExpression),
+        },
+      ];
+    }
+  }
+  if (
+    Node.isCallExpression(arg) &&
+    Node.isIdentifier(arg.getExpression()) &&
+    DIRECT_PIPE_OPERATOR_HELPERS.has(arg.getExpression().getText())
+  ) {
+    return [lowerExpression(arg, entity, names)];
+  }
+  if (
+    Node.isCallExpression(arg) &&
+    Node.isIdentifier(arg.getExpression()) &&
+    containsPipeCapture(arg)
+  ) {
+    return [
+      {
+        kind: "pipe-step",
+        paramName: "$1",
+        body: [
+          {
+            kind: "helper-call",
+            helper: arg.getExpression().getText(),
+            args: arg
+              .getArguments()
+              .filter(Node.isExpression)
+              .map((stageArg) =>
+                lowerExpression(stageArg, entity, extendLoweringNames(names, ["$1"])),
+              ),
+          },
+        ],
+      },
+    ];
+  }
+  if (Node.isExpression(arg)) {
+    return [lowerExpression(arg, entity, names)];
+  }
+  return [];
 }

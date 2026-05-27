@@ -7,6 +7,7 @@ export {
   registerRuntimeEntityStateLifecycle,
   resolveRuntimeEntityState,
   sendRuntimeEntityStateEvent,
+  subscribeRuntimeStateChanges,
 } from "./entity";
 export type {
   RuntimeFsmDefinition,

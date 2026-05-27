@@ -78,7 +78,7 @@ function resolveRenderTarget(
   return undefined;
 }
 
-function ensureRenderTemplateDeclaration(
+export function ensureRenderTemplateDeclaration(
   target: { kind: "prefab" | "entity"; name: string; entity: LoweredEntityModel },
   state: GeneratorState,
   emitStatements: EmitStatementsFn,

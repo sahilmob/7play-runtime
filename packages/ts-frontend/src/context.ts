@@ -3,6 +3,7 @@ import { Project, SourceFile, ts } from "ts-morph";
 import { buildLoweredProgramModel, type LoweredProgramModel } from "@/lowered-model";
 import { analyzeProgram, type ProgramAnalysis } from "@/analysis/program";
 import { SOURCEFILE } from "@/lib/constants";
+import { resolveSiblingVirtualFilePath } from "@/lib/path-utils";
 import {
   RUNTIME_TYPES_SOURCE_TEXT,
   RUNTIME_TYPES_VIRTUAL_FILE_NAME,
@@ -66,18 +67,6 @@ export const createSevenPlayTsCompileContext = (
     loweredModel: semanticModel ? buildLoweredProgramModel(semanticModel) : undefined,
   };
 };
-
-function resolveSiblingVirtualFilePath(filePath: string, siblingFileName: string): string {
-  const unixIndex = filePath.lastIndexOf("/");
-  const windowsIndex = filePath.lastIndexOf("\\");
-  const separatorIndex = Math.max(unixIndex, windowsIndex);
-
-  if (separatorIndex === -1) {
-    return siblingFileName;
-  }
-
-  return `${filePath.slice(0, separatorIndex + 1)}${siblingFileName}`;
-}
 
 function normalizeCompileFilePath(fileName: string): string {
   const trimmed = fileName.trim();

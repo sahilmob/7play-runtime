@@ -6,9 +6,11 @@ import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { OwnedInstance } from "@/runtime/components/instances";
 import { RuntimeFlags } from "@/runtime/components/core";
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
+import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
+import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
 import type { ThreeRuntimeWorldState } from "@/runtime/types";
 
-function createTestWorld() {
+function createInstanceTestWorld() {
   const world = createWorld<ThreeRuntimeWorldState>({
     time: { delta: 0, elapsed: 0 },
     input: {
@@ -18,21 +20,22 @@ function createTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      moveX: 0,
-      moveY: 0,
-      moveActive: false,
-    },
-    interaction: {
-      touchStartHandlers: [],
-      touchBlockRules: [],
-      dragStartHandlers: [],
-      dragMoveHandlers: [],
-      dragEndHandlers: [],
-      overlapEnterRules: [],
-      overlapExitRules: [],
-      overlapWhileRules: [],
-      overlapBooleanFlagRules: [],
-      dragBooleanFlagRules: [],
+      keyboardVersion: 0,
+      keyboardEvent: {
+        type: "",
+        key: "",
+        code: "",
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        repeat: false,
+      },
+      moveIntent: {
+        x: 0,
+        y: 0,
+        active: false,
+      },
     },
     registry: {
       objects: new Map(),
@@ -67,6 +70,21 @@ function createTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      transitionListeners: [],
+    },
+    stateSignals: createRuntimeStateSignalRegistry(),
+    observations: {
+      entityObservationIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopeObservationIds: new Map(),
+    },
+    claims: createRuntimeEntityClaimRegistry(),
+    pipes: {
+      entityPipeIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopePipeIds: new Map(),
     },
     instances: undefined as never,
     metadata: {
@@ -97,7 +115,7 @@ function createTestWorld() {
   return world;
 }
 
-function createAliveEntity(world: ReturnType<typeof createTestWorld>): number {
+function createInstanceTestEntity(world: ReturnType<typeof createInstanceTestWorld>): number {
   const entity = addRuntimeEntity(world);
   addRuntimeComponent(world, RuntimeFlags, entity);
   RuntimeFlags.alive[entity] = 1;
@@ -107,10 +125,10 @@ function createAliveEntity(world: ReturnType<typeof createTestWorld>): number {
 
 describe("three-runtime/runtime-instances", () => {
   it("tracks owned entities by owner and key", () => {
-    const world = createTestWorld();
+    const world = createInstanceTestWorld();
     const registry = world.instances;
-    const entityA = createAliveEntity(world);
-    const entityB = createAliveEntity(world);
+    const entityA = createInstanceTestEntity(world);
+    const entityB = createInstanceTestEntity(world);
 
     registry.setOwnedEntity(10, "stack:0", entityA);
     registry.setOwnedEntity(10, "stack:1", entityB);
@@ -121,10 +139,10 @@ describe("three-runtime/runtime-instances", () => {
   });
 
   it("replaces previous mappings on owner/key and entity reassignment", () => {
-    const world = createTestWorld();
+    const world = createInstanceTestWorld();
     const registry = world.instances;
-    const entityA = createAliveEntity(world);
-    const entityB = createAliveEntity(world);
+    const entityA = createInstanceTestEntity(world);
+    const entityB = createInstanceTestEntity(world);
 
     registry.setOwnedEntity(10, "stack:0", entityA);
     registry.setOwnedEntity(10, "stack:0", entityB);
@@ -136,11 +154,11 @@ describe("three-runtime/runtime-instances", () => {
   });
 
   it("can delete by owner/key, by entity, and by owner", () => {
-    const world = createTestWorld();
+    const world = createInstanceTestWorld();
     const registry = world.instances;
-    const entityA = createAliveEntity(world);
-    const entityB = createAliveEntity(world);
-    const entityC = createAliveEntity(world);
+    const entityA = createInstanceTestEntity(world);
+    const entityB = createInstanceTestEntity(world);
+    const entityC = createInstanceTestEntity(world);
 
     registry.setOwnedEntity(10, "stack:0", entityA);
     registry.setOwnedEntity(10, "stack:1", entityB);
@@ -158,10 +176,10 @@ describe("three-runtime/runtime-instances", () => {
   });
 
   it("clears all ownership state", () => {
-    const world = createTestWorld();
+    const world = createInstanceTestWorld();
     const registry = world.instances;
-    const entityA = createAliveEntity(world);
-    const entityB = createAliveEntity(world);
+    const entityA = createInstanceTestEntity(world);
+    const entityB = createInstanceTestEntity(world);
 
     registry.setOwnedEntity(10, "stack:0", entityA);
     registry.setOwnedEntity(11, "stack:0", entityB);
@@ -172,9 +190,9 @@ describe("three-runtime/runtime-instances", () => {
   });
 
   it("stores ownership in ECS component metadata", () => {
-    const world = createTestWorld();
+    const world = createInstanceTestWorld();
     const registry = world.instances;
-    const entity = createAliveEntity(world);
+    const entity = createInstanceTestEntity(world);
 
     registry.setOwnedEntity(55, "stack:0", entity, "prefab:woodBundle");
 

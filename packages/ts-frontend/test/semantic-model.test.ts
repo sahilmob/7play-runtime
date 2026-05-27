@@ -47,10 +47,14 @@ describe("semantic-model", () => {
               toggleSound(soundController(hum));
             }
           },
-          events: {
-            onEnterTree: enter(tree, () => {
-              moveTo(vec3(0, 0, 0));
-            })
+          onStart: {
+            watch(self, world) {
+              observe(overlapChanges(tree), (change) => {
+                if (change.added.length > 0) {
+                  moveTo(vec3(0, 0, 0));
+                }
+              });
+            }
           },
           children: {
             tree: {
@@ -81,14 +85,11 @@ describe("semantic-model", () => {
       model.root.components.get("visible")?.options.get("visible")?.initializer.getText(),
     ).toBe("state.ready");
 
-    expect(model.root.systems.get("move")?.fn.getBodyText()).toContain("moveBy(vec3(1, 0, 0));");
-    expect(model.root.systems.get("pulse")?.fn.getBodyText()).toContain("toggleSound");
+    expect(model.root.onUpdate.get("move")?.fn.getBodyText()).toContain("moveBy(vec3(1, 0, 0));");
+    expect(model.root.onUpdate.get("pulse")?.fn.getBodyText()).toContain("toggleSound");
 
-    const enterEvent = model.root.events.get("onEnterTree");
-    expect(enterEvent?.kind).toBe("enter");
-    expect(enterEvent?.targetArgs).toHaveLength(1);
-    expect(enterEvent?.targetArgs[0]?.getText()).toBe("tree");
-    expect(enterEvent?.callback?.getBodyText()).toContain("moveTo(vec3(0, 0, 0));");
+    expect(model.root.onStart.get("watch")?.fn.getBodyText()).toContain("overlapChanges(tree)");
+    expect(model.root.onStart.get("watch")?.fn.getBodyText()).toContain("moveTo(vec3(0, 0, 0));");
 
     expect(model.prefabs.has("boardPixel")).toBe(true);
     expect(model.sounds.has("hum")).toBe(true);

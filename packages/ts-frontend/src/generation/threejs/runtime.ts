@@ -11,21 +11,15 @@ export function generateRuntimeImports(
   const imports = [
     `import { activateRuntimeEntity as __activateRuntimeEntityHelper, createCoreRuntime, createRuntimeEntity as __createRuntimeEntityHelper, deactivateRuntimeEntity as __deactivateRuntimeEntityHelper, getPrimaryCameraEntity as __getPrimaryCameraEntityHelper, queueRuntimeEntityDestroy as __queueRuntimeEntityDestroyHelper } from "@7play/three-runtime/runtime/core";`,
     `import { addFrameSystem as __addFrameSystemHelper, runRuntimeEntityUpdate as __runRuntimeEntityUpdateHelper, setRuntimeEntityUpdate as __setRuntimeEntityUpdateHelper } from "@7play/three-runtime/runtime/systems";`,
+    `import { commitRuntimeStateWrite as __commitRuntimeStateWriteHelper } from "@7play/three-runtime/runtime/state-signals";`,
     `import { Position, Rotation, ${features.raycast ? "Raycastable, " : ""}RuntimeFlags, Scale, Transform, Updatable } from "@7play/three-runtime/runtime/components/core";`,
     `import { CameraBounds, CameraFollow } from "@7play/three-runtime/runtime/components/camera";`,
     `import { attachRenderSync } from "@7play/three-runtime/runtime/render-sync";`,
   ];
 
-  if (features.touch || features.drag || features.joystick) {
+  if (features.drag) {
     imports.push(
-      `import { ${[
-        features.touch
-          ? "Touchable, TouchState, registerTouchBlock as __registerTouchBlockHelper, registerTouchStartHandler as __registerTouchStartHandlerHelper"
-          : "",
-        features.drag || features.joystick
-          ? "Draggable, DragFollowPointer, DragState, registerDragBooleanFlag as __registerDragBooleanFlagHelper, registerDragHandlers as __registerDragHandlersHelper"
-          : "",
-      ]
+      `import { ${[features.drag ? "Draggable, DragFollowPointer, DragState" : ""]
         .filter(Boolean)
         .join(", ")} } from "@7play/three-runtime/runtime/components/interaction";`,
     );
@@ -33,14 +27,11 @@ export function generateRuntimeImports(
 
   if (features.joystick) {
     imports.push(
-      `import { JoystickControl, JoystickState } from "@7play/three-runtime/runtime/components/controller";`,
+      `import { JoystickControl, JoystickMotion, JoystickState } from "@7play/three-runtime/runtime/components/controller";`,
     );
     imports.push(`import { attachController } from "@7play/three-runtime/runtime/controller";`);
-  }
-
-  if (features.overlap) {
     imports.push(
-      `import { OverlapLifecycle, registerOverlapBooleanFlag as __registerOverlapBooleanFlagHelper, registerOverlapEnter as __registerOverlapEnterHelper, registerOverlapExit as __registerOverlapExitHelper, registerOverlapWhile as __registerOverlapWhileHelper } from "@7play/three-runtime/runtime/components/interaction";`,
+      `import { clearRuntimeMoveIntent as __clearRuntimeMoveIntentHelper, setRuntimeMoveIntent as __setRuntimeMoveIntentHelper } from "@7play/three-runtime/runtime/move-intent";`,
     );
   }
 
@@ -104,9 +95,27 @@ export function generateRuntimeImports(
     );
   }
 
+  if (features.pipe) {
+    imports.push(
+      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, attachPipe, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
+    );
+    imports.push(
+      `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
+    );
+  }
+
+  if (features.observation || features.overlap) {
+    imports.push(
+      `import { addRuntimeObservationCleanup as __addRuntimeObservationCleanupHelper, attachObservation, createRuntimeObservation as __createRuntimeObservationHelper, setRuntimeObservationTick as __setRuntimeObservationTickHelper } from "@7play/three-runtime/runtime/observation";`,
+    );
+    imports.push(
+      `import { subscribeRuntimeStateSignal as __subscribeRuntimeStateSignalHelper } from "@7play/three-runtime/runtime/state-signals";`,
+    );
+  }
+
   if (features.fsm) {
     imports.push(
-      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
+      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper, subscribeRuntimeStateChanges as __subscribeRuntimeStateChangesHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
     );
   }
 
@@ -114,9 +123,14 @@ export function generateRuntimeImports(
     `import { beginRepeatedRenderFrame as __beginRepeatedRenderFrameHelper, endRepeatedRenderFrame as __endRepeatedRenderFrameHelper, reconcileRepeatedEntity as __reconcileRepeatedEntityHelper } from "@7play/three-runtime/runtime/repeated-render";`,
   );
 
-  if (features.raycast) {
+  if (features.raycast || features.pointer) {
     imports.push(
-      `import { raycastRuntimeEntities as __raycastRuntimeEntitiesHelper } from "@7play/three-runtime/runtime/spatial";`,
+      `import { ${[
+        features.raycast ? "raycastRuntimeEntities as __raycastRuntimeEntitiesHelper" : "",
+        features.pointer ? "pointerHitsRuntimeEntity as __pointerHitsRuntimeEntityHelper" : "",
+      ]
+        .filter(Boolean)
+        .join(", ")} } from "@7play/three-runtime/runtime/spatial";`,
     );
   }
 
@@ -124,11 +138,19 @@ export function generateRuntimeImports(
     imports.push(`import { attachSound } from "@7play/three-runtime/runtime/sound";`);
   }
 
-  if (features.touch) {
-    imports.push(`import { attachTouch } from "@7play/three-runtime/runtime/touch";`);
+  if (features.pointer || features.drag) {
+    imports.push(
+      `import { attachPointerInput } from "@7play/three-runtime/runtime/pointer-input";`,
+    );
   }
 
-  if (features.drag || features.joystick) {
+  if (features.pointer) {
+    imports.push(
+      `import { attachKeyboardInput } from "@7play/three-runtime/runtime/keyboard-input";`,
+    );
+  }
+
+  if (features.drag) {
     imports.push(`import { attachDrag } from "@7play/three-runtime/runtime/drag";`);
   }
 
@@ -183,13 +205,22 @@ export function generateRuntimeBinding(
   if (features.pathFollow) {
     lines.push(`attachPathFollow(__runtime);`);
   }
+  if (features.pipe) {
+    lines.push(`attachPipe(__runtime);`);
+  }
+  if (features.observation || features.overlap) {
+    lines.push(`attachObservation(__runtime);`);
+  }
   if (features.sound) {
     lines.push(`attachSound(__runtime);`);
   }
-  if (features.touch) {
-    lines.push(`attachTouch(__runtime);`);
+  if (features.pointer || features.drag) {
+    lines.push(`attachPointerInput(__runtime);`);
   }
-  if (features.drag || features.joystick) {
+  if (features.pointer) {
+    lines.push(`attachKeyboardInput(__runtime);`);
+  }
+  if (features.drag) {
     lines.push(`attachDrag(__runtime);`);
   }
   if (features.joystick) {
@@ -229,6 +260,15 @@ export function generateRuntimeBinding(
     `const __queueDestroyEntity = (entity) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity); };`,
   );
   lines.push(
+    `const __commitStateWrite = (storeId, field, entity, prev, next) => __commitRuntimeStateWriteHelper(world, storeId, field, entity, prev, next);`,
+  );
+  if (features.joystick) {
+    lines.push(
+      `const __setMoveIntent = (x, y, deadzone = 0) => __setRuntimeMoveIntentHelper(world, x, y, deadzone);`,
+    );
+    lines.push(`const __clearMoveIntent = () => __clearRuntimeMoveIntentHelper(world);`);
+  }
+  lines.push(
     `const __activateEntity = (entity) => { if (entity != null) __activateRuntimeEntityHelper(__runtime, entity); };`,
   );
   lines.push(
@@ -248,29 +288,88 @@ export function generateRuntimeBinding(
       `const __rotateEntityBy = (entity, x, y, z) => __rotateRuntimeEntityByHelper(world, entity, x, y, z);`,
     );
   }
+  if (features.pipe) {
+    lines.push(`const __createPipe = (scope) => __createRuntimePipeHelper(world, scope);`);
+    lines.push(
+      `const __pipeAddCleanup = (pipeId, cleanup) => __addRuntimePipeCleanupHelper(world, pipeId, cleanup);`,
+    );
+    lines.push(`const __disposePipe = (pipeId) => __disposeRuntimePipeHelper(world, pipeId);`);
+    lines.push(
+      `const __pipeDelay = (pipeId, delayMs, callback) => __scheduleRuntimePipeDelayHelper(world, pipeId, delayMs, callback);`,
+    );
+    lines.push(
+      `const __pipeClaimEntity = (pipeId, entity, channel) => entity != null && __claimRuntimeEntityHelper(world, pipeId, entity, channel);`,
+    );
+    lines.push(
+      `const __pipeAnimate = (pipeId, durationMs, onProgress, onComplete) => __scheduleRuntimePipeAnimationHelper(world, pipeId, durationMs, onProgress, onComplete);`,
+    );
+  }
+  if (features.observation || features.overlap) {
+    lines.push(
+      `const __observe = (scope, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); __setRuntimeObservationTickHelper(world, observationId, callback); return observationId; };`,
+    );
+    lines.push(
+      `const __observeQuery = (scope, evaluate, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousKeys = []; __setRuntimeObservationTickHelper(world, observationId, () => { const nextValues = evaluate(); const nextKeys = nextValues.map((value) => value?.entity ?? value); const changed = !initialized || nextKeys.length !== previousKeys.length || nextKeys.some((key, index) => key !== previousKeys[index]); if (!changed) { return; } initialized = true; previousKeys = nextKeys; callback(nextValues); }); return observationId; };`,
+    );
+    lines.push(
+      `const __observeQueryChanges = (scope, evaluate, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousValues = []; let previousKeys = []; __setRuntimeObservationTickHelper(world, observationId, () => { const nextValues = evaluate(); const nextKeys = nextValues.map((value) => value?.entity ?? value); const changed = !initialized || nextKeys.length !== previousKeys.length || nextKeys.some((key, index) => key !== previousKeys[index]); if (!changed) { return; } const change = __queryChanges(nextValues, previousValues); initialized = true; previousValues = nextValues; previousKeys = nextKeys; callback(change); }); return observationId; };`,
+    );
+    lines.push(
+      `const __observeState = (scope, storeId, field, entity, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const unsubscribe = __subscribeRuntimeStateSignalHelper(world, storeId, field, entity, callback); __addRuntimeObservationCleanupHelper(world, observationId, unsubscribe); return observationId; };`,
+    );
+    lines.push(
+      `const __observeStateChanges = (scope, entity, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const unsubscribe = __subscribeRuntimeStateChangesHelper(world, entity, callback); __addRuntimeObservationCleanupHelper(world, observationId, unsubscribe); return observationId; };`,
+    );
+    lines.push(
+      `const __observeTimer = (scope, delayMs, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const timeoutId = globalThis.setTimeout(() => { callback(delayMs); }, Math.max(0, delayMs)); __addRuntimeObservationCleanupHelper(world, observationId, () => globalThis.clearTimeout(timeoutId)); return observationId; };`,
+    );
+    lines.push(
+      `const __observeInterval = (scope, delayMs, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let tick = 0; const intervalId = globalThis.setInterval(() => { tick += 1; callback(tick); }, Math.max(0, delayMs)); __addRuntimeObservationCleanupHelper(world, observationId, () => globalThis.clearInterval(intervalId)); return observationId; };`,
+    );
+    if (features.pointer) {
+      lines.push(
+        `const __snapshotPointer = () => ({ screenX: world.input.pointerScreenX, screenY: world.input.pointerScreenY, down: world.input.pointerDown, pressed: world.input.pointerPressed, released: world.input.pointerReleased });`,
+      );
+      lines.push(
+        `const __snapshotKeyboard = () => ({ version: world.input.keyboardVersion, ...world.input.keyboardEvent });`,
+      );
+      lines.push(
+        `const __observeInputEvent = (scope, eventName, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousPointer = null; let previousKeyboard = null; __setRuntimeObservationTickHelper(world, observationId, () => { const nextPointer = __snapshotPointer(); const nextKeyboard = __snapshotKeyboard(); if (!initialized) { initialized = true; previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } if (eventName === "pointermove" || eventName === "pointerdown" || eventName === "pointerup") { const moved = nextPointer.screenX !== previousPointer.screenX || nextPointer.screenY !== previousPointer.screenY; const downChanged = nextPointer.down !== previousPointer.down; const shouldEmit = eventName === "pointermove" ? moved : eventName === "pointerdown" ? nextPointer.pressed : nextPointer.released; if (!shouldEmit) { previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } callback({ type: eventName, current: nextPointer, previous: previousPointer, moved, downChanged, pressed: nextPointer.pressed, released: nextPointer.released, key: "", code: "", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, repeat: false }); previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } if (nextKeyboard.version === previousKeyboard.version || nextKeyboard.type !== eventName) { previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } callback({ type: eventName, current: null, previous: null, moved: false, downChanged: false, pressed: false, released: false, key: nextKeyboard.key, code: nextKeyboard.code, altKey: nextKeyboard.altKey, ctrlKey: nextKeyboard.ctrlKey, metaKey: nextKeyboard.metaKey, shiftKey: nextKeyboard.shiftKey, repeat: nextKeyboard.repeat }); previousPointer = nextPointer; previousKeyboard = nextKeyboard; }); return observationId; };`,
+      );
+    }
+  }
   lines.push(`const __resolveRuntimeObjectEntity = (item) => item?.entity ?? null;`);
   lines.push(
-    `const __readRuntimeObjectState = (item, key, fallback) => item?.state?.[key] ?? fallback;`,
+    `const __readRuntimeObjectStore = (item, root, key, fallback) => { const base = root === "fsm.context" ? item?.fsm?.context : item?.state; return base?.[key] ?? fallback; };`,
   );
   lines.push(
-    `const __writeRuntimeObjectState = (item, key, value) => { if (item != null) item.state[key] = value; };`,
+    `const __writeRuntimeObjectStore = (item, root, key, value) => { if (item == null) return; if (root === "fsm.context") { item.fsm.context[key] = value; return; } item.state[key] = value; };`,
   );
   lines.push(
     `const __isOverlapping = (entity, target) => !!world.spatial.entitiesOverlap?.(entity, target);`,
   );
+  if (features.pipe) {
+    lines.push(
+      `const __resolvePipeTargetEntity = (value) => { if (value == null) return null; if (typeof value === "number") return value; if (typeof value === "object" && "target" in value) return value.target ?? null; return __resolveRuntimeObjectEntity(value); };`,
+    );
+  }
   if (features.fsm) {
     lines.push(
       `const __registerStateMachine = (definition) => __registerRuntimeStateMachineHelper(world, definition);`,
     );
     lines.push(
-      `const __attachEntityStateMachine = (entity, machineId) => __attachRuntimeEntityStateMachineHelper(world, entity, machineId);`,
+      `const __attachEntityStateMachine = (entity, machineId, context) => __attachRuntimeEntityStateMachineHelper(world, entity, machineId, undefined, context);`,
     );
     lines.push(
       `const __registerEntityStateLifecycle = (entity, hooks) => __registerRuntimeEntityStateLifecycleHelper(world, entity, hooks);`,
     );
     lines.push(
-      `const __sendState = (entity, event) => __sendRuntimeEntityStateEventHelper(world, entity, event);`,
+      `const __sendState = (entity, event, payload) => __sendRuntimeEntityStateEventHelper(world, entity, event, payload);`,
     );
+    lines.push(
+      `const __currentState = (entity) => __resolveRuntimeEntityStateHelper(world, entity);`,
+    );
+    lines.push(`const __stateChanges = (entity) => ({ __kind: "stateChanges", entity });`);
     lines.push(
       `const __matchesState = (entity, state) => __matchesRuntimeEntityStateHelper(world, entity, state);`,
     );
@@ -292,6 +391,17 @@ export function generateRuntimeBinding(
   if (features.raycast) {
     lines.push(`const __raycast = (query) => __raycastRuntimeEntitiesHelper(__runtime, query);`);
   }
+  lines.push(
+    `const __query = (target, predicate) => { const values = Array.isArray(target) ? target.filter((value) => value != null) : target == null ? [] : [target]; return predicate ? values.filter(predicate) : values; };`,
+  );
+  lines.push(
+    `const __queryChanges = (current, previous) => { const previousKeys = new Set(previous.map((value) => value?.entity ?? value)); const currentKeys = new Set(current.map((value) => value?.entity ?? value)); return { current, added: current.filter((value) => !previousKeys.has(value?.entity ?? value)), removed: previous.filter((value) => !currentKeys.has(value?.entity ?? value)) }; };`,
+  );
+  if (features.pointer) {
+    lines.push(
+      `const __hitsPointer = (entity) => __pointerHitsRuntimeEntityHelper(__runtime, entity);`,
+    );
+  }
   lines.push(`const __cameraEntity = __getPrimaryCameraEntityHelper(__runtime);`);
   lines.push(`const __addFrameSystem = (system) => __addFrameSystemHelper(__runtime, system);`);
   lines.push(
@@ -300,36 +410,9 @@ export function generateRuntimeBinding(
   lines.push(
     `const __runEntityUpdateSystem = (entity) => __runRuntimeEntityUpdateHelper(__runtime, entity);`,
   );
-  if (features.touch) {
-    lines.push(
-      `const __registerTouchStartHandler = (entity, handler) => __registerTouchStartHandlerHelper(world, entity, handler);`,
-    );
-    lines.push(
-      `const __registerTouchBlock = (entity, blockStore, blockIndex) => __registerTouchBlockHelper(world, entity, blockStore, blockIndex);`,
-    );
-  }
-  if (features.drag || features.joystick) {
-    lines.push(
-      `const __registerDragHandlers = (entity, handlers) => __registerDragHandlersHelper(world, entity, handlers);`,
-    );
-    lines.push(
-      `const __registerDragBooleanFlag = (entity, flagStore, flagIndex) => __registerDragBooleanFlagHelper(world, entity, flagStore, flagIndex);`,
-    );
-  }
-  if (features.overlap) {
-    lines.push(
-      `const __registerOverlapEnter = (entity, target, callback) => __registerOverlapEnterHelper(world, entity, target, callback);`,
-    );
-    lines.push(
-      `const __registerOverlapExit = (entity, target, callback) => __registerOverlapExitHelper(world, entity, target, callback);`,
-    );
-    lines.push(
-      `const __registerOverlapBooleanFlag = (entity, target, flagStore, flagIndex, options) => __registerOverlapBooleanFlagHelper(world, entity, target, flagStore, flagIndex, options);`,
-    );
-    lines.push(
-      `const __registerOverlapWhile = (entity, target, callback) => __registerOverlapWhileHelper(world, entity, target, callback);`,
-    );
-  }
+  lines.push(
+    `const __overlap = (entity, target, value) => __isOverlapping(entity, target) ? [value] : [];`,
+  );
   lines.push(
     `const __beginRepeatedRenderFrame = (entity) => __beginRepeatedRenderFrameHelper(__runtime, entity);`,
   );

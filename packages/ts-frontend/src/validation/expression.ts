@@ -1,6 +1,7 @@
 import { ROOT } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { FUNCTION_BODY_HELPER_SPECS } from "@/lib/builtins";
+import { getPropertyAccessChain } from "@/lib/property-access";
 import {
   BinaryExpression,
   CallExpression,
@@ -30,6 +31,7 @@ export type ExpressionCategory =
   | "entityRef"
   | "raycastHit"
   | "raycastHits"
+  | "pipeOperator"
   | "world"
   | "unknown";
 
@@ -129,9 +131,6 @@ export const inferExpressionCategory = (
     }
     if (name === "dt") {
       return { category: "scalar" };
-    }
-    if (name === "pointer") {
-      return { category: "vector" };
     }
     if (ctx.analysis.entitiesByName.has(name)) {
       return { category: "entity" };
@@ -379,6 +378,10 @@ const inferPropertyAccessCategory = (
     return { category: "unknown" };
   }
 
+  if (chain[0] === "prefabs" && chain[1] && ctx.analysis.prefabNames.has(chain[1])) {
+    return { category: "prefab" };
+  }
+
   if (chain[0] === "self" && chain[1] === "state") {
     const stateKey = chain[2];
     if (!stateKey) {
@@ -389,12 +392,14 @@ const inferPropertyAccessCategory = (
     return { category: entityInfo?.stateFields.get(stateKey) ?? "unknown" };
   }
 
-  if (chain[0] === "pointer") {
-    const member = chain[1];
-    if (member === "x" || member === "y" || member === "z") {
-      return { category: "scalar" };
+  if (chain[0] === "self" && chain[1] === "fsm" && chain[2] === "context") {
+    const stateKey = chain[3];
+    if (!stateKey) {
+      return { category: "unknown" };
     }
-    return { category: "unknown" };
+
+    const entityInfo = ctx.analysis.entitiesByName.get(currentEntityName);
+    return { category: entityInfo?.fsmContextFields.get(stateKey) ?? "unknown" };
   }
 
   if (chain[0] === "world" && chain[2] === "state") {
@@ -405,6 +410,16 @@ const inferPropertyAccessCategory = (
     }
 
     return { category: entityInfo.stateFields.get(stateKey) ?? "unknown" };
+  }
+
+  if (chain[0] === "world" && chain[2] === "fsm" && chain[3] === "context") {
+    const entityInfo = ctx.analysis.entitiesByName.get(chain[1]);
+    const stateKey = chain[4];
+    if (!entityInfo || !stateKey) {
+      return { category: "unknown" };
+    }
+
+    return { category: entityInfo.fsmContextFields.get(stateKey) ?? "unknown" };
   }
 
   const collectionAccess = getCollectionStateAccess(expression, ctx, {
@@ -452,24 +467,11 @@ const inferPropertyAccessCategory = (
     return { category: "runtimeObject" };
   }
 
+  if (chain[0] === "world" && chain.length === 2 && ctx.analysis.collectionNames.has(chain[1]!)) {
+    return { category: "structured" };
+  }
+
   return { category: "unknown" };
-};
-
-const getPropertyAccessChain = (expression: PropertyAccessExpression): string[] | null => {
-  const segments: string[] = [expression.getName()];
-  let current = expression.getExpression();
-
-  while (Node.isPropertyAccessExpression(current)) {
-    segments.unshift(current.getName());
-    current = current.getExpression();
-  }
-
-  if (!Node.isIdentifier(current)) {
-    return null;
-  }
-
-  segments.unshift(current.getText());
-  return segments;
 };
 
 function isCollectionItemAccess(expression: ElementAccessExpression, ctx: ValidationCtx): boolean {
@@ -493,16 +495,27 @@ function getCollectionStateAccess(
     scope?: FunctionScope;
   },
 ): { category?: ExpressionCategory } | null {
-  if (expression.getName() === "state") {
+  if (expression.getName() === "state" || expression.getName() === "context") {
     return null;
   }
 
-  const stateAccess = expression.getExpression();
-  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+  const storeAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(storeAccess)) {
+    return null;
+  }
+  const fsmTarget =
+    storeAccess.getName() === "context" &&
+    Node.isPropertyAccessExpression(storeAccess.getExpression())
+      ? (storeAccess.getExpression() as PropertyAccessExpression)
+      : null;
+  const isFsmContext = fsmTarget?.getNameNode().getText() === "fsm";
+  if (!isFsmContext && storeAccess.getName() !== "state") {
     return null;
   }
 
-  const itemTarget = stateAccess.getExpression();
+  const itemTarget = isFsmContext
+    ? (storeAccess.getExpression() as PropertyAccessExpression).getExpression()
+    : storeAccess.getExpression();
   if (Node.isIdentifier(itemTarget)) {
     const category = options?.scope
       ? getKnownFunctionScopeCategory(options.scope, itemTarget.getText())
@@ -524,5 +537,9 @@ function getCollectionStateAccess(
     return null;
   }
   const collection = ctx.analysis.collectionsByName.get(chain[1]!);
-  return { category: collection?.itemStateFields.get(expression.getName()) };
+  return {
+    category: isFsmContext
+      ? collection?.itemFsmContextFields.get(expression.getName())
+      : collection?.itemStateFields.get(expression.getName()),
+  };
 }

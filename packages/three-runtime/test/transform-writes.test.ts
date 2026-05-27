@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
 import { Position, Rotation, RuntimeFlags, Transform } from "@/runtime/components/core";
+import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
+import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
 import {
   attachTransformWrites,
   stageRuntimeEntityMovement,
@@ -10,7 +12,7 @@ import {
 } from "@/runtime/transform-writes";
 import type { ThreeRuntime, ThreeRuntimeWorldState } from "@/runtime/types";
 
-function createTestWorld() {
+function createTransformWriteTestWorld() {
   return createWorld<ThreeRuntimeWorldState>({
     time: { delta: 0, elapsed: 0 },
     input: {
@@ -20,21 +22,22 @@ function createTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      moveX: 0,
-      moveY: 0,
-      moveActive: false,
-    },
-    interaction: {
-      touchStartHandlers: [],
-      touchBlockRules: [],
-      dragStartHandlers: [],
-      dragMoveHandlers: [],
-      dragEndHandlers: [],
-      overlapEnterRules: [],
-      overlapExitRules: [],
-      overlapWhileRules: [],
-      overlapBooleanFlagRules: [],
-      dragBooleanFlagRules: [],
+      keyboardVersion: 0,
+      keyboardEvent: {
+        type: "",
+        key: "",
+        code: "",
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        repeat: false,
+      },
+      moveIntent: {
+        x: 0,
+        y: 0,
+        active: false,
+      },
     },
     registry: undefined as never,
     assets: undefined as never,
@@ -52,6 +55,21 @@ function createTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      transitionListeners: [],
+    },
+    stateSignals: createRuntimeStateSignalRegistry(),
+    observations: {
+      entityObservationIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopeObservationIds: new Map(),
+    },
+    claims: createRuntimeEntityClaimRegistry(),
+    pipes: {
+      entityPipeIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopePipeIds: new Map(),
     },
     instances: undefined as never,
     metadata: {
@@ -75,7 +93,7 @@ function createTestWorld() {
   });
 }
 
-function createTestRuntime(world = createTestWorld()): ThreeRuntime {
+function createTransformWriteTestRuntime(world = createTransformWriteTestWorld()): ThreeRuntime {
   return {
     world,
     space: "world3d",
@@ -90,7 +108,9 @@ function createTestRuntime(world = createTestWorld()): ThreeRuntime {
   };
 }
 
-function createAliveEntity(world: ReturnType<typeof createTestWorld>): number {
+function createTransformWriteTestEntity(
+  world: ReturnType<typeof createTransformWriteTestWorld>,
+): number {
   const entity = addRuntimeEntity(world);
   addRuntimeComponent(world, RuntimeFlags, entity);
   addRuntimeComponent(world, Transform, entity);
@@ -102,8 +122,8 @@ function createAliveEntity(world: ReturnType<typeof createTestWorld>): number {
 
 describe("three-runtime/transform-writes", () => {
   it("allows repeated writes from the same writer in one frame", () => {
-    const world = createTestWorld();
-    const entity = createAliveEntity(world);
+    const world = createTransformWriteTestWorld();
+    const entity = createTransformWriteTestEntity(world);
 
     stageRuntimeEntityMovement(world, entity, 1, 2, 3, "drag");
     expect(() => stageRuntimeEntityMovement(world, entity, 4, 5, 6, "drag")).not.toThrow();
@@ -115,8 +135,8 @@ describe("three-runtime/transform-writes", () => {
   });
 
   it("throws on conflicting writers only when debug validation is enabled", () => {
-    const world = createTestWorld();
-    const entity = createAliveEntity(world);
+    const world = createTransformWriteTestWorld();
+    const entity = createTransformWriteTestEntity(world);
 
     stageRuntimeEntityMovement(world, entity, 1, 2, 3, "manual");
     expect(() => stageRuntimeEntityMovement(world, entity, 4, 5, 6, "drag")).not.toThrow();
@@ -129,9 +149,9 @@ describe("three-runtime/transform-writes", () => {
   });
 
   it("applies staged writes and clears frame-local markers", () => {
-    const world = createTestWorld();
-    const entity = createAliveEntity(world);
-    const runtime = createTestRuntime(world);
+    const world = createTransformWriteTestWorld();
+    const entity = createTransformWriteTestEntity(world);
+    const runtime = createTransformWriteTestRuntime(world);
     attachTransformWrites(runtime);
 
     stageRuntimeEntityMovement(world, entity, 7, 8, 9, "manual");

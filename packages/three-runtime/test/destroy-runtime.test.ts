@@ -12,11 +12,14 @@ import {
   flushQueuedRuntimeEntityDestroy,
   queueRuntimeEntityDestroy,
 } from "@/runtime/core";
+import { claimRuntimeEntity, createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
+import { createRuntimePipe } from "@/runtime/pipe";
 import { raycastRuntimeEntities } from "@/runtime/spatial";
+import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
 import type { ThreeRuntime, ThreeRuntimeWorldState } from "@/runtime/types";
 
-function createTestWorld() {
+function createDestroyTestWorld() {
   const objects = new Map<number, Object3D>();
   const world = createWorld<ThreeRuntimeWorldState>({
     time: { delta: 0, elapsed: 0 },
@@ -27,21 +30,22 @@ function createTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      moveX: 0,
-      moveY: 0,
-      moveActive: false,
-    },
-    interaction: {
-      touchStartHandlers: [],
-      touchBlockRules: [],
-      dragStartHandlers: [],
-      dragMoveHandlers: [],
-      dragEndHandlers: [],
-      overlapEnterRules: [],
-      overlapExitRules: [],
-      overlapWhileRules: [],
-      overlapBooleanFlagRules: [],
-      dragBooleanFlagRules: [],
+      keyboardVersion: 0,
+      keyboardEvent: {
+        type: "",
+        key: "",
+        code: "",
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        repeat: false,
+      },
+      moveIntent: {
+        x: 0,
+        y: 0,
+        active: false,
+      },
     },
     registry: {
       objects,
@@ -83,6 +87,21 @@ function createTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      transitionListeners: [],
+    },
+    stateSignals: createRuntimeStateSignalRegistry(),
+    observations: {
+      entityObservationIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopeObservationIds: new Map(),
+    },
+    claims: createRuntimeEntityClaimRegistry(),
+    pipes: {
+      entityPipeIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopePipeIds: new Map(),
     },
     instances: undefined as never,
     metadata: {
@@ -113,8 +132,8 @@ function createTestWorld() {
   return world;
 }
 
-function createTestRuntime(): ThreeRuntime {
-  const world = createTestWorld();
+function createDestroyTestRuntime(): ThreeRuntime {
+  const world = createDestroyTestWorld();
   return {
     world,
     space: "world3d",
@@ -136,7 +155,7 @@ function createTestRuntime(): ThreeRuntime {
   };
 }
 
-function createAliveEntity(runtime: ThreeRuntime): number {
+function createDestroyTestEntity(runtime: ThreeRuntime): number {
   const entity = addRuntimeEntity(runtime.world);
   addRuntimeComponent(runtime.world, RuntimeFlags, entity);
   addRuntimeComponent(runtime.world, Transform, entity);
@@ -151,7 +170,7 @@ function createRaycastableMeshEntity(
   runtime: ThreeRuntime,
   position: { x: number; y?: number; z: number },
 ): number {
-  const entity = createAliveEntity(runtime);
+  const entity = createDestroyTestEntity(runtime);
   addRuntimeComponent(runtime.world, Raycastable, entity);
   const mesh = new Mesh(new BoxGeometry(0.6, 0.6, 0.6), new MeshBasicMaterial());
   mesh.position.set(position.x, position.y ?? 0, position.z);
@@ -161,8 +180,8 @@ function createRaycastableMeshEntity(
 
 describe("three-runtime/destroy-runtime", () => {
   it("queues destruction until the queued flush step", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
 
     queueRuntimeEntityDestroy(runtime, entity);
 
@@ -176,8 +195,8 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("treats duplicate queued destroys as a no-op", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
 
     queueRuntimeEntityDestroy(runtime, entity);
     queueRuntimeEntityDestroy(runtime, entity);
@@ -192,8 +211,8 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("still supports immediate destruction for internal runtime cleanup paths", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
 
     destroyRuntimeEntity(runtime, entity);
 
@@ -202,8 +221,8 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("detaches destroyed runtime objects from the registry and parent object", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
     const parent = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
     const child = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
     parent.add(child);
@@ -216,8 +235,8 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("nulls destroyed collection slots in runtime metadata-backed containers", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
     const items = [{ entity }, { entity: -1 }];
     runtime.world.metadata.runtimeObjectIndexes[entity] = 0;
     runtime.world.metadata.runtimeObjectSlots[entity] = { items, index: 0 };
@@ -230,8 +249,8 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("nulls destroyed named entity slots in runtime metadata-backed stores", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
     const owner: Record<string, unknown> = { runner: { entity } };
     runtime.world.metadata.namedEntitySlots[entity] = { owner, key: "runner" };
 
@@ -242,8 +261,8 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("supports activation and deactivation without destroying the entity", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
 
     deactivateRuntimeEntity(runtime, entity);
     expect(RuntimeFlags.alive[entity]).toBe(1);
@@ -257,7 +276,7 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("returns nearest active, visible, raycastable hits with repeated-render metadata", () => {
-    const runtime = createTestRuntime();
+    const runtime = createDestroyTestRuntime();
     const near = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
     const far = createRaycastableMeshEntity(runtime, { x: 1.4, z: 0 });
     const hidden = createRaycastableMeshEntity(runtime, { x: 0.8, z: 0.7 });
@@ -280,7 +299,7 @@ describe("three-runtime/destroy-runtime", () => {
   });
 
   it("returns collection item indexes for collection-backed raycast targets", () => {
-    const runtime = createTestRuntime();
+    const runtime = createDestroyTestRuntime();
     const entity = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
     runtime.world.metadata.runtimeObjectIndexes[entity] = 6;
 
@@ -293,42 +312,39 @@ describe("three-runtime/destroy-runtime", () => {
     expect(hits[0]?.itemIndex).toBe(6);
   });
 
+  it("excludes entities claimed in the requested source claim channel", () => {
+    const runtime = createDestroyTestRuntime();
+    const near = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
+    const far = createRaycastableMeshEntity(runtime, { x: 1.4, z: 0 });
+    const pipeId = createRuntimePipe(runtime.world, {
+      kind: "entity",
+      entity: near,
+    });
+
+    expect(claimRuntimeEntity(runtime.world, pipeId, near, "projectile-impact")).toBe(true);
+
+    const hits = raycastRuntimeEntities(runtime, {
+      origin: new Vector3(-1, 0, 0),
+      direction: new Vector3(1, 0, 0),
+      filters: {
+        excludeClaimedIn: "projectile-impact",
+      },
+    });
+
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.target).toBe(far);
+  });
+
   it("removes destroyed entities from ECS queries and clears runtime handlers", () => {
-    const runtime = createTestRuntime();
-    const entity = createAliveEntity(runtime);
+    const runtime = createDestroyTestRuntime();
+    const entity = createDestroyTestEntity(runtime);
 
     runtime.world.systems.update[entity] = () => {};
-    runtime.world.interaction.touchStartHandlers[entity] = () => {};
-    runtime.world.interaction.dragStartHandlers[entity] = () => {};
-    runtime.world.interaction.dragMoveHandlers[entity] = () => {};
-    runtime.world.interaction.dragEndHandlers[entity] = () => {};
-    runtime.world.interaction.touchBlockRules[entity] = [{ blockIndex: entity, blockStore: {} }];
-    runtime.world.interaction.overlapEnterRules[entity] = [
-      { target: entity, active: false, callback: () => {} },
-    ];
-    runtime.world.interaction.overlapExitRules[entity] = [
-      { target: entity, active: false, callback: () => {} },
-    ];
-    runtime.world.interaction.overlapWhileRules[entity] = [{ target: entity, callback: () => {} }];
-    runtime.world.interaction.overlapBooleanFlagRules[entity] = [
-      { target: entity, flagIndex: entity, flagStore: {} },
-    ];
-    runtime.world.interaction.dragBooleanFlagRules[entity] = [{ flagIndex: entity, flagStore: {} }];
 
     queueRuntimeEntityDestroy(runtime, entity);
     flushQueuedRuntimeEntityDestroy(runtime);
 
     expect(getRuntimeQueryEntities(runtime.world, [RuntimeFlags])).not.toContain(entity);
     expect(runtime.world.systems.update[entity]).toBeUndefined();
-    expect(runtime.world.interaction.touchStartHandlers[entity]).toBeUndefined();
-    expect(runtime.world.interaction.dragStartHandlers[entity]).toBeUndefined();
-    expect(runtime.world.interaction.dragMoveHandlers[entity]).toBeUndefined();
-    expect(runtime.world.interaction.dragEndHandlers[entity]).toBeUndefined();
-    expect(runtime.world.interaction.touchBlockRules[entity]).toEqual([]);
-    expect(runtime.world.interaction.overlapEnterRules[entity]).toEqual([]);
-    expect(runtime.world.interaction.overlapExitRules[entity]).toEqual([]);
-    expect(runtime.world.interaction.overlapWhileRules[entity]).toEqual([]);
-    expect(runtime.world.interaction.overlapBooleanFlagRules[entity]).toEqual([]);
-    expect(runtime.world.interaction.dragBooleanFlagRules[entity]).toEqual([]);
   });
 });

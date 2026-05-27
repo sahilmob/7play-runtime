@@ -8,12 +8,7 @@ import {
   TOP_LEVEL_DECLARATION_IDENTIFIERS,
   TUTORIALS,
 } from "@/lib/constants";
-import {
-  ENTITY_FIELD_SCHEMA,
-  EVENT_KEY_SET,
-  EVENT_SPECS,
-  TOP_LEVEL_DECLARATIVE_SCHEMA,
-} from "@/runtime-types";
+import { ENTITY_FIELD_SCHEMA, TOP_LEVEL_DECLARATIVE_SCHEMA } from "@/runtime-types";
 import type { TopLevelObjectNames } from "@/runtime-types";
 import { Node, ObjectLiteralElementLike, ObjectLiteralExpression, SourceFile, ts } from "ts-morph";
 
@@ -107,9 +102,6 @@ const serializeDeclarativeValue = (
         return;
       }
       break;
-    case "event-map":
-      serializeEventsObject(writer, node, preserveFunctionBodies);
-      return;
     case "system-map":
       serializeSystemsObject(writer, node, preserveFunctionBodies);
       return;
@@ -214,65 +206,6 @@ const serializeComponentsObject = (
       ),
     );
   });
-};
-
-const serializeEventsObject = (
-  writer: SyntheticWriter,
-  node: Node,
-  preserveFunctionBodies = false,
-) => {
-  serializeObjectNode(writer, node, (property) =>
-    serializePropertyValue(writer, property, (value) =>
-      serializeEventValue(writer, value, preserveFunctionBodies),
-    ),
-  );
-};
-
-const serializeEventValue = (
-  writer: SyntheticWriter,
-  node: Node,
-  preserveFunctionBodies = false,
-) => {
-  if (!Node.isCallExpression(node)) {
-    writer.append(node.getText(), node);
-    return;
-  }
-
-  const callee = node.getExpression();
-  if (!Node.isIdentifier(callee)) {
-    writer.append(node.getText(), node);
-    return;
-  }
-
-  const helperName = callee.getText();
-  if (!EVENT_KEY_SET.has(helperName)) {
-    writer.append(node.getText(), node);
-    return;
-  }
-
-  const eventSpec = EVENT_SPECS[helperName as keyof typeof EVENT_SPECS];
-  const callbackStartIndex = Math.max(0, node.getArguments().length - eventSpec.callbackArgs);
-
-  writer.append(helperName, callee);
-  writer.append("(");
-  node.getArguments().forEach((arg, index) => {
-    if (index > 0) {
-      writer.append(", ");
-    }
-
-    if (index >= callbackStartIndex) {
-      serializeFunctionLikeValue(writer, arg, preserveFunctionBodies);
-      return;
-    }
-
-    if (index < eventSpec.targetArgs) {
-      writer.append("undefined as any", arg);
-      return;
-    }
-
-    writer.append(arg.getText(), arg);
-  });
-  writer.append(")");
 };
 
 const serializeSystemsObject = (

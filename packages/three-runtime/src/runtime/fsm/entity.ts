@@ -1,9 +1,13 @@
 import { addRuntimeComponent } from "../bitecs";
 import { RuntimeStateMachineState } from "../components/fsm";
+import { commitRuntimeStateWrite } from "../state-signals";
+import { disposeRuntimeObservationScope } from "../observation";
+import { disposeRuntimePipeScope } from "../pipe";
 import { internRuntimeString, resolveRuntimeString } from "../string-table";
 import { createRuntimeFsmMachine } from "./machine";
 import { createRuntimeFsmInstance, sendRuntimeFsmEvent } from "./instance";
 import type {
+  RuntimeEntityStateChange,
   RuntimeEntityStateMachine,
   RuntimeEntityStateMachineDefinition,
   RuntimeEntityStateLifecycleHooks,
@@ -57,6 +61,7 @@ export function attachRuntimeEntityStateMachine(
   entity: number,
   machineId: number,
   hooks?: RuntimeEntityStateLifecycleHooks,
+  context?: Record<string, unknown>,
 ): void {
   const machine = world.fsm.definitions[machineId];
   if (!machine) {
@@ -66,14 +71,14 @@ export function attachRuntimeEntityStateMachine(
   addRuntimeComponent(world, RuntimeStateMachineState, entity);
   world.fsm.machineIds[entity] = machineId;
   world.fsm.lifecycleHooks[entity] = hooks;
-  const instance = createRuntimeFsmInstance(machine);
+  const instance = createRuntimeFsmInstance(machine, { context });
   world.fsm.instances[entity] = instance;
-  syncRuntimeEntityState(world, entity, instance.state);
+  syncRuntimeEntityState(world, entity, machine.initial);
   hooks?.onEnter?.(world, {
     entity,
     event: null,
     from: null,
-    to: instance.state,
+    to: machine.initial,
   });
 }
 
@@ -81,6 +86,7 @@ export function sendRuntimeEntityStateEvent(
   world: ThreeRuntimeWorld,
   entity: number | null | undefined,
   eventType: string,
+  payload?: Record<string, unknown>,
 ): boolean {
   if (entity == null) {
     return false;
@@ -89,26 +95,70 @@ export function sendRuntimeEntityStateEvent(
   if (!instance) {
     return false;
   }
-  const previousState = instance.state;
-  const transitioned = sendRuntimeFsmEvent(instance, { type: eventType, payload: undefined });
-  if (!transitioned) {
+  const context = resolveRuntimeEntityFsmContext(world, entity);
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    Object.assign(context, payload);
+  }
+  const previousState = resolveRuntimeEntityState(world, entity);
+  if (!previousState) {
     return false;
+  }
+  const resolvedNextState = sendRuntimeFsmEvent(instance, previousState, context, {
+    type: eventType,
+    payload,
+  });
+  if (!resolvedNextState) {
+    return true;
   }
   const lifecycleHooks = world.fsm.lifecycleHooks[entity];
   lifecycleHooks?.onExit?.(world, {
     entity,
     event: eventType,
     from: previousState,
-    to: instance.state,
+    to: resolvedNextState,
   });
-  syncRuntimeEntityState(world, entity, instance.state);
+  syncRuntimeEntityState(world, entity, resolvedNextState);
+  emitRuntimeStateChange(world, {
+    entity,
+    event: eventType,
+    from: previousState,
+    to: resolvedNextState,
+  });
   lifecycleHooks?.onEnter?.(world, {
     entity,
     event: eventType,
     from: previousState,
-    to: instance.state,
+    to: resolvedNextState,
   });
+  const previousScope = {
+    kind: "state" as const,
+    entity,
+    state: previousState,
+  };
+  disposeRuntimeObservationScope(world, previousScope);
+  disposeRuntimePipeScope(world, previousScope);
   return true;
+}
+
+function resolveRuntimeEntityFsmContext(
+  world: ThreeRuntimeWorld,
+  entity: number,
+): Record<string, unknown> {
+  const namedSlot = world.metadata.namedEntitySlots[entity];
+  if (namedSlot) {
+    return (
+      (namedSlot.owner[namedSlot.key] as { fsm?: { context?: Record<string, unknown> } })?.fsm
+        ?.context ?? {}
+    );
+  }
+  const runtimeSlot = world.metadata.runtimeObjectSlots[entity];
+  if (runtimeSlot) {
+    return (
+      (runtimeSlot.items[runtimeSlot.index] as { fsm?: { context?: Record<string, unknown> } })?.fsm
+        ?.context ?? {}
+    );
+  }
+  return {};
 }
 
 export function matchesRuntimeEntityState(
@@ -150,6 +200,53 @@ export function resolveRuntimeEntityState(
   return resolveRuntimeString(world, RuntimeStateMachineState.value[entity]);
 }
 
+export function subscribeRuntimeStateChanges(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  listener: (change: RuntimeEntityStateChange) => void,
+): () => void {
+  const transitionListeners = (world.fsm.transitionListeners ??= []);
+  let listeners = transitionListeners[entity];
+  if (!listeners) {
+    listeners = new Set();
+    transitionListeners[entity] = listeners;
+  }
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      transitionListeners[entity] = undefined;
+    }
+  };
+}
+
+export function disposeRuntimeEntityStateChanges(world: ThreeRuntimeWorld, entity: number): void {
+  world.fsm.transitionListeners?.[entity]?.clear();
+  if (world.fsm.transitionListeners) {
+    world.fsm.transitionListeners[entity] = undefined;
+  }
+}
+
 function syncRuntimeEntityState(world: ThreeRuntimeWorld, entity: number, state: string): void {
+  const prev = RuntimeStateMachineState.value[entity];
   RuntimeStateMachineState.value[entity] = internRuntimeString(world, state);
+  commitRuntimeStateWrite(
+    world,
+    "RuntimeStateMachineState",
+    "value",
+    entity,
+    prev,
+    RuntimeStateMachineState.value[entity],
+  );
+}
+
+function emitRuntimeStateChange(world: ThreeRuntimeWorld, change: RuntimeEntityStateChange): void {
+  const listeners = world.fsm.transitionListeners?.[change.entity];
+  if (!listeners || listeners.size === 0) {
+    return;
+  }
+  for (const listener of listeners) {
+    listener(change);
+  }
 }

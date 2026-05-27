@@ -24,7 +24,6 @@ describe("@7play/templates/demo", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(`const dropZone = __createRuntimeEntity(new Group(), root);`);
-    expect(result.code).not.toContain(`__setEntityUpdate(dropZone, () => {`);
     expect(result.code).toContain(`const boardSurface = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).toContain(`const cells = [];`);
     expect(result.code).toContain(`world.cells = cells;`);
@@ -76,43 +75,41 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `const __isOverlapping = (entity, target) => !!world.spatial.entitiesOverlap?.(entity, target);`,
     );
-    expect(result.code).toContain(`attachOverlap(__runtime);`);
-    expect(result.code).toContain(`dropZone_state.occupied[dropZone]`);
+    expect(result.code).toContain(
+      `const dropZone_state = createStoreComponent({ propId: "f32" });`,
+    );
     expect(result.code).toContain(`if (__matchesState(__propsItem, "inDropZone")) {`);
-    expect(result.code).toContain(`if (__matchesState(__propsItem, "onBelt")) {`);
+    expect(result.code).toContain(
+      `const props_item_fsm_context_state = createStoreComponent({ stockDelta: "f32" });`,
+    );
+    expect(result.code).toContain(`Object.defineProperty(__propsFsmContext, "stockDelta", {`);
     expect(result.code).toContain(`__createSoundController("collect", { volume: 0.35 });`);
-    expect(result.code).toContain(`__sendState(__propsItem, "DROP_TO_ZONE");`);
     expect(result.code).toContain(
-      `const rack_state_objects = createObjectStoreComponent({ activePlateByPropId: true });`,
+      `const rack_state = createStoreComponent({ dispatchPlateIndex: "f32" });`,
     );
+    expect(result.code).toContain(`rack_state.dispatchPlateIndex[rack] = -1;`);
     expect(result.code).toContain(
-      `const activePlateByPropId = rack_state_objects.activePlateByPropId[rack];`,
+      `__attachEntityStateMachine(rack, __registerStateMachine({ initial: "idle"`,
     );
-    expect(result.code).toContain(
-      `__attachEntityStateMachine(rack, __registerStateMachine({ initial: "idle", states: { idle: { QUEUE_READY: "dispatching" }, dispatching: { DISPATCHED: "idle" } }, context: {} }));`,
-    );
+    expect(result.code).toContain(`QUEUE_READY: "dispatching"`);
     expect(result.code).toContain(`const plateIndexes = range(3);`);
     expect(result.code).toContain(`for (const plateIndex of plateIndexes) {`);
     expect(result.code).toContain(
       `!__pathActive(__resolveRuntimeObjectEntity(world.plates[plateIndex]))`,
     );
     expect(result.code).toContain(
-      `(__readRuntimeObjectState(world.plates[plateIndex], "propId", 0) < 0)`,
+      `(__readRuntimeObjectStore(world.plates[plateIndex], "state", "propId", 0) < 0)`,
     );
-    expect(result.code).toContain(
-      `__sendState(__resolveRuntimeObjectEntity(world.plates[plateIndex]), "DISPATCH_TO_BELT");`,
-    );
-    expect(result.code).toContain(
-      `__startPath(__resolveRuntimeObjectEntity(world.props[__readRuntimeObjectState(world.dropZone, "propId", 0)]));`,
-    );
-    expect(result.code).toContain(
-      `__sendState(__resolveRuntimeObjectEntity(world.props[__readRuntimeObjectState(world.dropZone, "propId", 0)]), "DISPATCH_TO_BELT");`,
-    );
+    expect(result.code).toContain(`"LOAD"`);
+    expect(result.code).toContain(`nextPropId:`);
+    expect(result.code).toContain(`if (__transition.to === "onBelt") {`);
+    expect(result.code).toContain(`__startPath(__propsItem);`);
+    expect(result.code).toContain(`"DISPATCH_TO_BELT"`);
     expect(result.code).toContain(`__sendState(rack, "QUEUE_READY");`);
     expect(result.code).toContain(`__sendState(rack, "DISPATCHED");`);
     expect(result.code).toContain(`addComponent(world, PathFollow, __platesItem);`);
     expect(result.code).toContain(
-      `__attachEntityStateMachine(__platesItem, __registerStateMachine({ initial: "parked", states: { parked: { DISPATCH_TO_BELT: "carrying" }, carrying: { COMPLETE: "parked", DEPLETE: "parked" } }, context: {} }));`,
+      `__attachEntityStateMachine(__platesItem, __registerStateMachine({ initial: "parked", states: { parked: { LOAD: "carrying" }, carrying: { COMPLETE: "parked", DEPLETE: "parked" } } }), __platesFsmContext);`,
     );
     expect(result.code).not.toContain(`plate1_state.active[plate1]`);
     expect(result.code).not.toContain(`!redProp_state.scheduled[redProp]`);
@@ -129,29 +126,46 @@ describe("@7play/templates/demo", () => {
     );
     expect(result.code).toContain(`const topBelt = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).toContain(`const rightBelt = __createRuntimeEntity(new Group(), root);`);
-    expect(result.code).toContain(`const hits = __raycast({`);
-    expect(result.code).toContain(`const firstHit = hits[0];`);
-    expect(result.code).toContain(`const hitIndex = firstHit.itemIndex;`);
     expect(result.code).toContain(
       `__registerRuntimePath([new Vector3(3.8, -1.6, 0), new Vector3(3.8, -0.88, 0)`,
     );
-    expect(result.code).toContain(`const plateSegment = __pathSegment(__platesItem);`);
-    expect(result.code).toContain(`const platePosition = __pathPosition(__platesItem);`);
-    expect(result.code).toContain(`const attackDirection = plateSegment <= 6`);
     expect(result.code).toContain(
-      `__readRuntimeObjectState(world.cells[hitIndex], "goal", 0) === plates_item_state.goal[__platesItem]`,
+      `__observeInterval({ kind: "state", entity: __platesItem, state: "carrying" }, 90, (__observed`,
     );
     expect(result.code).toContain(
-      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[hitIndex]));`,
+      `const hits = __raycast({ origin: new Vector3(__pathPosition(__platesItem).x, __pathPosition(__platesItem).y, __pathPosition(__platesItem).z), direction: __pathSegment(__platesItem) <= 6 ? new Vector3(-1, 0, 0) : __pathSegment(__platesItem) <= 17 ? new Vector3(0, -1, 0) : new Vector3(1, 0, 0), filters: { excludeClaimedIn: "projectile-impact" } });`,
     );
+    expect(result.code).toContain(`!__pathActive(__platesItem)`);
     expect(result.code).toContain(
-      `__writeRuntimeObjectState(world.props[plates_item_state.propId[__platesItem]], "stock", plates_item_state.stock[__platesItem]);`,
+      `__readRuntimeObjectStore(world.props[plates_item_state.propId[__platesItem]], "state", "stock", 0) <= 0`,
+    );
+    expect(result.code).toContain(`let __pipeCurrent`);
+    expect(result.code).toContain(`if (!((__pipeCurrent`);
+    expect(result.code).toContain(`.itemIndex >= 0)`);
+    expect(result.code).toContain(
+      `"goal", 0) === __readRuntimeObjectStore(world.props[plates_item_state.propId[__platesItem]], "state", "goal", 0)`,
+    );
+    expect(result.code).toContain(`const __pipe`);
+    expect(result.code).toContain(
+      `__createPipe({ kind: "state", entity: __platesItem, state: "carrying" });`,
+    );
+    expect(result.code).toContain(`if (!__pipeClaimEntity(`);
+    expect(result.code).toContain(`"plate-shot-inflight"`);
+    expect(result.code).toContain(`"projectile-impact"`);
+    expect(result.code).toContain(`const __pipeSubject`);
+    expect(result.code).toContain(`__pipeAnimate(`);
+    expect(result.code).toContain(
+      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[__pipeCurrent`,
+    );
+    expect(result.code).toContain(`.itemIndex]));`);
+    expect(result.code).toContain(
+      `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "CONSUME_STOCK", { stockDelta: -1 });`,
     );
     expect(result.code).toContain(
       `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "RETURN_HOME");`,
     );
-    expect(result.code).toContain(`__sendState(__platesItem, "COMPLETE");`);
-    expect(result.code).toContain(`__sendState(__platesItem, "DEPLETE");`);
+    expect(result.code).toContain(`__sendState(plates_item, "COMPLETE");`);
+    expect(result.code).toContain(`__sendState(plates_item, "DEPLETE");`);
     expect(result.code).not.toContain(
       `__stopPath(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]));`,
     );
@@ -171,11 +185,11 @@ describe("@7play/templates/demo", () => {
       `__registerRuntimePath([new Vector3(3.8, -1.6, 0), new Vector3(3.8, -0.88, 0)`,
     );
     expect(result.code).toContain(`new Vector3(-3.8, -1.6, 0)]);`);
-    expect(result.code).toContain(`const attackDirection = plateSegment <= 6`);
-    expect(result.code).toContain(`? new Vector3(-1, 0, 0)`);
-    expect(result.code).toContain(`: plateSegment <= 17`);
-    expect(result.code).toContain(`? new Vector3(0, -1, 0)`);
-    expect(result.code).toContain(`: new Vector3(1, 0, 0);`);
+    expect(result.code).toContain(`__pathSegment(__platesItem) <= 6 ? new Vector3(-1, 0, 0)`);
+    expect(result.code).toContain(`__pathSegment(__platesItem) <= 17 ? new Vector3(0, -1, 0)`);
+    expect(result.code).toContain(
+      `: new Vector3(1, 0, 0), filters: { excludeClaimedIn: "projectile-impact" } });`,
+    );
     expect(result.code).toContain(`const parkedX = -4.15;`);
     expect(result.code).not.toContain(`const parkedX = 4.15;`);
   });
@@ -188,14 +202,10 @@ describe("@7play/templates/demo", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `__writeRuntimeObjectState(world.props[plates_item_state.propId[__platesItem]], "stock", 0);`,
-    );
-    expect(result.code).toContain(
       `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "DEPLETE");`,
     );
-    expect(result.code).not.toContain(
-      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]));`,
-    );
+    expect(result.code).toContain(`if (__transition.to === "depleted") {`);
+    expect(result.code).toContain(`__queueDestroyEntity(__propsItem);`);
     expect(result.code).not.toContain(`Position.x[redProp] = -18;`);
   });
 
@@ -207,7 +217,10 @@ describe("@7play/templates/demo", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const game_state = createStoreComponent({ score: "f32", timeLeft: "f32", tickCooldown: "f32" });`,
+      `const game_state = createStoreComponent({ score: "f32", timeLeft: "f32" });`,
+    );
+    expect(result.code).toContain(
+      `__observeInterval({ kind: "state", entity: game, state: "running" }, 1000, (__observed`,
     );
     expect(result.code).toContain(`const propCounters = [];`);
     expect(result.code).toContain(`world.propCounters = propCounters;`);
@@ -256,7 +269,9 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const firstHit = hits[0];`);
     expect(result.code).toContain(`__queueDestroyEntity(firstHit.target);`);
     expect(result.code).toContain(`const laneBase = __createRuntimeEntity(new Group(), root);`);
-    expect(result.code).toContain(`__registerTouchStartHandler(laneBase, (__event) => {`);
+    expect(result.code).toContain(
+      `__observeInputEvent({ kind: "entity", entity: laneBase }, "pointerdown", (__observed`,
+    );
     expect(result.code).toContain(`addComponent(world, Raycastable, __targetsItem);`);
   });
 

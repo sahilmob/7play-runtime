@@ -1,16 +1,15 @@
 import type { ThreeRuntime } from "./types";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
-import { JoystickControl, JoystickState } from "./components/controller";
+import { JoystickControl, JoystickMotion, JoystickState } from "./components/controller";
 import { CameraBounds } from "./components/camera";
 import { PathFollow } from "./components/path";
 import { addFrameSystem } from "./systems";
-import { addRuntimeCleanup } from "./cleanup";
 import { hasRuntimeComponent, queryRuntime } from "./bitecs";
 import { getPrimaryCameraEntity } from "./core";
 import { stopRuntimePath } from "./path-follow";
 import { stageRuntimeEntityMovement, stageRuntimeEntityRotation } from "./transform-writes";
 
-const JOYSTICK_DEADZONE = 0.18;
+const CONTROLLER_JOYSTICK_DEADZONE = 0.18;
 const MOVE_ACCELERATION = 11;
 const MOVE_DECELERATION = 16;
 const TURN_SPEED = 320;
@@ -19,67 +18,21 @@ const MOVING_SPEED_EPSILON = 0.08;
 const DEG_TO_RAD = Math.PI / 180;
 
 export function attachController(runtime: ThreeRuntime): void {
-  const controlledQuery = queryRuntime([JoystickControl, RuntimeFlags]);
-  const pressedKeys = new Set<string>();
-  let hasKeyboardInput = false;
-
-  const setMoveIntent = (x: number, y: number) => {
-    runtime.world.input.moveX = x;
-    runtime.world.input.moveY = y;
-    runtime.world.input.moveActive = Math.hypot(x, y) > JOYSTICK_DEADZONE;
-  };
-
-  const updateKeyboardIntent = () => {
-    const moveX =
-      (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight") ? 1 : 0) -
-      (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft") ? 1 : 0);
-    const moveY =
-      (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp") ? 1 : 0) -
-      (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown") ? 1 : 0);
-    hasKeyboardInput = moveX !== 0 || moveY !== 0;
-    if (!hasKeyboardInput && !runtime.world.input.pointerDown) {
-      setMoveIntent(0, 0);
-      return;
-    }
-    if (hasKeyboardInput) {
-      const magnitude = Math.hypot(moveX, moveY) || 1;
-      setMoveIntent(moveX / magnitude, moveY / magnitude);
-    }
-  };
-
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (
-      !["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(
-        event.code,
-      )
-    ) {
-      return;
-    }
-    pressedKeys.add(event.code);
-    updateKeyboardIntent();
-  };
-
-  const handleKeyUp = (event: KeyboardEvent) => {
-    if (pressedKeys.delete(event.code)) {
-      updateKeyboardIntent();
-    }
-  };
-
-  window.addEventListener("keydown", handleKeyDown);
-  window.addEventListener("keyup", handleKeyUp);
-  addRuntimeCleanup(runtime, () => {
-    window.removeEventListener("keydown", handleKeyDown);
-    window.removeEventListener("keyup", handleKeyUp);
-    setMoveIntent(0, 0);
-  });
+  const controlledQuery = queryRuntime([
+    JoystickControl,
+    JoystickMotion,
+    JoystickState,
+    RuntimeFlags,
+  ]);
 
   addFrameSystem(
     runtime,
     () => {
-      const inputX = runtime.world.input.moveX;
-      const inputY = runtime.world.input.moveY;
+      const inputX = runtime.world.input.moveIntent.x;
+      const inputY = runtime.world.input.moveIntent.y;
       const inputMagnitude = Math.min(1, Math.hypot(inputX, inputY));
-      const steering = runtime.world.input.moveActive && inputMagnitude > JOYSTICK_DEADZONE;
+      const steering =
+        runtime.world.input.moveIntent.active && inputMagnitude > CONTROLLER_JOYSTICK_DEADZONE;
       const dt = runtime.world.time.delta;
       const cameraEntity = getPrimaryCameraEntity(runtime);
       const clampToCameraBounds =
@@ -98,7 +51,7 @@ export function attachController(runtime: ThreeRuntime): void {
         }
 
         const maxSpeed = JoystickControl.speed[entity];
-        let currentSpeed = JoystickState.speed[entity] || 0;
+        let currentSpeed = JoystickMotion.speed[entity] || 0;
         const rotationAxis = runtime.spatialProfile.rotationAxis;
         let heading =
           rotationAxis === "x"
@@ -148,7 +101,7 @@ export function attachController(runtime: ThreeRuntime): void {
           stageRuntimeEntityMovement(runtime.world, entity, nextX, nextY, nextZ, "controller");
         }
 
-        JoystickState.speed[entity] = currentSpeed;
+        JoystickMotion.speed[entity] = currentSpeed;
         JoystickState.active[entity] = currentSpeed > MOVING_SPEED_EPSILON ? 1 : 0;
       }
     },

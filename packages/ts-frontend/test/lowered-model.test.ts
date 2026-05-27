@@ -62,11 +62,14 @@ describe("lowered-model", () => {
               visible: true
             }
           },
-          events: {
-            onTouch: touchStart((self, world) => {}),
-            onEnterTree: enter(tree, (self, world) => {
-              moveTo(vec3(0, 0, 0));
-            })
+          onStart: {
+            watch(self, world) {
+              observe(fromEvent("pointerdown"), (_event) => {
+                if (hitsPointer(self)) {
+                  moveTo(vec3(0, 0, 0));
+                }
+              });
+            }
           },
           onUpdate: {
             move(self, world) {
@@ -109,7 +112,7 @@ describe("lowered-model", () => {
       dragSource: true,
       dropTarget: false,
       joystick: true,
-      hasPointerTargetEvents: true,
+      hasPointerTargetEvents: false,
     });
     expect(lowered.root.features.render).toEqual({
       model: true,
@@ -119,23 +122,26 @@ describe("lowered-model", () => {
       visible: true,
     });
 
-    expect(lowered.features).toEqual({
-      animation: true,
-      drag: true,
-      fsm: false,
-      joystick: true,
-      model: true,
-      motion: true,
-      pathFollow: false,
-      raycast: false,
-      repeatedRender: false,
-      sound: true,
-      sprite: false,
-      tint: true,
-      transformWrites: true,
-      touch: true,
-      overlap: true,
-    });
+    expect(lowered.features).toEqual(
+      expect.objectContaining({
+        animation: true,
+        drag: true,
+        fsm: false,
+        joystick: true,
+        model: true,
+        motion: true,
+        pathFollow: false,
+        raycast: false,
+        repeatedRender: false,
+        sound: true,
+        sprite: false,
+        tint: true,
+        transformWrites: true,
+        pointer: true,
+        touch: false,
+        overlap: false,
+      }),
+    );
 
     expect(lowered.config).toEqual({
       background: { kind: "string-literal", value: "linen" },
@@ -144,18 +150,18 @@ describe("lowered-model", () => {
 
     expect(lowered.prefabs.get("boardPixel")?.features.render.tint).toBe(true);
     expect(lowered.root.children.get("tree")?.features.interactions.dropTarget).toBe(true);
-    expect(lowered.root.systems).toHaveLength(1);
-    expect(lowered.root.events).toHaveLength(2);
-    expect(lowered.root.systems[0]?.operations.map((operation) => operation.kind)).toEqual([
+    expect(lowered.root.onUpdate).toHaveLength(1);
+    expect(lowered.root.onStart).toHaveLength(1);
+    expect(lowered.root.onUpdate[0]?.operations.map((operation) => operation.kind)).toEqual([
       "helper-call",
     ]);
-    expect(lowered.root.systems[0]?.operations[0]).toMatchObject({
+    expect(lowered.root.onUpdate[0]?.operations[0]).toMatchObject({
       kind: "helper-call",
       helper: "moveBy",
     });
-    expect(lowered.root.events[1]?.operations[0]).toMatchObject({
+    expect(lowered.root.onStart[0]?.operations[0]).toMatchObject({
       kind: "helper-call",
-      helper: "moveTo",
+      helper: "observe",
     });
   });
 

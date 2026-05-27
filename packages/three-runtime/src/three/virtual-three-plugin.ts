@@ -17,6 +17,17 @@ import {
 } from "./three-module";
 import { resolveRelativePosixImport } from "./posix-path";
 
+const resolveVirtualTsImporter = (importer: string): string => {
+  if (
+    (importer.startsWith(THREE_RUNTIME_PREFIX) || importer.startsWith(THREE_RUNTIME_LIB_PREFIX)) &&
+    threeRuntimeTsSources[`${importer}/index`] !== undefined
+  ) {
+    return `${importer}/index`;
+  }
+
+  return importer;
+};
+
 export const createVirtualThreeJsPlugin = (): Plugin => ({
   name: "virtual-three",
   setup(build) {
@@ -78,7 +89,7 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
     });
 
     build.onResolve({ filter: /^\.\.?\//, namespace: THREE_MODULE_NAMESPACE }, (args) => ({
-      path: resolveRelativePosixImport(args.importer, args.path),
+      path: resolveRelativePosixImport(resolveVirtualTsImporter(args.importer), args.path),
       namespace: THREE_MODULE_NAMESPACE,
     }));
 

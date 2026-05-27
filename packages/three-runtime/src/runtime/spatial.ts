@@ -1,4 +1,5 @@
 import { Box3, Raycaster, Vector2, Vector3, type Intersection, type Object3D } from "three";
+import { isRuntimeEntityClaimed } from "./claim";
 import { OwnedInstance } from "./components/instances";
 import { Position, Raycastable, RuntimeFlags } from "./components/core";
 import { Anchor, Overlay, Size, Space } from "./components/overlay";
@@ -10,15 +11,16 @@ import { resolveRuntimeString } from "./string-table";
 export type PointerRaycastHelpers = {
   pointer: Vector2;
   raycaster: Raycaster;
-  screenToNdc(event: PointerEvent): Vector2;
-  setRayFromEvent(event: PointerEvent): void;
-  eventHitsEntity(event: PointerEvent, entity: number): boolean;
+  setRayFromScreen(screenX: number, screenY: number): void;
 };
 
 export type RuntimeRaycastQuery = {
   origin: Vector3;
   direction: Vector3;
   maxDistance?: number;
+  filters?: {
+    excludeClaimedIn?: string;
+  };
 };
 
 export type RuntimeRaycastHit = {
@@ -35,65 +37,62 @@ export function createPointerRaycastHelpers(runtime: ThreeRuntime): PointerRayca
   raycaster.firstHitOnly = true;
   const pointer = new Vector2();
 
-  const screenToNdc = (event: PointerEvent) => {
+  const setRayFromScreen = (screenX: number, screenY: number) => {
     const rect = runtime.renderer.domElement.getBoundingClientRect();
-    return new Vector2(
-      ((event.clientX - rect.left) / rect.width) * 2 - 1,
-      -((event.clientY - rect.top) / rect.height) * 2 + 1,
-    );
-  };
-
-  const setRayFromEvent = (event: PointerEvent) => {
-    pointer.copy(screenToNdc(event));
+    pointer.set((screenX / rect.width) * 2 - 1, -(screenY / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, runtime.camera);
-  };
-
-  const eventHitsEntity = (event: PointerEvent, entity: number) => {
-    if (hasRuntimeComponent(runtime.world, entity, Space)) {
-      if (
-        RuntimeFlags.alive[entity] !== 1 ||
-        RuntimeFlags.active[entity] !== 1 ||
-        RuntimeFlags.visible[entity] !== 1 ||
-        Overlay.screen[entity] !== 1
-      )
-        return false;
-      const rect = runtime.renderer.domElement.getBoundingClientRect();
-      const localX = event.clientX - rect.left;
-      const localY = event.clientY - rect.top;
-      const width = Size.width[entity];
-      const height = Size.height[entity];
-      const left = Position.x[entity] - width * Anchor.x[entity];
-      const top = Position.y[entity] - height * Anchor.y[entity];
-      return localX >= left && localX <= left + width && localY >= top && localY <= top + height;
-    }
-    const object = getRuntimeObject3D(runtime, entity);
-    if (
-      !object ||
-      RuntimeFlags.alive[entity] !== 1 ||
-      RuntimeFlags.active[entity] !== 1 ||
-      RuntimeFlags.visible[entity] !== 1
-    ) {
-      return false;
-    }
-    setRayFromEvent(event);
-    const hits: Intersection[] = raycaster.intersectObject(object, true);
-    return hits.length > 0;
   };
 
   return {
     pointer,
     raycaster,
-    screenToNdc,
-    setRayFromEvent,
-    eventHitsEntity,
+    setRayFromScreen,
   };
+}
+
+export function pointerHitsRuntimeEntity(runtime: ThreeRuntime, entity: number): boolean {
+  const helpers = createPointerRaycastHelpers(runtime);
+  const screenX = runtime.world.input.pointerScreenX;
+  const screenY = runtime.world.input.pointerScreenY;
+  if (hasRuntimeComponent(runtime.world, entity, Space)) {
+    if (
+      RuntimeFlags.alive[entity] !== 1 ||
+      RuntimeFlags.active[entity] !== 1 ||
+      RuntimeFlags.visible[entity] !== 1 ||
+      Overlay.screen[entity] !== 1
+    ) {
+      return false;
+    }
+    const width = Size.width[entity];
+    const height = Size.height[entity];
+    const left = Position.x[entity] - width * Anchor.x[entity];
+    const top = Position.y[entity] - height * Anchor.y[entity];
+    return screenX >= left && screenX <= left + width && screenY >= top && screenY <= top + height;
+  }
+  const object = getRuntimeObject3D(runtime, entity);
+  if (
+    !object ||
+    RuntimeFlags.alive[entity] !== 1 ||
+    RuntimeFlags.active[entity] !== 1 ||
+    RuntimeFlags.visible[entity] !== 1
+  ) {
+    return false;
+  }
+  helpers.pointer.set(0, 0);
+  const rect = runtime.renderer.domElement.getBoundingClientRect();
+  helpers.raycaster.setFromCamera(
+    new Vector2((screenX / rect.width) * 2 - 1, -(screenY / rect.height) * 2 + 1),
+    runtime.camera,
+  );
+  const hits: Intersection[] = helpers.raycaster.intersectObject(object, true);
+  return hits.length > 0;
 }
 
 export function raycastRuntimeEntities(
   runtime: ThreeRuntime,
   query: RuntimeRaycastQuery,
 ): RuntimeRaycastHit[] {
-  const { origin, direction, maxDistance } = query;
+  const { origin, direction, maxDistance, filters } = query;
   const dirX = direction.x;
   const dirY = direction.y;
   const length = Math.hypot(dirX, dirY);
@@ -129,6 +128,12 @@ export function raycastRuntimeEntities(
       continue;
     }
     if (maxDistance !== undefined && hit.distance > maxDistance) {
+      continue;
+    }
+    if (
+      filters?.excludeClaimedIn &&
+      isRuntimeEntityClaimed(runtime.world, entity, filters.excludeClaimedIn)
+    ) {
       continue;
     }
 

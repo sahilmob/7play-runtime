@@ -1,7 +1,7 @@
 import type { LoweredEntityModel, LoweredProgramModel, LoweredTutorial } from "@/lowered-model";
 import { wrapRepeatedRenderFrame } from "./shared";
 
-const JOYSTICK_DEADZONE = 0.18;
+const HUD_JOYSTICK_DEADZONE = 0.18;
 
 export function generateHudEntities(
   program: LoweredProgramModel,
@@ -94,9 +94,7 @@ function generateJoystickEntities(binding: string): string {
     `  Position.y[${thumb}] = ${originY} + __offsetY;`,
     `  const __moveX = __offsetX / ${radius};`,
     `  const __moveY = -__offsetY / ${radius};`,
-    `  world.input.moveX = __moveX;`,
-    `  world.input.moveY = __moveY;`,
-    `  world.input.moveActive = Math.hypot(__moveX, __moveY) > ${JOYSTICK_DEADZONE};`,
+    `  __setMoveIntent(__moveX, __moveY, ${HUD_JOYSTICK_DEADZONE});`,
     `};`,
     `addComponent(world, Updatable, ${pad});`,
     `__setEntityUpdate(${pad}, () => {\n${indentLines(
@@ -126,9 +124,7 @@ function generateJoystickEntities(binding: string): string {
           `  ${active} = false;`,
           `  RuntimeFlags.visible[${base}] = 0;`,
           `  RuntimeFlags.visible[${thumb}] = 0;`,
-          `  world.input.moveX = 0;`,
-          `  world.input.moveY = 0;`,
-          `  world.input.moveActive = false;`,
+          `  __clearMoveIntent();`,
           `}`,
         ].join("\n"),
       ),

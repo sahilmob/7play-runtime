@@ -1,4 +1,5 @@
 import type { LoweredEntityModel, LoweredExpression } from "@/lowered-model";
+import type { StateFieldCategory } from "@/analysis/program";
 
 import type { GeneratorNames, LocalBinding } from "./shared";
 import { findEntity } from "./shared";
@@ -126,12 +127,17 @@ function emitCollectionStateFallback(
   }
 }
 
-function emitRuntimeObjectStateAccessor(
+function emitRuntimeStoreRoot(storeKind: "state" | "fsm-context"): string {
+  return storeKind === "fsm-context" ? "fsm.context" : "state";
+}
+
+function emitRuntimeObjectStoreAccessor(
   runtimeObject:
     | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
     | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
+  storeKind: "state" | "fsm-context",
   stateKey: string,
-  category: "string" | "structured" | "boolean" | "scalar" | "vector" | undefined,
+  category: StateFieldCategory | undefined,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
@@ -142,7 +148,9 @@ function emitRuntimeObjectStateAccessor(
   const resolvedCategory =
     category ??
     (runtimeObject.kind === "collection-runtime-object"
-      ? names.collectionStateFields.get(runtimeObject.collectionName)?.get(stateKey)
+      ? storeKind === "fsm-context"
+        ? names.collectionFsmContextFields.get(runtimeObject.collectionName)?.get(stateKey)
+        : names.collectionStateFields.get(runtimeObject.collectionName)?.get(stateKey)
       : undefined);
   const item = emitRuntimeObjectWrapperExpression(
     runtimeObject,
@@ -153,7 +161,64 @@ function emitRuntimeObjectStateAccessor(
     locals,
     selfStoreBinding,
   );
-  return `__readRuntimeObjectState(${item}, ${JSON.stringify(stateKey)}, ${emitCollectionStateFallback(resolvedCategory)})`;
+  return `__readRuntimeObjectStore(${item}, ${JSON.stringify(emitRuntimeStoreRoot(storeKind))}, ${JSON.stringify(stateKey)}, ${emitCollectionStateFallback(resolvedCategory)})`;
+}
+
+function emitQueryPredicate(
+  predicate: Extract<LoweredExpression, { kind: "pipe-filter" }>,
+  target: LoweredExpression | undefined,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const predicateLocals = new Map(locals);
+  const emitted = predicate.paramName;
+
+  if (target?.kind === "named-runtime-object") {
+    if (
+      names.collectionStateFields.has(target.worldEntityName) ||
+      (!!target.itemEntityName && target.itemEntityName !== target.worldEntityName)
+    ) {
+      predicateLocals.set(predicate.paramName, {
+        kind: "collectionRuntimeObject",
+        emitted,
+        collectionName: target.worldEntityName,
+        entityName: target.itemEntityName,
+      });
+    } else {
+      predicateLocals.set(predicate.paramName, {
+        kind: "namedRuntimeObject",
+        emitted,
+        worldEntityName: target.worldEntityName,
+        entityName: target.itemEntityName,
+      });
+    }
+  } else if (target?.kind === "collection-runtime-object") {
+    predicateLocals.set(predicate.paramName, {
+      kind: "collectionRuntimeObject",
+      emitted,
+      collectionName: target.collectionName,
+      entityName: target.itemEntityName,
+    });
+  } else {
+    predicateLocals.set(predicate.paramName, {
+      kind: "value",
+      emitted,
+    });
+  }
+
+  return emitExpression(
+    predicate.predicate,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    predicateLocals,
+    selfStoreBinding,
+  );
 }
 
 export function emitExpression(
@@ -178,10 +243,6 @@ export function emitExpression(
       const local = getLocalBinding(locals, expression.name);
       return local?.emitted ?? expression.name;
     }
-    case "pointer":
-      return `__runtime.world.input.pointerPosition.clone()`;
-    case "pointer-axis":
-      return `__runtime.world.input.pointerPosition.${expression.axis}`;
     case "resource":
       if (expression.resource === "sprite") {
         return `__spriteUrls.${expression.name}`;
@@ -193,8 +254,9 @@ export function emitExpression(
           expression.target.kind === "collection-runtime-object" ||
           expression.target.kind === "named-runtime-object"
         ) {
-          return emitRuntimeObjectStateAccessor(
+          return emitRuntimeObjectStoreAccessor(
             expression.target,
+            expression.storeKind,
             expression.stateKey,
             expression.category,
             entity,
@@ -207,40 +269,82 @@ export function emitExpression(
         }
         if (
           expression.target.kind === "property-access" &&
-          expression.target.property === "state" &&
-          expression.target.target.kind === "identifier"
+          ((expression.storeKind === "state" && expression.target.property === "state") ||
+            (expression.storeKind === "fsm-context" &&
+              expression.target.property === "context" &&
+              expression.target.target.kind === "property-access" &&
+              expression.target.target.property === "fsm")) &&
+          ((expression.storeKind === "state" && expression.target.target.kind === "identifier") ||
+            (expression.storeKind === "fsm-context" &&
+              expression.target.target.kind === "property-access" &&
+              expression.target.target.target.kind === "identifier"))
         ) {
-          const local = getLocalBinding(locals, expression.target.target.name);
+          const localName =
+            expression.storeKind === "state" && expression.target.target.kind === "identifier"
+              ? expression.target.target.name
+              : expression.storeKind === "fsm-context" &&
+                  expression.target.target.kind === "property-access" &&
+                  expression.target.target.target.kind === "identifier"
+                ? expression.target.target.target.name
+                : undefined;
+          const local = localName ? getLocalBinding(locals, localName) : undefined;
           if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
             const localCategory =
               expression.category ??
               ("collectionName" in local
-                ? names.collectionStateFields.get(local.collectionName)?.get(expression.stateKey)
+                ? expression.storeKind === "fsm-context"
+                  ? names.collectionFsmContextFields
+                      .get(local.collectionName)
+                      ?.get(expression.stateKey)
+                  : names.collectionStateFields.get(local.collectionName)?.get(expression.stateKey)
                 : local.entityName
-                  ? getEntityStateCategory(entity, local.entityName, expression.stateKey)
+                  ? expression.storeKind === "fsm-context"
+                    ? findEntity(entity, local.entityName)?.fsmContextFields.find(
+                        (field) => field.name === expression.stateKey,
+                      )?.category
+                    : getEntityStateCategory(entity, local.entityName, expression.stateKey)
                   : undefined);
-            return `__readRuntimeObjectState(${local.emitted}, ${JSON.stringify(expression.stateKey)}, ${emitCollectionStateFallback(localCategory)})`;
+            return `__readRuntimeObjectStore(${local.emitted}, ${JSON.stringify(emitRuntimeStoreRoot(expression.storeKind))}, ${JSON.stringify(expression.stateKey)}, ${emitCollectionStateFallback(localCategory)})`;
           }
           if (local?.kind === "entityRef") {
-            const canonicalStore = local.entityName
-              ? resolveCanonicalStateStore(entity, local.entityName, expression.stateKey)
-              : undefined;
+            const canonicalStore =
+              expression.storeKind === "state" && local.entityName
+                ? resolveCanonicalStateStore(entity, local.entityName, expression.stateKey)
+                : undefined;
             const category =
               expression.category ??
               (local.entityName
-                ? getEntityStateCategory(entity, local.entityName, expression.stateKey)
+                ? expression.storeKind === "fsm-context"
+                  ? findEntity(entity, local.entityName)?.fsmContextFields.find(
+                      (field) => field.name === expression.stateKey,
+                    )?.category
+                  : getEntityStateCategory(entity, local.entityName, expression.stateKey)
                 : undefined);
+            const storePrefix =
+              expression.storeKind === "fsm-context" ? "_fsm_context_state" : "_state";
             const storeSuffix =
               category === "string"
-                ? "_state_strings"
+                ? `${storePrefix}_strings`
                 : category === "structured"
-                  ? "_state_objects"
-                  : "_state";
+                  ? `${storePrefix}_objects`
+                  : storePrefix;
             const accessor = canonicalStore
               ? `${canonicalStore}[${local.emitted}]`
               : `${local.storeBinding ?? local.entityName ?? local.emitted}${storeSuffix}.${expression.stateKey}[${local.emitted}]`;
             return category === "string" ? `__resolveRuntimeString(world, ${accessor})` : accessor;
           }
+        }
+        if (expression.target.kind === "element-access") {
+          const runtimeObject = emitExpression(
+            expression.target,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+          return `__readRuntimeObjectStore(${runtimeObject}, ${JSON.stringify(emitRuntimeStoreRoot(expression.storeKind))}, ${JSON.stringify(expression.stateKey)}, ${emitCollectionStateFallback(expression.category)})`;
         }
         const _target = emitExpression(
           expression.target,
@@ -262,12 +366,13 @@ export function emitExpression(
         expression.entityName,
         expression.stateKey,
       );
+      const storePrefix = expression.storeKind === "fsm-context" ? "_fsm_context_state" : "_state";
       const storeSuffix =
         expression.category === "string"
-          ? "_state_strings"
+          ? `${storePrefix}_strings`
           : expression.category === "structured"
-            ? "_state_objects"
-            : "_state";
+            ? `${storePrefix}_objects`
+            : storePrefix;
       const accessor = canonicalStore
         ? `${canonicalStore}[${targetBinding}]`
         : `${expression.entityName === entity.name ? selfStoreBinding : targetBinding}${storeSuffix}.${expression.stateKey}[${targetBinding}]`;
@@ -282,8 +387,9 @@ export function emitExpression(
         (expression.target.target.kind === "collection-runtime-object" ||
           expression.target.target.kind === "named-runtime-object")
       ) {
-        return emitRuntimeObjectStateAccessor(
+        return emitRuntimeObjectStoreAccessor(
           expression.target.target,
+          "state",
           expression.property,
           expression.target.target.kind === "collection-runtime-object"
             ? names.collectionStateFields
@@ -311,11 +417,11 @@ export function emitExpression(
               : local.entityName
                 ? getEntityStateCategory(entity, local.entityName, expression.property)
                 : undefined;
-          return `__readRuntimeObjectState(${local.emitted}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(localCategory)})`;
+          return `__readRuntimeObjectStore(${local.emitted}, ${JSON.stringify(emitRuntimeStoreRoot("state"))}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(localCategory)})`;
         }
         if (local?.kind === "entityRef") {
           if (local.collectionName) {
-            return `__readRuntimeObjectState(${local.emitted}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(names.collectionStateFields.get(local.collectionName)?.get(expression.property))})`;
+            return `__readRuntimeObjectStore(${local.emitted}, ${JSON.stringify(emitRuntimeStoreRoot("state"))}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(names.collectionStateFields.get(local.collectionName)?.get(expression.property))})`;
           }
           const canonicalStore = local.entityName
             ? resolveCanonicalStateStore(entity, local.entityName, expression.property)
@@ -336,6 +442,51 @@ export function emitExpression(
         }
       }
       if (
+        expression.target.kind === "property-access" &&
+        expression.target.property === "context" &&
+        expression.target.target.kind === "property-access" &&
+        expression.target.target.property === "fsm" &&
+        (expression.target.target.target.kind === "collection-runtime-object" ||
+          expression.target.target.target.kind === "named-runtime-object")
+      ) {
+        return emitRuntimeObjectStoreAccessor(
+          expression.target.target.target,
+          "fsm-context",
+          expression.property,
+          expression.target.target.target.kind === "collection-runtime-object"
+            ? names.collectionFsmContextFields
+                .get(expression.target.target.target.collectionName)
+                ?.get(expression.property)
+            : undefined,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+      }
+      if (
+        expression.target.kind === "property-access" &&
+        expression.target.property === "context" &&
+        expression.target.target.kind === "property-access" &&
+        expression.target.target.property === "fsm" &&
+        expression.target.target.target.kind === "identifier"
+      ) {
+        const local = getLocalBinding(locals, expression.target.target.target.name);
+        if (local?.kind === "collectionRuntimeObject" || local?.kind === "namedRuntimeObject") {
+          const localCategory =
+            local.kind === "collectionRuntimeObject"
+              ? names.collectionFsmContextFields.get(local.collectionName)?.get(expression.property)
+              : local.entityName
+                ? findEntity(entity, local.entityName)?.fsmContextFields.find(
+                    (field) => field.name === expression.property,
+                  )?.category
+                : undefined;
+          return `__readRuntimeObjectStore(${local.emitted}, ${JSON.stringify(emitRuntimeStoreRoot("fsm-context"))}, ${JSON.stringify(expression.property)}, ${emitCollectionStateFallback(localCategory)})`;
+        }
+      }
+      if (
         expression.property === "state" &&
         (expression.target.kind === "collection-runtime-object" ||
           expression.target.kind === "named-runtime-object")
@@ -350,6 +501,15 @@ export function emitExpression(
           expression.target.target.kind === "named-runtime-object")
       ) {
         return `(${emitRuntimeObjectWrapperExpression(expression.target.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.state ?? {})`;
+      }
+      if (
+        expression.property === "context" &&
+        expression.target.kind === "property-access" &&
+        expression.target.property === "fsm" &&
+        (expression.target.target.kind === "collection-runtime-object" ||
+          expression.target.target.kind === "named-runtime-object")
+      ) {
+        return `(${emitRuntimeObjectWrapperExpression(expression.target.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.fsm?.context ?? {})`;
       }
       if (
         expression.property === "entity" &&
@@ -375,9 +535,29 @@ export function emitExpression(
           if (expression.property === "state") {
             return `(${local.emitted}?.state ?? {})`;
           }
+          if (expression.property === "fsm") {
+            return `(${local.emitted}?.fsm ?? {})`;
+          }
         }
       }
-      if (expression.property === "state") {
+      if (expression.target.kind === "element-access") {
+        const runtimeObject = emitExpression(
+          expression.target,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        if (expression.property === "state") {
+          return `(${runtimeObject}?.state ?? {})`;
+        }
+        if (expression.property === "fsm") {
+          return `(${runtimeObject}?.fsm ?? {})`;
+        }
+      }
+      if (expression.property === "state" || expression.property === "context") {
         unsupportedStateTarget(expression.target);
       }
       return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}.${expression.property}`;
@@ -451,6 +631,52 @@ export function emitExpression(
       if (expression.helper === "raycast") {
         return `__raycast(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
       }
+      if (expression.helper === "query") {
+        const [targetArg, predicateArg] = expression.args;
+        const emittedTarget = targetArg
+          ? emitExpression(targetArg, entity, binding, bindingMap, names, locals, selfStoreBinding)
+          : "undefined";
+        if (predicateArg?.kind === "pipe-filter") {
+          const emittedPredicate = emitQueryPredicate(
+            predicateArg,
+            targetArg,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+          return `__query(${emittedTarget}, (${predicateArg.paramName}) => ${emittedPredicate})`;
+        }
+        return `__query(${emittedTarget})`;
+      }
+      if (expression.helper === "queryChanges") {
+        const [targetArg, predicateArg] = expression.args;
+        const emittedTarget = targetArg
+          ? emitExpression(targetArg, entity, binding, bindingMap, names, locals, selfStoreBinding)
+          : "undefined";
+        if (predicateArg?.kind === "pipe-filter") {
+          const emittedPredicate = emitQueryPredicate(
+            predicateArg,
+            targetArg,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+          return `__queryChanges(${emittedTarget}, (${predicateArg.paramName}) => ${emittedPredicate})`;
+        }
+        return `__queryChanges(${emittedTarget})`;
+      }
+      if (expression.helper === "overlapChanges") {
+        return `__queryChanges(${emitExpression({ kind: "helper-call", helper: "overlap", args: expression.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "overlap") {
+        return `__overlap(${emitEntityExpression({ kind: "identifier", name: "self" }, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
       if (expression.helper === "pathPosition") {
         return `__pathPosition(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
@@ -466,8 +692,20 @@ export function emitExpression(
       if (expression.helper === "pathComplete") {
         return `__pathComplete(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
+      if (expression.helper === "transition") {
+        return `__sendState(${selfStoreBinding}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[1] ? `, ${emitExpression(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
+      }
       if (expression.helper === "sendState") {
-        return `__sendState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+        return `__sendState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[2] ? `, ${emitExpression(expression.args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
+      }
+      if (expression.helper === "currentState") {
+        return `__currentState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "stateChanges") {
+        return `__stateChanges(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "hitsPointer") {
+        return `__hitsPointer(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
       if (expression.helper === "matchesState") {
         return `__matchesState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
@@ -476,6 +714,10 @@ export function emitExpression(
         return `__isOverlapping(${emitEntityExpression({ kind: "identifier", name: "self" }, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
       return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
+    case "pipe-step":
+    case "pipe-filter":
+    case "observe-callback":
+      throw new Error("Pipe step expressions cannot be emitted directly.");
     case "object-literal":
       return `{ ${expression.entries
         .map(

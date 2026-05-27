@@ -1,17 +1,25 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc"],
+  "jsPlugins": [
+    {
+      "name": "sahil",
+      "specifier": "oxlint-plugin"
+    }
+  ],
   "ignorePatterns": [
     ".turbo/**",
     "**/dist/**",
     "**/.tsbuild/**",
-    "packages/kaplay-runtime/src/generated/**"
+    "packages/kaplay-runtime/src/generated/**",
+    "packages/three-runtime/src/generated/**"
   ],
   "categories": {
     "correctness": "error"
   },
   "rules": {
-    "unicorn/no-thenable": "off"
+    "unicorn/no-thenable": "off",
+    "sahil/report-duplicate-identifier": "warn"
   },
   "env": {
     "builtin": true

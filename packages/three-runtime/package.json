@@ -11,10 +11,12 @@
     "./runtime/core": "./dist/runtime/core.mjs",
     "./runtime/drag": "./dist/runtime/drag.mjs",
     "./runtime/instances": "./dist/runtime/instances.mjs",
+    "./runtime/keyboard-input": "./dist/runtime/keyboard-input.mjs",
+    "./runtime/move-intent": "./dist/runtime/move-intent.mjs",
     "./runtime/overlap": "./dist/runtime/overlap.mjs",
+    "./runtime/pointer-input": "./dist/runtime/pointer-input.mjs",
     "./runtime/repeated-render": "./dist/runtime/repeated-render.mjs",
     "./runtime/sound": "./dist/runtime/sound.mjs",
-    "./runtime/touch": "./dist/runtime/touch.mjs",
     "./runtime/types": "./dist/runtime/types.mjs",
     "./package.json": "./package.json"
   },

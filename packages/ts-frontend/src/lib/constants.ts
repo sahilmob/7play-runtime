@@ -20,7 +20,7 @@ export const TOP_LEVEL_DECLARATION_IDENTIFIER_LIST = [
 export const TOP_LEVEL_DECLARATION_IDENTIFIERS = new Set(TOP_LEVEL_DECLARATION_IDENTIFIER_LIST);
 
 export const ENTITY_KEYS_LIST = [
-  "events",
+  "onStart",
   "onUpdate",
   "components",
   "state",
@@ -30,4 +30,4 @@ export const ENTITY_KEYS_LIST = [
 
 export const ENTITY_KEY_SET = new Set(ENTITY_KEYS_LIST);
 
-export const ALLOWED_GLOBAL_IDENTIFIERS = new Set(["dt", "pointer"]);
+export const ALLOWED_GLOBAL_IDENTIFIERS = new Set(["dt"]);

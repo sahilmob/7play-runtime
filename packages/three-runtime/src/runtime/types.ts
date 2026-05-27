@@ -13,6 +13,10 @@ import type {
   Object3D,
 } from "three";
 import type { RuntimeFsmInstance, RuntimeFsmMachine } from "./fsm";
+import type { RuntimeObservationRegistry } from "./observation";
+import type { RuntimePipeRegistry } from "./pipe";
+import type { RuntimeEntityClaimRegistry } from "./claim";
+import type { RuntimeStateSignalRegistry } from "./state-signals";
 
 export type SoundControllerOptions = {
   detune?: number;
@@ -137,13 +141,13 @@ export type RuntimeEntityStateMachineDefinition = {
 export type RuntimeEntityStateMachine = RuntimeFsmMachine<
   Record<string, unknown>,
   string,
-  { type: string; payload: undefined }
+  { type: string; payload: Record<string, unknown> | undefined }
 >;
 
 export type RuntimeEntityStateMachineInstance = RuntimeFsmInstance<
   Record<string, unknown>,
   string,
-  { type: string; payload: undefined }
+  { type: string; payload: Record<string, unknown> | undefined }
 >;
 
 export type RuntimeEntityStateLifecycleContext = {
@@ -152,6 +156,10 @@ export type RuntimeEntityStateLifecycleContext = {
   from: string | null;
   to: string;
 };
+
+export type RuntimeEntityStateChange = RuntimeEntityStateLifecycleContext;
+
+export type RuntimeEntityStateChangeListener = (change: RuntimeEntityStateChange) => void;
 
 export type RuntimeEntityStateLifecycleHooks = {
   onEnter?: (world: ThreeRuntimeWorld, context: RuntimeEntityStateLifecycleContext) => void;
@@ -164,6 +172,7 @@ export type RuntimeFsmRegistry = {
   instances: Array<RuntimeEntityStateMachineInstance | undefined>;
   machineIds: Array<number | undefined>;
   lifecycleHooks: Array<RuntimeEntityStateLifecycleHooks | undefined>;
+  transitionListeners: Array<Set<RuntimeEntityStateChangeListener> | undefined>;
 };
 
 export type RuntimeRepeatedRenderOwnerState = {
@@ -214,6 +223,23 @@ export type RuntimeClock = {
   elapsed: number;
 };
 
+export type RuntimeKeyboardEventState = {
+  type: string;
+  key: string;
+  code: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  repeat: boolean;
+};
+
+export type RuntimeMoveIntentState = {
+  x: number;
+  y: number;
+  active: boolean;
+};
+
 export type RuntimeInputState = {
   pointerPosition: Vector3;
   pointerScreenX: number;
@@ -221,40 +247,9 @@ export type RuntimeInputState = {
   pointerDown: boolean;
   pointerPressed: boolean;
   pointerReleased: boolean;
-  moveX: number;
-  moveY: number;
-  moveActive: boolean;
-};
-
-export type RuntimeInteractionRegistry = {
-  touchStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
-  touchBlockRules: Array<
-    Array<{
-      blockIndex: number;
-      blockStore: { [index: number]: number };
-    }>
-  >;
-  dragStartHandlers: Array<((event: PointerEvent) => void) | undefined>;
-  dragMoveHandlers: Array<((event: PointerEvent) => void) | undefined>;
-  dragEndHandlers: Array<((event: PointerEvent) => void) | undefined>;
-  overlapEnterRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
-  overlapExitRules: Array<Array<{ target: number; active: boolean; callback: () => void }>>;
-  overlapWhileRules: Array<Array<{ target: number; callback: () => void }>>;
-  overlapBooleanFlagRules: Array<
-    Array<{
-      target: number;
-      flagIndex: number;
-      flagStore: { [index: number]: number };
-      gateIndex?: number;
-      gateStore?: { [index: number]: number };
-    }>
-  >;
-  dragBooleanFlagRules: Array<
-    Array<{
-      flagIndex: number;
-      flagStore: { [index: number]: number };
-    }>
-  >;
+  keyboardVersion: number;
+  keyboardEvent: RuntimeKeyboardEventState;
+  moveIntent: RuntimeMoveIntentState;
 };
 
 export type RuntimeMetadataRegistry = {
@@ -301,7 +296,6 @@ export type RuntimeDebugRegistry = {
 export type ThreeRuntimeWorldState = {
   time: RuntimeClock;
   input: RuntimeInputState;
-  interaction: RuntimeInteractionRegistry;
   registry: RuntimeRegistry;
   assets: RuntimeAssets;
   spatial: RuntimeSpatial;
@@ -310,6 +304,10 @@ export type ThreeRuntimeWorldState = {
   systems: RuntimeSystemRegistry;
   transformWrites: RuntimeTransformWriteRegistry;
   fsm: RuntimeFsmRegistry;
+  stateSignals: RuntimeStateSignalRegistry;
+  claims: RuntimeEntityClaimRegistry;
+  observations: RuntimeObservationRegistry;
+  pipes: RuntimePipeRegistry;
   instances: RuntimeInstanceRegistry;
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;

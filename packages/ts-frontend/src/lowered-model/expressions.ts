@@ -1,14 +1,20 @@
 import {
   ElementAccessExpression,
+  FunctionExpression,
   Node,
   PropertyAccessExpression,
   SyntaxKind,
+  type ArrowFunction,
   type Expression,
   type ObjectLiteralExpression,
 } from "ts-morph";
+import { containsPipeCapture } from "@/lib/pipe-capture";
+import { getPropertyAccessChain } from "@/lib/property-access";
 import type { SemanticEntityModel } from "@/semantic-model";
+import { DIRECT_PIPE_OPERATOR_HELPERS } from "./pipe";
 import type { LoweredExpression, LoweredStateField } from "./types";
-import type { LoweringNames } from "./shared";
+import { extendLoweringNames, type LoweringNames } from "./shared";
+import { lowerFunctionBody } from "./statements";
 
 export function lowerExpression(
   expression: Expression,
@@ -40,9 +46,6 @@ export function lowerExpression(
     }
     if (name === "dt") {
       return { kind: "delta-time" };
-    }
-    if (name === "pointer") {
-      return { kind: "pointer" };
     }
     if (names.localBindings?.has(name)) {
       return { kind: "identifier", name };
@@ -95,27 +98,26 @@ export function lowerExpression(
 
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
+    if (chain?.[0] === "prefabs" && chain.length === 2 && names.prefabNames.has(chain[1]!)) {
+      return {
+        kind: "resource",
+        resource: "prefab",
+        name: chain[1]!,
+      };
+    }
     if (chain?.[0] === "world" && chain.length === 2) {
+      const collectionInfo = names.analysis?.collectionsByName?.get(chain[1]!);
       return {
         kind: "named-runtime-object",
         worldEntityName: chain[1]!,
-        itemEntityName: chain[1]!,
+        itemEntityName: collectionInfo?.itemEntityName ?? chain[1]!,
       };
     }
-    if (chain?.[0] === "pointer") {
-      const axis = chain[1];
-      if (axis === "x" || axis === "y" || axis === "z") {
-        return {
-          kind: "pointer-axis",
-          axis,
-        };
-      }
-    }
-
     const stateTarget = getStateAssignmentTarget(expression, entity, names);
     if (stateTarget?.stateKey) {
       return {
         kind: "state-access",
+        storeKind: stateTarget.storeKind,
         entityName: stateTarget.entityName,
         stateKey: stateTarget.stateKey,
         category: stateTarget.category,
@@ -131,15 +133,47 @@ export function lowerExpression(
 
   if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
     const helper = expression.getExpression().getText();
-    const args = expression
-      .getArguments()
-      .filter(Node.isExpression)
-      .map((arg) => lowerExpression(arg, entity, names));
+    if (helper === "query" || helper === "queryChanges" || helper === "overlapChanges") {
+      const loweredArgs = expression.getArguments().flatMap((arg, index) => {
+        if (
+          helper !== "overlapChanges" &&
+          index === 1 &&
+          (Node.isArrowFunction(arg) || Node.isFunctionExpression(arg))
+        ) {
+          return [lowerQueryPredicate(arg, entity, names)];
+        }
+        if (Node.isExpression(arg)) {
+          return [lowerExpression(arg, entity, names)];
+        }
+        return [];
+      });
+      return {
+        kind: "helper-call",
+        helper,
+        args: loweredArgs,
+      };
+    }
+    const args = expression.getArguments().flatMap((arg) => {
+      if (Node.isExpression(arg)) {
+        return [lowerExpression(arg, entity, names)];
+      }
+      return [];
+    });
     if (helper === "vec2" || helper === "vec3") {
       return {
         kind: "vector-constructor",
         dimension: helper === "vec3" ? 3 : 2,
         args,
+      };
+    }
+    if (helper === "pipe") {
+      const loweredArgs = expression
+        .getArguments()
+        .flatMap((arg) => lowerPipeArgumentExpression(arg, entity, names));
+      return {
+        kind: "helper-call",
+        helper,
+        args: loweredArgs,
       };
     }
     return {
@@ -184,6 +218,114 @@ export function lowerExpression(
   return { kind: "raw", text: expression.getText() };
 }
 
+function lowerPipeStep(
+  fn: ArrowFunction | FunctionExpression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredExpression {
+  const paramName = fn.getParameters()[0]?.getName() ?? "value";
+  const scopedNames = extendLoweringNames(names, [paramName]);
+  return {
+    kind: "pipe-step",
+    paramName,
+    body: lowerFunctionBody(fn, entity, scopedNames),
+  };
+}
+
+function lowerPipeFilter(
+  fn: ArrowFunction | FunctionExpression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredExpression {
+  const paramName = fn.getParameters()[0]?.getName() ?? "value";
+  const scopedNames = extendLoweringNames(names, [paramName]);
+  const body = fn.getBody();
+  return {
+    kind: "pipe-filter",
+    paramName,
+    predicate:
+      body && Node.isExpression(body)
+        ? lowerExpression(body, entity, scopedNames)
+        : ({ kind: "raw", text: "false" } satisfies LoweredExpression),
+  };
+}
+
+function lowerQueryPredicate(
+  fn: ArrowFunction | FunctionExpression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredExpression {
+  const paramName = fn.getParameters()[0]?.getName() ?? "value";
+  const scopedNames = extendLoweringNames(names, [paramName]);
+  const body = fn.getBody();
+  return {
+    kind: "pipe-filter",
+    paramName,
+    predicate:
+      body && Node.isExpression(body)
+        ? lowerExpression(body, entity, scopedNames)
+        : ({ kind: "raw", text: "false" } satisfies LoweredExpression),
+  };
+}
+
+function lowerPipeArgumentExpression(
+  arg: Node,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredExpression[] {
+  if (Node.isArrowFunction(arg) || Node.isFunctionExpression(arg)) {
+    return [lowerPipeStep(arg, entity, names)];
+  }
+  if (
+    Node.isCallExpression(arg) &&
+    Node.isIdentifier(arg.getExpression()) &&
+    arg.getExpression().getText() === "filter"
+  ) {
+    const [predicateArg] = arg.getArguments();
+    if (
+      predicateArg &&
+      (Node.isArrowFunction(predicateArg) || Node.isFunctionExpression(predicateArg))
+    ) {
+      return [lowerPipeFilter(predicateArg, entity, names)];
+    }
+  }
+  if (
+    Node.isCallExpression(arg) &&
+    Node.isIdentifier(arg.getExpression()) &&
+    DIRECT_PIPE_OPERATOR_HELPERS.has(arg.getExpression().getText())
+  ) {
+    return [lowerExpression(arg, entity, names)];
+  }
+  if (
+    Node.isCallExpression(arg) &&
+    Node.isIdentifier(arg.getExpression()) &&
+    containsPipeCapture(arg)
+  ) {
+    return [
+      {
+        kind: "pipe-step",
+        paramName: "$1",
+        body: [
+          {
+            kind: "helper-call",
+            helper: arg.getExpression().getText(),
+            args: arg
+              .getArguments()
+              .filter(Node.isExpression)
+              .map((stageArg) =>
+                lowerExpression(stageArg, entity, extendLoweringNames(names, ["$1"])),
+              ),
+          },
+        ],
+      },
+    ];
+  }
+  if (Node.isExpression(arg)) {
+    return [lowerExpression(arg, entity, names)];
+  }
+  return [];
+}
+
 function lowerObjectLiteral(
   expression: ObjectLiteralExpression,
   entity: SemanticEntityModel,
@@ -223,6 +365,7 @@ export function getStateAssignmentTarget(
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): {
+  storeKind: "state" | "fsm-context";
   entityName: string;
   stateKey?: string;
   category?: LoweredStateField["category"];
@@ -250,8 +393,19 @@ export function getStateAssignmentTarget(
   if (chain[0] === "self" && chain[1] === "state" && chain[2]) {
     const field = entity.stateFields.get(chain[2]);
     return {
+      storeKind: "state",
       entityName: entity.entity.name,
       stateKey: chain[2],
+      category: field?.category,
+    };
+  }
+
+  if (chain[0] === "self" && chain[1] === "fsm" && chain[2] === "context" && chain[3]) {
+    const field = entity.fsmContextFields.get(chain[3]);
+    return {
+      storeKind: "fsm-context",
+      entityName: entity.entity.name,
+      stateKey: chain[3],
       category: field?.category,
     };
   }
@@ -259,6 +413,7 @@ export function getStateAssignmentTarget(
   if (chain[0] === "world" && chain[1] && chain[2] === "state" && chain[3]) {
     const currentEntity = names.entitiesByName.get(chain[1]);
     return {
+      storeKind: "state",
       entityName: chain[1],
       stateKey: chain[3],
       category: currentEntity?.stateFields.get(chain[3]),
@@ -270,21 +425,28 @@ export function getStateAssignmentTarget(
     };
   }
 
-  return null;
-}
+  if (
+    chain[0] === "world" &&
+    chain[1] &&
+    chain[2] === "fsm" &&
+    chain[3] === "context" &&
+    chain[4]
+  ) {
+    const currentEntity = names.entitiesByName.get(chain[1]);
+    return {
+      storeKind: "fsm-context",
+      entityName: chain[1],
+      stateKey: chain[4],
+      category: currentEntity?.fsmContextFields.get(chain[4]),
+      target: {
+        kind: "named-runtime-object",
+        worldEntityName: chain[1],
+        itemEntityName: chain[1],
+      },
+    };
+  }
 
-export function getPropertyAccessChain(expression: PropertyAccessExpression): string[] | null {
-  const segments: string[] = [expression.getName()];
-  let current = expression.getExpression();
-  while (Node.isPropertyAccessExpression(current)) {
-    segments.unshift(current.getName());
-    current = current.getExpression();
-  }
-  if (!Node.isIdentifier(current)) {
-    return null;
-  }
-  segments.unshift(current.getText());
-  return segments;
+  return null;
 }
 
 function getRuntimeObjectAccess(
@@ -312,21 +474,42 @@ function getCollectionStateAssignmentTarget(
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): {
+  storeKind: "state" | "fsm-context";
   entityName: string;
   stateKey?: string;
   category?: LoweredStateField["category"];
   target?: LoweredExpression;
 } | null {
-  if (!Node.isPropertyAccessExpression(expression) || expression.getName() === "state") {
+  if (
+    !Node.isPropertyAccessExpression(expression) ||
+    expression.getName() === "state" ||
+    expression.getName() === "context"
+  ) {
     return null;
   }
 
-  const stateAccess = expression.getExpression();
-  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+  const storeAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(storeAccess)) {
     return null;
   }
-
-  const collectionTarget = stateAccess.getExpression();
+  const fsmTarget =
+    storeAccess.getName() === "context" &&
+    Node.isPropertyAccessExpression(storeAccess.getExpression())
+      ? (storeAccess.getExpression() as PropertyAccessExpression)
+      : null;
+  const storeKind =
+    storeAccess.getName() === "state"
+      ? "state"
+      : fsmTarget?.getNameNode().getText() === "fsm"
+        ? "fsm-context"
+        : null;
+  if (!storeKind) {
+    return null;
+  }
+  const collectionTarget =
+    storeKind === "state"
+      ? storeAccess.getExpression()
+      : (storeAccess.getExpression() as PropertyAccessExpression).getExpression();
   const runtimeObject = Node.isElementAccessExpression(collectionTarget)
     ? getRuntimeObjectAccess(collectionTarget)
     : null;
@@ -336,9 +519,13 @@ function getCollectionStateAssignmentTarget(
 
   const collectionInfo = names.analysis?.collectionsByName?.get(runtimeObject.collectionName);
   return {
+    storeKind,
     entityName: collectionInfo?.itemEntityName ?? runtimeObject.collectionName,
     stateKey: expression.getName(),
-    category: collectionInfo?.itemStateFields.get(expression.getName()),
+    category:
+      storeKind === "state"
+        ? collectionInfo?.itemStateFields.get(expression.getName())
+        : collectionInfo?.itemFsmContextFields?.get(expression.getName()),
     target: {
       kind: "collection-runtime-object",
       collectionName: runtimeObject.collectionName,
@@ -353,21 +540,43 @@ function getAliasedStateAssignmentTarget(
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): {
+  storeKind: "state" | "fsm-context";
   entityName: string;
   stateKey?: string;
   category?: LoweredStateField["category"];
   target?: LoweredExpression;
 } | null {
-  if (!Node.isPropertyAccessExpression(expression) || expression.getName() === "state") {
+  if (
+    !Node.isPropertyAccessExpression(expression) ||
+    expression.getName() === "state" ||
+    expression.getName() === "context"
+  ) {
     return null;
   }
 
-  const stateAccess = expression.getExpression();
-  if (!Node.isPropertyAccessExpression(stateAccess) || stateAccess.getName() !== "state") {
+  const storeAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(storeAccess)) {
+    return null;
+  }
+  const fsmTarget =
+    storeAccess.getName() === "context" &&
+    Node.isPropertyAccessExpression(storeAccess.getExpression())
+      ? (storeAccess.getExpression() as PropertyAccessExpression)
+      : null;
+  const storeKind =
+    storeAccess.getName() === "state"
+      ? "state"
+      : fsmTarget?.getNameNode().getText() === "fsm"
+        ? "fsm-context"
+        : null;
+  if (!storeKind) {
     return null;
   }
 
-  const aliasTarget = stateAccess.getExpression();
+  const aliasTarget =
+    storeKind === "state"
+      ? storeAccess.getExpression()
+      : (storeAccess.getExpression() as PropertyAccessExpression).getExpression();
   if (!Node.isIdentifier(aliasTarget)) {
     return null;
   }
@@ -378,8 +587,9 @@ function getAliasedStateAssignmentTarget(
   }
 
   return {
+    storeKind,
     entityName: aliasName,
     stateKey: expression.getName(),
-    target: lowerExpression(stateAccess, entity, names),
+    target: lowerExpression(storeAccess, entity, names),
   };
 }

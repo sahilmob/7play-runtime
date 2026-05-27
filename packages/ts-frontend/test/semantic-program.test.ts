@@ -47,8 +47,10 @@ describe("semantic-program", () => {
               }
             }
           },
-          events: {
-            onEnterTree: enter(tree, (self, world) => {})
+          onStart: {
+            watch(self, world) {
+              observe(overlapChanges(tree), (change) => {});
+            }
           },
           children: {
             tree: {
@@ -72,8 +74,8 @@ describe("semantic-program", () => {
     expect(program?.root.name).toBe("root");
     expect(program?.root.sections.state?.getText()).toContain("ready: true");
     expect(program?.root.sections.components?.getText()).toContain("model");
-    expect(program?.root.sections.systems?.getText()).toContain("move(self, world)");
-    expect(program?.root.sections.events?.getText()).toContain("onEnterTree");
+    expect(program?.root.sections.onUpdate?.getText()).toContain("move(self, world)");
+    expect(program?.root.sections.onStart?.getText()).toContain("watch(self, world)");
     expect(program?.root.stateFields.get("ready")).toBe("boolean");
 
     expect(program?.prefabs.has("boardPixel")).toBe(true);

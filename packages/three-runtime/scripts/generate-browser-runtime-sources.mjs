@@ -3,9 +3,9 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import * as esbuild from "esbuild";
 
-const projectRoot = path.resolve(import.meta.dirname, "..");
-const runtimeDirPath = path.join(projectRoot, "src/runtime");
-const libDirPath = path.join(projectRoot, "src/lib");
+const threeRuntimeProjectRoot = path.resolve(import.meta.dirname, "..");
+const runtimeDirPath = path.join(threeRuntimeProjectRoot, "src/runtime");
+const libDirPath = path.join(threeRuntimeProjectRoot, "src/lib");
 
 const threeRoot = path.resolve(path.dirname(requireResolveFromProject("three")), "..");
 const bitecsEntry = requireResolveFromProject("bitecs");
@@ -18,7 +18,7 @@ const threeMeshBvhRoot = path.resolve(
   "..",
 );
 
-const entries = [
+const browserModuleEntries = [
   {
     key: "three/build/three.module.js",
     filePath: path.join(threeRoot, "build/three.module.js"),
@@ -38,7 +38,7 @@ const entries = [
 ];
 
 const modules = new Map();
-const queue = [...entries];
+const queue = [...browserModuleEntries];
 
 while (queue.length > 0) {
   const current = queue.pop();
@@ -69,8 +69,14 @@ modules.set(
   await bundleBrowserModule("troika-three-text"),
 );
 
-const moduleOutputPath = path.join(projectRoot, "src/generated/three-runtime-sources.ts");
-const runtimeSourcesOutputPath = path.join(projectRoot, "src/generated/runtime-sources.ts");
+const moduleOutputPath = path.join(
+  threeRuntimeProjectRoot,
+  "src/generated/three-runtime-sources.ts",
+);
+const runtimeSourcesOutputPath = path.join(
+  threeRuntimeProjectRoot,
+  "src/generated/runtime-sources.ts",
+);
 mkdirSync(path.dirname(moduleOutputPath), { recursive: true });
 
 const sortedEntries = [...modules.entries()].sort(([left], [right]) => left.localeCompare(right));
@@ -139,8 +145,15 @@ function collectTsSources(sources, rootDirPath, modulePrefix) {
     if (!filePath.endsWith(".ts")) continue;
 
     const relativePath = path.relative(rootDirPath, filePath).replaceAll(path.sep, "/");
-    const moduleId = `${modulePrefix}/${relativePath.replace(/\.ts$/, "")}`;
-    sources[moduleId] = readFileSync(filePath, "utf8");
+    const modulePath = relativePath.replace(/\.ts$/, "");
+    const moduleId = `${modulePrefix}/${modulePath}`;
+    const contents = readFileSync(filePath, "utf8");
+    sources[moduleId] = contents;
+
+    if (modulePath.endsWith("/index")) {
+      const bareModuleId = `${modulePrefix}/${modulePath.slice(0, -"/index".length)}`;
+      sources[bareModuleId] = contents;
+    }
   }
 }
 

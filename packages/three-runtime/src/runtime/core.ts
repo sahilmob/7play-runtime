@@ -32,6 +32,11 @@ import {
 import { createRuntimeInstanceRegistry } from "./instances";
 import { resolveSpatialProfile } from "./spatial-profile";
 import { createRuntimeWorld } from "./world";
+import { clearRuntimeMoveIntent } from "./move-intent";
+import { disposeAllRuntimePipes, disposeRuntimeEntityPipes } from "./pipe";
+import { disposeAllRuntimeObservations, disposeRuntimeEntityObservations } from "./observation";
+import { disposeRuntimeEntityStateSignals } from "./state-signals";
+import { disposeRuntimeEntityStateChanges } from "./fsm/entity";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const spatialProfile = resolveSpatialProfile(options);
@@ -253,6 +258,8 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     });
   }
   addRuntimeCleanup(runtime, () => {
+    disposeAllRuntimeObservations(world);
+    disposeAllRuntimePipes(world);
     renderer.setAnimationLoop(null);
     timer.disconnect();
     window.removeEventListener("resize", handleResize);
@@ -261,19 +268,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
     world.input.pointerDown = false;
     world.input.pointerPressed = false;
     world.input.pointerReleased = false;
-    world.input.moveX = 0;
-    world.input.moveY = 0;
-    world.input.moveActive = false;
-    world.interaction.touchStartHandlers.length = 0;
-    world.interaction.touchBlockRules.length = 0;
-    world.interaction.dragStartHandlers.length = 0;
-    world.interaction.dragMoveHandlers.length = 0;
-    world.interaction.dragEndHandlers.length = 0;
-    world.interaction.overlapEnterRules.length = 0;
-    world.interaction.overlapExitRules.length = 0;
-    world.interaction.overlapWhileRules.length = 0;
-    world.interaction.overlapBooleanFlagRules.length = 0;
-    world.interaction.dragBooleanFlagRules.length = 0;
+    clearRuntimeMoveIntent(world);
     runtime.world.instances.clear();
     for (const entity of world.registry.objects.keys()) {
       world.registry.unregisterObject3D(entity);
@@ -399,17 +394,11 @@ function collectDescendants(world: object, entity: number, descendants = new Set
 
 function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   runtime.world.destroy.queued.delete(entity);
+  disposeRuntimeEntityObservations(runtime.world, entity);
+  disposeRuntimeEntityPipes(runtime.world, entity);
+  disposeRuntimeEntityStateSignals(runtime.world, entity);
+  disposeRuntimeEntityStateChanges(runtime.world, entity);
   runtime.world.systems.update[entity] = undefined;
-  runtime.world.interaction.touchStartHandlers[entity] = undefined;
-  runtime.world.interaction.touchBlockRules[entity] = [];
-  runtime.world.interaction.dragStartHandlers[entity] = undefined;
-  runtime.world.interaction.dragMoveHandlers[entity] = undefined;
-  runtime.world.interaction.dragEndHandlers[entity] = undefined;
-  runtime.world.interaction.overlapEnterRules[entity] = [];
-  runtime.world.interaction.overlapExitRules[entity] = [];
-  runtime.world.interaction.overlapWhileRules[entity] = [];
-  runtime.world.interaction.overlapBooleanFlagRules[entity] = [];
-  runtime.world.interaction.dragBooleanFlagRules[entity] = [];
   runtime.world.repeatedRender.owners.delete(entity);
   if (runtime.world.fsm) {
     runtime.world.fsm.instances[entity] = undefined;

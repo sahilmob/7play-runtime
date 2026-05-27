@@ -1,13 +1,7 @@
 import { ALLOWED_FUNCTION_BODY_CALLS } from "@/lib/builtins";
-import type { SemanticEvent, SemanticSystem } from "@/semantic-model";
-import {
-  BinaryExpression,
-  CallExpression,
-  type Expression,
-  Node,
-  type PropertyAccessExpression,
-  SyntaxKind,
-} from "ts-morph";
+import { getPropertyAccessChain } from "@/lib/property-access";
+import type { SemanticSystem } from "@/semantic-model";
+import { BinaryExpression, CallExpression, type Expression, Node, SyntaxKind } from "ts-morph";
 
 import type {
   RuntimeFunctionLike,
@@ -18,7 +12,7 @@ import type {
 } from "./types";
 
 const NON_RUNTIME_HELPERS = new Set(["vec2", "vec3"]);
-const ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
+export const RUNTIME_ASSIGNMENT_OPERATORS = new Set<SyntaxKind>([
   SyntaxKind.EqualsToken,
   SyntaxKind.PlusEqualsToken,
   SyntaxKind.MinusEqualsToken,
@@ -32,12 +26,6 @@ export const extractSystemRuntimeOperations = (
   system: SemanticSystem,
   currentEntityName: string,
 ): RuntimeOperation[] => extractRuntimeOperations(system.fn, currentEntityName);
-
-export const extractEventRuntimeOperations = (
-  event: SemanticEvent,
-  currentEntityName: string,
-): RuntimeOperation[] =>
-  event.callback ? extractRuntimeOperations(event.callback, currentEntityName) : [];
 
 export const extractRuntimeOperations = (
   fn: RuntimeFunctionLike,
@@ -97,7 +85,7 @@ function createStateAssignmentOperation(
   currentEntityName: string,
 ): RuntimeStateAssignmentOperation | undefined {
   const operator = expression.getOperatorToken().getKind();
-  if (!ASSIGNMENT_OPERATORS.has(operator)) {
+  if (!RUNTIME_ASSIGNMENT_OPERATORS.has(operator)) {
     return undefined;
   }
 
@@ -115,7 +103,7 @@ function createStateAssignmentOperation(
   };
 }
 
-function getStateMutationTargetInfo(
+export function getStateMutationTargetInfo(
   expression: Expression,
   currentEntityName: string,
 ): { entityName: string; stateKey?: string } | null {
@@ -143,23 +131,6 @@ function getStateMutationTargetInfo(
   }
 
   return null;
-}
-
-function getPropertyAccessChain(expression: PropertyAccessExpression): string[] | null {
-  const segments: string[] = [expression.getName()];
-  let current = expression.getExpression();
-
-  while (Node.isPropertyAccessExpression(current)) {
-    segments.unshift(current.getName());
-    current = current.getExpression();
-  }
-
-  if (!Node.isIdentifier(current)) {
-    return null;
-  }
-
-  segments.unshift(current.getText());
-  return segments;
 }
 
 export type {

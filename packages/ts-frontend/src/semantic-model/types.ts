@@ -1,18 +1,18 @@
 import type {
   ArrowFunction,
-  CallExpression,
   Expression,
   FunctionExpression,
   MethodDeclaration,
   Node,
   ObjectLiteralExpression,
   PropertyAssignment,
+  CallExpression,
   VariableDeclaration,
 } from "ts-morph";
 
 import type { ProgramAnalysis, StateFieldCategory } from "@/analysis/program";
 import type { NamedValue, SemanticEntity, SemanticProgram } from "@/semantic-model/program";
-import type { ComponentKeys, EventKeys } from "@/runtime-types";
+import type { ComponentKeys } from "@/runtime-types";
 
 export type SemanticStateField = {
   name: string;
@@ -42,19 +42,11 @@ export type SemanticSystem = {
   fn: SystemFunction;
 };
 
-export type SemanticEvent = {
-  name: string;
-  kind: EventKeys;
-  property: PropertyAssignment;
-  call: CallExpression;
-  callback?: ArrowFunction | FunctionExpression;
-  targetArgs: readonly Expression[];
-};
-
 export type SemanticStateMachine = {
   initial?: Expression;
   states?: Expression;
   context?: Expression;
+  contextFields?: Map<string, SemanticStateField>;
   onEnter: Map<string, SemanticSystem>;
   onExit: Map<string, SemanticSystem>;
   onUpdate: Map<string, SemanticSystem>;
@@ -63,9 +55,10 @@ export type SemanticStateMachine = {
 export type SemanticEntityModel = {
   entity: SemanticEntity;
   stateFields: Map<string, SemanticStateField>;
+  fsmContextFields: Map<string, SemanticStateField>;
   components: Map<string, SemanticComponent>;
-  systems: Map<string, SemanticSystem>;
-  events: Map<string, SemanticEvent>;
+  onStart: Map<string, SemanticSystem>;
+  onUpdate: Map<string, SemanticSystem>;
   fsm?: SemanticStateMachine;
   children: Map<string, SemanticEntityModel>;
   collections: Map<string, SemanticCollectionModel>;

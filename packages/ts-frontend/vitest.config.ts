@@ -2,22 +2,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-const packageDir = fileURLToPath(new URL(".", import.meta.url));
+const tsFrontendPackageDir = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
   resolve: {
     alias: [
       {
         find: /^@7play\/ts-frontend$/,
-        replacement: path.resolve(packageDir, "src/index.ts"),
+        replacement: path.resolve(tsFrontendPackageDir, "src/index.ts"),
       },
       {
         find: /^@\//,
-        replacement: `${path.resolve(packageDir, "src")}/`,
+        replacement: `${path.resolve(tsFrontendPackageDir, "src")}/`,
       },
       {
         find: /^@test\//,
-        replacement: `${path.resolve(packageDir, "test")}/`,
+        replacement: `${path.resolve(tsFrontendPackageDir, "test")}/`,
       },
     ],
   },

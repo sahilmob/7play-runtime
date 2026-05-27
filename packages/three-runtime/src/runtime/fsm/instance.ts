@@ -15,14 +15,11 @@ export function createRuntimeFsmInstance<
     context?: TContext;
   },
 ): RuntimeFsmInstance<TContext, TState, TEvent> {
-  const instance: RuntimeFsmInstance<TContext, TState, TEvent> = {
-    machine,
-    context: options?.context ?? structuredClone(machine.context),
-    state: machine.initial,
-  };
+  const instance: RuntimeFsmInstance<TContext, TState, TEvent> = { machine };
+  const context = options?.context ?? structuredClone(machine.context);
 
   machine.states[machine.initial]?.onEnter?.({
-    context: instance.context,
+    context,
     event: null,
     from: null,
     to: machine.initial,
@@ -35,19 +32,20 @@ export function sendRuntimeFsmEvent<
   TContext,
   TState extends RuntimeStateValue,
   TEvent extends RuntimeFsmEvent,
->(instance: RuntimeFsmInstance<TContext, TState, TEvent>, event: TEvent): boolean {
-  const currentState = instance.state;
+>(
+  instance: RuntimeFsmInstance<TContext, TState, TEvent>,
+  currentState: TState,
+  context: TContext,
+  event: TEvent,
+): TState | null {
   const stateDefinition = instance.machine.states[currentState];
   const transition = stateDefinition?.on?.[event.type as TEvent["type"]];
   if (!transition) {
-    return false;
+    return null;
   }
 
-  if (
-    transition.guard &&
-    !transition.guard({ context: instance.context, event, state: currentState })
-  ) {
-    return false;
+  if (transition.guard && !transition.guard({ context, event, state: currentState })) {
+    return null;
   }
 
   const nextState = transition.target;
@@ -57,35 +55,32 @@ export function sendRuntimeFsmEvent<
   }
 
   stateDefinition?.onExit?.({
-    context: instance.context,
+    context,
     event,
     from: currentState,
     to: nextState,
   });
 
   transition.effect?.({
-    context: instance.context,
+    context,
     event,
     from: currentState,
     to: nextState,
   });
-
-  instance.state = nextState;
 
   nextStateDefinition.onEnter?.({
-    context: instance.context,
+    context,
     event,
     from: currentState,
     to: nextState,
   });
 
-  return true;
+  return nextState;
 }
 
-export function matchesRuntimeFsmState<
-  TContext,
-  TState extends RuntimeStateValue,
-  TEvent extends RuntimeFsmEvent,
->(instance: RuntimeFsmInstance<TContext, TState, TEvent>, expected: TState): boolean {
-  return instance.state === expected;
+export function matchesRuntimeFsmState<TState extends RuntimeStateValue>(
+  currentState: TState,
+  expected: TState,
+): boolean {
+  return currentState === expected;
 }

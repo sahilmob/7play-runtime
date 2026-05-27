@@ -4,7 +4,9 @@ import { Vector3 } from "three";
 
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
 import { RuntimeFlags, Transform } from "@/runtime/components/core";
+import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
+import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
 import {
   beginRepeatedRenderFrame,
   endRepeatedRenderFrame,
@@ -12,7 +14,7 @@ import {
 } from "@/runtime/repeated-render";
 import type { ThreeRuntime, ThreeRuntimeWorldState } from "@/runtime/types";
 
-function createTestWorld() {
+function createRepeatedRenderTestWorld() {
   const world = createWorld<ThreeRuntimeWorldState>({
     time: { delta: 0, elapsed: 0 },
     input: {
@@ -22,21 +24,22 @@ function createTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      moveX: 0,
-      moveY: 0,
-      moveActive: false,
-    },
-    interaction: {
-      touchStartHandlers: [],
-      touchBlockRules: [],
-      dragStartHandlers: [],
-      dragMoveHandlers: [],
-      dragEndHandlers: [],
-      overlapEnterRules: [],
-      overlapExitRules: [],
-      overlapWhileRules: [],
-      overlapBooleanFlagRules: [],
-      dragBooleanFlagRules: [],
+      keyboardVersion: 0,
+      keyboardEvent: {
+        type: "",
+        key: "",
+        code: "",
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        repeat: false,
+      },
+      moveIntent: {
+        x: 0,
+        y: 0,
+        active: false,
+      },
     },
     registry: {
       objects: new Map(),
@@ -71,6 +74,21 @@ function createTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      transitionListeners: [],
+    },
+    stateSignals: createRuntimeStateSignalRegistry(),
+    observations: {
+      entityObservationIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopeObservationIds: new Map(),
+    },
+    claims: createRuntimeEntityClaimRegistry(),
+    pipes: {
+      entityPipeIds: new Map(),
+      instances: new Map(),
+      nextId: 1,
+      scopePipeIds: new Map(),
     },
     instances: undefined as never,
     metadata: {
@@ -101,8 +119,8 @@ function createTestWorld() {
   return world;
 }
 
-function createTestRuntime(): ThreeRuntime {
-  const world = createTestWorld();
+function createRepeatedRenderTestRuntime(): ThreeRuntime {
+  const world = createRepeatedRenderTestWorld();
   return {
     world,
     space: "world3d",
@@ -124,7 +142,7 @@ function createTestRuntime(): ThreeRuntime {
   };
 }
 
-function createAliveEntity(runtime: ThreeRuntime): number {
+function createRepeatedRenderTestEntity(runtime: ThreeRuntime): number {
   const entity = addRuntimeEntity(runtime.world);
   addRuntimeComponent(runtime.world, RuntimeFlags, entity);
   addRuntimeComponent(runtime.world, Transform, entity);
@@ -135,13 +153,13 @@ function createAliveEntity(runtime: ThreeRuntime): number {
 
 describe("three-runtime/repeated-render", () => {
   it("removes a conditional render when the owner stops emitting its key", () => {
-    const runtime = createTestRuntime();
-    const owner = createAliveEntity(runtime);
+    const runtime = createRepeatedRenderTestRuntime();
+    const owner = createRepeatedRenderTestEntity(runtime);
     let createdEntity: number | undefined;
 
     beginRepeatedRenderFrame(runtime, owner);
     reconcileRepeatedEntity(runtime, owner, "__render:token", "prefab:token", () => {
-      createdEntity = createAliveEntity(runtime);
+      createdEntity = createRepeatedRenderTestEntity(runtime);
       return createdEntity;
     });
     endRepeatedRenderFrame(runtime, owner);
@@ -158,18 +176,18 @@ describe("three-runtime/repeated-render", () => {
   });
 
   it("removes only stale loop-owned render keys when the emitted set shrinks", () => {
-    const runtime = createTestRuntime();
-    const owner = createAliveEntity(runtime);
+    const runtime = createRepeatedRenderTestRuntime();
+    const owner = createRepeatedRenderTestEntity(runtime);
     let firstEntity: number | undefined;
     let secondEntity: number | undefined;
 
     beginRepeatedRenderFrame(runtime, owner);
     reconcileRepeatedEntity(runtime, owner, "__render:item:0", "prefab:token", () => {
-      firstEntity = createAliveEntity(runtime);
+      firstEntity = createRepeatedRenderTestEntity(runtime);
       return firstEntity;
     });
     reconcileRepeatedEntity(runtime, owner, "__render:item:1", "prefab:token", () => {
-      secondEntity = createAliveEntity(runtime);
+      secondEntity = createRepeatedRenderTestEntity(runtime);
       return secondEntity;
     });
     endRepeatedRenderFrame(runtime, owner);

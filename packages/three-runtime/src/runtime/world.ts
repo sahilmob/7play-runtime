@@ -8,7 +8,6 @@ import type {
   RuntimeDestroyRegistry,
   RuntimeFsmRegistry,
   RuntimeInputState,
-  RuntimeInteractionRegistry,
   RuntimeMetadataRegistry,
   RuntimeRegistry,
   RuntimeRepeatedRenderRegistry,
@@ -20,12 +19,15 @@ import type {
   ThreeRuntimeWorld,
   ThreeRuntimeWorldState,
 } from "./types";
+import { createRuntimePipeRegistry, type RuntimePipeRegistry } from "./pipe";
+import { createRuntimeObservationRegistry, type RuntimeObservationRegistry } from "./observation";
+import { createRuntimeEntityClaimRegistry, type RuntimeEntityClaimRegistry } from "./claim";
+import { createRuntimeStateSignalRegistry } from "./state-signals";
 
 export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRuntimeWorld {
   const world = createWorld<ThreeRuntimeWorldState>({
     time: createRuntimeClock(),
     input: createRuntimeInputState(),
-    interaction: createRuntimeInteractionRegistry(),
     registry: undefined as never,
     assets: undefined as never,
     spatial: undefined as never,
@@ -34,6 +36,10 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
     systems: undefined as never,
     transformWrites: undefined as never,
     fsm: undefined as never,
+    stateSignals: undefined as never,
+    claims: undefined as never,
+    observations: undefined as never,
+    pipes: undefined as never,
     instances: undefined as never,
     metadata: undefined as never,
     repeatedRender: undefined as never,
@@ -49,6 +55,10 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
   world.systems = createRuntimeSystemRegistry();
   world.transformWrites = createRuntimeTransformWriteRegistry();
   world.fsm = createRuntimeFsmRegistry();
+  world.stateSignals = createRuntimeStateSignalRegistry();
+  world.claims = createRuntimeClaimRegistry();
+  world.observations = createRuntimeObservationOwnerRegistry();
+  world.pipes = createRuntimePipeOwnerRegistry();
   world.metadata = createRuntimeMetadataRegistry();
   world.repeatedRender = createRuntimeRepeatedRenderRegistry();
   world.animation = createRuntimeAnimationRegistry();
@@ -72,24 +82,22 @@ function createRuntimeInputState(): RuntimeInputState {
     pointerDown: false,
     pointerPressed: false,
     pointerReleased: false,
-    moveX: 0,
-    moveY: 0,
-    moveActive: false,
-  };
-}
-
-function createRuntimeInteractionRegistry(): RuntimeInteractionRegistry {
-  return {
-    touchStartHandlers: [],
-    touchBlockRules: [],
-    dragStartHandlers: [],
-    dragMoveHandlers: [],
-    dragEndHandlers: [],
-    overlapEnterRules: [],
-    overlapExitRules: [],
-    overlapWhileRules: [],
-    overlapBooleanFlagRules: [],
-    dragBooleanFlagRules: [],
+    keyboardVersion: 0,
+    keyboardEvent: {
+      type: "",
+      key: "",
+      code: "",
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      repeat: false,
+    },
+    moveIntent: {
+      x: 0,
+      y: 0,
+      active: false,
+    },
   };
 }
 
@@ -169,7 +177,20 @@ function createRuntimeFsmRegistry(): RuntimeFsmRegistry {
     instances: [],
     machineIds: [],
     lifecycleHooks: [],
+    transitionListeners: [],
   };
+}
+
+function createRuntimePipeOwnerRegistry(): RuntimePipeRegistry {
+  return createRuntimePipeRegistry();
+}
+
+function createRuntimeObservationOwnerRegistry(): RuntimeObservationRegistry {
+  return createRuntimeObservationRegistry();
+}
+
+function createRuntimeClaimRegistry(): RuntimeEntityClaimRegistry {
+  return createRuntimeEntityClaimRegistry();
 }
 
 function createRuntimeMetadataRegistry(): RuntimeMetadataRegistry {

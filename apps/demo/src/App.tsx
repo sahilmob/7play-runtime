@@ -233,6 +233,7 @@ export function App() {
           if (isBundleFailure(bundleError) && bundleError.kind === "diagnostics") {
             setStatus("Diagnostics");
             setStatusTone("orange");
+            setError(bundleError.message);
             return;
           }
 

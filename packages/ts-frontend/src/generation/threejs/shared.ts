@@ -7,6 +7,7 @@ import type {
 
 export type GeneratorNames = {
   collectionStateFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
+  collectionFsmContextFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
   modelNames: ReadonlySet<string>;
   spatialProfile: GeneratorSpatialProfile;
   spriteNames: ReadonlySet<string>;
@@ -48,6 +49,7 @@ export type LocalBinding =
 export type GeneratorState = {
   nextSyntheticBindingId: number;
   nextRenderStatementId: number;
+  currentPipeScope?: string;
   program: LoweredProgramModel;
   renderTemplateDeclarations: string[];
   renderTemplateKeys: Set<string>;
@@ -116,6 +118,22 @@ export function collectCollectionStateFields(
   }
   for (const child of entity.children.values()) {
     collectCollectionStateFields(child, collectionStateFields);
+  }
+}
+
+export function collectCollectionFsmContextFields(
+  entity: LoweredEntityModel,
+  collectionFsmContextFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>,
+): void {
+  for (const collection of entity.collections.values()) {
+    collectionFsmContextFields.set(
+      collection.name,
+      new Map(collection.item.fsmContextFields.map((field) => [field.name, field.category])),
+    );
+    collectCollectionFsmContextFields(collection.item, collectionFsmContextFields);
+  }
+  for (const child of entity.children.values()) {
+    collectCollectionFsmContextFields(child, collectionFsmContextFields);
   }
 }
 

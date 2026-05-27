@@ -218,7 +218,9 @@ const validatePropertyAccessSemantics = (
     if (
       segments.length >= 2 &&
       ctx.analysis.entitiesByName.has(segments[0]!) &&
-      (segments[1] === "state" || (segments[1] === "fsm" && segments[2] === "context"))
+      (segments[1] === "state" ||
+        segments[1] === "components" ||
+        (segments[1] === "fsm" && segments[2] === "context"))
     ) {
       return;
     }
@@ -230,33 +232,41 @@ const validatePropertyAccessSemantics = (
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath} can only access world entity bindings through "world.<entity>.state" or "world.<entity>.fsm.context".`,
+      `${systemPath} can only access world entity bindings through "world.<entity>.state", "world.<entity>.components", or "world.<entity>.fsm.context".`,
     );
     return;
   }
 
   if (rootCategory === "entity") {
-    if (segments[0] === "state" || (segments[0] === "fsm" && segments[1] === "context")) {
+    if (
+      segments[0] === "state" ||
+      segments[0] === "components" ||
+      (segments[0] === "fsm" && segments[1] === "context")
+    ) {
       return;
     }
 
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath} can only access self through "self.state" or "self.fsm.context".`,
+      `${systemPath} can only access self through "self.state", "self.components", or "self.fsm.context".`,
     );
     return;
   }
 
   if (rootCategory === "runtimeObject") {
-    if (segments[0] === "state" || (segments[0] === "fsm" && segments[1] === "context")) {
+    if (
+      segments[0] === "state" ||
+      segments[0] === "components" ||
+      (segments[0] === "fsm" && segments[1] === "context")
+    ) {
       return;
     }
 
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath} can only access runtime object bindings through ".state".`,
+      `${systemPath} can only access runtime object bindings through ".state", ".components", or ".fsm.context".`,
     );
     return;
   }
@@ -278,12 +288,16 @@ const validatePropertyAccessSemantics = (
     return;
   }
 
-  if (segments[0] !== "state" && !(segments[0] === "fsm" && segments[1] === "context")) {
+  if (
+    segments[0] !== "state" &&
+    segments[0] !== "components" &&
+    !(segments[0] === "fsm" && segments[1] === "context")
+  ) {
     pushDiagnostic(
       ctx,
       expression,
 
-      `${systemPath} can only access entity bindings through ".state" or ".fsm.context".`,
+      `${systemPath} can only access entity bindings through ".state", ".components", or ".fsm.context".`,
     );
   }
 };

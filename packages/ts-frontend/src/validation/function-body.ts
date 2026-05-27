@@ -413,6 +413,15 @@ const validateBinaryExpression = (
     return;
   }
 
+  if (isComponentMutationTarget(expression.getLeft())) {
+    pushDiagnostic(
+      ctx,
+      expression.getLeft(),
+      `${systemPath} cannot mutate authored data components directly; use mutable state or FSM context instead.`,
+    );
+    return;
+  }
+
   if (
     !isAllowedStateMutationTarget(expression.getLeft(), scope) &&
     !isAllowedStructuredMutationTarget(
@@ -491,6 +500,21 @@ const validateBinaryExpression = (
     expectedCategory,
     ctx,
     { scope, currentEntityName },
+  );
+};
+
+const isComponentMutationTarget = (expression: Expression): boolean => {
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return false;
+  }
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return false;
+  }
+  return (
+    (chain[0] === "self" && chain[1] === "components" && chain.length >= 4) ||
+    (chain[0] === "world" && chain[2] === "components" && chain.length >= 5) ||
+    (chain[1] === "components" && chain.length >= 4)
   );
 };
 

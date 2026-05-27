@@ -18,6 +18,7 @@ export type SemanticEntity = {
   children: Map<string, SemanticEntity>;
   collections: Map<string, SemanticCollection>;
   stateFields: Map<string, StateFieldCategory>;
+  componentFields: Map<string, Map<string, StateFieldCategory>>;
   sections: {
     children?: ObjectLiteralExpression;
     components?: ObjectLiteralExpression;
@@ -161,6 +162,12 @@ function buildSemanticEntity({
     children: new Map(),
     collections: new Map(),
     stateFields: new Map(entityInfo?.stateFields ?? []),
+    componentFields: new Map(
+      [...(entityInfo?.componentFields ?? new Map())].map(([componentName, fields]) => [
+        componentName,
+        new Map(fields),
+      ]),
+    ),
     sections: {
       children: getEntitySection(node, "children"),
       components: getEntitySection(node, "components"),

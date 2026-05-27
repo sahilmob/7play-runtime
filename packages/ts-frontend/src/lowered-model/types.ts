@@ -18,6 +18,14 @@ export type LoweredExpression =
       category?: StateFieldCategory;
       target?: LoweredExpression;
     }
+  | {
+      kind: "component-access";
+      entityName: string;
+      componentName: string;
+      fieldKey: string;
+      category?: StateFieldCategory;
+      target?: LoweredExpression;
+    }
   | { kind: "property-access"; target: LoweredExpression; property: string }
   | { kind: "unary"; operator: "!" | "-"; operand: LoweredExpression }
   | { kind: "binary"; operator: string; left: LoweredExpression; right: LoweredExpression }
@@ -76,7 +84,13 @@ export type LoweredComponentOption = {
 
 export type LoweredComponent = {
   kind: string;
+  builtin: boolean;
   options: Map<string, LoweredComponentOption>;
+};
+
+export type LoweredDataComponent = {
+  name: string;
+  fields: LoweredStateField[];
 };
 
 export type LoweredStatement =
@@ -194,6 +208,7 @@ export type LoweredEntityModel = {
   stateFields: LoweredStateField[];
   fsmContextFields: LoweredStateField[];
   components: LoweredComponent[];
+  dataComponents: LoweredDataComponent[];
   onStart: LoweredSystemModel[];
   onUpdate: LoweredSystemModel[];
   fsm?: LoweredStateMachine;

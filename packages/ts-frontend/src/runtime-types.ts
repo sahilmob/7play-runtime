@@ -87,7 +87,7 @@ declare global {
   function moveTo(position: Vector): void;
   function startPath(target: EntityRef, distance?: Scalar): void;
   function stopPath(target: EntityRef): void;
-  function setText(value: Str): void;
+  function setText(value: Str | Scalar): void;
   function rotateTo(amount: Scalar): void;
   function rotateBy(amount: Scalar): void;
   function setVolume(amount: Scalar): void;
@@ -236,7 +236,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
   moveTo: "function moveTo(position: Vector): void",
   startPath: "function startPath(target: EntityRef, distance?: Scalar): void",
   stopPath: "function stopPath(target: EntityRef): void",
-  setText: "function setText(value: Str): void",
+  setText: "function setText(value: Str | Scalar): void",
   rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
@@ -346,6 +346,7 @@ export type SoundOptions = {
 
 export type RuntimeEntityBinding = {
   state: Record<string, any>;
+  components: Record<string, Record<string, any>>;
   fsm: {
     context: Record<string, any>;
   };

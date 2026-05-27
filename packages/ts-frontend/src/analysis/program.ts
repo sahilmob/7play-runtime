@@ -20,6 +20,7 @@ export type EntityInfo = {
   childNames: string[];
   stateFields: Map<string, StateFieldCategory>;
   fsmContextFields: Map<string, StateFieldCategory>;
+  componentFields: Map<string, Map<string, StateFieldCategory>>;
 };
 
 export type CollectionInfo = {
@@ -28,6 +29,7 @@ export type CollectionInfo = {
   itemEntityName?: string;
   itemStateFields: Map<string, StateFieldCategory>;
   itemFsmContextFields: Map<string, StateFieldCategory>;
+  itemComponentFields: Map<string, Map<string, StateFieldCategory>>;
 };
 
 export type ProgramAnalysis = {
@@ -39,6 +41,7 @@ export type ProgramAnalysis = {
   prefabNames: Set<string>;
   prefabStateFieldsByName: Map<string, Map<string, StateFieldCategory>>;
   prefabFsmContextFieldsByName: Map<string, Map<string, StateFieldCategory>>;
+  prefabComponentFieldsByName: Map<string, Map<string, Map<string, StateFieldCategory>>>;
   spriteNames: Set<string>;
   soundNames: Set<string>;
 };
@@ -53,6 +56,7 @@ export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
     prefabNames: new Set(),
     prefabStateFieldsByName: new Map(),
     prefabFsmContextFieldsByName: new Map(),
+    prefabComponentFieldsByName: new Map(),
     spriteNames: new Set(),
     soundNames: new Set(),
   };
@@ -97,6 +101,7 @@ const analyzeTopLevelInitializer = (
       collectNamedObjectEntries(initializer, analysis.prefabNames);
       collectPrefabStateFields(initializer, analysis.prefabStateFieldsByName);
       collectPrefabFsmContextFields(initializer, analysis.prefabFsmContextFieldsByName);
+      collectPrefabComponentFields(initializer, analysis.prefabComponentFieldsByName);
       return;
     case SOUNDS:
       collectNamedObjectEntries(initializer, analysis.soundNames);
@@ -133,6 +138,7 @@ const collectEntityInfo = ({
   const childNames: string[] = [];
   const stateFields = collectStateFieldCategories(entity);
   const fsmContextFields = collectFsmContextFieldCategories(entity);
+  const componentFields = collectCustomComponentFieldCategories(entity);
 
   analysis.entityNames.add(name);
   analysis.entitiesByName.set(name, {
@@ -143,6 +149,7 @@ const collectEntityInfo = ({
     childNames,
     stateFields,
     fsmContextFields,
+    componentFields,
   });
 
   const childrenProperty = entity
@@ -228,6 +235,24 @@ const collectPrefabFsmContextFields = (
   }
 };
 
+const collectPrefabComponentFields = (
+  objectLiteral: ObjectLiteralExpression,
+  target: Map<string, Map<string, Map<string, StateFieldCategory>>>,
+) => {
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    target.set(property.getName(), collectCustomComponentFieldCategories(initializer));
+  }
+};
+
 const buildCollectionInfo = ({
   name,
   path,
@@ -255,6 +280,13 @@ const buildCollectionInfo = ({
   const itemFsmContextFields = itemEntityName
     ? new Map(analysis.prefabFsmContextFieldsByName.get(itemEntityName) ?? [])
     : new Map<string, StateFieldCategory>();
+  const itemComponentFields = itemEntityName
+    ? new Map<string, Map<string, StateFieldCategory>>(
+        [...(analysis.prefabComponentFieldsByName.get(itemEntityName) ?? new Map())].map(
+          ([componentName, fields]) => [componentName, new Map(fields)],
+        ),
+      )
+    : new Map<string, Map<string, StateFieldCategory>>();
 
   return {
     name,
@@ -262,8 +294,83 @@ const buildCollectionInfo = ({
     itemEntityName,
     itemStateFields,
     itemFsmContextFields,
+    itemComponentFields,
   };
 };
+
+function collectCustomComponentFieldCategories(
+  entity: ObjectLiteralExpression,
+): Map<string, Map<string, StateFieldCategory>> {
+  const componentsProperty = entity
+    .getProperties()
+    .find(
+      (property): property is PropertyAssignment =>
+        Node.isPropertyAssignment(property) && property.getName() === "components",
+    );
+  const componentsInitializer = componentsProperty?.getInitializer();
+  if (!componentsInitializer || !Node.isObjectLiteralExpression(componentsInitializer)) {
+    return new Map();
+  }
+
+  const componentFields = new Map<string, Map<string, StateFieldCategory>>();
+
+  for (const property of componentsInitializer.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const componentName = property.getName();
+    if (
+      componentName in
+      {
+        animate: true,
+        draggable: true,
+        joystick: true,
+        raycastable: true,
+        droppable: true,
+        model: true,
+        tint: true,
+        pos: true,
+        space: true,
+        size: true,
+        anchor: true,
+        text: true,
+        follow: true,
+        pathFollow: true,
+        sprite: true,
+        rotate: true,
+        scale: true,
+        visible: true,
+      }
+    ) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    const fields = new Map<string, StateFieldCategory>();
+    for (const fieldProperty of initializer.getProperties()) {
+      if (!Node.isPropertyAssignment(fieldProperty)) {
+        continue;
+      }
+      const fieldInitializer = fieldProperty.getInitializer();
+      if (!fieldInitializer) {
+        continue;
+      }
+      fields.set(
+        fieldProperty.getName(),
+        inferProgramStateFieldCategory(fieldInitializer) ?? "structured",
+      );
+    }
+
+    componentFields.set(componentName, fields);
+  }
+
+  return componentFields;
+}
 
 const resolveCollectionTargetEntityName = (target: Expression | undefined): string | undefined => {
   if (!target) {

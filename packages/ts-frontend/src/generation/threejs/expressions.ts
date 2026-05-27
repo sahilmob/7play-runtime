@@ -131,6 +131,23 @@ function emitRuntimeStoreRoot(storeKind: "state" | "fsm-context"): string {
   return storeKind === "fsm-context" ? "fsm.context" : "state";
 }
 
+function emitCollectionComponentFallback(
+  category: "string" | "structured" | "boolean" | "scalar" | "vector" | undefined,
+): string {
+  switch (category) {
+    case "string":
+      return `""`;
+    case "structured":
+      return `({})`;
+    case "boolean":
+      return `false`;
+    case "scalar":
+      return `0`;
+    default:
+      return `undefined`;
+  }
+}
+
 function emitRuntimeObjectStoreAccessor(
   runtimeObject:
     | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
@@ -379,6 +396,48 @@ export function emitExpression(
       return expression.category === "string"
         ? `__resolveRuntimeString(world, ${accessor})`
         : accessor;
+    }
+    case "component-access": {
+      if (expression.target) {
+        if (
+          expression.target.kind === "collection-runtime-object" ||
+          expression.target.kind === "named-runtime-object"
+        ) {
+          const item = emitRuntimeObjectWrapperExpression(
+            expression.target,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+          return `__readRuntimeObjectComponent(${item}, ${JSON.stringify(expression.componentName)}, ${JSON.stringify(expression.fieldKey)}, ${emitCollectionComponentFallback(expression.category)})`;
+        }
+        unsupportedStateTarget(expression.target);
+      }
+      const targetEntity =
+        expression.entityName === entity.name ? entity : findEntity(entity, expression.entityName);
+      const component = targetEntity?.dataComponents.find(
+        (candidate) => candidate.name === expression.componentName,
+      );
+      const field = component?.fields.find((candidate) => candidate.name === expression.fieldKey);
+      const targetBinding =
+        expression.entityName === entity.name
+          ? binding
+          : (bindingMap.get(expression.entityName) ?? expression.entityName);
+      const storeBinding =
+        expression.entityName === entity.name
+          ? selfStoreBinding
+          : (bindingMap.get(expression.entityName) ?? expression.entityName);
+      const storePrefix = `${storeBinding}_component_${expression.componentName.replace(/[^a-zA-Z0-9_]/g, "_")}`;
+      if (field?.category === "string") {
+        return `__resolveRuntimeString(world, ${storePrefix}_strings.${expression.fieldKey}[${targetBinding}])`;
+      }
+      if (field?.category === "structured") {
+        return `${storePrefix}_objects.${expression.fieldKey}[${targetBinding}]`;
+      }
+      return `${storePrefix}.${expression.fieldKey}[${targetBinding}]`;
     }
     case "property-access":
       if (

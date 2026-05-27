@@ -18,6 +18,7 @@ import type {
   LoweredComponentOption,
   LoweredCollectionModel,
   LoweredCollectionMapper,
+  LoweredDataComponent,
   LoweredEntityFeatures,
   LoweredEntityModel,
   LoweredStateMachine,
@@ -44,6 +45,9 @@ export function buildLoweredEntityModel(
     })),
     components: [...entity.components.values()].map((component) =>
       lowerComponent(component, entity, names),
+    ),
+    dataComponents: [...entity.componentFields.entries()].map(([name, fields]) =>
+      lowerDataComponent(name, fields, entity, names),
     ),
     onStart: [...entity.onStart.values()].map((system) => lowerSystem(system, entity, names)),
     onUpdate: [...entity.onUpdate.values()].map((system) => lowerSystem(system, entity, names)),
@@ -172,6 +176,7 @@ function lowerComponent(
 ): LoweredComponent {
   return {
     kind: component.kind,
+    builtin: component.builtin,
     options: new Map(
       [...component.options.entries()].map(([name, option]) => [
         name,
@@ -181,6 +186,22 @@ function lowerComponent(
         } satisfies LoweredComponentOption,
       ]),
     ),
+  };
+}
+
+function lowerDataComponent(
+  name: string,
+  fields: Map<string, import("@/semantic-model").SemanticStateField>,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredDataComponent {
+  return {
+    name,
+    fields: [...fields.values()].map((field) => ({
+      name: field.name,
+      category: field.category,
+      initializer: lowerExpression(field.initializer, entity, names),
+    })),
   };
 }
 

@@ -8,6 +8,10 @@ import type {
 export type GeneratorNames = {
   collectionStateFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
   collectionFsmContextFields: Map<string, Map<string, LoweredStateField["category"] | undefined>>;
+  collectionComponentFields: Map<
+    string,
+    Map<string, Map<string, LoweredStateField["category"] | undefined>>
+  >;
   modelNames: ReadonlySet<string>;
   spatialProfile: GeneratorSpatialProfile;
   spriteNames: ReadonlySet<string>;
@@ -137,6 +141,30 @@ export function collectCollectionFsmContextFields(
   }
 }
 
+export function collectCollectionComponentFields(
+  entity: LoweredEntityModel,
+  collectionComponentFields: Map<
+    string,
+    Map<string, Map<string, LoweredStateField["category"] | undefined>>
+  >,
+): void {
+  for (const collection of entity.collections.values()) {
+    collectionComponentFields.set(
+      collection.name,
+      new Map(
+        collection.item.dataComponents.map((component) => [
+          component.name,
+          new Map(component.fields.map((field) => [field.name, field.category])),
+        ]),
+      ),
+    );
+    collectCollectionComponentFields(collection.item, collectionComponentFields);
+  }
+  for (const child of entity.children.values()) {
+    collectCollectionComponentFields(child, collectionComponentFields);
+  }
+}
+
 export function sanitizeRenderName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "_");
 }
@@ -195,6 +223,13 @@ export function hasStringState(entity: LoweredEntityModel): boolean {
   if (entity.stateFields.some((field) => field.category === "string")) {
     return true;
   }
+  if (
+    entity.dataComponents.some((component) =>
+      component.fields.some((field) => field.category === "string"),
+    )
+  ) {
+    return true;
+  }
   return (
     [...entity.children.values()].some(hasStringState) ||
     [...entity.collections.values()].some((collection) => hasStringState(collection.item))
@@ -203,6 +238,13 @@ export function hasStringState(entity: LoweredEntityModel): boolean {
 
 export function hasStructuredState(entity: LoweredEntityModel): boolean {
   if (entity.stateFields.some((field) => field.category === "structured")) {
+    return true;
+  }
+  if (
+    entity.dataComponents.some((component) =>
+      component.fields.some((field) => field.category === "structured"),
+    )
+  ) {
     return true;
   }
   return (

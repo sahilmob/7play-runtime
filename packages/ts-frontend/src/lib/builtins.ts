@@ -216,7 +216,7 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
   },
   setText: {
-    args: ["string"],
+    args: [["string", "scalar"]],
   },
   rotateTo: {
     args: ["scalar"],

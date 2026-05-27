@@ -1132,7 +1132,7 @@ function emitHelperCall(
         locals,
         selfStoreBinding,
       );
-      return `Text.text[${binding}] = __internRuntimeString(world, ${value});`;
+      return `Text.text[${binding}] = __internRuntimeString(world, String(${value}));`;
     }
     case "rotateBy":
       return emitAuthorityMoveLike(

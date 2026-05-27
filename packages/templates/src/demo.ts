@@ -130,7 +130,7 @@ function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
               if (
                 !pathActive(self) ||
                 ${plateRef}.propId < 0 ||
-                ${propRef}.stock <= 0
+                ${propRef}.state.stock <= 0
               ) {
                 return;
               }
@@ -153,7 +153,7 @@ function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
                 filter(
                   (hit: any) =>
                     hit.itemIndex >= 0 &&
-                    world.cells[hit.itemIndex].state.goal === ${propRef}.goal
+                    world.cells[hit.itemIndex].components.cellData.goal === ${propRef}.components.propData.goal
                 ),
                 claimEntity(self, "${plateFireChannel}"),
                 claimEntity($1.target, "${shotClaimChannel}"),
@@ -463,11 +463,13 @@ const prefabs = {
   beltPlate: {
     state: {
       propId: -1,
-      plateIndex: -1,
-      parkedX: 0,
-      parkedY: 0,
     },
     components: {
+      beltPlateData: {
+        plateIndex: -1,
+        parkedX: 0,
+        parkedY: 0,
+      },
       pathFollow: {
         points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
         speed: 1.72,
@@ -499,7 +501,7 @@ const prefabs = {
           self.state.propId = self.fsm.context.nextPropId;
           self.fsm.context.nextPropId = -1;
           startPath(self);
-          ${buildPixelFlowAttackObserver("self.state", "world.props[self.state.propId].state")}
+          ${buildPixelFlowAttackObserver("self.state", "world.props[self.state.propId]")}
         },
       },
       onExit: {
@@ -510,7 +512,7 @@ const prefabs = {
       onUpdate: {
         parked(self, world) {
           rotateTo(0);
-          moveTo(vec3(self.state.parkedX, self.state.parkedY, 0.2));
+          moveTo(vec3(self.components.beltPlateData.parkedX, self.components.beltPlateData.parkedY, 0.2));
         },
         carrying(self, world) {
           if (world.props[self.state.propId].state.stock <= 0) {
@@ -525,45 +527,47 @@ const prefabs = {
     },
   },
   rackPad: {
-    state: {
-      tint: "#ffffff",
-    },
     components: {
+      rackPadData: {
+        tint: "#ffffff",
+      },
       sprite: { source: propSquareInset },
       scale: { vec3: vec3(1.04, 1, 1.04) },
-      tint: { color: self.state.tint },
+      tint: { color: self.components.rackPadData.tint },
     },
   },
   boardPixel: {
-    state: {
-      goal: 0,
-      tint: "#ffffff",
-    },
     components: {
+      cellData: {
+        goal: 0,
+        tint: "#ffffff",
+      },
       sprite: {
-        source: self.state.goal === 0
+        source: self.components.cellData.goal === 0
           ? pixelRed
-          : self.state.goal === 1
+          : self.components.cellData.goal === 1
             ? pixelGreen
-            : self.state.goal === 2
+            : self.components.cellData.goal === 2
               ? pixelBlue
               : pixelYellow,
       },
       scale: { scalar: 0.26 },
       raycastable: {},
-      tint: { color: self.state.tint },
+      tint: { color: self.components.cellData.tint },
     },
   },
   prop: {
     state: {
       stock: 20,
-      goal: 0,
       dragging: false,
-      tint: "#ffffff",
-      homeX: 0,
-      homeY: 0,
     },
     components: {
+      propData: {
+        goal: 0,
+        tint: "#ffffff",
+        homeX: 0,
+        homeY: 0,
+      },
       draggable: {
         dragging: self.state.dragging,
         followPointer: true,
@@ -576,7 +580,7 @@ const prefabs = {
       },
       sprite: { source: propSquare },
       scale: { scalar: 0.62 },
-      tint: { color: self.state.tint },
+      tint: { color: self.components.propData.tint },
     },
     fsm: {
       initial: "atHome",
@@ -624,7 +628,7 @@ const prefabs = {
         },
         atHome(self, world) {
           rotateTo(0);
-          moveTo(vec3(self.state.homeX, self.state.homeY, 0.3));
+          moveTo(vec3(self.components.propData.homeX, self.components.propData.homeY, 0.3));
         },
       },
     },
@@ -667,7 +671,7 @@ const prefabs = {
               !matchesState(world.dropZone, "occupied") &&
               isOverlapping(world.dropZone)
             ) {
-              sendState(world.dropZone, "OCCUPY", { nextPropId: self.state.goal });
+              sendState(world.dropZone, "OCCUPY", { nextPropId: self.components.propData.goal });
               transition("DROP_TO_ZONE");
             } else {
               transition("CANCEL_DRAG");
@@ -678,10 +682,10 @@ const prefabs = {
     },
   },
   propCounter: {
-    state: {
-      goal: 0,
-    },
     components: {
+      counterData: {
+        goal: 0,
+      },
       space: {
         screen: true,
         zIndex: 80,
@@ -704,12 +708,12 @@ const prefabs = {
         align: "center",
       },
       follow: {
-        target: world.props[self.state.goal],
+        target: world.props[self.components.counterData.goal],
       },
     },
     onUpdate: {
       sync(self, world) {
-        setText("" + world.props[self.state.goal].state.stock);
+        setText(world.props[self.components.counterData.goal].state.stock);
       },
     },
   },
@@ -783,14 +787,16 @@ const root = {
           const cellGoal = (cellCol - cellRow + 4) % 4;
           return {
             pos: vec3(cellPos.x, cellPos.y, 0.24),
-            goal: cellGoal,
-            tint: cellGoal === 0
-              ? "${pixelFlowColorTint(0)}"
-              : cellGoal === 1
-                ? "${pixelFlowColorTint(1)}"
-                : cellGoal === 2
-                  ? "${pixelFlowColorTint(2)}"
-                  : "${pixelFlowColorTint(3)}",
+            cellData: {
+              goal: cellGoal,
+              tint: cellGoal === 0
+                ? "${pixelFlowColorTint(0)}"
+                : cellGoal === 1
+                  ? "${pixelFlowColorTint(1)}"
+                  : cellGoal === 2
+                    ? "${pixelFlowColorTint(2)}"
+                    : "${pixelFlowColorTint(3)}",
+            },
           };
         },
       ),
@@ -801,13 +807,15 @@ const root = {
         const padRow = (padIndex - padCol) / 2;
         return {
           pos: vec3(padCol === 0 ? -2.8 : 2.8, padRow === 0 ? -5.2 : -6.5, 0.18),
-          tint: padIndex === 0
-            ? "${pixelFlowPropDefs[0]!.rackTint}"
-            : padIndex === 1
-              ? "${pixelFlowPropDefs[1]!.rackTint}"
-              : padIndex === 2
-                ? "${pixelFlowPropDefs[2]!.rackTint}"
-                : "${pixelFlowPropDefs[3]!.rackTint}",
+          rackPadData: {
+            tint: padIndex === 0
+              ? "${pixelFlowPropDefs[0]!.rackTint}"
+              : padIndex === 1
+                ? "${pixelFlowPropDefs[1]!.rackTint}"
+                : padIndex === 2
+                  ? "${pixelFlowPropDefs[2]!.rackTint}"
+                  : "${pixelFlowPropDefs[3]!.rackTint}",
+          },
         };
       }),
     }),
@@ -959,9 +967,11 @@ const root = {
         const parkedY = plateIndex === 0 ? -5.9 : plateIndex === 1 ? -4.95 : -4.0;
         return {
           pos: vec3(parkedX, parkedY, 0.2),
-          plateIndex,
-          parkedX,
-          parkedY,
+          beltPlateData: {
+            plateIndex,
+            parkedX,
+            parkedY,
+          },
         };
       }),
     }),
@@ -980,10 +990,12 @@ const root = {
         const homeY = propRow === 0 ? -5.2 : -6.5;
         return {
           pos: vec3(homeX, homeY, 0.26),
-          goal: propIndex,
-          tint: propTint,
-          homeX,
-          homeY,
+          propData: {
+            goal: propIndex,
+            tint: propTint,
+            homeX,
+            homeY,
+          },
         };
       }),
     }),
@@ -991,7 +1003,9 @@ const root = {
       from: map(range(${pixelFlowPropDefs.length}), (_counter, counterIndex) => {
         return {
           pos: vec3(0, 0, 0),
-          goal: counterIndex,
+          counterData: {
+            goal: counterIndex,
+          },
         };
       }),
     }),

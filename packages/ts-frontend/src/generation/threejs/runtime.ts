@@ -343,6 +343,9 @@ export function generateRuntimeBinding(
     `const __readRuntimeObjectStore = (item, root, key, fallback) => { const base = root === "fsm.context" ? item?.fsm?.context : item?.state; return base?.[key] ?? fallback; };`,
   );
   lines.push(
+    `const __readRuntimeObjectComponent = (item, component, key, fallback) => item?.components?.[component]?.[key] ?? fallback;`,
+  );
+  lines.push(
     `const __writeRuntimeObjectStore = (item, root, key, value) => { if (item == null) return; if (root === "fsm.context") { item.fsm.context[key] = value; return; } item.state[key] = value; };`,
   );
   lines.push(

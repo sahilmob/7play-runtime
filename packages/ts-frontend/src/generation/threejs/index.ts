@@ -10,6 +10,7 @@ import { generateHudEntities } from "./hud";
 import { generateCameraSetup, generateRuntimeBinding, generateRuntimeImports } from "./runtime";
 import { emitStatements } from "./statements";
 import {
+  collectCollectionComponentFields,
   collectCollectionFsmContextFields,
   collectCollectionStateFields,
   collectEntityBindings,
@@ -24,12 +25,15 @@ import {
 export const generateThreeJsProgram = (program: LoweredProgramModel): string => {
   const bindingMap = new Map<string, string>();
   collectEntityBindings(program.root, bindingMap);
+  const collectionComponentFields = new Map();
   const collectionStateFields = new Map();
   const collectionFsmContextFields = new Map();
+  collectCollectionComponentFields(program.root, collectionComponentFields);
   collectCollectionStateFields(program.root, collectionStateFields);
   collectCollectionFsmContextFields(program.root, collectionFsmContextFields);
 
   const names: GeneratorNames = {
+    collectionComponentFields,
     collectionStateFields,
     collectionFsmContextFields,
     modelNames: new Set(program.models.keys()),

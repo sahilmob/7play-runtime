@@ -45,6 +45,7 @@ export const buildSemanticEntityModel = (
   stateFields: collectStateFields(entity),
   fsmContextFields: collectFsmContextFields(entity),
   components: collectComponents(entity),
+  componentFields: collectComponentFields(entity),
   onStart: collectSystems(entity, "onStart"),
   onUpdate: collectSystems(entity),
   fsm: collectStateMachine(entity),
@@ -73,6 +74,7 @@ function collectPrefabs(program: SemanticProgram): Map<string, SemanticEntityMod
       children: new Map(),
       collections: new Map(),
       stateFields: new Map(),
+      componentFields: collectInlineComponentFieldCategories(initializer),
       sections: {
         children: getObjectSection(initializer, "children"),
         components: getObjectSection(initializer, "components"),
@@ -143,6 +145,7 @@ function createChildSemanticEntity({
     children: new Map(),
     collections: new Map(),
     stateFields: new Map(),
+    componentFields: collectInlineComponentFieldCategories(node),
     sections: {
       children: getObjectSection(node, "children"),
       components: getObjectSection(node, "components"),
@@ -368,10 +371,8 @@ function collectComponents(entity: SemanticEntity): Map<string, SemanticComponen
       continue;
     }
 
-    const kind = property.getName() as ComponentKeys;
-    if (!COMPONENT_KEY_SET.has(kind)) {
-      continue;
-    }
+    const kind = property.getName();
+    const builtin = COMPONENT_KEY_SET.has(kind as ComponentKeys);
 
     const initializer = property.getInitializer();
     if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
@@ -380,6 +381,7 @@ function collectComponents(entity: SemanticEntity): Map<string, SemanticComponen
 
     components.set(kind, {
       kind,
+      builtin,
       property,
       initializer,
       options: collectComponentOptions(initializer),
@@ -387,6 +389,90 @@ function collectComponents(entity: SemanticEntity): Map<string, SemanticComponen
   }
 
   return components;
+}
+
+function collectComponentFields(
+  entity: SemanticEntity,
+): Map<string, Map<string, SemanticStateField>> {
+  const componentFields = new Map<string, Map<string, SemanticStateField>>();
+
+  for (const [componentName, fields] of entity.componentFields.entries()) {
+    const component = entity.sections.components
+      ?.getProperties()
+      .find(
+        (property): property is PropertyAssignment =>
+          Node.isPropertyAssignment(property) && property.getName() === componentName,
+      );
+    const initializer = component?.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    const loweredFields = new Map<string, SemanticStateField>();
+    for (const property of initializer.getProperties()) {
+      if (!Node.isPropertyAssignment(property)) {
+        continue;
+      }
+      const fieldInitializer = property.getInitializer();
+      if (!fieldInitializer) {
+        continue;
+      }
+      loweredFields.set(property.getName(), {
+        name: property.getName(),
+        category: fields.get(property.getName()) ?? inferStateFieldCategory(fieldInitializer),
+        property,
+        initializer: fieldInitializer,
+      });
+    }
+
+    componentFields.set(componentName, loweredFields);
+  }
+
+  return componentFields;
+}
+
+function collectInlineComponentFieldCategories(
+  node: ObjectLiteralExpression,
+): Map<string, Map<string, NonNullable<SemanticStateField["category"]>>> {
+  const componentFields = new Map<
+    string,
+    Map<string, NonNullable<SemanticStateField["category"]>>
+  >();
+  const section = getObjectSection(node, "components");
+  if (!section) {
+    return componentFields;
+  }
+
+  for (const property of section.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+    const kind = property.getName();
+    if (COMPONENT_KEY_SET.has(kind as ComponentKeys)) {
+      continue;
+    }
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+    const fields = new Map<string, NonNullable<SemanticStateField["category"]>>();
+    for (const fieldProperty of initializer.getProperties()) {
+      if (!Node.isPropertyAssignment(fieldProperty)) {
+        continue;
+      }
+      const fieldInitializer = fieldProperty.getInitializer();
+      if (!fieldInitializer) {
+        continue;
+      }
+      fields.set(
+        fieldProperty.getName(),
+        inferStateFieldCategory(fieldInitializer) ?? "structured",
+      );
+    }
+    componentFields.set(kind, fields);
+  }
+
+  return componentFields;
 }
 
 function collectComponentOptions(

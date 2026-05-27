@@ -113,6 +113,17 @@ export function lowerExpression(
         itemEntityName: collectionInfo?.itemEntityName ?? chain[1]!,
       };
     }
+    const componentTarget = getComponentAccessTarget(expression, entity, names);
+    if (componentTarget?.componentName && componentTarget.fieldKey) {
+      return {
+        kind: "component-access",
+        entityName: componentTarget.entityName,
+        componentName: componentTarget.componentName,
+        fieldKey: componentTarget.fieldKey,
+        category: componentTarget.category,
+        target: componentTarget.target,
+      };
+    }
     const stateTarget = getStateAssignmentTarget(expression, entity, names);
     if (stateTarget?.stateKey) {
       return {
@@ -216,6 +227,113 @@ export function lowerExpression(
   }
 
   return { kind: "raw", text: expression.getText() };
+}
+
+function getComponentAccessTarget(
+  expression: Expression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): {
+  entityName: string;
+  componentName?: string;
+  fieldKey?: string;
+  category?: LoweredStateField["category"];
+  target?: LoweredExpression;
+} | null {
+  if (!Node.isPropertyAccessExpression(expression)) {
+    return null;
+  }
+
+  const chain = getPropertyAccessChain(expression);
+  if (!chain) {
+    return null;
+  }
+
+  if (chain[0] === "self" && chain[1] === "components" && chain[2] && chain[3]) {
+    return {
+      entityName: entity.entity.name,
+      componentName: chain[2],
+      fieldKey: chain[3],
+      category: entity.componentFields.get(chain[2])?.get(chain[3])?.category,
+    };
+  }
+
+  if (chain[0] === "world" && chain[1] && chain[2] === "components" && chain[3] && chain[4]) {
+    const currentEntity = names.entitiesByName.get(chain[1]);
+    return {
+      entityName: chain[1],
+      componentName: chain[3],
+      fieldKey: chain[4],
+      category: currentEntity?.componentFields.get(chain[3])?.get(chain[4]),
+      target: {
+        kind: "named-runtime-object",
+        worldEntityName: chain[1],
+        itemEntityName: chain[1],
+      },
+    };
+  }
+
+  if (chain[1] === "components" && chain[2] && chain[3]) {
+    const rootCategory = chain[0] ? names.localBindings?.has(chain[0]) : false;
+    if (!rootCategory) {
+      return null;
+    }
+  }
+
+  return getCollectionComponentAccessTarget(expression, entity, names);
+}
+
+function getCollectionComponentAccessTarget(
+  expression: Expression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): {
+  entityName: string;
+  componentName?: string;
+  fieldKey?: string;
+  category?: LoweredStateField["category"];
+  target?: LoweredExpression;
+} | null {
+  if (!Node.isPropertyAccessExpression(expression) || expression.getName() === "components") {
+    return null;
+  }
+
+  const fieldAccess = expression.getExpression();
+  if (!Node.isPropertyAccessExpression(fieldAccess)) {
+    return null;
+  }
+  const componentAccess = fieldAccess.getExpression();
+  if (
+    !Node.isPropertyAccessExpression(componentAccess) ||
+    componentAccess.getName() !== "components"
+  ) {
+    return null;
+  }
+  const collectionTarget = componentAccess.getExpression();
+  if (!Node.isElementAccessExpression(collectionTarget)) {
+    return null;
+  }
+
+  const runtimeObject = getRuntimeObjectAccess(collectionTarget);
+  if (!runtimeObject) {
+    return null;
+  }
+
+  const collectionInfo = names.analysis?.collectionsByName?.get(runtimeObject.collectionName);
+  return {
+    entityName: runtimeObject.collectionName,
+    componentName: fieldAccess.getName(),
+    fieldKey: expression.getName(),
+    category: collectionInfo?.itemComponentFields
+      .get(fieldAccess.getName())
+      ?.get(expression.getName()),
+    target: {
+      kind: "collection-runtime-object",
+      collectionName: runtimeObject.collectionName,
+      itemEntityName: collectionInfo?.itemEntityName,
+      index: lowerExpression(runtimeObject.indexExpression, entity as SemanticEntityModel, names),
+    },
+  };
 }
 
 function lowerPipeStep(

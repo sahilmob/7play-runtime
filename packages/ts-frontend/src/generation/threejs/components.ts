@@ -10,6 +10,9 @@ export function emitComponent(
   names: GeneratorNames,
   selfStoreBinding = binding,
 ): string {
+  if (!component.builtin) {
+    return "";
+  }
   switch (component.kind) {
     case "space": {
       const screen = component.options.get("screen")?.value;
@@ -441,6 +444,7 @@ function getRenderOverrideComponents(overrides: LoweredExpression): LoweredCompo
 
     components.push({
       kind: entry.key,
+      builtin: true,
       options: new Map(
         entry.value.entries.map((option) => [
           option.key,

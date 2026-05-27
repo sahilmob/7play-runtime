@@ -23,6 +23,7 @@ import {
 } from "./state";
 import type { EmitStatementsFn, GeneratorNames, GeneratorState } from "./shared";
 import {
+  collectCollectionComponentFields,
   collectCollectionFsmContextFields,
   collectCollectionStateFields,
   indent,
@@ -92,11 +93,20 @@ function buildEntityInternal(
       ...buildFsmContextStorageInitialization(entity, binding, bindingMap, names, storeBinding),
     );
   }
+  if (entity.dataComponents.length > 0) {
+    lines.push(...buildDataComponentStorageDeclarations(entity, storeBinding));
+    lines.push(
+      ...buildDataComponentStorageInitialization(entity, binding, bindingMap, names, storeBinding),
+    );
+  }
   lines.push(`const ${fsmContextBinding} = {};`);
   lines.push(
-    `const ${wrapperBinding} = { entity: ${binding}, state: {}, fsm: { context: ${fsmContextBinding} } };`,
+    `const ${wrapperBinding} = { entity: ${binding}, state: {}, components: {}, fsm: { context: ${fsmContextBinding} } };`,
   );
   lines.push(...buildNamedEntityStateProxyLines(entity, binding, storeBinding, wrapperBinding));
+  lines.push(
+    ...buildNamedEntityDataComponentProxyLines(entity, binding, storeBinding, wrapperBinding),
+  );
   lines.push(
     ...buildNamedEntityFsmContextProxyLines(entity, binding, storeBinding, fsmContextBinding),
   );
@@ -363,6 +373,7 @@ function buildRenderTemplateEntityBody(
     `const ${binding} = __createRuntimeEntity(new Group()${parentBinding ? `, ${parentBinding}` : ""});`,
   ];
   const names: GeneratorNames = {
+    collectionComponentFields: new Map(),
     collectionFsmContextFields: new Map(),
     collectionStateFields: new Map(),
     modelNames: new Set(state.program.models.keys()),
@@ -372,9 +383,16 @@ function buildRenderTemplateEntityBody(
   };
   collectCollectionStateFields(state.program.root, names.collectionStateFields);
   collectCollectionFsmContextFields(state.program.root, names.collectionFsmContextFields);
+  collectCollectionComponentFields(state.program.root, names.collectionComponentFields);
 
   if (entity.stateFields.length > 0) {
     lines.push(buildStateStorageInitialization(entity, binding, bindingMap, names).join("\n"));
+  }
+  if (entity.dataComponents.length > 0) {
+    lines.push(...buildDataComponentStorageDeclarations(entity, binding));
+    lines.push(
+      ...buildDataComponentStorageInitialization(entity, binding, bindingMap, names, binding),
+    );
   }
 
   for (const component of entity.components) {
@@ -506,6 +524,9 @@ function buildCollection(
   if (collection.item.fsmContextFields.length > 0) {
     lines.push(...buildFsmContextStorageDeclarations(collection.item, itemStateBinding));
   }
+  if (collection.item.dataComponents.length > 0) {
+    lines.push(...buildDataComponentStorageDeclarations(collection.item, itemStateBinding));
+  }
 
   lines.push(
     `const ${positionsBinding} = ${collection.from ? emitCollectionExpression(collection.from, collection.item, itemBinding, bindingMap, names) : "[]"};`,
@@ -544,8 +565,14 @@ function buildCollection(
         `Position.y[${itemBinding}] = __position.y;`,
         `Position.z[${itemBinding}] = __position.z;`,
         `const ${itemFsmContextBinding} = {};`,
-        `const ${itemWrapperBinding} = { entity: ${itemBinding}, state: {}, fsm: { context: ${itemFsmContextBinding} } };`,
+        `const ${itemWrapperBinding} = { entity: ${itemBinding}, state: {}, components: {}, fsm: { context: ${itemFsmContextBinding} } };`,
         ...buildCollectionStateProxyLines(
+          collection.item,
+          itemBinding,
+          itemStateBinding,
+          itemWrapperBinding,
+        ),
+        ...buildCollectionDataComponentProxyLines(
           collection.item,
           itemBinding,
           itemStateBinding,
@@ -606,6 +633,14 @@ function buildCollectionItemBody(
     );
     lines.push(...buildCollectionFsmContextInitializationOverrides(entity, binding, storeBinding));
   }
+  if (entity.dataComponents.length > 0) {
+    lines.push(
+      ...buildDataComponentStorageInitialization(entity, binding, bindingMap, names, storeBinding),
+    );
+    lines.push(
+      ...buildCollectionDataComponentInitializationOverrides(entity, binding, storeBinding),
+    );
+  }
 
   for (const component of entity.components) {
     const emitted = emitComponent(component, binding, entity, bindingMap, names, storeBinding);
@@ -643,6 +678,122 @@ function buildCollectionItemBody(
   }
 
   return lines.join("\n");
+}
+
+function buildDataComponentStorageDeclarations(
+  entity: LoweredEntityModel,
+  storeBinding: string,
+): string[] {
+  const lines: string[] = [];
+
+  for (const component of entity.dataComponents) {
+    const scalarFields = component.fields.filter(
+      (field) => field.category !== "string" && field.category !== "structured",
+    );
+    const stringFields = component.fields.filter((field) => field.category === "string");
+    const objectFields = component.fields.filter((field) => field.category === "structured");
+    const storePrefix = `${storeBinding}_component_${sanitizeRenderName(component.name)}`;
+
+    if (scalarFields.length > 0) {
+      lines.push(
+        `const ${storePrefix} = createStoreComponent({ ${scalarFields
+          .map((field) => `${field.name}: "${field.category === "boolean" ? "ui8" : "f32"}"`)
+          .join(", ")} });`,
+      );
+    }
+    if (stringFields.length > 0) {
+      lines.push(
+        `const ${storePrefix}_strings = createStoreComponent({ ${stringFields
+          .map((field) => `${field.name}: "ui32"`)
+          .join(", ")} });`,
+      );
+    }
+    if (objectFields.length > 0) {
+      lines.push(
+        `const ${storePrefix}_objects = createObjectStoreComponent({ ${objectFields
+          .map((field) => `${field.name}: true`)
+          .join(", ")} });`,
+      );
+    }
+  }
+
+  return lines;
+}
+
+function buildDataComponentStorageInitialization(
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  storeBinding: string,
+): string[] {
+  const lines: string[] = [];
+
+  for (const component of entity.dataComponents) {
+    const scalarFields = component.fields.filter(
+      (field) => field.category !== "string" && field.category !== "structured",
+    );
+    const stringFields = component.fields.filter((field) => field.category === "string");
+    const objectFields = component.fields.filter((field) => field.category === "structured");
+    const storePrefix = `${storeBinding}_component_${sanitizeRenderName(component.name)}`;
+
+    if (scalarFields.length > 0) {
+      lines.push(`addComponent(world, ${storePrefix}, ${binding});`);
+      for (const field of scalarFields) {
+        lines.push(
+          `${storePrefix}.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names, new Map(), storeBinding)};`,
+        );
+      }
+    }
+    if (stringFields.length > 0) {
+      lines.push(`addComponent(world, ${storePrefix}_strings, ${binding});`);
+      for (const field of stringFields) {
+        lines.push(
+          `${storePrefix}_strings.${field.name}[${binding}] = __internRuntimeString(world, ${emitExpression(field.initializer, entity, binding, bindingMap, names, new Map(), storeBinding)});`,
+        );
+      }
+    }
+    if (objectFields.length > 0) {
+      lines.push(`addComponent(world, ${storePrefix}_objects, ${binding});`);
+      for (const field of objectFields) {
+        lines.push(
+          `${storePrefix}_objects.${field.name}[${binding}] = ${emitExpression(field.initializer, entity, binding, bindingMap, names, new Map(), storeBinding)};`,
+        );
+      }
+    }
+  }
+
+  return lines;
+}
+
+function buildCollectionDataComponentInitializationOverrides(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+): string[] {
+  const lines: string[] = [];
+
+  for (const component of entity.dataComponents) {
+    const componentAccessor = `__resolved.${component.name}`;
+    for (const field of component.fields) {
+      const storePrefix = `${storeBinding}_component_${sanitizeRenderName(component.name)}`;
+      const storeAccessor =
+        field.category === "string"
+          ? `${storePrefix}_strings.${field.name}[${binding}]`
+          : field.category === "structured"
+            ? `${storePrefix}_objects.${field.name}[${binding}]`
+            : `${storePrefix}.${field.name}[${binding}]`;
+      const nextValue =
+        field.category === "string"
+          ? `__internRuntimeString(world, ${componentAccessor}.${field.name})`
+          : `${componentAccessor}.${field.name}`;
+      lines.push(
+        `if (__resolved && typeof __resolved === "object" && ${JSON.stringify(component.name)} in __resolved && ${componentAccessor} && typeof ${componentAccessor} === "object" && ${JSON.stringify(field.name)} in ${componentAccessor}) { ${storeAccessor} = ${nextValue}; }`,
+      );
+    }
+  }
+
+  return lines;
 }
 
 function buildCollectionStateProxyLines(
@@ -721,6 +872,75 @@ function buildNamedEntityStateProxyLines(
       `});`,
     ];
   });
+}
+
+function buildCollectionDataComponentProxyLines(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  wrapperBinding: string,
+): string[] {
+  return buildDataComponentProxyLines(entity, binding, storeBinding, wrapperBinding);
+}
+
+function buildNamedEntityDataComponentProxyLines(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  wrapperBinding: string,
+): string[] {
+  return buildDataComponentProxyLines(entity, binding, storeBinding, wrapperBinding);
+}
+
+function buildDataComponentProxyLines(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  wrapperBinding: string,
+): string[] {
+  const lines: string[] = [];
+
+  for (const component of entity.dataComponents) {
+    lines.push(`${wrapperBinding}.components[${JSON.stringify(component.name)}] = {};`);
+    for (const field of component.fields) {
+      const componentStore = resolveDataComponentStoreAccessor(
+        entity,
+        binding,
+        storeBinding,
+        component.name,
+        field.name,
+      );
+      const getter =
+        field.category === "string"
+          ? `() => __resolveRuntimeString(world, ${componentStore})`
+          : `() => ${componentStore}`;
+      lines.push(
+        `Object.defineProperty(${wrapperBinding}.components[${JSON.stringify(component.name)}], ${JSON.stringify(field.name)}, { enumerable: true, get: ${getter} });`,
+      );
+    }
+  }
+
+  return lines;
+}
+
+function resolveDataComponentStoreAccessor(
+  entity: LoweredEntityModel,
+  binding: string,
+  storeBinding: string,
+  componentName: string,
+  fieldName: string,
+): string {
+  const storePrefix = `${storeBinding}_component_${sanitizeRenderName(componentName)}`;
+  const field = entity.dataComponents
+    .find((component) => component.name === componentName)
+    ?.fields.find((candidate) => candidate.name === fieldName);
+  if (field?.category === "string") {
+    return `${storePrefix}_strings.${fieldName}[${binding}]`;
+  }
+  if (field?.category === "structured") {
+    return `${storePrefix}_objects.${fieldName}[${binding}]`;
+  }
+  return `${storePrefix}.${fieldName}[${binding}]`;
 }
 
 function buildCollectionFsmContextProxyLines(

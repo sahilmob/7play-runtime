@@ -12,7 +12,6 @@ import type {
 
 import type { ProgramAnalysis, StateFieldCategory } from "@/analysis/program";
 import type { NamedValue, SemanticEntity, SemanticProgram } from "@/semantic-model/program";
-import type { ComponentKeys } from "@/runtime-types";
 
 export type SemanticStateField = {
   name: string;
@@ -28,7 +27,8 @@ export type SemanticComponentOption = {
 };
 
 export type SemanticComponent = {
-  kind: ComponentKeys;
+  kind: string;
+  builtin: boolean;
   property: PropertyAssignment;
   initializer: ObjectLiteralExpression;
   options: Map<string, SemanticComponentOption>;
@@ -57,6 +57,7 @@ export type SemanticEntityModel = {
   stateFields: Map<string, SemanticStateField>;
   fsmContextFields: Map<string, SemanticStateField>;
   components: Map<string, SemanticComponent>;
+  componentFields: Map<string, Map<string, SemanticStateField>>;
   onStart: Map<string, SemanticSystem>;
   onUpdate: Map<string, SemanticSystem>;
   fsm?: SemanticStateMachine;

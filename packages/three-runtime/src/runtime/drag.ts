@@ -26,6 +26,31 @@ export function attachDrag(runtime: ThreeRuntime): void {
   const dragObjectWorldPosition = new Vector3();
   let draggedEntity: number | undefined;
 
+  const releaseDraggedEntity = (entity: number) => {
+    updatePointerPositionFromScreen(
+      runtime.world.input.pointerScreenX,
+      runtime.world.input.pointerScreenY,
+      entity,
+    );
+    if (hasRuntimeComponent(runtime.world, entity, DragFollowPointer)) {
+      stageRuntimeEntityMovement(
+        runtime.world,
+        entity,
+        pointerPosition.x,
+        pointerPosition.y,
+        pointerPosition.z,
+        "drag",
+      );
+    }
+    draggedEntity = undefined;
+    dragOffset.set(0, 0, 0);
+    if (DragState.active[entity] !== 0) {
+      const prev = DragState.active[entity] ?? 0;
+      DragState.active[entity] = 0;
+      commitRuntimeStateWrite(runtime.world, "DragState.active", "dragging", entity, prev, 0);
+    }
+  };
+
   const updateDragPlane = (entity: number) => {
     const object = getRuntimeObject3D(runtime, entity);
     if (!object) return false;
@@ -206,22 +231,14 @@ export function attachDrag(runtime: ThreeRuntime): void {
         dragOffset.set(0, 0, 0);
       }
 
-      if (runtime.world.input.pointerReleased) {
-        if (draggedEntity !== undefined) {
-          const entity = draggedEntity;
-          updatePointerPositionFromScreen(
-            runtime.world.input.pointerScreenX,
-            runtime.world.input.pointerScreenY,
-            entity,
-          );
-          draggedEntity = undefined;
-          dragOffset.set(0, 0, 0);
-          if (DragState.active[entity] !== 0) {
-            const prev = DragState.active[entity] ?? 0;
-            DragState.active[entity] = 0;
-            commitRuntimeStateWrite(runtime.world, "DragState.active", "dragging", entity, prev, 0);
-          }
-        }
+      if (runtime.world.input.pointerReleased && draggedEntity !== undefined) {
+        releaseDraggedEntity(draggedEntity);
+      } else if (
+        draggedEntity !== undefined &&
+        !runtime.world.input.pointerDown &&
+        !runtime.world.input.pointerPressed
+      ) {
+        releaseDraggedEntity(draggedEntity);
       }
 
       for (const entity of dragFollowQuery(runtime.world)) {

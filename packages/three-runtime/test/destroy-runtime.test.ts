@@ -14,7 +14,6 @@ import {
 } from "@/runtime/core";
 import { claimRuntimeEntity, createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
-import { createRuntimePipe } from "@/runtime/pipe";
 import { raycastRuntimeEntities } from "@/runtime/spatial";
 import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
 import { createRuntimeStreamRegistry } from "@/runtime/streams";
@@ -61,7 +60,7 @@ function createDestroyTestWorld() {
       disposed: false,
     },
     destroy: {
-      queued: new Set(),
+      queued: new Map(),
     },
     systems: {
       frame: [],
@@ -87,12 +86,6 @@ function createDestroyTestWorld() {
       scopeObservationIds: new Map(),
     },
     claims: createRuntimeEntityClaimRegistry(),
-    pipes: {
-      entityPipeIds: new Map(),
-      instances: new Map(),
-      nextId: 1,
-      scopePipeIds: new Map(),
-    },
     instances: undefined as never,
     metadata: {
       pathDefinitions: [],
@@ -307,12 +300,7 @@ describe("three-runtime/destroy-runtime", () => {
     const runtime = createDestroyTestRuntime();
     const near = createRaycastableMeshEntity(runtime, { x: 0.4, z: 0 });
     const far = createRaycastableMeshEntity(runtime, { x: 1.4, z: 0 });
-    const pipeId = createRuntimePipe(runtime.world, {
-      kind: "entity",
-      entity: near,
-    });
-
-    expect(claimRuntimeEntity(runtime.world, pipeId, near, "projectile-impact")).toBe(true);
+    expect(claimRuntimeEntity(runtime.world, near, "projectile-impact")).toBe(true);
 
     const hits = raycastRuntimeEntities(runtime, {
       origin: new Vector3(-1, 0, 0),

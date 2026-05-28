@@ -2,7 +2,6 @@ import { addRuntimeComponent } from "../bitecs";
 import { RuntimeStateMachineState } from "../components/fsm";
 import { commitRuntimeStateWrite } from "../state-signals";
 import { disposeRuntimeObservationScope } from "../observation";
-import { disposeRuntimePipeScope } from "../pipe";
 import { internRuntimeString, resolveRuntimeString } from "../string-table";
 import { createRuntimeFsmMachine } from "./machine";
 import { createRuntimeFsmInstance, sendRuntimeFsmEvent } from "./instance";
@@ -96,19 +95,44 @@ export function sendRuntimeEntityStateEvent(
     return false;
   }
   const context = resolveRuntimeEntityFsmContext(world, entity);
-  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-    Object.assign(context, payload);
-  }
   const previousState = resolveRuntimeEntityState(world, entity);
   if (!previousState) {
     return false;
+  }
+  const transition = instance.machine.states[previousState]?.on?.[eventType];
+  if (!transition) {
+    return false;
+  }
+  const previousPayloadEntries =
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? new Map(
+          Object.keys(payload).map((key) => [
+            key,
+            {
+              hadKey: Object.prototype.hasOwnProperty.call(context, key),
+              value: context[key],
+            },
+          ]),
+        )
+      : null;
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    Object.assign(context, payload);
   }
   const resolvedNextState = sendRuntimeFsmEvent(instance, previousState, context, {
     type: eventType,
     payload,
   });
   if (!resolvedNextState) {
-    return true;
+    if (previousPayloadEntries) {
+      for (const [key, entry] of previousPayloadEntries) {
+        if (entry.hadKey) {
+          context[key] = entry.value;
+        } else {
+          delete context[key];
+        }
+      }
+    }
+    return false;
   }
   const lifecycleHooks = world.fsm.lifecycleHooks[entity];
   lifecycleHooks?.onExit?.(world, {
@@ -136,7 +160,6 @@ export function sendRuntimeEntityStateEvent(
     state: previousState,
   };
   disposeRuntimeObservationScope(world, previousScope);
-  disposeRuntimePipeScope(world, previousScope);
   return true;
 }
 

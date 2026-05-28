@@ -60,6 +60,12 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 2,
     returnCategory: "structured",
   },
+  destroyed: {
+    args: [["structured", "entity", "runtimeObject", "entityRef"]],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
   overlapChanges: {
     args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
@@ -83,19 +89,18 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   },
   filter: {
     minArgs: 1,
-    maxArgs: 2,
-    returnCategory: "pipeOperator",
+    maxArgs: 1,
+    returnCategory: "structured",
   },
   debounceTime: {
-    args: ["structured", "scalar"],
-    minArgs: 2,
-    maxArgs: 2,
+    args: ["scalar"],
+    minArgs: 1,
+    maxArgs: 1,
     returnCategory: "structured",
   },
   distinctUntilChanged: {
-    args: ["structured"],
-    minArgs: 1,
-    maxArgs: 1,
+    minArgs: 0,
+    maxArgs: 0,
     returnCategory: "structured",
   },
   fromEvent: {
@@ -121,22 +126,15 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "scalar",
   },
-  observe: {
-    minArgs: 2,
-  },
-  pipe: {
-    minArgs: 2,
-    returnCategory: "structured",
-  },
   spawn: {
     minArgs: 1,
     maxArgs: 1,
-    returnCategory: "pipeOperator",
+    returnCategory: "entityRef",
   },
   claimEntity: {
     minArgs: 1,
     maxArgs: 2,
-    returnCategory: "pipeOperator",
+    returnCategory: "boolean",
   },
   take: {
     args: ["scalar"],
@@ -150,15 +148,14 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "pipeOperator",
   },
-  animate: {
-    minArgs: 2,
-    maxArgs: 2,
+  tap: {
+    minArgs: 1,
+    maxArgs: 1,
     returnCategory: "pipeOperator",
   },
-  destroyTarget: {
-    minArgs: 0,
-    maxArgs: 0,
-    returnCategory: "pipeOperator",
+  animate: {
+    minArgs: 3,
+    maxArgs: 3,
   },
   pathPosition: {
     args: [["entity", "runtimeObject", "entityRef"]],
@@ -269,9 +266,9 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 2,
   },
   destroy: {
-    args: [["entity", "runtimeObject", "entityRef"]],
+    args: [["entity", "runtimeObject", "entityRef"], "structured"],
     minArgs: 1,
-    maxArgs: 1,
+    maxArgs: 2,
   },
   activate: {
     args: [["entity", "runtimeObject", "entityRef"]],

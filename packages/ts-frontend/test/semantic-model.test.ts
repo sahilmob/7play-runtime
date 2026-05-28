@@ -49,7 +49,7 @@ describe("semantic-model", () => {
           },
           onStart: {
             watch(self, world) {
-              observe(overlapChanges(tree), (change) => {
+              overlapChanges(tree).subscribe((change) => {
                 if (change.added.length > 0) {
                   moveTo(vec3(0, 0, 0));
                 }

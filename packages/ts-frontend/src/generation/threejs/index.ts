@@ -8,6 +8,7 @@ import {
 import { buildEntity } from "./entities";
 import { generateHudEntities } from "./hud";
 import { generateCameraSetup, generateRuntimeBinding, generateRuntimeImports } from "./runtime";
+import { ensureRenderTemplateDeclaration } from "./render-templates";
 import { emitStatements } from "./statements";
 import {
   collectCollectionComponentFields,
@@ -19,6 +20,7 @@ import {
   hasOverlayEntities,
   hasStructuredState,
   hasStringState,
+  indent,
   resolveGeneratorSpatialProfile,
 } from "./shared";
 
@@ -49,6 +51,14 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     renderTemplateKeys: new Set(),
   };
 
+  for (const [name, prefab] of program.prefabs) {
+    ensureRenderTemplateDeclaration(
+      { kind: "prefab", name, entity: prefab },
+      state,
+      emitStatements,
+    );
+  }
+
   const imports = [
     `import { addRuntimeComponent as addComponent } from "@7play/three-runtime/runtime/bitecs";`,
     `import { ${[
@@ -78,7 +88,9 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
       ? `await __loadModelAssets(__modelUrls);`
       : "",
     program.features.sound ? `await __loadSoundAssets(__soundUrls);` : "",
+    `const __pendingSetups = [];`,
     rootBody,
+    `for (const __setup of __pendingSetups) {\n${indent(`__setup();`)}\n}`,
     generateCameraSetup(program),
     hasOverlayEntities(program) ? generateHudEntities(program, bindingMap) : "",
     `__start();`,

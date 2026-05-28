@@ -49,7 +49,7 @@ describe("semantic-program", () => {
           },
           onStart: {
             watch(self, world) {
-              observe(overlapChanges(tree), (change) => {});
+              overlapChanges(tree).subscribe((change) => {});
             }
           },
           children: {

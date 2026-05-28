@@ -22,7 +22,6 @@ export function collectProgramFeatures(
     motion: false,
     observation: false,
     pointer: false,
-    pipe: false,
     pathFollow: false,
     raycast: false,
     repeatedRender: false,
@@ -43,7 +42,6 @@ export function collectProgramFeatures(
     features.motion ||= hasStaticMotionStatements(entity);
     features.observation ||= hasObserveStatements(entity);
     features.pointer ||= hasPointerObserveStatements(entity);
-    features.pipe ||= hasPipeStatements(entity);
     features.pathFollow ||= entity.components.some((component) => component.kind === "pathFollow");
     features.raycast ||= entity.features.render.raycastable || hasRaycastStatements(entity);
     features.repeatedRender ||=
@@ -89,6 +87,15 @@ function hasPointerObserveStatementsInBody(statements: LoweredStatement[]): bool
       (statement.source.helper === "fromEvent" || statement.source.helper === "hitsPointer")
     ) {
       return true;
+    }
+    if (statement.kind === "observe") {
+      return (
+        hasPointerExpression(statement.source) ||
+        hasPointerObserveStatementsInBody(statement.callback.body)
+      );
+    }
+    if (statement.kind === "helper-call") {
+      return statement.args.some((arg) => hasPointerExpression(arg));
     }
     if (statement.kind === "expression") {
       return hasPointerExpression(statement.expression);
@@ -149,14 +156,6 @@ function hasPointerExpression(expression: LoweredExpression): boolean {
     return expression.entries.some((entry) => hasPointerExpression(entry.value));
   }
   return false;
-}
-
-function hasPipeStatements(entity: LoweredEntityModel): boolean {
-  return (
-    entity.onStart.some((system) => hasPipeStatementsInBody(system.body)) ||
-    entity.onUpdate.some((system) => hasPipeStatementsInBody(system.body)) ||
-    collectFsmBodies(entity).some((body) => hasPipeStatementsInBody(body))
-  );
 }
 
 function hasObserveStatements(entity: LoweredEntityModel): boolean {
@@ -252,39 +251,6 @@ function hasTransformWriteStatementsInBody(statements: LoweredStatement[]): bool
   });
 }
 
-function hasPipeStatementsInBody(statements: LoweredStatement[]): boolean {
-  return statements.some((statement) => {
-    if (statement.kind === "observe") {
-      return (
-        hasPipeStatementsInBody(statement.callback.body) || hasPipeExpression(statement.source)
-      );
-    }
-    if (statement.kind === "helper-call") {
-      return statement.helper === "pipe";
-    }
-    if (statement.kind === "expression") {
-      return hasPipeExpression(statement.expression);
-    }
-    if (statement.kind === "const") {
-      return hasPipeExpression(statement.initializer);
-    }
-    if (statement.kind === "state-assignment") {
-      return hasPipeExpression(statement.value);
-    }
-    if (statement.kind === "if") {
-      return (
-        hasPipeExpression(statement.condition) ||
-        hasPipeStatementsInBody(statement.thenBody) ||
-        hasPipeStatementsInBody(statement.elseBody ?? [])
-      );
-    }
-    if (statement.kind === "for" || statement.kind === "for-of") {
-      return hasPipeStatementsInBody(statement.body);
-    }
-    return false;
-  });
-}
-
 function hasRaycastStatements(entity: LoweredEntityModel): boolean {
   return (
     entity.onStart.some((system) => hasRaycastStatementsInBody(system.body)) ||
@@ -361,39 +327,6 @@ function hasRaycastExpression(expression: LoweredExpression): boolean {
       return hasRaycastExpression(expression.target) || hasRaycastExpression(expression.index);
     case "object-literal":
       return expression.entries.some((entry) => hasRaycastExpression(entry.value));
-    default:
-      return false;
-  }
-}
-
-function hasPipeExpression(expression: LoweredExpression): boolean {
-  switch (expression.kind) {
-    case "helper-call":
-      return expression.helper === "pipe" || expression.args.some((arg) => hasPipeExpression(arg));
-    case "pipe-filter":
-      return hasPipeExpression(expression.predicate);
-    case "source-map":
-      return hasPipeExpression(expression.expression);
-    case "property-access":
-      return hasPipeExpression(expression.target);
-    case "unary":
-      return hasPipeExpression(expression.operand);
-    case "binary":
-      return hasPipeExpression(expression.left) || hasPipeExpression(expression.right);
-    case "conditional":
-      return (
-        hasPipeExpression(expression.condition) ||
-        hasPipeExpression(expression.whenTrue) ||
-        hasPipeExpression(expression.whenFalse)
-      );
-    case "vector-constructor":
-      return expression.args.some((arg) => hasPipeExpression(arg));
-    case "array-literal":
-      return expression.items.some((item) => hasPipeExpression(item));
-    case "element-access":
-      return hasPipeExpression(expression.target) || hasPipeExpression(expression.index);
-    case "object-literal":
-      return expression.entries.some((entry) => hasPipeExpression(entry.value));
     default:
       return false;
   }

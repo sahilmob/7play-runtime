@@ -34,10 +34,11 @@ import { resolveSpatialProfile } from "./spatial-profile";
 import { attachRuntimeStreams, disposeRuntimeStreams } from "./streams";
 import { createRuntimeWorld } from "./world";
 import { clearRuntimeMoveIntent } from "./move-intent";
-import { disposeAllRuntimePipes, disposeRuntimeEntityPipes } from "./pipe";
+import { releaseRuntimeEntityClaims } from "./claim";
 import { disposeAllRuntimeObservations, disposeRuntimeEntityObservations } from "./observation";
 import { disposeRuntimeEntityStateSignals } from "./state-signals";
 import { disposeRuntimeEntityStateChanges } from "./fsm/entity";
+import type { RuntimeDestroyMetadata } from "./types";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
   const spatialProfile = resolveSpatialProfile(options);
@@ -261,7 +262,6 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   }
   addRuntimeCleanup(runtime, () => {
     disposeAllRuntimeObservations(world);
-    disposeAllRuntimePipes(world);
     disposeRuntimeStreams(world);
     renderer.setAnimationLoop(null);
     timer.disconnect();
@@ -331,19 +331,27 @@ export function deactivateRuntimeEntity(runtime: ThreeRuntime, entity: number): 
   RuntimeFlags.active[entity] = 0;
 }
 
-export function destroyRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
+export function destroyRuntimeEntity(
+  runtime: ThreeRuntime,
+  entity: number,
+  metadata?: RuntimeDestroyMetadata,
+): void {
   const descendants = [...collectDescendants(runtime.world, entity)];
   for (const child of descendants) {
-    teardownRuntimeEntity(runtime, child);
+    teardownRuntimeEntity(runtime, child, metadata);
   }
-  teardownRuntimeEntity(runtime, entity);
+  teardownRuntimeEntity(runtime, entity, metadata);
 }
 
-export function queueRuntimeEntityDestroy(runtime: ThreeRuntime, entity: number): void {
+export function queueRuntimeEntityDestroy(
+  runtime: ThreeRuntime,
+  entity: number,
+  metadata?: RuntimeDestroyMetadata,
+): void {
   if (RuntimeFlags.alive[entity] !== 1) {
     return;
   }
-  runtime.world.destroy.queued.add(entity);
+  runtime.world.destroy.queued.set(entity, metadata);
 }
 
 export function flushQueuedRuntimeEntityDestroy(runtime: ThreeRuntime): void {
@@ -351,14 +359,14 @@ export function flushQueuedRuntimeEntityDestroy(runtime: ThreeRuntime): void {
     return;
   }
 
-  const queued = [...runtime.world.destroy.queued];
+  const queued = [...runtime.world.destroy.queued.entries()];
   runtime.world.destroy.queued.clear();
 
-  for (const entity of queued) {
+  for (const [entity, metadata] of queued) {
     if (RuntimeFlags.alive[entity] !== 1) {
       continue;
     }
-    destroyRuntimeEntity(runtime, entity);
+    destroyRuntimeEntity(runtime, entity, metadata);
   }
 }
 
@@ -395,12 +403,17 @@ function collectDescendants(world: object, entity: number, descendants = new Set
   return descendants;
 }
 
-function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
+function teardownRuntimeEntity(
+  runtime: ThreeRuntime,
+  entity: number,
+  metadata?: RuntimeDestroyMetadata,
+): void {
   runtime.world.destroy.queued.delete(entity);
+  emitRuntimeDestroyEvent(runtime.world, entity, metadata);
   disposeRuntimeEntityObservations(runtime.world, entity);
-  disposeRuntimeEntityPipes(runtime.world, entity);
   disposeRuntimeEntityStateSignals(runtime.world, entity);
   disposeRuntimeEntityStateChanges(runtime.world, entity);
+  releaseRuntimeEntityClaims(runtime.world, entity);
   runtime.world.systems.update[entity] = undefined;
   runtime.world.repeatedRender.owners.delete(entity);
   if (runtime.world.fsm) {
@@ -430,4 +443,22 @@ function teardownRuntimeEntity(runtime: ThreeRuntime, entity: number): void {
   RuntimeFlags.active[entity] = 0;
   RuntimeFlags.visible[entity] = 0;
   removeRuntimeEntity(runtime.world, entity);
+}
+
+function emitRuntimeDestroyEvent(
+  world: ThreeRuntime["world"],
+  entity: number,
+  metadata?: RuntimeDestroyMetadata,
+): void {
+  const namedEntitySlot = world.metadata.namedEntitySlots?.[entity];
+  const runtimeObjectSlot = world.metadata.runtimeObjectSlots?.[entity];
+  const target =
+    namedEntitySlot?.owner?.[namedEntitySlot.key] ??
+    runtimeObjectSlot?.items?.[runtimeObjectSlot.index] ??
+    entity;
+  world.streams.destroy.next({
+    entity,
+    target,
+    destroyerId: metadata?.destroyerId ?? null,
+  });
 }

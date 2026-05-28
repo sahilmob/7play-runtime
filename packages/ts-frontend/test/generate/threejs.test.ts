@@ -43,7 +43,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 tap(self, world) {
-                  observe(fromEvent("pointerdown"), (_event) => {
+                  fromEvent("pointerdown").subscribe((_event) => {
                     if (hitsPointer(self) && !self.state.scored) {
                       self.state.scored = true;
                       self.state.taps = self.state.taps + 1;
@@ -181,10 +181,51 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __queueDestroyEntity = (entity) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity); };`,
+      `const __queueDestroyEntity = (entity, metadata) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity, metadata); };`,
     );
     expect(result.code).toContain(`runner_state.removed[runner] = true;`);
     expect(result.code).toContain(`__queueDestroyEntity(runner);`);
+  });
+
+  it("should lower destroyed(...) observe sources into runtime destroy observers", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          cell: {
+            state: {
+              alive: true
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            cells: collection(prefabs.cell, { from: range(3) }),
+            tracker: {
+              onStart: {
+                watch(self, world) {
+                  destroyed(world.cells).subscribe((event) => {
+                    if (event.destroyerId === self) {
+                      log(event.target);
+                    }
+                  });
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`__destroyedSource(world.cells)`);
+    expect(result.code).toContain(
+      `const __destroyedSource = (target) => __runtimeDestroyedSourceHelper(world, target);`,
+    );
   });
 
   it("should route authored state writes through the runtime state signal commit hook", () => {
@@ -199,7 +240,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 tap(self, world) {
-                  observe(fromEvent("pointerdown"), (_event) => {
+                  fromEvent("pointerdown").subscribe((_event) => {
                   self.state.scored = true;
                   self.state.label = "active";
                   });
@@ -245,7 +286,7 @@ describe("generate/threejs", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(self.fsm.context.ready, (ready) => {
+                self.fsm.context.ready.subscribe((ready) => {
                   if (!ready) {
                     self.fsm.context.ready = true;
                     self.fsm.context.label = "active";
@@ -289,26 +330,25 @@ describe("generate/threejs", () => {
     );
   });
 
-  it("should lower finite pipe chains into scoped runtime pipes", () => {
+  it("should lower helper-driven raycast flow without runtime pipe helpers", () => {
     const result = compileSevenPlayTs(
       `
-        const sounds = {
-          pop: "./pop.mp3"
+        const prefabs = {
+          tracer: {}
         };
 
         const root = {
           onUpdate: {
             shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                delay(75),
-                playSoundOnce(pop, { volume: 0.5 }),
-                destroyTarget()
-              );
+              const hits = raycast({
+                origin: vec3(0, 0, 0),
+                direction: vec3(1, 0, 0)
+              });
+              const hit = hits[0];
+              claimEntity(hit.target, "projectile-impact");
+              const tracer = spawn(prefabs.tracer);
+              animate(tracer, moveTo(hit.point), { duration: 75 });
+              destroy(hit.target);
             }
           }
         };
@@ -320,129 +360,17 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/pipe`);
+    expect(result.code).toContain(`const hits = __raycast(`);
+    expect(result.code).toContain(`__claimEntity(`);
     expect(result.code).toContain(
-      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
+      `const tracer = (() => { const __spawned = __renderTemplate_prefab_tracer`,
     );
-    expect(result.code).toContain(
-      `const __createPipe = (scope) => __createRuntimePipeHelper(world, scope);`,
-    );
-    expect(result.code).toContain(
-      `const __pipeDelay = (pipeId, delayMs, callback) => __scheduleRuntimePipeDelayHelper(world, pipeId, delayMs, callback);`,
-    );
-    expect(result.code).toContain(
-      `const __pipeAnimate = (pipeId, durationMs, onProgress, onComplete) => __scheduleRuntimePipeAnimationHelper(world, pipeId, durationMs, onProgress, onComplete);`,
-    );
-    expect(result.code).toContain(
-      `const __resolvePipeTargetEntity = (value) => { if (value == null) return null; if (typeof value === "number") return value; if (typeof value === "object" && "target" in value) return value.target ?? null; return __resolveRuntimeObjectEntity(value); };`,
-    );
-    expect(result.code).toContain(`const __pipe`);
-    expect(result.code).toContain(`__createPipe({ kind: "entity", entity: root });`);
-    expect(result.code).toContain(`__pipeDelay(`);
-    expect(result.code).toContain(`__createSoundController("pop", { volume: 0.5 });`);
-    expect(result.code).toContain(`const __pipeTarget`);
-    expect(result.code).toContain(`__queueDestroyEntity(__pipeTarget`);
+    expect(result.code).toContain(`__animateMoveTo(`);
+    expect(result.code).toContain(`__queueDestroyEntity(hit.target);`);
   });
 
-  it("should lower explicit pipe step functions with hit locals", () => {
-    const result = compileSevenPlayTs(
-      `
-        const root = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                (hit) => {
-                  log(hit.distance);
-                  destroy(hit.target);
-                }
-              );
-            }
-          }
-        };
-      `,
-      {
-        backend: "threejs",
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`let __pipeCurrent`);
-    expect(result.code).toContain(`console.log(__pipeCurrent`);
-    expect(result.code).toContain(`.distance`);
-    expect(result.code).toContain(`__queueDestroyEntity(__pipeCurrent`);
-    expect(result.code).toContain(`.target);`);
-  });
-
-  it("should lower filter predicates before downstream pipe stages", () => {
-    const result = compileSevenPlayTs(
-      `
-        const root = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                filter((hit: RaycastHit) => hit.itemIndex >= 0),
-                (hit) => {
-                  destroy(hit.target);
-                }
-              );
-            }
-          }
-        };
-      `,
-      {
-        backend: "threejs",
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`if (!(__pipeCurrent`);
-    expect(result.code).toContain(`.itemIndex >= 0))`);
-    expect(result.code).toContain(`__queueDestroyEntity(__pipeCurrent`);
-    expect(result.code).toContain(`.target);`);
-  });
-
-  it("should lower capture-based pipe helper steps onto the same current binding", () => {
-    const result = compileSevenPlayTs(
-      `
-        const root = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                destroy($1.target)
-              );
-            }
-          }
-        };
-      `,
-      {
-        backend: "threejs",
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`let __pipeCurrent`);
-    expect(result.code).toContain(`__queueDestroyEntity(__pipeCurrent`);
-    expect(result.code).toContain(`.target);`);
-  });
-
-  it("should lower state-owned observe setup into runtime observations", () => {
+  it("should lower state-owned subscriptions into runtime observations", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -458,19 +386,9 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   active(self, world) {
-                    observe(
-                      raycast({
-                        origin: vec3(0, 0, 0),
-                        direction: vec3(1, 0, 0)
-                      }),
-                      (hits) => {
-                        pipe(
-                          hits,
-                          take(1),
-                          destroyTarget()
-                        );
-                      }
-                    );
+                    query(world.runner).subscribe((hits) => {
+                      destroy(hits[0]);
+                    });
                   }
                 }
               }
@@ -494,11 +412,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(
       `__observeSource({ kind: "state", entity: runner, state: "active" }, __querySource(() => `,
     );
-    expect(result.code).toContain(`const __observed`);
-    expect(result.code).toContain(`const __pipe`);
-    expect(result.code).toContain(
-      `__createPipe({ kind: "state", entity: runner, state: "active" });`,
-    );
+    expect(result.code).toContain(`__queueDestroyEntity(__observed0[0]);`);
   });
 
   it("should lower state observe sources into signal-backed runtime observations", () => {
@@ -517,7 +431,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(self.state.ready, (ready) => {
+                    self.state.ready.subscribe((ready) => {
                       log(ready);
                     });
                   }
@@ -557,7 +471,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(matchesState(self, "active"), (active) => {
+                    matchesState(self, "active").subscribe((active) => {
                       log(active);
                     });
                   }
@@ -596,7 +510,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(currentState(self), (state) => {
+                    currentState(self).subscribe((state) => {
                       log(state);
                     });
                   }
@@ -635,7 +549,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(stateChanges(self), (change) => {
+                    stateChanges(self).subscribe((change) => {
                       log(change.to);
                     });
                   }
@@ -688,7 +602,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(query(world.cells), (cells) => {
+                    query(world.cells).subscribe((cells) => {
                       log(cells.length);
                     });
                   }
@@ -744,7 +658,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(query(world.cells, (cell) => cell.state.goal === 0), (cells) => {
+                    query(world.cells, (cell) => cell.state.goal === 0).subscribe((cells) => {
                       log(cells.length);
                     });
                   }
@@ -800,7 +714,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(queryChanges(world.cells, (cell) => cell.state.goal === 0), (change) => {
+                    queryChanges(world.cells, (cell) => cell.state.goal === 0).subscribe((change) => {
                       log(change.added.length);
                       log(change.removed.length);
                       log(change.current.length);
@@ -845,7 +759,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(overlapChanges(world.zone), (change) => {
+                    overlapChanges(world.zone).subscribe((change) => {
                       log(change.added.length);
                       log(change.removed.length);
                       log(change.current.length);
@@ -889,7 +803,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(timer(250), (elapsed) => {
+                    timer(250).subscribe((elapsed) => {
                       log(elapsed);
                     });
                   }
@@ -926,7 +840,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(interval(100), (tick) => {
+                    interval(100).subscribe((tick) => {
                       log(tick);
                     });
                   }
@@ -963,13 +877,13 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(fromEvent("pointerdown"), (event) => {
+                    fromEvent("pointerdown").subscribe((event) => {
                       log(event.pressed);
                     });
-                    observe(fromEvent("pointermove"), (event) => {
+                    fromEvent("pointermove").subscribe((event) => {
                       log(event.moved);
                     });
-                    observe(fromEvent("keydown"), (event) => {
+                    fromEvent("keydown").subscribe((event) => {
                       log(event.key);
                       log(event.code);
                     });
@@ -1006,7 +920,7 @@ describe("generate/threejs", () => {
     );
   });
 
-  it("should lower composed observe sources through the rxjs-backed composition helpers", () => {
+  it("should lower composed subscriptions through the rxjs-backed composition helpers", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -1020,22 +934,18 @@ describe("generate/threejs", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(
-                  map(
-                    filter(
-                      combineLatest(
-                        distinctUntilChanged(self.state.ready),
-                        debounceTime(fromEvent("pointermove"), 200),
-                        interval(1000)
-                      ),
-                      (value) => value[0]
-                    ),
-                    (value) => value
-                  ),
-                  (value) => {
+                combineLatest(
+                  self.state.ready.pipe(distinctUntilChanged()),
+                  fromEvent("pointermove").pipe(debounceTime(200)),
+                  interval(1000)
+                )
+                  .pipe(
+                    filter((value) => value[0]),
+                    map((value) => value),
+                  )
+                  .subscribe((value) => {
                     log(value);
-                  }
-                );
+                  });
               }
             }
           }
@@ -1093,7 +1003,7 @@ describe("generate/threejs", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(fromEvent("pointerdown"), (event) => {
+                    fromEvent("pointerdown").subscribe((event) => {
                       if (hitsPointer(world.button)) {
                         log(event.type);
                       }
@@ -1130,7 +1040,7 @@ describe("generate/threejs", () => {
         const root = {
           onStart: {
             boot(self, world) {
-              observe(fromEvent("keydown"), (event) => {
+              fromEvent("keydown").subscribe((event) => {
                 log(event.key);
               });
             }
@@ -1139,7 +1049,7 @@ describe("generate/threejs", () => {
             runner: {
               onStart: {
                 attach(self, world) {
-                  observe(fromEvent("pointerdown"), (event) => {
+                  fromEvent("pointerdown").subscribe((event) => {
                     log(event.type);
                   });
                 }
@@ -1163,27 +1073,27 @@ describe("generate/threejs", () => {
     );
   });
 
-  it("should lower animate pipe operators into blocking pipe animations", () => {
+  it("should defer sibling onStart setup until later named entities exist", () => {
     const result = compileSevenPlayTs(
       `
-        const prefabs = {
-          tracer: {}
-        };
-
         const root = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                claimEntity($1.target),
-                spawn(prefabs.tracer),
-                animate(moveTo($1.point), { duration: 75 }),
-                destroyTarget()
-              );
+          children: {
+            early: {
+              onStart: {
+                attach(self, world) {
+                  currentState(world.later).subscribe((value) => {
+                    log(value);
+                  });
+                }
+              }
+            },
+            later: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                }
+              }
             }
           }
         };
@@ -1195,27 +1105,53 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const __pendingSetups = [];`);
+    expect(result.code).toContain(`const early = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`const later = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`__pendingSetups.push(() => {`);
     expect(result.code).toContain(
-      `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
+      `__observeSource({ kind: "entity", entity: early }, __currentStateSource(__resolveRuntimeObjectEntity(world.later)), (__observed`,
     );
-    expect(result.code).toContain(
-      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
+    expect(result.code).toContain(`for (const __setup of __pendingSetups) {`);
+    expect(
+      result.code.indexOf(`const later = __createRuntimeEntity(new Group(), root);`),
+    ).toBeLessThan(result.code.indexOf(`for (const __setup of __pendingSetups) {`));
+  });
+
+  it("should lower animate helper calls into runtime move animations", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {}
+        };
+
+        const root = {
+          onUpdate: {
+            shoot(self, world) {
+              const hits = raycast({
+                origin: vec3(0, 0, 0),
+                direction: vec3(1, 0, 0)
+              });
+              const hit = hits[0];
+              const tracer = spawn(prefabs.tracer);
+              claimEntity(hit.target);
+              animate(tracer, moveTo(hit.point), { duration: 75 });
+              destroy(hit.target);
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
     );
-    expect(result.code).toContain(
-      `const __pipeAddCleanup = (pipeId, cleanup) => __addRuntimePipeCleanupHelper(world, pipeId, cleanup);`,
-    );
-    expect(result.code).toContain(
-      `const __pipeClaimEntity = (pipeId, entity) => entity != null && __claimRuntimeEntityHelper(world, pipeId, entity);`,
-    );
-    expect(result.code).toContain(
-      `const __pipeAnimate = (pipeId, durationMs, onProgress, onComplete) => __scheduleRuntimePipeAnimationHelper(world, pipeId, durationMs, onProgress, onComplete);`,
-    );
-    expect(result.code).toContain(`if (!__pipeClaimEntity(`);
-    expect(result.code).toContain(`const __pipeSubject`);
-    expect(result.code).toContain(`__pipeAddCleanup(`);
-    expect(result.code).toContain(`__pipeAnimate(`);
-    expect(result.code).toContain(`const __pipeMoveStartX`);
-    expect(result.code).toContain(`__moveEntityTo(__pipeSubject`);
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).not.toContain(`@7play/three-runtime/runtime/pipe`);
+    expect(result.code).toContain(`__claimEntity(hit.target, "default");`);
+    expect(result.code).toContain(`__animateMoveTo(tracer`);
+    expect(result.code).toContain(`__queueDestroyEntity(hit.target);`);
   });
 
   it("should lower activate and deactivate helper calls into runtime activation helpers", () => {
@@ -1716,7 +1652,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 watch(self, world) {
-                  observe(overlapChanges(zone), (change) => {
+                  overlapChanges(zone).subscribe((change) => {
                     if (change.added.length > 0) {
                       log("enter");
                       self.state.active = true;
@@ -1766,7 +1702,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 watch(self, world) {
-                  observe(overlapChanges(zone), (change) => {
+                  overlapChanges(zone).subscribe((change) => {
                     if (change.added.length > 0) {
                       self.state.active = true;
                     }
@@ -1837,7 +1773,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 watch(self, world) {
-                  observe(overlapChanges(zone), (change) => {
+                  overlapChanges(zone).subscribe((change) => {
                     if (change.added.length > 0) {
                       if (world.zone.state.open) {
                         self.state.active = true;
@@ -1935,7 +1871,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 attach(self, world) {
-                  observe(self.state.dragging, (dragging) => {
+                  self.state.dragging.subscribe((dragging) => {
                     if (!dragging) {
                       self.state.dropped = true;
                     }
@@ -1963,6 +1899,115 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`token_state.dropped[token] = true;`);
   });
 
+  it("should keep collection-item drag state subscriptions bound to the item entity", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          prop: {
+            state: {
+              dragging: false,
+              dropped: false
+            },
+            components: {
+              draggable: {
+                dragging: self.state.dragging,
+                followPointer: true
+              }
+            },
+            fsm: {
+              initial: "idle",
+              states: {
+                idle: {
+                  START_DRAG: "dragging"
+                },
+                dragging: {
+                  STOP_DRAG: "idle"
+                }
+              }
+            },
+            onStart: {
+              attach(self, world) {
+                self.state.dragging.subscribe((dragging) => {
+                  if (dragging) {
+                    transition("START_DRAG");
+                  } else if (matchesState(self, "dragging")) {
+                    transition("STOP_DRAG");
+                  }
+                });
+              }
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            props: collection(prefabs.prop, { from: range(2) })
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `__observeSource({ kind: "entity", entity: __propsItem }, __stateSource("DragState.active", "dragging", __propsItem, undefined),`,
+    );
+    expect(result.code).toContain(`__sendState(__propsItem, "START_DRAG");`);
+    expect(result.code).toContain(`__sendState(__propsItem, "STOP_DRAG");`);
+    expect(result.code).not.toContain(`__sendState(props_item, "START_DRAG");`);
+    expect(result.code).not.toContain(`__sendState(props_item, "STOP_DRAG");`);
+  });
+
+  it("should include pointer helpers when hitsPointer is used inside a drag-state subscription callback", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            dropZone: {},
+            token: {
+              state: {
+                dragging: false
+              },
+              components: {
+                draggable: {
+                  dragging: self.state.dragging,
+                  followPointer: true
+                }
+              },
+              onStart: {
+                attach(self, world) {
+                  self.state.dragging.subscribe((dragging) => {
+                    if (!dragging && hitsPointer(world.dropZone)) {
+                      log("released over zone");
+                    }
+                  });
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { attachPointerInput } from "@7play/three-runtime/runtime/pointer-input";`,
+    );
+    expect(result.code).toContain(`pointerHitsRuntimeEntity as __pointerHitsRuntimeEntityHelper`);
+    expect(result.code).toContain(
+      `const __hitsPointer = (entity) => __pointerHitsRuntimeEntityHelper(__runtime, entity);`,
+    );
+    expect(result.code).toContain(`if (!__observed`);
+    expect(result.code).toContain(`__hitsPointer(__resolveRuntimeObjectEntity(world.dropZone))`);
+  });
+
   it("should support raw input driven drag intent with followPointer in onStart", () => {
     const result = compileSevenPlayTs(
       `
@@ -1981,13 +2026,13 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 attach(self, world) {
-                  observe(fromEvent("pointerdown"), (_event) => {
+                  fromEvent("pointerdown").subscribe((_event) => {
                     if (hitsPointer(self)) {
                       self.state.dragging = true;
                     }
                   });
 
-                  observe(fromEvent("pointerup"), (_event) => {
+                  fromEvent("pointerup").subscribe((_event) => {
                     if (self.state.dragging) {
                       self.state.dragging = false;
                     }
@@ -2600,15 +2645,19 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __renderRoot_state = createStoreComponent({ stock: "f32" });`,
+      `const ____renderTemplate_prefab_woodBundleRoot_state = createStoreComponent({ stock: "f32" });`,
     );
     expect(result.code).toContain(
-      `const __renderRoot_state_strings = createStoreComponent({ label: "ui32" });`,
+      `const ____renderTemplate_prefab_woodBundleRoot_state_strings = createStoreComponent({ label: "ui32" });`,
     );
-    expect(result.code).toContain(`addComponent(world, __renderRoot_state, __renderRoot);`);
-    expect(result.code).toContain(`__renderRoot_state.stock[__renderRoot] = 2;`);
     expect(result.code).toContain(
-      `__renderRoot_state_strings.label[__renderRoot] = __internRuntimeString(world, "wood");`,
+      `addComponent(world, ____renderTemplate_prefab_woodBundleRoot_state, ____renderTemplate_prefab_woodBundleRoot);`,
+    );
+    expect(result.code).toContain(
+      `____renderTemplate_prefab_woodBundleRoot_state.stock[____renderTemplate_prefab_woodBundleRoot] = 2;`,
+    );
+    expect(result.code).toContain(
+      `____renderTemplate_prefab_woodBundleRoot_state_strings.label[____renderTemplate_prefab_woodBundleRoot] = __internRuntimeString(world, "wood");`,
     );
   });
 
@@ -2650,13 +2699,17 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`addComponent(world, Updatable, __renderRoot);`);
-    expect(result.code).toContain(`__setEntityUpdate(__renderRoot, () => {`);
     expect(result.code).toContain(
-      `__renderRoot_state.bob[__renderRoot] = __renderRoot_state.bob[__renderRoot] + 1;`,
+      `addComponent(world, Updatable, ____renderTemplate_prefab_woodBundleRoot);`,
     );
     expect(result.code).toContain(
-      `__moveEntityBy(__renderRoot, 0, __renderRoot_state.bob[__renderRoot], 0);`,
+      `__setEntityUpdate(____renderTemplate_prefab_woodBundleRoot, () => {`,
+    );
+    expect(result.code).toContain(
+      `____renderTemplate_prefab_woodBundleRoot_state.bob[____renderTemplate_prefab_woodBundleRoot] = ____renderTemplate_prefab_woodBundleRoot_state.bob[____renderTemplate_prefab_woodBundleRoot] + 1;`,
+    );
+    expect(result.code).toContain(
+      `__moveEntityBy(____renderTemplate_prefab_woodBundleRoot, 0, ____renderTemplate_prefab_woodBundleRoot_state.bob[____renderTemplate_prefab_woodBundleRoot], 0);`,
     );
   });
 
@@ -2677,7 +2730,7 @@ describe("generate/threejs", () => {
             },
             onStart: {
               attach(self, world) {
-                observe(self.state.dragging, (dragging) => {
+                self.state.dragging.subscribe((dragging) => {
                   if (dragging) {
                     self.state.moves = self.state.moves + 1;
                   }
@@ -2711,11 +2764,21 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`addComponent(world, Draggable, __renderRoot);`);
-    expect(result.code).toContain(`addComponent(world, DragState, __renderRoot);`);
-    expect(result.code).toContain(`addComponent(world, DragFollowPointer, __renderRoot);`);
-    expect(result.code).toContain(`DragState.active[__renderRoot] = false;`);
-    expect(result.code).not.toContain(`__registerDragHandlers(__renderRoot, {`);
+    expect(result.code).toContain(
+      `addComponent(world, Draggable, ____renderTemplate_prefab_woodBundleRoot);`,
+    );
+    expect(result.code).toContain(
+      `addComponent(world, DragState, ____renderTemplate_prefab_woodBundleRoot);`,
+    );
+    expect(result.code).toContain(
+      `addComponent(world, DragFollowPointer, ____renderTemplate_prefab_woodBundleRoot);`,
+    );
+    expect(result.code).toContain(
+      `DragState.active[____renderTemplate_prefab_woodBundleRoot] = false;`,
+    );
+    expect(result.code).not.toContain(
+      `__registerDragHandlers(____renderTemplate_prefab_woodBundleRoot, {`,
+    );
   });
 
   it("should register overlap handlers for rendered prefab templates", () => {
@@ -2728,7 +2791,7 @@ describe("generate/threejs", () => {
             },
             onStart: {
               watch(self, world) {
-                observe(overlapChanges(targetZone), (change) => {
+                overlapChanges(targetZone).subscribe((change) => {
                   if (change.added.length > 0) {
                     self.state.visits = self.state.visits + 1;
                   }
@@ -2770,10 +2833,10 @@ describe("generate/threejs", () => {
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).not.toContain(`OverlapLifecycle`);
     expect(result.code).toContain(
-      `__observeSource({ kind: "entity", entity: __renderRoot }, __queryChangesSource(() => __overlap(__renderRoot, targetZone, targetZone)),`,
+      `__observeSource({ kind: "entity", entity: ____renderTemplate_prefab_woodBundleRoot }, __queryChangesSource(() => __overlap(____renderTemplate_prefab_woodBundleRoot, targetZone, targetZone)),`,
     );
     expect(result.code).toContain(
-      `__renderRoot_state.visits[__renderRoot] = __renderRoot_state.visits[__renderRoot] + 1;`,
+      `____renderTemplate_prefab_woodBundleRoot_state.visits[____renderTemplate_prefab_woodBundleRoot] = ____renderTemplate_prefab_woodBundleRoot_state.visits[____renderTemplate_prefab_woodBundleRoot] + 1;`,
     );
   });
 
@@ -2909,7 +2972,7 @@ describe("generate/threejs", () => {
               },
               onStart: {
                 tap(self, world) {
-                  observe(fromEvent("pointerdown"), (_event) => {
+                  fromEvent("pointerdown").subscribe((_event) => {
                     if (hitsPointer(self)) {
                       log("tap");
                     }

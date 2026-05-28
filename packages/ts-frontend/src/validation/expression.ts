@@ -1,6 +1,7 @@
 import { ROOT } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { FUNCTION_BODY_HELPER_SPECS } from "@/lib/builtins";
+import { parseObservablePipeExpression } from "@/lib/observable-chain";
 import { getPropertyAccessChain } from "@/lib/property-access";
 import {
   BinaryExpression,
@@ -89,6 +90,10 @@ export const inferExpressionCategory = (
   }
 
   if (Node.isCallExpression(expression)) {
+    const parsedObservablePipe = parseObservablePipeExpression(expression);
+    if (parsedObservablePipe) {
+      return inferExpressionCategory(systemPath, parsedObservablePipe.source, ctx, options);
+    }
     return inferCallExpressionCategory(systemPath, expression, ctx, options);
   }
 
@@ -99,9 +104,6 @@ export const inferExpressionCategory = (
     const target = inferExpressionCategory(systemPath, expression.getExpression(), ctx, options);
     if (target.category === "raycastHits") {
       return { category: "raycastHit" };
-    }
-    if (target.category === "structured") {
-      return { category: "structured" };
     }
     return { category: "unknown" };
   }
@@ -211,16 +213,15 @@ const inferCallExpressionCategory = (
   }
 
   if (
+    helperName === "take" ||
+    helperName === "delay" ||
+    helperName === "tap" ||
     helperName === "debounceTime" ||
     helperName === "distinctUntilChanged" ||
     helperName === "filter" ||
     helperName === "map"
   ) {
-    const sourceArg = expression.getArguments()[0];
-    if (sourceArg && Node.isExpression(sourceArg)) {
-      return inferExpressionCategory(systemPath, sourceArg, ctx, _options);
-    }
-    return { category: "unknown" };
+    return { category: "pipeOperator" };
   }
 
   if (helperName === "combineLatest") {

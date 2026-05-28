@@ -5,6 +5,8 @@ import { threeRuntimeTsSources } from "../generated/runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
+  RXJS_MODULE_ID,
+  RXJS_ROOT_MODULE,
   THREE_ADDITIONS_PREFIX,
   THREE_MESH_BVH_MODULE_ID,
   THREE_MESH_BVH_ROOT_MODULE,
@@ -70,6 +72,17 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
 
       return {
         path: TROIKA_THREE_TEXT_ROOT_MODULE,
+        namespace: THREE_MODULE_NAMESPACE,
+      };
+    });
+
+    build.onResolve({ filter: /^rxjs$/ }, (args) => {
+      if (args.path !== RXJS_MODULE_ID) {
+        return;
+      }
+
+      return {
+        path: RXJS_ROOT_MODULE,
         namespace: THREE_MODULE_NAMESPACE,
       };
     });

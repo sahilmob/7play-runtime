@@ -2,17 +2,20 @@ import type { ThreeRuntimeWorld } from "./types";
 
 export type RuntimeStateSignalListener = (next: unknown, prev: unknown) => void;
 
+type RuntimeStateSignalFieldRegistry = {
+  listeners: Map<number, Set<RuntimeStateSignalListener>>;
+  versions: number[];
+};
+
 export type RuntimeStateSignalRegistry = {
-  entityKeys: Map<number, Set<string>>;
-  listeners: Map<string, Map<number, Set<RuntimeStateSignalListener>>>;
-  versions: Map<string, number[]>;
+  entityFields: Map<number, Set<string>>;
+  stores: Map<string, Map<string, RuntimeStateSignalFieldRegistry>>;
 };
 
 export function createRuntimeStateSignalRegistry(): RuntimeStateSignalRegistry {
   return {
-    entityKeys: new Map(),
-    listeners: new Map(),
-    versions: new Map(),
+    entityFields: new Map(),
+    stores: new Map(),
   };
 }
 
@@ -28,15 +31,10 @@ export function commitRuntimeStateWrite(
     return;
   }
 
-  const key = resolveRuntimeStateSignalKey(storeId, field);
-  let versions = world.stateSignals.versions.get(key);
-  if (!versions) {
-    versions = [];
-    world.stateSignals.versions.set(key, versions);
-  }
-  versions[entity] = (versions[entity] ?? 0) + 1;
+  const fieldRegistry = getOrCreateRuntimeStateSignalFieldRegistry(world, storeId, field);
+  fieldRegistry.versions[entity] = (fieldRegistry.versions[entity] ?? 0) + 1;
 
-  const listeners = world.stateSignals.listeners.get(key)?.get(entity);
+  const listeners = fieldRegistry.listeners.get(entity);
   if (!listeners || listeners.size === 0) {
     return;
   }
@@ -52,43 +50,36 @@ export function subscribeRuntimeStateSignal(
   entity: number,
   listener: RuntimeStateSignalListener,
 ): () => void {
-  const key = resolveRuntimeStateSignalKey(storeId, field);
-  let fieldListeners = world.stateSignals.listeners.get(key);
-  if (!fieldListeners) {
-    fieldListeners = new Map();
-    world.stateSignals.listeners.set(key, fieldListeners);
-  }
-  let entityListeners = fieldListeners.get(entity);
+  const fieldRegistry = getOrCreateRuntimeStateSignalFieldRegistry(world, storeId, field);
+  let entityListeners = fieldRegistry.listeners.get(entity);
   if (!entityListeners) {
     entityListeners = new Set();
-    fieldListeners.set(entity, entityListeners);
+    fieldRegistry.listeners.set(entity, entityListeners);
   }
   entityListeners.add(listener);
 
-  let entityKeys = world.stateSignals.entityKeys.get(entity);
-  if (!entityKeys) {
-    entityKeys = new Set();
-    world.stateSignals.entityKeys.set(entity, entityKeys);
+  let entityFields = world.stateSignals.entityFields.get(entity);
+  if (!entityFields) {
+    entityFields = new Set();
+    world.stateSignals.entityFields.set(entity, entityFields);
   }
-  entityKeys.add(key);
+  entityFields.add(resolveRuntimeStateSignalFieldKey(storeId, field));
 
   return () => {
     entityListeners.delete(listener);
     if (entityListeners.size === 0) {
-      fieldListeners.delete(entity);
-      if (fieldListeners.size === 0) {
-        world.stateSignals.listeners.delete(key);
-      }
+      fieldRegistry.listeners.delete(entity);
+      pruneRuntimeStateSignalFieldRegistry(world, storeId, field);
     }
-    const ownedKeys = world.stateSignals.entityKeys.get(entity);
-    if (!ownedKeys) {
+    const ownedFields = world.stateSignals.entityFields.get(entity);
+    if (!ownedFields) {
       return;
     }
-    if (!world.stateSignals.listeners.get(key)?.has(entity)) {
-      ownedKeys.delete(key);
+    if (!fieldRegistry.listeners.has(entity)) {
+      ownedFields.delete(resolveRuntimeStateSignalFieldKey(storeId, field));
     }
-    if (ownedKeys.size === 0) {
-      world.stateSignals.entityKeys.delete(entity);
+    if (ownedFields.size === 0) {
+      world.stateSignals.entityFields.delete(entity);
     }
   };
 }
@@ -99,34 +90,91 @@ export function getRuntimeStateSignalVersion(
   field: string,
   entity: number,
 ): number {
-  return (
-    world.stateSignals.versions.get(resolveRuntimeStateSignalKey(storeId, field))?.[entity] ?? 0
-  );
+  return getRuntimeStateSignalFieldRegistry(world, storeId, field)?.versions[entity] ?? 0;
 }
 
 export function disposeRuntimeEntityStateSignals(world: ThreeRuntimeWorld, entity: number): void {
   if (!world.stateSignals) {
     return;
   }
-  const keys = world.stateSignals.entityKeys.get(entity);
-  if (keys) {
-    for (const key of keys) {
-      const listeners = world.stateSignals.listeners.get(key);
-      listeners?.delete(entity);
-      if (listeners && listeners.size === 0) {
-        world.stateSignals.listeners.delete(key);
-      }
+  const fields = world.stateSignals.entityFields.get(entity);
+  if (fields) {
+    for (const fieldKey of fields) {
+      const [storeId, field] = resolveRuntimeStateSignalFieldParts(fieldKey);
+      const fieldRegistry = getRuntimeStateSignalFieldRegistry(world, storeId, field);
+      fieldRegistry?.listeners.delete(entity);
+      pruneRuntimeStateSignalFieldRegistry(world, storeId, field);
     }
-    world.stateSignals.entityKeys.delete(entity);
+    world.stateSignals.entityFields.delete(entity);
   }
 
-  for (const versions of world.stateSignals.versions.values()) {
-    if (versions[entity] !== undefined) {
-      versions[entity] = 0;
+  for (const storeFields of world.stateSignals.stores.values()) {
+    for (const fieldRegistry of storeFields.values()) {
+      if (fieldRegistry.versions[entity] !== undefined) {
+        fieldRegistry.versions[entity] = 0;
+      }
     }
   }
 }
 
-function resolveRuntimeStateSignalKey(storeId: string, field: string): string {
+function getRuntimeStateSignalFieldRegistry(
+  world: ThreeRuntimeWorld,
+  storeId: string,
+  field: string,
+): RuntimeStateSignalFieldRegistry | undefined {
+  return world.stateSignals.stores.get(storeId)?.get(field);
+}
+
+function getOrCreateRuntimeStateSignalFieldRegistry(
+  world: ThreeRuntimeWorld,
+  storeId: string,
+  field: string,
+): RuntimeStateSignalFieldRegistry {
+  let storeFields = world.stateSignals.stores.get(storeId);
+  if (!storeFields) {
+    storeFields = new Map();
+    world.stateSignals.stores.set(storeId, storeFields);
+  }
+
+  let fieldRegistry = storeFields.get(field);
+  if (!fieldRegistry) {
+    fieldRegistry = {
+      listeners: new Map(),
+      versions: [],
+    };
+    storeFields.set(field, fieldRegistry);
+  }
+
+  return fieldRegistry;
+}
+
+function pruneRuntimeStateSignalFieldRegistry(
+  world: ThreeRuntimeWorld,
+  storeId: string,
+  field: string,
+): void {
+  const storeFields = world.stateSignals.stores.get(storeId);
+  const fieldRegistry = storeFields?.get(field);
+  if (!storeFields || !fieldRegistry) {
+    return;
+  }
+  if (fieldRegistry.listeners.size > 0) {
+    return;
+  }
+  storeFields.delete(field);
+  if (storeFields.size === 0) {
+    world.stateSignals.stores.delete(storeId);
+  }
+}
+
+function resolveRuntimeStateSignalFieldKey(storeId: string, field: string): string {
   return `${storeId}.${field}`;
+}
+
+function resolveRuntimeStateSignalFieldParts(fieldKey: string): [string, string] {
+  const dotIndex = fieldKey.indexOf(".");
+  if (dotIndex < 0) {
+    return [fieldKey, ""];
+  }
+  return [fieldKey.slice(0, dotIndex), fieldKey.slice(dotIndex + 1)];
 }

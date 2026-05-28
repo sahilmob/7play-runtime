@@ -7,6 +7,8 @@ import { threeRuntimeTsSources } from "@/generated/runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
+  RXJS_MODULE_ID,
+  RXJS_ROOT_MODULE,
   THREE_MESH_BVH_MODULE_ID,
   THREE_MESH_BVH_ROOT_MODULE,
   THREE_MODULE_ID,
@@ -86,6 +88,11 @@ describe("three-runtime/esbuild-plugin", () => {
       namespace: THREE_MODULE_NAMESPACE,
     });
 
+    expect(resolve({ path: RXJS_MODULE_ID, importer: "" })).toEqual({
+      path: RXJS_ROOT_MODULE,
+      namespace: THREE_MODULE_NAMESPACE,
+    });
+
     expect(
       resolve({
         path: "../math/MathUtils.js",
@@ -115,6 +122,7 @@ describe("three-runtime/esbuild-plugin", () => {
     expect(threeRuntimeModuleSources[TROIKA_THREE_TEXT_ROOT_MODULE]).toContain(
       "defineWorkerModule",
     );
+    expect(threeRuntimeModuleSources[RXJS_ROOT_MODULE]).toContain("Observable");
     expect(threeRuntimeTsSources["@7play/three-runtime/runtime/core"]).toContain(
       `import { ChildOf } from "./relations";`,
     );

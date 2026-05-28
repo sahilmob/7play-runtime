@@ -730,7 +730,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(self.fsm.context.ready, (ready) => {
+                self.fsm.context.ready.subscribe((ready) => {
                   if (!ready) {
                     self.fsm.context.ready = true;
                     self.fsm.context.label = "active";
@@ -753,6 +753,18 @@ describe("validation/system", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
+          fsm: {
+            initial: "idle",
+            context: {
+              nextGoal: 0
+            },
+            states: {
+              idle: {
+                START: "active"
+              },
+              active: {}
+            }
+          },
           children: {
             worker: {
               fsm: {
@@ -1246,39 +1258,36 @@ describe("validation/system", () => {
     );
   });
 
-  it("should accept finite pipe chains in update bodies", () => {
+  it("should accept helper-driven raycast flow in update bodies", () => {
     const result = compileSevenPlayTs(
       `
-        const sounds = {
-          pop: "./pop.mp3"
+        const prefabs = {
+          tracer: {}
         };
 
         const ${ROOT} = {
           onUpdate: {
             shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                delay(50),
-                playSoundOnce(pop, { volume: 0.5 }),
-                destroyTarget()
-              );
+              const hits = raycast({
+                origin: vec3(0, 0, 0),
+                direction: vec3(1, 0, 0)
+              });
+              const hit = hits[0];
+              const tracer = spawn(prefabs.tracer);
+              claimEntity(hit.target, "projectile-impact");
+              animate(tracer, moveTo(hit.point), { duration: 75 });
+              destroy(hit.target);
             }
           }
         };
       `,
-      {
-        fileName: "playable.sp",
-      },
+      { fileName: "playable.sp" },
     );
 
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should reject pipe operators outside pipe(...)", () => {
+  it("should reject observable operators outside an observable .pipe(...) chain", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -1289,300 +1298,66 @@ describe("validation/system", () => {
           }
         };
       `,
-      {
-        fileName: "playable.sp",
-      },
+      { fileName: "playable.sp" },
     );
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.move.take can only be used inside pipe(...).",
+      "root.onUpdate.move.take can only be used inside an observable .pipe(...) chain.",
     );
   });
 
-  it("should reject pipe when used as a value expression", () => {
+  it("should accept observable tap callbacks with 1 parameter", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          onUpdate: {
-            move(self, world) {
-              const result = pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1)
-              );
+          onStart: {
+            watch(self, world) {
+              interval(100)
+                .pipe(
+                  take(1),
+                  tap((tick) => {
+                    log(tick);
+                  }),
+                )
+                .subscribe((_tick) => {});
             }
           }
         };
       `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.move.pipe can only be used as a statement.",
-    );
-  });
-
-  it("should accept explicit pipe step functions over raycast hits", () => {
-    const result = compileSevenPlayTs(
-      `
-        const ${ROOT} = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                (hit) => {
-                  log(hit.distance);
-                  destroy(hit.target);
-                }
-              );
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
+      { fileName: "playable.sp" },
     );
 
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should accept filter predicates over raycast hits", () => {
+  it("should reject invalid observable tap callback arity", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                filter((hit: RaycastHit) => hit.itemIndex >= 0 && hit.distance > 0),
-                (hit) => {
-                  destroy(hit.target);
-                }
-              );
+          onStart: {
+            watch(self, world) {
+              interval(100)
+                .pipe(
+                  tap((tick, extra) => {
+                    log(tick);
+                  }),
+                )
+                .subscribe((_tick) => {});
             }
           }
         };
       `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-  });
-
-  it("should accept capture-based pipe helper steps over raycast hits", () => {
-    const result = compileSevenPlayTs(
-      `
-        const ${ROOT} = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                destroy($1.target)
-              );
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-  });
-
-  it("should reject unavailable pipe capture indexes", () => {
-    const result = compileSevenPlayTs(
-      `
-        const ${ROOT} = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                destroy($2.target)
-              );
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
+      { fileName: "playable.sp" },
     );
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.shoot.pipe only supplies $1 to capture-based operator steps.",
+      "root.onStart.watch.pipe callbacks must declare exactly 1 parameter.",
     );
   });
 
-  it("should reject invalid pipe step function arity", () => {
-    const result = compileSevenPlayTs(
-      `
-        const ${ROOT} = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                (hit, extra) => {
-                  log(hit);
-                }
-              );
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.shoot.pipe step functions must declare exactly 1 parameter.",
-    );
-  });
-
-  it("should accept animate pipe operators around moveTo capture steps", () => {
-    const result = compileSevenPlayTs(
-      `
-        const prefabs = {
-          tracer: {
-            components: {
-              sprite: { source: "shot" }
-            }
-          }
-        };
-
-        const root = {
-          onUpdate: {
-            shoot(self, world) {
-              pipe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                take(1),
-                claimEntity($1.target),
-                spawn(prefabs.tracer),
-                animate(moveTo($1.point), { duration: 75 }),
-                destroyTarget()
-              );
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-  });
-
-  it("should reject spawn outside pipe(...)", () => {
-    const result = compileSevenPlayTs(
-      `
-        const prefabs = {
-          tracer: {}
-        };
-
-        const root = {
-          onUpdate: {
-            shoot(self, world) {
-              spawn(prefabs.tracer);
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0]?.messageText).toBe(
-      "root.onUpdate.shoot.spawn can only be used inside pipe(...).",
-    );
-  });
-
-  it("should reject claimEntity outside pipe(...)", () => {
-    const result = compileSevenPlayTs(
-      `
-        const root = {
-          onUpdate: {
-            shoot(self, world) {
-              const hits = raycast({
-                origin: vec3(0, 0, 0),
-                direction: vec3(1, 0, 0)
-              });
-              claimEntity(hits[0].target);
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0]?.messageText).toBe(
-      "root.onUpdate.shoot.claimEntity can only be used inside pipe(...).",
-    );
-  });
-
-  it("should reject animate outside pipe(...)", () => {
-    const result = compileSevenPlayTs(
-      `
-        const root = {
-          onUpdate: {
-            move(self, world) {
-              animate(moveTo(vec3(1, 0, 0)), { duration: 75 });
-            }
-          }
-        };
-      `,
-      {
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.move.animate can only be used inside pipe(...).",
-    );
-  });
-
-  it("should accept observe inside fsm.onEnter with raycast sources", () => {
+  it("should accept subscribe inside fsm.onEnter with observable sources", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -1601,19 +1376,9 @@ describe("validation/system", () => {
                 },
                 onEnter: {
                   active(self, world) {
-                    observe(
-                      raycast({
-                        origin: vec3(0, 0, 0),
-                        direction: vec3(1, 0, 0)
-                      }),
-                      (hits) => {
-                        pipe(
-                          hits,
-                          take(1),
-                          destroyTarget()
-                        );
-                      }
-                    );
+                    query(world.runner).subscribe((hits) => {
+                      log(hits.length);
+                    });
                   }
                 }
               }
@@ -1629,21 +1394,18 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should reject observe outside fsm.onEnter", () => {
+  it("should reject subscribe outside fsm.onEnter", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
           onUpdate: {
             watch(self, world) {
-              observe(
-                raycast({
-                  origin: vec3(0, 0, 0),
-                  direction: vec3(1, 0, 0)
-                }),
-                (hits) => {
-                  log(hits.length);
-                }
-              );
+              raycast({
+                origin: vec3(0, 0, 0),
+                direction: vec3(1, 0, 0)
+              }).subscribe((hits) => {
+                log(hits.length);
+              });
             }
           }
         };
@@ -1655,7 +1417,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.watch.observe can only be used inside fsm.onEnter state lifecycle hooks or onStart setup hooks.",
+      "root.onUpdate.watch.subscribe can only be used inside fsm.onEnter state lifecycle hooks or onStart setup hooks.",
     );
   });
 
@@ -1673,7 +1435,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(self.state.ready, (ready) => {
+                self.state.ready.subscribe((ready) => {
                   log(ready);
                 });
               }
@@ -1703,7 +1465,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(matchesState(self, "active"), (active) => {
+                matchesState(self, "active").subscribe((active) => {
                   log(active);
                 });
               }
@@ -1733,7 +1495,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(currentState(self), (state) => {
+                currentState(self).subscribe((state) => {
                   log(state);
                 });
               }
@@ -1763,7 +1525,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(stateChanges(self), (change) => {
+                stateChanges(self).subscribe((change) => {
                   log(change.to);
                 });
               }
@@ -1810,6 +1572,61 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should reject undeclared FSM events and payload context fields", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            context: {
+              nextGoal: 0
+            },
+            states: {
+              idle: {
+                START: "active"
+              },
+              active: {}
+            }
+          },
+          children: {
+            worker: {
+              fsm: {
+                initial: "idle",
+                context: {
+                  nextGoal: 0
+                },
+                states: {
+                  idle: {
+                    START: "active"
+                  },
+                  active: {}
+                }
+              }
+            }
+          },
+          onUpdate: {
+            tick(self, world) {
+              transition("MISSING");
+              sendState(world.worker, "START", { wrongField: 1 });
+              matchesState(world.worker, "missing");
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics.map((diagnostic) => String(diagnostic.messageText))).toEqual(
+      expect.arrayContaining([
+        `root.onUpdate.tick.transition event references undeclared event "MISSING" on root.`,
+        `root.onUpdate.tick.sendState payload for world.worker references undeclared fsm.context field "wrongField" on worker.`,
+        `root.onUpdate.tick.matchesState state references undeclared state "missing" on worker.`,
+      ]),
+    );
+  });
+
   it("should accept query observe sources in the first slice", () => {
     const result = compileSevenPlayTs(
       `
@@ -1838,7 +1655,7 @@ describe("validation/system", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(query(world.cells), (cells) => {
+                    query(world.cells).subscribe((cells) => {
                       log(cells.length);
                     });
                   }
@@ -1884,7 +1701,7 @@ describe("validation/system", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(query(world.cells, (cell) => cell.state.goal === 0), (cells) => {
+                    query(world.cells, (cell) => cell.state.goal === 0).subscribe((cells) => {
                       log(cells.length);
                     });
                   }
@@ -1930,7 +1747,7 @@ describe("validation/system", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(queryChanges(world.cells, (cell) => cell.state.goal === 0), (change) => {
+                    queryChanges(world.cells, (cell) => cell.state.goal === 0).subscribe((change) => {
                       log(change.added.length);
                       log(change.removed.length);
                       log(change.current.length);
@@ -1964,7 +1781,7 @@ describe("validation/system", () => {
                 },
                 onEnter: {
                   idle(self, world) {
-                    observe(overlapChanges(world.zone), (change) => {
+                    overlapChanges(world.zone).subscribe((change) => {
                       log(change.added.length);
                       log(change.removed.length);
                       log(change.current.length);
@@ -1995,7 +1812,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(timer(250), (elapsed) => {
+                timer(250).subscribe((elapsed) => {
                   log(elapsed);
                 });
               }
@@ -2022,7 +1839,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(interval(100), (tick) => {
+                interval(100).subscribe((tick) => {
                   log(tick);
                 });
               }
@@ -2049,13 +1866,13 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(fromEvent("pointerdown"), (event) => {
+                fromEvent("pointerdown").subscribe((event) => {
                   log(event.pressed);
                 });
-                observe(fromEvent("pointermove"), (event) => {
+                fromEvent("pointermove").subscribe((event) => {
                   log(event.moved);
                 });
-                observe(fromEvent("keydown"), (event) => {
+                fromEvent("keydown").subscribe((event) => {
                   if (event.ctrlKey) {
                     log(event.key);
                     log(event.code);
@@ -2074,7 +1891,7 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should accept composed observe sources with combineLatest and debounce operators", () => {
+  it("should accept composed subscriptions with combineLatest and debounce operators", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -2088,22 +1905,18 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(
-                  map(
-                    filter(
-                      combineLatest(
-                        distinctUntilChanged(self.state.ready),
-                        debounceTime(fromEvent("pointermove"), 200),
-                        interval(1000)
-                      ),
-                      (value) => value[0]
-                    ),
-                    (value) => value
-                  ),
-                  (value) => {
+                combineLatest(
+                  self.state.ready.pipe(distinctUntilChanged()),
+                  fromEvent("pointermove").pipe(debounceTime(200)),
+                  interval(1000)
+                )
+                  .pipe(
+                    filter((value) => value[0]),
+                    map((value) => value),
+                  )
+                  .subscribe((value) => {
                     log(value);
-                  }
-                );
+                  });
               }
             }
           }
@@ -2115,6 +1928,36 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject helper-form observable composition once source.pipe(...) is the only composition entry", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          state: {
+            ready: false
+          },
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                filter(fromEvent("pointermove"), (value) => value.moved).subscribe((value) => {
+                  log(value);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).not.toHaveLength(0);
   });
 
   it("should allow hitsPointer as a helper inside fromEvent pointer callbacks", () => {
@@ -2135,7 +1978,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(fromEvent("pointerdown"), (event) => {
+                fromEvent("pointerdown").subscribe((event) => {
                   if (hitsPointer(world.button)) {
                     log(event.type);
                   }
@@ -2153,13 +1996,13 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should accept observe(...) inside onStart setup hooks", () => {
+  it("should accept subscribe(...) inside onStart setup hooks", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
           onStart: {
             boot(self, world) {
-              observe(fromEvent("keydown"), (event) => {
+              fromEvent("keydown").subscribe((event) => {
                 log(event.key);
               });
             }
@@ -2174,7 +2017,7 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
-  it("should reject non-raycast non-state observe sources in the first slice", () => {
+  it("should reject non-raycast non-state subscribe sources in the first slice", () => {
     const result = compileSevenPlayTs(
       `
         const root = {
@@ -2185,7 +2028,7 @@ describe("validation/system", () => {
             },
             onEnter: {
               idle(self, world) {
-                observe(range(3), (values) => {
+                range(3).subscribe((values) => {
                   log(values.length);
                 });
               }
@@ -2200,7 +2043,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.fsm.onEnter.idle.observe argument 1 must currently be a raycast(...) source, an observe-compatible composed source, direct state access, currentState(...), stateChanges(...), or matchesState(...).",
+      "root.fsm.onEnter.idle.subscribe source must currently be a raycast(...) source, a destroyed(...) source, an observable source, direct state access, currentState(...), stateChanges(...), or matchesState(...).",
     );
   });
 });

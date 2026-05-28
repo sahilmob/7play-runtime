@@ -6,12 +6,8 @@ import {
   SOUND_OPTION_SPECS,
 } from "@/lib/builtins";
 import { pushDiagnostic } from "@/lib/diagnostics";
-import {
-  containsPipeCapture,
-  isInsideImplicitPipeCaptureOperator,
-  isInsideNestedFunction,
-  PIPE_CAPTURE_IDENTIFIER,
-} from "@/lib/pipe-capture";
+import { isInsideImplicitPipeCaptureOperator, isInsideNestedFunction } from "@/lib/pipe-capture";
+import { parseObservablePipeExpression, parseObservableSubscription } from "@/lib/observable-chain";
 import { getPropertyAccessChain } from "@/lib/property-access";
 import {
   ArrowFunction,
@@ -35,6 +31,7 @@ import {
   VariableStatement,
   WhileStatement,
 } from "ts-morph";
+import type { StateFieldCategory } from "@/analysis/program";
 import {
   createFunctionScope,
   declareFunctionScopeBinding,
@@ -868,6 +865,17 @@ const validateCallExpression = (
   }
 
   if (Node.isPropertyAccessExpression(callee)) {
+    const parsedObservableSubscription = parseObservableSubscription(expression);
+    if (parsedObservableSubscription) {
+      validateObservableSubscription(
+        systemPath,
+        parsedObservableSubscription,
+        ctx,
+        scope,
+        currentEntityName,
+      );
+      return;
+    }
     return;
   }
 
@@ -882,16 +890,6 @@ const validateHelperCallArguments = (
   scope: FunctionScope,
   currentEntityName: string,
 ) => {
-  if (helperName === "pipe") {
-    validatePipeHelperCall(systemPath, expression, ctx, scope, currentEntityName);
-    return;
-  }
-
-  if (helperName === "observe") {
-    validateObserveHelperCall(systemPath, expression, ctx, scope, currentEntityName);
-    return;
-  }
-
   if (helperName === "query" || helperName === "queryChanges" || helperName === "overlapChanges") {
     validateQueryLikeHelperCall(
       systemPath,
@@ -909,20 +907,15 @@ const validateHelperCallArguments = (
     return;
   }
 
-  if (
-    helperName === "combineLatest" ||
-    helperName === "debounceTime" ||
-    helperName === "distinctUntilChanged" ||
-    (helperName === "filter" &&
-      isInsideObserveSourceContext(expression) &&
-      expression.getArguments().length === 2) ||
-    (helperName === "map" &&
-      isInsideObserveSourceContext(expression) &&
-      expression.getArguments().length === 2)
-  ) {
+  if (helperName === "destroyed") {
+    validateDestroyedHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
+  if (helperName === "combineLatest") {
     validateComposableSourceHelperCall(
       systemPath,
-      helperName as "combineLatest" | "debounceTime" | "distinctUntilChanged" | "filter" | "map",
+      "combineLatest",
       expression,
       ctx,
       scope,
@@ -932,17 +925,62 @@ const validateHelperCallArguments = (
   }
 
   if (
-    helperName === "spawn" ||
-    helperName === "claimEntity" ||
+    (helperName === "filter" ||
+      helperName === "map" ||
+      helperName === "debounceTime" ||
+      helperName === "distinctUntilChanged") &&
+    isInsideObservablePipeContext(expression)
+  ) {
+    return;
+  }
+
+  if (
+    helperName === "transition" ||
+    helperName === "sendState" ||
+    helperName === "currentState" ||
+    helperName === "stateChanges" ||
+    helperName === "matchesState"
+  ) {
+    validateStateMachineHelperCall(
+      systemPath,
+      helperName,
+      expression,
+      ctx,
+      scope,
+      currentEntityName,
+    );
+    return;
+  }
+
+  if (helperName === "destroy") {
+    validateDestroyHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
+  if (helperName === "spawn") {
+    validateSpawnHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
+  if (helperName === "claimEntity") {
+    validateClaimEntityHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
+  if (helperName === "animate") {
+    validateAnimateHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
+  if (
     helperName === "take" ||
     helperName === "filter" ||
     helperName === "delay" ||
-    helperName === "animate" ||
-    helperName === "destroyTarget"
+    helperName === "tap"
   ) {
-    validatePipeOperatorHelperCall(
+    validateObservableOperatorHelperCall(
       systemPath,
-      helperName,
+      helperName as "take" | "filter" | "delay" | "tap",
       expression,
       ctx,
       scope,
@@ -957,9 +995,6 @@ const validateHelperCallArguments = (
   }
 
   if (helperName === "soundController" || helperName === "playSoundOnce") {
-    if (isNestedPipeOperatorCall(expression)) {
-      validatePipeOperatorContext(systemPath, helperName, expression, ctx);
-    }
     validateSoundPlaybackHelperCall(
       systemPath,
       helperName,
@@ -1017,17 +1052,385 @@ const validateHelperCallArguments = (
   }
 };
 
-const PIPE_OPERATOR_HELPERS = new Set([
-  "spawn",
-  "claimEntity",
-  "take",
-  "filter",
-  "delay",
-  "animate",
-  "playSoundOnce",
-  "destroyTarget",
-  "__step__",
-]);
+type ResolvedFsmTargetInfo = {
+  entityName: string;
+  stateNames: Set<string>;
+  eventNames: Set<string>;
+  contextFields: Map<string, StateFieldCategory>;
+};
+
+function validateDestroyedHelperCall(
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  if (!isInsideObserveSourceContext(expression)) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.destroyed can currently only be used as an observable source.`,
+    );
+    return;
+  }
+
+  const args = expression.getArguments();
+  if (args.length !== 1) {
+    pushDiagnostic(ctx, expression, `${systemPath}.destroyed must receive exactly 1 argument.`);
+    return;
+  }
+
+  const targetArg = args[0];
+  if (!targetArg || !Node.isExpression(targetArg)) {
+    return;
+  }
+
+  const targetCategory = inferExpressionCategory(systemPath, targetArg, ctx, {
+    scope: parentScope,
+    currentEntityName,
+  }).category;
+  if (isCategoryMismatch(["structured", "entity", "runtimeObject", "entityRef"], targetCategory)) {
+    pushDiagnostic(
+      ctx,
+      targetArg,
+      `${systemPath}.destroyed argument 1 must be structured, entity, entityRef, or runtimeObject.`,
+    );
+  }
+  validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
+}
+
+function validateDestroyHelperCall(
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  const args = expression.getArguments();
+  if (args.length < 1 || args.length > 2) {
+    pushDiagnostic(ctx, expression, `${systemPath}.destroy must receive 1 or 2 arguments.`);
+    return;
+  }
+
+  const targetArg = args[0];
+  if (targetArg && Node.isExpression(targetArg)) {
+    const category = inferExpressionCategory(systemPath, targetArg, ctx, {
+      scope: parentScope,
+      currentEntityName,
+    }).category;
+    if (isCategoryMismatch(["entity", "runtimeObject", "entityRef"], category)) {
+      pushDiagnostic(
+        ctx,
+        targetArg,
+        `${systemPath}.destroy argument 1 must be entity, entityRef, or runtimeObject.`,
+      );
+    }
+    validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
+  }
+
+  const optionsArg = args[1];
+  if (!optionsArg) {
+    return;
+  }
+  if (!Node.isObjectLiteralExpression(optionsArg)) {
+    pushDiagnostic(ctx, optionsArg, `${systemPath}.destroy argument 2 must be an object literal.`);
+    return;
+  }
+
+  for (const property of optionsArg.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      pushDiagnostic(
+        ctx,
+        property,
+        `${systemPath}.destroy argument 2 must use plain property assignments only.`,
+      );
+      continue;
+    }
+
+    if (property.getName() !== "destroyerId") {
+      pushDiagnostic(
+        ctx,
+        property,
+        `${systemPath}.destroy argument 2 only supports the "destroyerId" field.`,
+      );
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer) {
+      continue;
+    }
+    const category = inferExpressionCategory(systemPath, initializer, ctx, {
+      scope: parentScope,
+      currentEntityName,
+    }).category;
+    if (isCategoryMismatch(["entity", "runtimeObject", "entityRef"], category)) {
+      pushDiagnostic(
+        ctx,
+        initializer,
+        `${systemPath}.destroy argument 2.destroyerId must be entity, entityRef, or runtimeObject.`,
+      );
+    }
+  }
+}
+
+function validateStateMachineHelperCall(
+  systemPath: string,
+  helperName: "transition" | "sendState" | "currentState" | "stateChanges" | "matchesState",
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  const args = expression.getArguments();
+  const expectedArgCounts =
+    helperName === "transition"
+      ? [1, 2]
+      : helperName === "sendState"
+        ? [2, 3]
+        : helperName === "matchesState"
+          ? [2, 2]
+          : [1, 1];
+  if (args.length < expectedArgCounts[0] || args.length > expectedArgCounts[1]) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      expectedArgCounts[0] === expectedArgCounts[1]
+        ? `${systemPath}.${helperName} must receive exactly ${expectedArgCounts[0]} arguments.`
+        : `${systemPath}.${helperName} must receive ${expectedArgCounts[0]} or ${expectedArgCounts[1]} arguments.`,
+    );
+    return;
+  }
+
+  const targetInfo =
+    helperName === "transition"
+      ? resolveSelfFsmTargetInfo(ctx, currentEntityName)
+      : resolveFsmTargetInfoFromExpression(args[0], ctx, currentEntityName);
+  const targetLabel =
+    helperName === "transition"
+      ? currentEntityName
+      : args[0] && Node.isExpression(args[0])
+        ? args[0].getText()
+        : helperName;
+
+  if (!targetInfo) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.${helperName} target must resolve to an entity with a declared fsm.`,
+    );
+    return;
+  }
+
+  if (helperName === "currentState" || helperName === "stateChanges") {
+    if (args[0] && Node.isExpression(args[0])) {
+      validateExpression(systemPath, args[0], ctx, parentScope, currentEntityName);
+    }
+    return;
+  }
+
+  if (helperName === "matchesState") {
+    const stateArg = args[1];
+    if (args[0] && Node.isExpression(args[0])) {
+      validateExpression(systemPath, args[0], ctx, parentScope, currentEntityName);
+    }
+    validateFsmStateLiteral(systemPath, `${helperName} state`, stateArg, targetInfo, ctx);
+    return;
+  }
+
+  const eventArg = helperName === "transition" ? args[0] : args[1];
+  validateFsmEventLiteral(systemPath, `${helperName} event`, eventArg, targetInfo, ctx);
+
+  const payloadArg = helperName === "transition" ? args[1] : args[2];
+  validateFsmPayloadLiteral(
+    systemPath,
+    `${helperName} payload for ${targetLabel}`,
+    payloadArg,
+    targetInfo,
+    ctx,
+    parentScope,
+    currentEntityName,
+  );
+
+  if (helperName !== "transition" && args[0] && Node.isExpression(args[0])) {
+    validateExpression(systemPath, args[0], ctx, parentScope, currentEntityName);
+  }
+}
+
+function validateFsmEventLiteral(
+  systemPath: string,
+  label: string,
+  arg: import("ts-morph").Node | undefined,
+  targetInfo: ResolvedFsmTargetInfo,
+  ctx: ValidationCtx,
+): void {
+  if (!arg || (!Node.isStringLiteral(arg) && !Node.isNoSubstitutionTemplateLiteral(arg))) {
+    pushDiagnostic(ctx, arg ?? ctx.sourceFile, `${systemPath}.${label} must be a string literal.`);
+    return;
+  }
+
+  const eventName = arg.getLiteralText();
+  if (!targetInfo.eventNames.has(eventName)) {
+    pushDiagnostic(
+      ctx,
+      arg,
+      `${systemPath}.${label} references undeclared event "${eventName}" on ${targetInfo.entityName}.`,
+    );
+  }
+}
+
+function validateFsmStateLiteral(
+  systemPath: string,
+  label: string,
+  arg: import("ts-morph").Node | undefined,
+  targetInfo: ResolvedFsmTargetInfo,
+  ctx: ValidationCtx,
+): void {
+  if (!arg || (!Node.isStringLiteral(arg) && !Node.isNoSubstitutionTemplateLiteral(arg))) {
+    pushDiagnostic(ctx, arg ?? ctx.sourceFile, `${systemPath}.${label} must be a string literal.`);
+    return;
+  }
+
+  const stateName = arg.getLiteralText();
+  if (!targetInfo.stateNames.has(stateName)) {
+    pushDiagnostic(
+      ctx,
+      arg,
+      `${systemPath}.${label} references undeclared state "${stateName}" on ${targetInfo.entityName}.`,
+    );
+  }
+}
+
+function validateFsmPayloadLiteral(
+  systemPath: string,
+  label: string,
+  arg: import("ts-morph").Node | undefined,
+  targetInfo: ResolvedFsmTargetInfo,
+  ctx: ValidationCtx,
+  scope: FunctionScope,
+  currentEntityName: string,
+): void {
+  if (!arg) {
+    return;
+  }
+  if (!Node.isObjectLiteralExpression(arg)) {
+    pushDiagnostic(ctx, arg, `${systemPath}.${label} must be an object literal.`);
+    return;
+  }
+
+  for (const property of arg.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      pushDiagnostic(
+        ctx,
+        property,
+        `${systemPath}.${label} must use plain property assignments only.`,
+      );
+      continue;
+    }
+
+    const fieldName = property.getName();
+    const expectedCategory = targetInfo.contextFields.get(fieldName);
+    if (!expectedCategory) {
+      pushDiagnostic(
+        ctx,
+        property,
+        `${systemPath}.${label} references undeclared fsm.context field "${fieldName}" on ${targetInfo.entityName}.`,
+      );
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer) {
+      continue;
+    }
+    validateExpectedExpressionCategory(
+      systemPath,
+      `${targetInfo.entityName}.fsm.context.${fieldName}`,
+      initializer,
+      expectedCategory,
+      ctx,
+      { scope, currentEntityName },
+    );
+  }
+}
+
+function resolveSelfFsmTargetInfo(
+  ctx: ValidationCtx,
+  currentEntityName: string,
+): ResolvedFsmTargetInfo | null {
+  const entityInfo = ctx.analysis.entitiesByName.get(currentEntityName);
+  if (!entityInfo || entityInfo.fsmStateNames.size === 0) {
+    return null;
+  }
+  return {
+    entityName: currentEntityName,
+    stateNames: entityInfo.fsmStateNames,
+    eventNames: entityInfo.fsmEventNames,
+    contextFields: entityInfo.fsmContextFields,
+  };
+}
+
+function resolveFsmTargetInfoFromExpression(
+  expression: import("ts-morph").Node | undefined,
+  ctx: ValidationCtx,
+  currentEntityName: string,
+): ResolvedFsmTargetInfo | null {
+  if (!expression || !Node.isExpression(expression)) {
+    return null;
+  }
+
+  if (Node.isIdentifier(expression) && expression.getText() === "self") {
+    return resolveSelfFsmTargetInfo(ctx, currentEntityName);
+  }
+
+  if (Node.isPropertyAccessExpression(expression)) {
+    const chain = getPropertyAccessChain(expression);
+    if (chain?.[0] === "world" && chain.length === 2) {
+      const entityInfo = ctx.analysis.entitiesByName.get(chain[1]!);
+      if (entityInfo && entityInfo.fsmStateNames.size > 0) {
+        return {
+          entityName: chain[1]!,
+          stateNames: entityInfo.fsmStateNames,
+          eventNames: entityInfo.fsmEventNames,
+          contextFields: entityInfo.fsmContextFields,
+        };
+      }
+    }
+  }
+
+  if (Node.isElementAccessExpression(expression)) {
+    const collectionTarget = expression.getExpression();
+    if (Node.isPropertyAccessExpression(collectionTarget)) {
+      const chain = getPropertyAccessChain(collectionTarget);
+      if (chain?.[0] === "world" && chain.length === 2) {
+        const collectionInfo = ctx.analysis.collectionsByName.get(chain[1]!);
+        if (collectionInfo && collectionInfo.itemFsmStateNames.size > 0) {
+          return {
+            entityName: chain[1]!,
+            stateNames: collectionInfo.itemFsmStateNames,
+            eventNames: collectionInfo.itemFsmEventNames,
+            contextFields: collectionInfo.itemFsmContextFields,
+          };
+        }
+      }
+    }
+  }
+
+  if (Node.isIdentifier(expression)) {
+    const declaration = findNearestLocalVariableDeclaration(expression, expression.getText());
+    if (!declaration) {
+      return null;
+    }
+    const initializer = declaration.getInitializer();
+    if (!initializer || !Node.isExpression(initializer)) {
+      return null;
+    }
+    return resolveFsmTargetInfoFromExpression(initializer, ctx, currentEntityName);
+  }
+
+  return null;
+}
 
 function validateFromEventHelperCall(
   systemPath: string,
@@ -1038,7 +1441,7 @@ function validateFromEventHelperCall(
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath}.fromEvent can currently only be used as observe argument 1.`,
+      `${systemPath}.fromEvent can currently only be used as an observable source.`,
     );
     return;
   }
@@ -1080,7 +1483,7 @@ function validateFromEventHelperCall(
 
 function validateComposableSourceHelperCall(
   systemPath: string,
-  helperName: "combineLatest" | "debounceTime" | "distinctUntilChanged" | "filter" | "map",
+  helperName: "combineLatest",
   expression: CallExpression,
   ctx: ValidationCtx,
   parentScope: FunctionScope,
@@ -1090,7 +1493,7 @@ function validateComposableSourceHelperCall(
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath}.${helperName} can currently only be used inside observe argument 1.`,
+      `${systemPath}.${helperName} can currently only be used as an observable source.`,
     );
     return;
   }
@@ -1109,190 +1512,37 @@ function validateComposableSourceHelperCall(
       if (!Node.isExpression(arg)) {
         continue;
       }
-      if (!isComposableObserveSourceExpression(arg, ctx, parentScope, currentEntityName)) {
+      if (!isComposableObserveSourceExpression(arg)) {
         pushDiagnostic(
           ctx,
           arg,
-          `${systemPath}.combineLatest arguments must be observe-compatible sources.`,
+          `${systemPath}.combineLatest arguments must be observable-compatible sources.`,
         );
       }
       validateExpression(systemPath, arg, ctx, parentScope, currentEntityName);
     }
     return;
   }
-
-  if (
-    args.length !== 2 &&
-    (helperName === "debounceTime" || helperName === "filter" || helperName === "map")
-  ) {
-    pushDiagnostic(
-      ctx,
-      expression,
-      `${systemPath}.${helperName} must receive exactly 2 arguments.`,
-    );
-    return;
-  }
-
-  if (args.length !== 1 && helperName === "distinctUntilChanged") {
-    pushDiagnostic(
-      ctx,
-      expression,
-      `${systemPath}.distinctUntilChanged must receive exactly 1 argument.`,
-    );
-    return;
-  }
-
-  const sourceArg = args[0];
-  if (sourceArg && Node.isExpression(sourceArg)) {
-    if (!isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)) {
-      pushDiagnostic(
-        ctx,
-        sourceArg,
-        `${systemPath}.${helperName} argument 1 must be an observe-compatible source.`,
-      );
-    }
-    validateExpression(systemPath, sourceArg, ctx, parentScope, currentEntityName);
-  }
-
-  if (helperName === "debounceTime") {
-    const delayArg = args[1];
-    if (delayArg && Node.isExpression(delayArg)) {
-      const category = inferExpressionCategory(systemPath, delayArg, ctx, {
-        scope: parentScope,
-        currentEntityName,
-      }).category;
-      if (isCategoryMismatch("scalar", category)) {
-        pushDiagnostic(ctx, delayArg, `${systemPath}.debounceTime argument 2 must be "scalar".`);
-      }
-      validateExpression(systemPath, delayArg, ctx, parentScope, currentEntityName);
-    }
-  }
-
-  if (helperName === "filter" || helperName === "map") {
-    const callbackArg = args[1];
-    if (
-      !callbackArg ||
-      (!Node.isArrowFunction(callbackArg) && !Node.isFunctionExpression(callbackArg))
-    ) {
-      pushDiagnostic(
-        ctx,
-        expression,
-        `${systemPath}.${helperName} argument 2 must be a function callback.`,
-      );
-      return;
-    }
-
-    if (callbackArg.isAsync()) {
-      pushDiagnostic(ctx, callbackArg, `${systemPath}.${helperName} callbacks cannot be async.`);
-    }
-
-    if (callbackArg.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
-      pushDiagnostic(
-        ctx,
-        callbackArg,
-        `${systemPath}.${helperName} callbacks cannot be generators.`,
-      );
-    }
-
-    const params = callbackArg.getParameters();
-    if (params.length !== 1) {
-      pushDiagnostic(
-        ctx,
-        callbackArg,
-        `${systemPath}.${helperName} callbacks must declare exactly 1 parameter.`,
-      );
-      return;
-    }
-
-    const callbackScope = createFunctionScope(parentScope);
-    declareFunctionScopeBinding(callbackScope, params[0]!.getName(), "structured");
-    validateFunctionBodyWithScope(systemPath, callbackArg, ctx, callbackScope, currentEntityName);
-  }
 }
 
-function validateObserveHelperCall(
-  systemPath: string,
-  expression: CallExpression,
-  ctx: ValidationCtx,
-  parentScope: FunctionScope,
-  currentEntityName: string,
-): void {
-  if (!/\.fsm\.onEnter\./.test(systemPath) && !/\.onStart\./.test(systemPath)) {
-    pushDiagnostic(
-      ctx,
-      expression,
-      `${systemPath}.observe can only be used inside fsm.onEnter state lifecycle hooks or onStart setup hooks.`,
-    );
-    return;
-  }
-
-  const args = expression.getArguments();
-  if (args.length !== 2) {
-    pushDiagnostic(ctx, expression, `${systemPath}.observe must receive exactly 2 arguments.`);
-    return;
-  }
-
-  const sourceArg = args[0];
-  if (!sourceArg || !Node.isExpression(sourceArg)) {
-    return;
-  }
-  const sourceCategory = inferExpressionCategory(systemPath, sourceArg, ctx, {
-    scope: parentScope,
-    currentEntityName,
-  }).category;
-  if (
-    !isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName) &&
-    isCategoryMismatch("raycastHits", sourceCategory)
-  ) {
-    pushDiagnostic(
-      ctx,
-      sourceArg,
-      `${systemPath}.observe argument 1 must currently be a raycast(...) source, an observe-compatible composed source, direct state access, currentState(...), stateChanges(...), or matchesState(...).`,
+function isComposableObserveSourceExpression(expression: Expression): boolean {
+  const parsedObservablePipe = parseObservablePipeExpression(expression);
+  if (parsedObservablePipe) {
+    return (
+      isComposableObserveSourceExpression(parsedObservablePipe.source) &&
+      parsedObservablePipe.operators.every((operator) => {
+        const callee = operator.getExpression();
+        return (
+          Node.isIdentifier(callee) &&
+          (callee.getText() === "filter" ||
+            callee.getText() === "map" ||
+            callee.getText() === "debounceTime" ||
+            callee.getText() === "distinctUntilChanged")
+        );
+      })
     );
   }
 
-  const callbackArg = args[1];
-  if (
-    !callbackArg ||
-    (!Node.isArrowFunction(callbackArg) && !Node.isFunctionExpression(callbackArg))
-  ) {
-    pushDiagnostic(
-      ctx,
-      expression,
-      `${systemPath}.observe argument 2 must be a function callback.`,
-    );
-    return;
-  }
-
-  if (callbackArg.isAsync()) {
-    pushDiagnostic(ctx, callbackArg, `${systemPath}.observe callbacks cannot be async.`);
-  }
-
-  if (callbackArg.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
-    pushDiagnostic(ctx, callbackArg, `${systemPath}.observe callbacks cannot be generators.`);
-  }
-
-  const params = callbackArg.getParameters();
-  if (params.length !== 1) {
-    pushDiagnostic(
-      ctx,
-      callbackArg,
-      `${systemPath}.observe callbacks must declare exactly 1 parameter.`,
-    );
-    return;
-  }
-
-  const observeScope = createFunctionScope(parentScope);
-  declareFunctionScopeBinding(observeScope, params[0]!.getName(), sourceCategory);
-  validateFunctionBodyWithScope(systemPath, callbackArg, ctx, observeScope, currentEntityName);
-}
-
-function isComposableObserveSourceExpression(
-  expression: Expression,
-  ctx: ValidationCtx,
-  parentScope: FunctionScope,
-  currentEntityName: string,
-): boolean {
   if (
     Node.isPropertyAccessExpression(expression) &&
     (expression.getText().includes(".state.") || expression.getText().includes(".fsm.context."))
@@ -1312,6 +1562,7 @@ function isComposableObserveSourceExpression(
     helperName === "timer" ||
     helperName === "interval" ||
     helperName === "fromEvent" ||
+    helperName === "destroyed" ||
     helperName === "overlap" ||
     helperName === "overlapChanges" ||
     helperName === "query" ||
@@ -1320,62 +1571,11 @@ function isComposableObserveSourceExpression(
     return true;
   }
 
-  if (helperName === "distinctUntilChanged") {
-    const sourceArg = expression.getArguments()[0];
-    return (
-      !!(sourceArg && Node.isExpression(sourceArg)) &&
-      isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)
-    );
-  }
-
-  if (helperName === "debounceTime") {
-    const sourceArg = expression.getArguments()[0];
-    const delayArg = expression.getArguments()[1];
-    return (
-      !!(
-        sourceArg &&
-        Node.isExpression(sourceArg) &&
-        isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)
-      ) &&
-      !!(
-        delayArg &&
-        Node.isExpression(delayArg) &&
-        !isCategoryMismatch(
-          "scalar",
-          inferExpressionCategory("", delayArg, ctx, {
-            scope: parentScope,
-            currentEntityName,
-          }).category,
-        )
-      )
-    );
-  }
-
-  if (helperName === "filter" || helperName === "map") {
-    const sourceArg = expression.getArguments()[0];
-    const callbackArg = expression.getArguments()[1];
-    return (
-      !!(
-        sourceArg &&
-        Node.isExpression(sourceArg) &&
-        isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)
-      ) &&
-      !!(
-        callbackArg &&
-        (Node.isArrowFunction(callbackArg) || Node.isFunctionExpression(callbackArg)) &&
-        callbackArg.getParameters().length === 1
-      )
-    );
-  }
-
   if (helperName === "combineLatest") {
     return (
       expression.getArguments().length >= 2 &&
       expression.getArguments().every((arg) => {
-        return (
-          Node.isExpression(arg) &&
-          isComposableObserveSourceExpression(arg, ctx, parentScope, currentEntityName)
-        );
+        return Node.isExpression(arg) && isComposableObserveSourceExpression(arg);
       })
     );
   }
@@ -1386,24 +1586,49 @@ function isComposableObserveSourceExpression(
 function isInsideObserveSourceContext(expression: CallExpression): boolean {
   let current: Node = expression;
   while (true) {
-    const parentCall = current.getParentIfKind(SyntaxKind.CallExpression);
-    if (!parentCall) {
+    const parent = current.getParent();
+    if (!parent) {
       return false;
+    }
+
+    if (Node.isPropertyAccessExpression(parent) && parent.getExpression() === current) {
+      current = parent;
+      continue;
     }
 
     if (
-      Node.isIdentifier(parentCall.getExpression()) &&
-      parentCall.getExpression().getText() === "observe" &&
-      parentCall.getArguments()[0] === current
+      Node.isCallExpression(parent) &&
+      (parent.getArguments().some((arg) => arg === current) || parent.getExpression() === current)
     ) {
-      return true;
+      if (parseObservableSubscription(parent)) {
+        return true;
+      }
+      if (parseObservablePipeExpression(parent)) {
+        current = parent;
+        continue;
+      }
+      if (
+        Node.isIdentifier(parent.getExpression()) &&
+        parent.getExpression().getText() === "observe" &&
+        parent.getArguments()[0] === current
+      ) {
+        return true;
+      }
+      current = parent;
+      continue;
     }
 
-    if (!parentCall.getArguments().some((arg) => arg === current)) {
-      return false;
-    }
-    current = parentCall;
+    return false;
   }
+}
+
+function isInsideObservablePipeContext(expression: CallExpression): boolean {
+  const parent = expression.getParent();
+  return (
+    Node.isCallExpression(parent) &&
+    parseObservablePipeExpression(parent) !== null &&
+    parent.getArguments().some((arg) => arg === expression)
+  );
 }
 
 function validateQueryLikeHelperCall(
@@ -1543,112 +1768,258 @@ function inferQueryValueCategory(
   return "unknown";
 }
 
-function validatePipeHelperCall(
+function validateObservableOperatorChain(
   systemPath: string,
-  expression: CallExpression,
+  source: Expression,
+  operators: readonly CallExpression[],
   ctx: ValidationCtx,
   scope: FunctionScope,
   currentEntityName: string,
 ): void {
-  const parent = expression.getParent();
-  if (!Node.isExpressionStatement(parent)) {
-    pushDiagnostic(ctx, expression, `${systemPath}.pipe can only be used as a statement.`);
-  }
-
-  const args = expression.getArguments();
-  if (args.length < 2) {
-    pushDiagnostic(ctx, expression, `${systemPath}.pipe must receive at least 2 arguments.`);
-    return;
-  }
-
-  const sourceArg = args[0];
-  if (sourceArg && Node.isExpression(sourceArg)) {
-    const inferred = inferExpressionCategory(systemPath, sourceArg, ctx, {
-      scope,
-      currentEntityName,
-    });
-    if (isCategoryMismatch(["raycastHits", "structured"], inferred.category)) {
-      pushDiagnostic(
-        ctx,
-        sourceArg,
-        `${systemPath}.pipe argument 1 must be a raycastHits or structured expression.`,
-      );
-    }
-  }
-
-  for (const [index, arg] of args.slice(1).entries()) {
-    const currentValueCategory = inferPipeValueCategory(
-      systemPath,
-      sourceArg && Node.isExpression(sourceArg) ? sourceArg : undefined,
-      args.slice(1, index + 1),
+  if (!isComposableObserveSourceExpression(source)) {
+    pushDiagnostic(
       ctx,
-      scope,
-      currentEntityName,
+      source,
+      `${systemPath}.subscribe source must be an observable-compatible source.`,
     );
+  }
+  validateExpression(systemPath, source, ctx, scope, currentEntityName);
 
-    if (Node.isArrowFunction(arg) || Node.isFunctionExpression(arg)) {
-      validatePipeStepFunction(
+  let valueCategory: import("./expression").ExpressionCategory = "structured";
+  for (const operator of operators) {
+    const callee = operator.getExpression();
+    if (!Node.isIdentifier(callee)) {
+      continue;
+    }
+    const operatorName = callee.getText();
+    if (operatorName === "filter") {
+      validateObservableFilterOperatorCall(
         systemPath,
-        arg,
+        operator,
         ctx,
         scope,
         currentEntityName,
-        currentValueCategory,
+        valueCategory,
       );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
       continue;
     }
 
-    if (!Node.isCallExpression(arg) || !Node.isIdentifier(arg.getExpression())) {
-      pushDiagnostic(
-        ctx,
-        arg,
-        `${systemPath}.pipe operator ${index + 1} must be a named helper call or function step.`,
-      );
-      continue;
-    }
-    if (containsPipeCapture(arg)) {
-      validatePipeCaptureOperatorCall(
+    if (operatorName === "map") {
+      const [mapperArg] = operator.getArguments();
+      if (
+        !mapperArg ||
+        (!Node.isArrowFunction(mapperArg) && !Node.isFunctionExpression(mapperArg))
+      ) {
+        pushDiagnostic(
+          ctx,
+          operator,
+          `${systemPath}.pipe map must receive exactly 1 function argument.`,
+        );
+        continue;
+      }
+      validateObservableStepFunction(
         systemPath,
-        arg,
+        mapperArg,
         ctx,
         scope,
         currentEntityName,
-        currentValueCategory,
+        valueCategory,
       );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
       continue;
     }
-    const operatorName = arg.getExpression().getText();
-    if (!PIPE_OPERATOR_HELPERS.has(operatorName)) {
-      pushDiagnostic(
+
+    if (operatorName === "take") {
+      validateObservableOperatorHelperCall(
+        systemPath,
+        "take",
+        operator,
         ctx,
-        arg,
-        `${systemPath}.pipe does not support "${operatorName}" as an operator yet.`,
+        scope,
+        currentEntityName,
       );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
       continue;
     }
-    validateHelperCallArguments(systemPath, operatorName, arg, ctx, scope, currentEntityName);
+
+    if (operatorName === "delay") {
+      validateObservableOperatorHelperCall(
+        systemPath,
+        "delay",
+        operator,
+        ctx,
+        scope,
+        currentEntityName,
+      );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
+      continue;
+    }
+
+    if (operatorName === "tap") {
+      const [stepArg] = operator.getArguments();
+      if (!stepArg || (!Node.isArrowFunction(stepArg) && !Node.isFunctionExpression(stepArg))) {
+        pushDiagnostic(
+          ctx,
+          operator,
+          `${systemPath}.pipe tap must receive exactly 1 function argument.`,
+        );
+        continue;
+      }
+      validateObservableStepFunction(
+        systemPath,
+        stepArg,
+        ctx,
+        scope,
+        currentEntityName,
+        valueCategory,
+      );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
+      continue;
+    }
+
+    if (operatorName === "debounceTime") {
+      const [delayArg] = operator.getArguments();
+      if (!delayArg || !Node.isExpression(delayArg)) {
+        pushDiagnostic(
+          ctx,
+          operator,
+          `${systemPath}.pipe debounceTime must receive exactly 1 argument.`,
+        );
+        continue;
+      }
+      const category = inferExpressionCategory(systemPath, delayArg, ctx, {
+        scope,
+        currentEntityName,
+      }).category;
+      if (isCategoryMismatch("scalar", category)) {
+        pushDiagnostic(
+          ctx,
+          delayArg,
+          `${systemPath}.pipe debounceTime argument 1 must be "scalar".`,
+        );
+      }
+      validateExpression(systemPath, delayArg, ctx, scope, currentEntityName);
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
+      continue;
+    }
+
+    if (operatorName === "distinctUntilChanged") {
+      if (operator.getArguments().length !== 0) {
+        pushDiagnostic(
+          ctx,
+          operator,
+          `${systemPath}.pipe distinctUntilChanged must not receive arguments.`,
+        );
+      }
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
+      continue;
+    }
+
+    pushDiagnostic(
+      ctx,
+      operator,
+      `${systemPath}.pipe ${operatorName} is not allowed in observable sources.`,
+    );
   }
 }
 
-function validatePipeStepFunction(
+function validateObservableSubscription(
+  systemPath: string,
+  subscription: Exclude<ReturnType<typeof parseObservableSubscription>, null>,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  if (!/\.fsm\.onEnter\./.test(systemPath) && !/\.onStart\./.test(systemPath)) {
+    pushDiagnostic(
+      ctx,
+      subscription.subscribeCall,
+      `${systemPath}.subscribe can only be used inside fsm.onEnter state lifecycle hooks or onStart setup hooks.`,
+    );
+    return;
+  }
+
+  if (subscription.operators.length > 0) {
+    validateObservableOperatorChain(
+      systemPath,
+      subscription.source,
+      subscription.operators,
+      ctx,
+      parentScope,
+      currentEntityName,
+    );
+  } else if (!isComposableObserveSourceExpression(subscription.source)) {
+    const sourceCategory = inferExpressionCategory(systemPath, subscription.source, ctx, {
+      scope: parentScope,
+      currentEntityName,
+    }).category;
+    if (isCategoryMismatch("raycastHits", sourceCategory)) {
+      pushDiagnostic(
+        ctx,
+        subscription.source,
+        `${systemPath}.subscribe source must currently be a raycast(...) source, a destroyed(...) source, an observable source, direct state access, currentState(...), stateChanges(...), or matchesState(...).`,
+      );
+    }
+  }
+
+  const sourceCategory = inferExpressionCategory(systemPath, subscription.source, ctx, {
+    scope: parentScope,
+    currentEntityName,
+  }).category;
+  const params = subscription.callback.getParameters();
+  if (subscription.callback.isAsync()) {
+    pushDiagnostic(
+      ctx,
+      subscription.callback,
+      `${systemPath}.subscribe callbacks cannot be async.`,
+    );
+  }
+  if (subscription.callback.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
+    pushDiagnostic(
+      ctx,
+      subscription.callback,
+      `${systemPath}.subscribe callbacks cannot be generators.`,
+    );
+  }
+  if (params.length !== 1) {
+    pushDiagnostic(
+      ctx,
+      subscription.callback,
+      `${systemPath}.subscribe callbacks must declare exactly 1 parameter.`,
+    );
+    return;
+  }
+  const observeScope = createFunctionScope(parentScope);
+  declareFunctionScopeBinding(observeScope, params[0]!.getName(), sourceCategory);
+  validateFunctionBodyWithScope(
+    systemPath,
+    subscription.callback,
+    ctx,
+    observeScope,
+    currentEntityName,
+  );
+}
+
+function validateObservableStepFunction(
   systemPath: string,
   fn: ArrowFunction | FunctionExpression,
   ctx: ValidationCtx,
   parentScope: FunctionScope,
   currentEntityName: string,
-  valueCategory: ReturnType<typeof inferPipeValueCategory>,
+  valueCategory: import("./expression").ExpressionCategory,
 ): void {
   if (fn.isAsync()) {
-    pushDiagnostic(ctx, fn, `${systemPath}.pipe step functions cannot be async.`);
+    pushDiagnostic(ctx, fn, `${systemPath}.pipe callbacks cannot be async.`);
   }
 
   if (fn.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
-    pushDiagnostic(ctx, fn, `${systemPath}.pipe step functions cannot be generators.`);
+    pushDiagnostic(ctx, fn, `${systemPath}.pipe callbacks cannot be generators.`);
   }
 
   const params = fn.getParameters();
   if (params.length !== 1) {
-    pushDiagnostic(ctx, fn, `${systemPath}.pipe step functions must declare exactly 1 parameter.`);
+    pushDiagnostic(ctx, fn, `${systemPath}.pipe callbacks must declare exactly 1 parameter.`);
     return;
   }
 
@@ -1658,112 +2029,85 @@ function validatePipeStepFunction(
   validateFunctionBodyWithScope(systemPath, fn, ctx, scope, currentEntityName);
 }
 
-function validatePipeCaptureOperatorCall(
+function advanceObservableValueCategory(
+  valueCategory: import("./expression").ExpressionCategory,
+  operatorName: string,
+): import("./expression").ExpressionCategory {
+  if (operatorName === "take" && valueCategory === "raycastHits") {
+    return "raycastHit";
+  }
+  if (operatorName === "map") {
+    return "unknown";
+  }
+  return valueCategory;
+}
+
+function validateObservableFilterOperatorCall(
   systemPath: string,
   expression: CallExpression,
   ctx: ValidationCtx,
   parentScope: FunctionScope,
   currentEntityName: string,
-  valueCategory: ReturnType<typeof inferPipeValueCategory>,
+  valueCategory: import("./expression").ExpressionCategory,
 ): void {
-  const captures = collectPipeCaptureIdentifiers(expression);
-  for (const capture of captures) {
-    const captureIndex = Number(PIPE_CAPTURE_IDENTIFIER.exec(capture)?.[1] ?? "0");
-    if (captureIndex !== 1) {
-      pushDiagnostic(
-        ctx,
-        expression,
-        `${systemPath}.pipe only supplies $1 to capture-based operator steps.`,
-      );
-      return;
-    }
+  const args = expression.getArguments();
+  if (args.length !== 1) {
+    pushDiagnostic(ctx, expression, `${systemPath}.pipe filter must receive exactly 1 argument.`);
+    return;
   }
 
-  const scope = createFunctionScope(parentScope);
-  declareFunctionScopeBinding(scope, "$1", valueCategory);
-  validateCallExpression(systemPath, expression, ctx, scope, currentEntityName);
-  validateExpressionAccess(systemPath, expression, scope, ctx);
-
-  for (const descendant of expression.getDescendants()) {
-    if (isInsideNestedFunction(descendant, expression)) {
-      continue;
-    }
-    if (Node.isCallExpression(descendant)) {
-      validateCallExpression(systemPath, descendant, ctx, scope, currentEntityName);
-      continue;
-    }
-    if (Node.isBinaryExpression(descendant)) {
-      validateBinaryExpression(systemPath, descendant, ctx, scope, currentEntityName);
-    }
+  const [predicateArg] = args;
+  if (
+    !predicateArg ||
+    (!Node.isArrowFunction(predicateArg) && !Node.isFunctionExpression(predicateArg))
+  ) {
+    pushDiagnostic(ctx, expression, `${systemPath}.pipe filter must receive a predicate function.`);
+    return;
   }
+
+  validateObservableStepFunction(
+    systemPath,
+    predicateArg,
+    ctx,
+    parentScope,
+    currentEntityName,
+    valueCategory,
+  );
 }
 
-function inferPipeValueCategory(
+function validateObservableOperatorHelperCall(
   systemPath: string,
-  sourceArg: Expression | undefined,
-  precedingOperators: Node[],
-  ctx: ValidationCtx,
-  scope: FunctionScope,
-  currentEntityName: string,
-): import("./expression").ExpressionCategory {
-  let category: import("./expression").ExpressionCategory = sourceArg
-    ? inferExpressionCategory(systemPath, sourceArg, ctx, {
-        scope,
-        currentEntityName,
-      }).category
-    : "unknown";
-
-  for (const operator of precedingOperators) {
-    if (Node.isArrowFunction(operator) || Node.isFunctionExpression(operator)) {
-      continue;
-    }
-    if (!Node.isCallExpression(operator) || !Node.isIdentifier(operator.getExpression())) {
-      continue;
-    }
-    const operatorName = operator.getExpression().getText();
-    if (operatorName === "take") {
-      if (category === "raycastHits") {
-        category = "raycastHit";
-      }
-      continue;
-    }
-    if (
-      operatorName === "filter" ||
-      operatorName === "delay" ||
-      operatorName === "playSoundOnce" ||
-      operatorName === "destroyTarget"
-    ) {
-      continue;
-    }
-  }
-
-  return category;
-}
-
-function validatePipeOperatorHelperCall(
-  systemPath: string,
-  helperName: "spawn" | "claimEntity" | "take" | "filter" | "delay" | "animate" | "destroyTarget",
+  helperName: "take" | "filter" | "delay" | "tap",
   expression: CallExpression,
   ctx: ValidationCtx,
   scope: FunctionScope,
   currentEntityName: string,
 ): void {
-  validatePipeOperatorContext(systemPath, helperName, expression, ctx);
+  validateObservableOperatorContext(systemPath, helperName, expression, ctx);
 
   if (helperName === "filter") {
-    validatePipeFilterOperatorCall(systemPath, expression, ctx, scope, currentEntityName);
+    validateObservableFilterOperatorCall(
+      systemPath,
+      expression,
+      ctx,
+      scope,
+      currentEntityName,
+      "unknown",
+    );
     return;
   }
-  if (helperName === "spawn") {
-    validatePipeSpawnOperatorCall(systemPath, expression, ctx, scope, currentEntityName);
-    return;
-  }
-  if (helperName === "claimEntity") {
-    validatePipeClaimEntityOperatorCall(systemPath, expression, ctx, scope, currentEntityName);
-    return;
-  }
-  if (helperName === "animate") {
-    validatePipeAnimateOperatorCall(systemPath, expression, ctx, scope, currentEntityName);
+
+  if (helperName === "tap") {
+    const [stepArg] = expression.getArguments();
+    if (!stepArg || (!Node.isArrowFunction(stepArg) && !Node.isFunctionExpression(stepArg))) {
+      pushDiagnostic(
+        ctx,
+        expression,
+        `${systemPath}.pipe tap must receive exactly 1 function argument.`,
+      );
+      return;
+    }
+    validateObservableStepFunction(systemPath, stepArg, ctx, scope, currentEntityName, "unknown");
     return;
   }
 
@@ -1805,7 +2149,7 @@ function validatePipeOperatorHelperCall(
   }
 }
 
-function validatePipeSpawnOperatorCall(
+function validateSpawnHelperCall(
   systemPath: string,
   expression: CallExpression,
   ctx: ValidationCtx,
@@ -1827,17 +2171,13 @@ function validatePipeSpawnOperatorCall(
     scope: parentScope,
     currentEntityName,
   });
-  if (isCategoryMismatch(["prefab", "entity"], inferred.category)) {
-    pushDiagnostic(
-      ctx,
-      targetArg,
-      `${systemPath}.spawn argument 1 must be a prefab or entity expression.`,
-    );
+  if (isCategoryMismatch("prefab", inferred.category)) {
+    pushDiagnostic(ctx, targetArg, `${systemPath}.spawn argument 1 must be a prefab expression.`);
   }
   validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
 }
 
-function validatePipeClaimEntityOperatorCall(
+function validateClaimEntityHelperCall(
   systemPath: string,
   expression: CallExpression,
   ctx: ValidationCtx,
@@ -1882,7 +2222,7 @@ function validatePipeClaimEntityOperatorCall(
   }
 }
 
-function validatePipeAnimateOperatorCall(
+function validateAnimateHelperCall(
   systemPath: string,
   expression: CallExpression,
   ctx: ValidationCtx,
@@ -1890,17 +2230,34 @@ function validatePipeAnimateOperatorCall(
   currentEntityName: string,
 ): void {
   const args = expression.getArguments();
-  if (args.length !== 2) {
-    pushDiagnostic(ctx, expression, `${systemPath}.animate must receive exactly 2 arguments.`);
+  if (args.length !== 3) {
+    pushDiagnostic(ctx, expression, `${systemPath}.animate must receive exactly 3 arguments.`);
     return;
   }
 
-  const stepArg = args[0];
+  const targetArg = args[0];
+  if (!targetArg || !Node.isExpression(targetArg)) {
+    return;
+  }
+  const targetCategory = inferExpressionCategory(systemPath, targetArg, ctx, {
+    scope: parentScope,
+    currentEntityName,
+  }).category;
+  if (isCategoryMismatch(["entity", "runtimeObject", "entityRef"], targetCategory)) {
+    pushDiagnostic(
+      ctx,
+      targetArg,
+      `${systemPath}.animate argument 1 must be an entity expression.`,
+    );
+  }
+  validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
+
+  const stepArg = args[1];
   if (!stepArg || !Node.isCallExpression(stepArg) || !Node.isIdentifier(stepArg.getExpression())) {
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath}.animate argument 1 must be a motion helper call.`,
+      `${systemPath}.animate argument 2 must be a motion helper call.`,
     );
     return;
   }
@@ -1913,39 +2270,21 @@ function validatePipeAnimateOperatorCall(
       `${systemPath}.animate currently supports only moveTo(...) as its motion step.`,
     );
   }
+  validateHelperCallArguments(
+    systemPath,
+    motionHelper,
+    stepArg,
+    ctx,
+    parentScope,
+    currentEntityName,
+  );
 
-  if (containsPipeCapture(stepArg)) {
-    validatePipeCaptureOperatorCall(
-      systemPath,
-      stepArg,
-      ctx,
-      parentScope,
-      currentEntityName,
-      inferPipeValueCategoryForOperator(
-        systemPath,
-        expression,
-        ctx,
-        parentScope,
-        currentEntityName,
-      ),
-    );
-  } else {
-    validateHelperCallArguments(
-      systemPath,
-      motionHelper,
-      stepArg,
-      ctx,
-      parentScope,
-      currentEntityName,
-    );
-  }
-
-  const optionsArg = args[1];
+  const optionsArg = args[2];
   if (!optionsArg || !Node.isObjectLiteralExpression(optionsArg)) {
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath}.animate argument 2 must be an object literal like { duration: 75 }.`,
+      `${systemPath}.animate argument 3 must be an object literal like { duration: 75 }.`,
     );
     return;
   }
@@ -1980,130 +2319,20 @@ function validatePipeAnimateOperatorCall(
   );
 }
 
-function validatePipeFilterOperatorCall(
-  systemPath: string,
-  expression: CallExpression,
-  ctx: ValidationCtx,
-  parentScope: FunctionScope,
-  currentEntityName: string,
-): void {
-  const [predicateArg] = expression.getArguments();
-  if (!predicateArg) {
-    pushDiagnostic(ctx, expression, `${systemPath}.filter must receive exactly 1 argument.`);
-    return;
-  }
-
-  if (!Node.isArrowFunction(predicateArg) && !Node.isFunctionExpression(predicateArg)) {
-    pushDiagnostic(
-      ctx,
-      predicateArg,
-      `${systemPath}.filter argument 1 must be a function predicate.`,
-    );
-    return;
-  }
-
-  if (predicateArg.isAsync()) {
-    pushDiagnostic(ctx, predicateArg, `${systemPath}.filter predicates cannot be async.`);
-  }
-
-  if (predicateArg.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
-    pushDiagnostic(ctx, predicateArg, `${systemPath}.filter predicates cannot be generators.`);
-  }
-
-  const params = predicateArg.getParameters();
-  if (params.length !== 1) {
-    pushDiagnostic(
-      ctx,
-      predicateArg,
-      `${systemPath}.filter predicates must declare exactly 1 parameter.`,
-    );
-    return;
-  }
-
-  const body = predicateArg.getBody();
-  if (!body || !Node.isExpression(body)) {
-    pushDiagnostic(
-      ctx,
-      predicateArg,
-      `${systemPath}.filter predicates must use an expression body.`,
-    );
-    return;
-  }
-
-  const predicateScope = createFunctionScope(parentScope);
-  declareFunctionScopeBinding(
-    predicateScope,
-    params[0]!.getName(),
-    inferPipeValueCategoryForOperator(systemPath, expression, ctx, parentScope, currentEntityName),
-  );
-  validateExpectedExpressionCategory(systemPath, "filter", body, "boolean", ctx, {
-    scope: predicateScope,
-    currentEntityName,
-  });
-  validateExpression(systemPath, body, ctx, predicateScope, currentEntityName);
-}
-
-function inferPipeValueCategoryForOperator(
-  systemPath: string,
-  expression: CallExpression,
-  ctx: ValidationCtx,
-  scope: FunctionScope,
-  currentEntityName: string,
-): import("./expression").ExpressionCategory {
-  const pipeCall = expression.getParent();
-  if (!Node.isCallExpression(pipeCall) || !Node.isIdentifier(pipeCall.getExpression())) {
-    return "unknown";
-  }
-  if (pipeCall.getExpression().getText() !== "pipe") {
-    return "unknown";
-  }
-
-  const args = pipeCall.getArguments();
-  const operatorIndex = args.indexOf(expression);
-  if (operatorIndex <= 0) {
-    return "unknown";
-  }
-
-  const sourceArg = args[0];
-  return inferPipeValueCategory(
-    systemPath,
-    sourceArg && Node.isExpression(sourceArg) ? sourceArg : undefined,
-    args.slice(1, operatorIndex + 1),
-    ctx,
-    scope,
-    currentEntityName,
-  );
-}
-
-function validatePipeOperatorContext(
+function validateObservableOperatorContext(
   systemPath: string,
   helperName: string,
   expression: CallExpression,
   ctx: ValidationCtx,
 ): void {
-  if (isNestedPipeOperatorCall(expression)) {
+  if (isInsideObservablePipeContext(expression)) {
     return;
   }
-  pushDiagnostic(ctx, expression, `${systemPath}.${helperName} can only be used inside pipe(...).`);
-}
-
-function isNestedPipeOperatorCall(expression: CallExpression): boolean {
-  const parent = expression.getParent();
-  if (!Node.isCallExpression(parent) || !Node.isIdentifier(parent.getExpression())) {
-    return false;
-  }
-  return parent.getExpression().getText() === "pipe";
-}
-
-function collectPipeCaptureIdentifiers(node: Node): string[] {
-  const captures = new Set<string>();
-  for (const identifier of node.getDescendantsOfKind(SyntaxKind.Identifier)) {
-    const name = identifier.getText();
-    if (PIPE_CAPTURE_IDENTIFIER.test(name)) {
-      captures.add(name);
-    }
-  }
-  return [...captures];
+  pushDiagnostic(
+    ctx,
+    expression,
+    `${systemPath}.${helperName} can only be used inside an observable .pipe(...) chain.`,
+  );
 }
 
 const validateSoundPlaybackHelperCall = (

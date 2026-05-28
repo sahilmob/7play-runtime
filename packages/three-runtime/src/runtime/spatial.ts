@@ -1,12 +1,13 @@
 import { Box3, Raycaster, Vector2, Vector3, type Intersection, type Object3D } from "three";
 import { isRuntimeEntityClaimed } from "./claim";
 import { OwnedInstance } from "./components/instances";
-import { Position, Raycastable, RuntimeFlags } from "./components/core";
+import { Position, Raycastable, Rotation, RuntimeFlags, Scale } from "./components/core";
 import { Anchor, Overlay, Size, Space } from "./components/overlay";
 import { getRuntimeObject3D } from "./core";
 import type { ThreeRuntime } from "./types";
 import { hasRuntimeComponent } from "./bitecs";
 import { resolveRuntimeString } from "./string-table";
+import { toRadians } from "../lib/helpers";
 
 export type PointerRaycastHelpers = {
   pointer: Vector2;
@@ -78,6 +79,7 @@ export function pointerHitsRuntimeEntity(runtime: ThreeRuntime, entity: number):
   ) {
     return false;
   }
+  syncSpatialObjectTransform(runtime, entity, object);
   helpers.pointer.set(0, 0);
   const rect = runtime.renderer.domElement.getBoundingClientRect();
   helpers.raycaster.setFromCamera(
@@ -117,7 +119,7 @@ export function raycastRuntimeEntities(
       continue;
     }
 
-    object.updateWorldMatrix(true, true);
+    syncSpatialObjectTransform(runtime, entity, object);
     setBoundsFromSpatialObject(bounds, object);
     if (bounds.isEmpty()) {
       continue;
@@ -182,12 +184,48 @@ export function createEntityOverlapChecker(
       return false;
     }
 
-    leftObject.updateWorldMatrix(true, true);
-    rightObject.updateWorldMatrix(true, true);
+    syncSpatialObjectTransform(runtime, left, leftObject);
+    syncSpatialObjectTransform(runtime, right, rightObject);
     setBoundsFromSpatialObject(leftOverlapBox, leftObject);
     setBoundsFromSpatialObject(rightOverlapBox, rightObject);
     return intersectsPlane(leftOverlapBox, rightOverlapBox);
   };
+}
+
+function syncSpatialObjectTransform(runtime: ThreeRuntime, entity: number, object: Object3D): void {
+  const movement = runtime.world.transformWrites.movement;
+  const rotation = runtime.world.transformWrites.rotation;
+  object.position.set(
+    movement.active[entity] === 1
+      ? (movement.x[entity] ?? Position.x[entity] ?? 0)
+      : (Position.x[entity] ?? 0),
+    movement.active[entity] === 1
+      ? (movement.y[entity] ?? Position.y[entity] ?? 0)
+      : (Position.y[entity] ?? 0),
+    movement.active[entity] === 1
+      ? (movement.z[entity] ?? Position.z[entity] ?? 0)
+      : (Position.z[entity] ?? 0),
+  );
+  object.rotation.set(
+    toRadians(
+      rotation.active[entity] === 1
+        ? (rotation.x[entity] ?? Rotation.x[entity] ?? 0)
+        : (Rotation.x[entity] ?? 0),
+    ),
+    toRadians(
+      rotation.active[entity] === 1
+        ? (rotation.y[entity] ?? Rotation.y[entity] ?? 0)
+        : (Rotation.y[entity] ?? 0),
+    ),
+    toRadians(
+      rotation.active[entity] === 1
+        ? (rotation.z[entity] ?? Rotation.z[entity] ?? 0)
+        : (Rotation.z[entity] ?? 0),
+    ),
+  );
+  object.scale.set(Scale.x[entity], Scale.y[entity], Scale.z[entity]);
+  object.visible = RuntimeFlags.visible[entity] === 1;
+  object.updateWorldMatrix(true, true);
 }
 
 function setBoundsFromSpatialObject(box: Box3, object: Object3D): void {

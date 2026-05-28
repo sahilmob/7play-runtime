@@ -10,9 +10,15 @@ import {
   startWith,
   timer,
 } from "rxjs";
-import { subscribeRuntimeStateChanges } from "./fsm/entity";
+import { resolveRuntimeEntityState, subscribeRuntimeStateChanges } from "./fsm/entity";
 import { subscribeRuntimeStateSignal } from "./state-signals";
-import type { RuntimeEntityStateChange, RuntimeInputEvent, ThreeRuntimeWorld } from "./types";
+import { resolveRuntimeString } from "./string-table";
+import type {
+  RuntimeDestroyEvent,
+  RuntimeEntityStateChange,
+  RuntimeInputEvent,
+  ThreeRuntimeWorld,
+} from "./types";
 import { addRuntimeObservationCleanup, createRuntimeObservation } from "./observation";
 import type { RuntimeObservationScope } from "./observation";
 
@@ -75,6 +81,15 @@ export function runtimeQueryChangesSource<TValue>(
   );
 }
 
+export function runtimeDestroyedSource<TValue>(
+  world: ThreeRuntimeWorld,
+  target: TValue[] | TValue,
+): Observable<RuntimeDestroyEvent> {
+  return world.streams.destroy.pipe(
+    filter((event) => isObservedDestroyTarget(target, event.target)),
+  );
+}
+
 export function runtimeStateSource<TValue, TOutput = TValue>(
   world: ThreeRuntimeWorld,
   storeId: string,
@@ -106,7 +121,13 @@ export function runtimeCurrentStateSource(
   world: ThreeRuntimeWorld,
   entity: number,
 ): Observable<string> {
-  return runtimeStateSource<string>(world, "RuntimeStateMachineState", "value", entity);
+  return runtimeStateSource<number, string>(
+    world,
+    "RuntimeStateMachineState",
+    "value",
+    entity,
+    (value) => resolveRuntimeString(world, value),
+  ).pipe(startWith(resolveRuntimeEntityState(world, entity)));
 }
 
 export function runtimeMatchesStateSource(
@@ -180,4 +201,11 @@ function resolveObservedValueKey(value: unknown): unknown {
     return (value as { entity?: unknown }).entity ?? value;
   }
   return value;
+}
+
+function isObservedDestroyTarget(target: unknown[] | unknown, eventTarget: unknown): boolean {
+  if (Array.isArray(target)) {
+    return target.includes(eventTarget);
+  }
+  return target === eventTarget;
 }

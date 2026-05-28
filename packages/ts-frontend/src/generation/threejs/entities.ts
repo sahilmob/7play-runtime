@@ -179,7 +179,7 @@ function buildEntityInternal(
     storeBinding,
   );
   if (setupBody) {
-    lines.push(setupBody);
+    lines.push(`__pendingSetups.push(() => {\n${indent(setupBody)}\n});`);
   }
 
   return lines.join("\n");
@@ -342,20 +342,22 @@ export function buildRenderTemplateDeclaration(
   state: GeneratorState,
   emitStatements: EmitStatementsFn,
 ): string {
+  const templateRootBinding = `__${sanitizeRenderName(functionName)}Root`;
+  const templateParentBinding = `__${sanitizeRenderName(functionName)}Parent`;
   const templateBindingMap = new Map<string, string>();
-  collectTemplateBindings(entity, "__renderRoot", templateBindingMap);
+  collectTemplateBindings(entity, templateRootBinding, templateBindingMap);
   const declarations = collectTemplateStateDeclarations(entity, templateBindingMap);
   const body = buildRenderTemplateEntityBody(
     entity,
-    "__renderRoot",
-    "__renderParent",
+    templateRootBinding,
+    templateParentBinding,
     templateBindingMap,
     state,
     emitStatements,
   );
   return [
     declarations.join("\n"),
-    `const ${functionName} = (__renderParent) => {\n${indent(body)}\n  return __renderRoot;\n};`,
+    `const ${functionName} = (${templateParentBinding}) => {\n${indent(`const __pendingSetups = [];\n${body}\nfor (const __setup of __pendingSetups) {\n  __setup();\n}\nreturn ${templateRootBinding};`)}\n};`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -412,7 +414,7 @@ function buildRenderTemplateEntityBody(
     binding,
   );
   if (setupBodies.trim()) {
-    lines.push(setupBodies);
+    lines.push(`__pendingSetups.push(() => {\n${indent(setupBodies)}\n});`);
   }
 
   emitInteractionAndMotionSetup(lines, entity, binding, bindingMap, names, state, emitStatements);
@@ -534,71 +536,86 @@ function buildCollection(
   lines.push(`for (let __index = 0; __index < ${positionsBinding}.length; __index += 1) {`);
   lines.push(
     indent(
-      [
-        `const __item = ${positionsBinding}[__index];`,
-        collection.with
-          ? `const __mapped = ${emitCollectionMapper(
-              collection,
-              collection.item,
-              itemBinding,
-              bindingMap,
-              names,
-              state,
-              emitStatements,
-            )};`
-          : "",
-        `const __resolved = ${collection.with ? "__mapped" : "__item"};`,
-        `const __position = (__resolved && typeof __resolved === "object" && "pos" in __resolved) ? __resolved.pos : __resolved;`,
-        buildCollectionItemBody(
+      (() => {
+        const itemSetupBody = emitSetupBodies(
           collection.item,
           itemBinding,
-          itemStateBinding,
-          parentBinding,
           bindingMap,
           names,
           state,
           emitStatements,
-        ),
-        `world.metadata.runtimeObjectIndexes[${itemBinding}] = __index;`,
-        `world.metadata.runtimeObjectSlots[${itemBinding}] = { items: ${collectionBinding}, index: __index };`,
-        `Position.x[${itemBinding}] = __position.x;`,
-        `Position.y[${itemBinding}] = __position.y;`,
-        `Position.z[${itemBinding}] = __position.z;`,
-        `const ${itemFsmContextBinding} = {};`,
-        `const ${itemWrapperBinding} = { entity: ${itemBinding}, state: {}, components: {}, fsm: { context: ${itemFsmContextBinding} } };`,
-        ...buildCollectionStateProxyLines(
-          collection.item,
-          itemBinding,
           itemStateBinding,
-          itemWrapperBinding,
-        ),
-        ...buildCollectionDataComponentProxyLines(
-          collection.item,
-          itemBinding,
-          itemStateBinding,
-          itemWrapperBinding,
-        ),
-        ...buildCollectionFsmContextProxyLines(
-          collection.item,
-          itemBinding,
-          itemStateBinding,
-          itemFsmContextBinding,
-        ),
-        collection.item.fsm
-          ? emitStateMachine(
-              collection.item.fsm,
-              collection.item,
-              itemBinding,
-              bindingMap,
-              names,
-              state,
-              emitStatements,
-              itemStateBinding,
-              itemFsmContextBinding,
-            )
-          : "",
-        `${collectionBinding}[__index] = ${itemWrapperBinding};`,
-      ].join("\n"),
+        );
+
+        return [
+          `const __item = ${positionsBinding}[__index];`,
+          collection.with
+            ? `const __mapped = ${emitCollectionMapper(
+                collection,
+                collection.item,
+                itemBinding,
+                bindingMap,
+                names,
+                state,
+                emitStatements,
+              )};`
+            : "",
+          `const __resolved = ${collection.with ? "__mapped" : "__item"};`,
+          `const __position = (__resolved && typeof __resolved === "object" && "pos" in __resolved) ? __resolved.pos : __resolved;`,
+          buildCollectionItemBody(
+            collection.item,
+            itemBinding,
+            itemStateBinding,
+            parentBinding,
+            bindingMap,
+            names,
+            state,
+            emitStatements,
+          ),
+          `world.metadata.runtimeObjectIndexes[${itemBinding}] = __index;`,
+          `world.metadata.runtimeObjectSlots[${itemBinding}] = { items: ${collectionBinding}, index: __index };`,
+          `Position.x[${itemBinding}] = __position.x;`,
+          `Position.y[${itemBinding}] = __position.y;`,
+          `Position.z[${itemBinding}] = __position.z;`,
+          `const ${itemFsmContextBinding} = {};`,
+          `const ${itemWrapperBinding} = { entity: ${itemBinding}, state: {}, components: {}, fsm: { context: ${itemFsmContextBinding} } };`,
+          ...buildCollectionStateProxyLines(
+            collection.item,
+            itemBinding,
+            itemStateBinding,
+            itemWrapperBinding,
+          ),
+          ...buildCollectionDataComponentProxyLines(
+            collection.item,
+            itemBinding,
+            itemStateBinding,
+            itemWrapperBinding,
+          ),
+          ...buildCollectionFsmContextProxyLines(
+            collection.item,
+            itemBinding,
+            itemStateBinding,
+            itemFsmContextBinding,
+          ),
+          collection.item.fsm
+            ? emitStateMachine(
+                collection.item.fsm,
+                collection.item,
+                itemBinding,
+                bindingMap,
+                names,
+                state,
+                emitStatements,
+                itemStateBinding,
+                itemFsmContextBinding,
+              )
+            : "",
+          itemSetupBody ? `__pendingSetups.push(() => {\n${indent(itemSetupBody)}\n});` : "",
+          `${collectionBinding}[__index] = ${itemWrapperBinding};`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      })(),
     ),
   );
   lines.push(`}`);

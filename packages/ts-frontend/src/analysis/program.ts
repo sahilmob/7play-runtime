@@ -20,6 +20,8 @@ export type EntityInfo = {
   childNames: string[];
   stateFields: Map<string, StateFieldCategory>;
   fsmContextFields: Map<string, StateFieldCategory>;
+  fsmStateNames: Set<string>;
+  fsmEventNames: Set<string>;
   componentFields: Map<string, Map<string, StateFieldCategory>>;
 };
 
@@ -29,6 +31,8 @@ export type CollectionInfo = {
   itemEntityName?: string;
   itemStateFields: Map<string, StateFieldCategory>;
   itemFsmContextFields: Map<string, StateFieldCategory>;
+  itemFsmStateNames: Set<string>;
+  itemFsmEventNames: Set<string>;
   itemComponentFields: Map<string, Map<string, StateFieldCategory>>;
 };
 
@@ -41,6 +45,8 @@ export type ProgramAnalysis = {
   prefabNames: Set<string>;
   prefabStateFieldsByName: Map<string, Map<string, StateFieldCategory>>;
   prefabFsmContextFieldsByName: Map<string, Map<string, StateFieldCategory>>;
+  prefabFsmStateNamesByName: Map<string, Set<string>>;
+  prefabFsmEventNamesByName: Map<string, Set<string>>;
   prefabComponentFieldsByName: Map<string, Map<string, Map<string, StateFieldCategory>>>;
   spriteNames: Set<string>;
   soundNames: Set<string>;
@@ -56,6 +62,8 @@ export const analyzeProgram = (nodes: Node<ts.Node>[]): ProgramAnalysis => {
     prefabNames: new Set(),
     prefabStateFieldsByName: new Map(),
     prefabFsmContextFieldsByName: new Map(),
+    prefabFsmStateNamesByName: new Map(),
+    prefabFsmEventNamesByName: new Map(),
     prefabComponentFieldsByName: new Map(),
     spriteNames: new Set(),
     soundNames: new Set(),
@@ -101,6 +109,8 @@ const analyzeTopLevelInitializer = (
       collectNamedObjectEntries(initializer, analysis.prefabNames);
       collectPrefabStateFields(initializer, analysis.prefabStateFieldsByName);
       collectPrefabFsmContextFields(initializer, analysis.prefabFsmContextFieldsByName);
+      collectPrefabFsmStateNames(initializer, analysis.prefabFsmStateNamesByName);
+      collectPrefabFsmEventNames(initializer, analysis.prefabFsmEventNamesByName);
       collectPrefabComponentFields(initializer, analysis.prefabComponentFieldsByName);
       return;
     case SOUNDS:
@@ -138,6 +148,8 @@ const collectEntityInfo = ({
   const childNames: string[] = [];
   const stateFields = collectStateFieldCategories(entity);
   const fsmContextFields = collectFsmContextFieldCategories(entity);
+  const fsmStateNames = collectFsmStateNames(entity);
+  const fsmEventNames = collectFsmEventNames(entity);
   const componentFields = collectCustomComponentFieldCategories(entity);
 
   analysis.entityNames.add(name);
@@ -149,6 +161,8 @@ const collectEntityInfo = ({
     childNames,
     stateFields,
     fsmContextFields,
+    fsmStateNames,
+    fsmEventNames,
     componentFields,
   });
 
@@ -235,6 +249,42 @@ const collectPrefabFsmContextFields = (
   }
 };
 
+const collectPrefabFsmStateNames = (
+  objectLiteral: ObjectLiteralExpression,
+  target: Map<string, Set<string>>,
+) => {
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    target.set(property.getName(), collectFsmStateNames(initializer));
+  }
+};
+
+const collectPrefabFsmEventNames = (
+  objectLiteral: ObjectLiteralExpression,
+  target: Map<string, Set<string>>,
+) => {
+  for (const property of objectLiteral.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+
+    const initializer = property.getInitializer();
+    if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+      continue;
+    }
+
+    target.set(property.getName(), collectFsmEventNames(initializer));
+  }
+};
+
 const collectPrefabComponentFields = (
   objectLiteral: ObjectLiteralExpression,
   target: Map<string, Map<string, Map<string, StateFieldCategory>>>,
@@ -280,6 +330,12 @@ const buildCollectionInfo = ({
   const itemFsmContextFields = itemEntityName
     ? new Map(analysis.prefabFsmContextFieldsByName.get(itemEntityName) ?? [])
     : new Map<string, StateFieldCategory>();
+  const itemFsmStateNames = itemEntityName
+    ? new Set(analysis.prefabFsmStateNamesByName.get(itemEntityName) ?? [])
+    : new Set<string>();
+  const itemFsmEventNames = itemEntityName
+    ? new Set(analysis.prefabFsmEventNamesByName.get(itemEntityName) ?? [])
+    : new Set<string>();
   const itemComponentFields = itemEntityName
     ? new Map<string, Map<string, StateFieldCategory>>(
         [...(analysis.prefabComponentFieldsByName.get(itemEntityName) ?? new Map())].map(
@@ -294,6 +350,8 @@ const buildCollectionInfo = ({
     itemEntityName,
     itemStateFields,
     itemFsmContextFields,
+    itemFsmStateNames,
+    itemFsmEventNames,
     itemComponentFields,
   };
 };
@@ -454,6 +512,69 @@ const collectFsmContextFieldCategories = (
   }
 
   return fields;
+};
+
+const collectFsmStateNames = (entity: ObjectLiteralExpression): Set<string> => {
+  const stateNames = new Set<string>();
+  const statesInitializer = getFsmStatesInitializer(entity);
+  if (!statesInitializer) {
+    return stateNames;
+  }
+
+  for (const property of statesInitializer.getProperties()) {
+    if (!Node.isPropertyAssignment(property)) {
+      continue;
+    }
+    stateNames.add(property.getName());
+  }
+
+  return stateNames;
+};
+
+const collectFsmEventNames = (entity: ObjectLiteralExpression): Set<string> => {
+  const eventNames = new Set<string>();
+  const statesInitializer = getFsmStatesInitializer(entity);
+  if (!statesInitializer) {
+    return eventNames;
+  }
+
+  for (const stateProperty of statesInitializer.getProperties()) {
+    if (!Node.isPropertyAssignment(stateProperty)) {
+      continue;
+    }
+    const transitions = stateProperty.getInitializer();
+    if (!transitions || !Node.isObjectLiteralExpression(transitions)) {
+      continue;
+    }
+    for (const transitionProperty of transitions.getProperties()) {
+      if (!Node.isPropertyAssignment(transitionProperty)) {
+        continue;
+      }
+      eventNames.add(transitionProperty.getName());
+    }
+  }
+
+  return eventNames;
+};
+
+const getFsmStatesInitializer = (
+  entity: ObjectLiteralExpression,
+): ObjectLiteralExpression | null => {
+  const fsmProperty = entity
+    .getChildrenOfKind(SyntaxKind.PropertyAssignment)
+    .find((property) => property.getName() === "fsm");
+  const fsmInitializer = fsmProperty?.getInitializer();
+  if (!fsmInitializer || !Node.isObjectLiteralExpression(fsmInitializer)) {
+    return null;
+  }
+  const statesProperty = fsmInitializer
+    .getChildrenOfKind(SyntaxKind.PropertyAssignment)
+    .find((property) => property.getName() === "states");
+  const statesInitializer = statesProperty?.getInitializer();
+  if (!statesInitializer || !Node.isObjectLiteralExpression(statesInitializer)) {
+    return null;
+  }
+  return statesInitializer;
 };
 
 const inferProgramStateFieldCategory = (expression: Expression): StateFieldCategory | null => {

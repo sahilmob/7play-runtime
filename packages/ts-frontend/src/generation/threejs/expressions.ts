@@ -4,6 +4,7 @@ import type { StateFieldCategory } from "@/analysis/program";
 import type { GeneratorNames, LocalBinding } from "./shared";
 import { findEntity } from "./shared";
 import { resolveCanonicalStateStore } from "./state";
+import { sanitizeRenderName } from "./shared";
 
 function unsupportedStateTarget(target: LoweredExpression): never {
   throw new Error(
@@ -258,7 +259,13 @@ export function emitExpression(
       return `__runtime.world.time.delta`;
     case "identifier": {
       const local = getLocalBinding(locals, expression.name);
-      return local?.emitted ?? expression.name;
+      if (local) {
+        return local.emitted;
+      }
+      if (expression.name === "self" || expression.name === entity.name) {
+        return binding;
+      }
+      return expression.name;
     }
     case "resource":
       if (expression.resource === "sprite") {
@@ -730,6 +737,9 @@ export function emitExpression(
         }
         return `__queryChanges(${emittedTarget})`;
       }
+      if (expression.helper === "destroyed") {
+        return `__destroyedSource(${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
       if (expression.helper === "overlapChanges") {
         return `__queryChanges(${emitExpression({ kind: "helper-call", helper: "overlap", args: expression.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
@@ -752,7 +762,7 @@ export function emitExpression(
         return `__pathComplete(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
       if (expression.helper === "transition") {
-        return `__sendState(${selfStoreBinding}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[1] ? `, ${emitExpression(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
+        return `__sendState(${binding}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[1] ? `, ${emitExpression(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
       }
       if (expression.helper === "sendState") {
         return `__sendState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[2] ? `, ${emitExpression(expression.args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
@@ -771,6 +781,41 @@ export function emitExpression(
       }
       if (expression.helper === "isOverlapping") {
         return `__isOverlapping(${emitEntityExpression({ kind: "identifier", name: "self" }, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+      }
+      if (expression.helper === "claimEntity") {
+        const target = expression.args[0];
+        if (!target) {
+          return "false";
+        }
+        const emittedTarget = emitEntityExpression(
+          target,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        const channel = expression.args[1]
+          ? emitExpression(
+              expression.args[1],
+              entity,
+              binding,
+              bindingMap,
+              names,
+              locals,
+              selfStoreBinding,
+            )
+          : `"default"`;
+        return `__claimEntity(${emittedTarget}, ${channel})`;
+      }
+      if (expression.helper === "spawn") {
+        const target = expression.args[0];
+        if (target?.kind === "resource" && target.resource === "prefab") {
+          const functionName = `__renderTemplate_prefab_${sanitizeRenderName(target.name)}`;
+          return `(() => { const __spawned = ${functionName}(world.root?.entity ?? ${binding}); __moveEntityTo(__spawned, Position.x[${binding}] ?? 0, Position.y[${binding}] ?? 0, Position.z[${binding}] ?? 0); return __spawned; })()`;
+        }
+        return `null`;
       }
       return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "pipe-step":

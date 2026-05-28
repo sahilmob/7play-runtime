@@ -1,6 +1,7 @@
 import { Subject } from "rxjs";
 import { addFrameSystem } from "./systems";
 import type {
+  RuntimeDestroyEvent,
   RuntimeFrameEvent,
   RuntimeInputEvent,
   RuntimeStreamRegistry,
@@ -10,6 +11,7 @@ import type {
 
 export function createRuntimeStreamRegistry(): RuntimeStreamRegistry {
   return {
+    destroy: new Subject<RuntimeDestroyEvent>(),
     frame: new Subject<RuntimeFrameEvent>(),
     input: new Subject<RuntimeInputEvent>(),
   };
@@ -33,6 +35,7 @@ export function emitRuntimeInputEvent(world: ThreeRuntimeWorld, event: RuntimeIn
 }
 
 export function disposeRuntimeStreams(world: ThreeRuntimeWorld): void {
+  world.streams.destroy.complete();
   world.streams.frame.complete();
   world.streams.input.complete();
 }

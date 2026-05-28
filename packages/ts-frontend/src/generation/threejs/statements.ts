@@ -7,9 +7,9 @@ import {
   emitSoundOptions,
   emitVectorAxisExpression,
 } from "./expressions";
-import { emitRenderCall, ensureRenderTemplateDeclaration } from "./render-templates";
+import { emitRenderCall } from "./render-templates";
 import { resolveCanonicalStateStore } from "./state";
-import { findEntity, indent, sanitizeRenderName } from "./shared";
+import { indent, sanitizeRenderName } from "./shared";
 import type { GeneratorNames, GeneratorState, LocalBinding } from "./shared";
 
 function unsupportedAssignmentStateTarget(target: LoweredExpression): never {
@@ -616,6 +616,8 @@ function emitObservableSourceExpression(
       return `__querySource(() => ${emitExpression(source, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "queryChanges":
       return `__queryChangesSource(() => ${emitExpression({ kind: "helper-call", helper: "query", args: source.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "destroyed":
+      return `__destroyedSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "overlapChanges":
       return `__queryChangesSource(() => ${emitExpression({ kind: "helper-call", helper: "overlap", args: source.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "combineLatest":
@@ -682,17 +684,6 @@ function emitHelperCall(
   selfStoreBinding: string,
 ): string {
   switch (helper) {
-    case "pipe":
-      return emitPipeCall(
-        args,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
     case "moveBy":
       return emitAuthorityMoveLike(
         "__moveEntityBy",
@@ -720,7 +711,7 @@ function emitHelperCall(
     case "stopPath":
       return `__stopPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "transition":
-      return `__sendState(${selfStoreBinding}, ${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
+      return `__sendState(${binding}, ${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "sendState":
       return `__sendState(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[2] ? `, ${emitExpression(args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "setText": {
@@ -797,8 +788,90 @@ function emitHelperCall(
       return `audioListener.setMasterVolume?.(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "playSoundOnce":
       return `__createSoundController(${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitSoundOptions(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
+    case "claimEntity": {
+      const target = args[0];
+      if (!target) {
+        return "";
+      }
+      const emittedTarget = emitEntityExpression(
+        target,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const channel = args[1]
+        ? emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)
+        : `"default"`;
+      return `__claimEntity(${emittedTarget}, ${channel});`;
+    }
+    case "animate": {
+      const target = args[0];
+      const step = args[1];
+      const options = args[2];
+      if (
+        !target ||
+        !step ||
+        step.kind !== "helper-call" ||
+        step.helper !== "moveTo" ||
+        !step.args[0]
+      ) {
+        return "";
+      }
+      const emittedTarget = emitEntityExpression(
+        target,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const nextX = emitVectorAxisExpression(
+        step.args[0],
+        "x",
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const nextY = emitVectorAxisExpression(
+        step.args[0],
+        "y",
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const nextZ = emitVectorAxisExpression(
+        step.args[0],
+        "z",
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      const duration = emitAnimateDuration(
+        options,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      );
+      return `__animateMoveTo(${emittedTarget}, ${nextX}, ${nextY}, ${nextZ}, ${duration});`;
+    }
     case "destroy":
-      return `__queueDestroyEntity(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
+      return `__queueDestroyEntity(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitDestroyOptions(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "activate":
       return `__activateEntity(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "deactivate":
@@ -825,451 +898,33 @@ function emitHelperCall(
   }
 }
 
-function emitPipeCall(
-  args: LoweredExpression[],
+function emitDestroyOptions(
+  expression: LoweredExpression | undefined,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
   names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding = binding,
 ): string {
-  const source = args[0];
-  if (!source) {
-    return "";
+  if (!expression || expression.kind !== "object-literal") {
+    return `{}`;
   }
 
-  const pipeId = state.nextSyntheticBindingId++;
-  const pipeIdBinding = `__pipe${pipeId}`;
-  const currentBinding = `__pipeCurrent${pipeId}`;
-  const scope = state.currentPipeScope ?? `{ kind: "entity", entity: ${binding} }`;
-  const sourceExpression = emitExpression(
-    source,
+  const destroyerId = expression.entries.find((entry) => entry.key === "destroyerId");
+  if (!destroyerId) {
+    return `{}`;
+  }
+
+  return `{ destroyerId: ${emitEntityExpression(
+    destroyerId.value,
     entity,
     binding,
     bindingMap,
     names,
     locals,
     selfStoreBinding,
-  );
-
-  const emittedStages = emitPipeStages(
-    args.slice(1),
-    currentBinding,
-    undefined,
-    pipeIdBinding,
-    entity,
-    binding,
-    bindingMap,
-    locals,
-    names,
-    state,
-    selfStoreBinding,
-  );
-
-  return `{\n${indent(`const ${pipeIdBinding} = __createPipe(${scope});\nlet ${currentBinding} = ${sourceExpression};\n${emittedStages}`)}\n}`;
-}
-
-function emitPipeStages(
-  stages: LoweredExpression[],
-  currentBinding: string,
-  subjectBinding: string | undefined,
-  pipeIdBinding: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  if (stages.length === 0) {
-    return `__disposePipe(${pipeIdBinding});`;
-  }
-
-  const [stage, ...rest] = stages;
-  if (stage?.kind === "pipe-step") {
-    const stepLocals = new Map(locals);
-    stepLocals.set(stage.paramName, {
-      kind: "value",
-      emitted: currentBinding,
-    });
-    const body = emitStatements(
-      stage.body,
-      entity,
-      binding,
-      bindingMap,
-      names,
-      state,
-      stepLocals,
-      [],
-      selfStoreBinding,
-    );
-    const remainder = emitPipeStages(
-      rest,
-      currentBinding,
-      subjectBinding,
-      pipeIdBinding,
-      entity,
-      binding,
-      bindingMap,
-      stepLocals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-    return `${body}\n${remainder}`;
-  }
-  if (stage?.kind === "pipe-filter") {
-    const filterLocals = new Map(locals);
-    filterLocals.set(stage.paramName, {
-      kind: "value",
-      emitted: currentBinding,
-    });
-    const predicate = emitExpression(
-      stage.predicate,
-      entity,
-      binding,
-      bindingMap,
-      names,
-      filterLocals,
-      selfStoreBinding,
-    );
-    const remainder = emitPipeStages(
-      rest,
-      currentBinding,
-      subjectBinding,
-      pipeIdBinding,
-      entity,
-      binding,
-      bindingMap,
-      filterLocals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-    return [
-      `if (!(${predicate})) {`,
-      indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
-      `}`,
-      remainder,
-    ].join("\n");
-  }
-  if (stage?.kind !== "helper-call") {
-    return `__disposePipe(${pipeIdBinding});`;
-  }
-
-  switch (stage.helper) {
-    case "take": {
-      const count = emitExpression(
-        stage.args[0] ?? { kind: "number-literal", value: 1 },
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        subjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return [
-        `if (${currentBinding} == null) {`,
-        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
-        `}`,
-        `if (Array.isArray(${currentBinding})) {`,
-        indent(
-          `${currentBinding} = ${count} === 1 ? (${currentBinding}[0] ?? null) : ${currentBinding}.slice(0, ${count});`,
-        ),
-        `}`,
-        `if (${currentBinding} == null || (Array.isArray(${currentBinding}) && ${currentBinding}.length === 0)) {`,
-        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
-        `}`,
-        remainder,
-      ].join("\n");
-    }
-    case "delay": {
-      const delayMs = emitExpression(
-        stage.args[0] ?? { kind: "number-literal", value: 0 },
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        subjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return `__pipeDelay(${pipeIdBinding}, ${delayMs}, () => {\n${indent(remainder)}\n});`;
-    }
-    case "animate": {
-      const stepExpression = stage.args[0];
-      const optionsExpression = stage.args[1];
-      if (
-        !stepExpression ||
-        stepExpression.kind !== "helper-call" ||
-        stepExpression.helper !== "moveTo"
-      ) {
-        return `__disposePipe(${pipeIdBinding});`;
-      }
-
-      const animateLocals = new Map(locals);
-      animateLocals.set("$1", {
-        kind: "value",
-        emitted: currentBinding,
-      });
-      const duration = emitAnimateDuration(
-        optionsExpression,
-        entity,
-        binding,
-        bindingMap,
-        names,
-        animateLocals,
-        selfStoreBinding,
-      );
-      const target = stepExpression.args[0];
-      if (!target) {
-        return `__disposePipe(${pipeIdBinding});`;
-      }
-      const targetX = emitVectorAxisExpression(
-        target,
-        "x",
-        entity,
-        binding,
-        bindingMap,
-        names,
-        animateLocals,
-        selfStoreBinding,
-      );
-      const targetY = emitVectorAxisExpression(
-        target,
-        "y",
-        entity,
-        binding,
-        bindingMap,
-        names,
-        animateLocals,
-        selfStoreBinding,
-      );
-      const targetZ = emitVectorAxisExpression(
-        target,
-        "z",
-        entity,
-        binding,
-        bindingMap,
-        names,
-        animateLocals,
-        selfStoreBinding,
-      );
-      const startId = state.nextSyntheticBindingId++;
-      const startX = `__pipeMoveStartX${startId}`;
-      const startY = `__pipeMoveStartY${startId}`;
-      const startZ = `__pipeMoveStartZ${startId}`;
-      const nextX = `__pipeMoveX${startId}`;
-      const nextY = `__pipeMoveY${startId}`;
-      const nextZ = `__pipeMoveZ${startId}`;
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        subjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return [
-        `const ${startX} = Position.x[${subjectBinding ?? binding}] ?? 0;`,
-        `const ${startY} = Position.y[${subjectBinding ?? binding}] ?? 0;`,
-        `const ${startZ} = Position.z[${subjectBinding ?? binding}] ?? 0;`,
-        `__pipeAnimate(${pipeIdBinding}, ${duration}, (__progress) => {`,
-        indent(
-          [
-            `const ${nextX} = ${startX} + ((${targetX}) - ${startX}) * __progress;`,
-            `const ${nextY} = ${startY} + ((${targetY}) - ${startY}) * __progress;`,
-            `const ${nextZ} = ${startZ} + ((${targetZ}) - ${startZ}) * __progress;`,
-            `__moveEntityTo(${subjectBinding ?? binding}, ${nextX}, ${nextY}, ${nextZ});`,
-          ].join("\n"),
-        ),
-        `}, () => {`,
-        indent(remainder),
-        `});`,
-      ].join("\n");
-    }
-    case "spawn": {
-      const target = stage.args[0];
-      if (!target) {
-        return `__disposePipe(${pipeIdBinding});`;
-      }
-      const resolved =
-        target.kind === "resource" && target.resource === "prefab"
-          ? (() => {
-              const prefabEntity = state.program.prefabs.get(target.name);
-              return prefabEntity
-                ? { kind: "prefab" as const, name: target.name, entity: prefabEntity }
-                : undefined;
-            })()
-          : target.kind === "identifier"
-            ? (() => {
-                const targetEntity = findEntity(state.program.root, target.name);
-                return targetEntity
-                  ? { kind: "entity" as const, name: target.name, entity: targetEntity }
-                  : undefined;
-              })()
-            : undefined;
-      if (!resolved) {
-        return `__disposePipe(${pipeIdBinding});`;
-      }
-      const { functionName } = ensureRenderTemplateDeclaration(resolved, state, emitStatements);
-      const subjectId = state.nextSyntheticBindingId++;
-      const nextSubjectBinding = `__pipeSubject${subjectId}`;
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        nextSubjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return [
-        `const ${nextSubjectBinding} = ${functionName}(world.root?.entity ?? ${binding});`,
-        `if (${nextSubjectBinding} == null) {`,
-        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
-        `}`,
-        `__moveEntityTo(${nextSubjectBinding}, Position.x[${binding}] ?? 0, Position.y[${binding}] ?? 0, Position.z[${binding}] ?? 0);`,
-        `__pipeAddCleanup(${pipeIdBinding}, () => __queueDestroyEntity(${nextSubjectBinding}));`,
-        remainder,
-      ].join("\n");
-    }
-    case "claimEntity": {
-      const target = stage.args[0];
-      if (!target) {
-        return `__disposePipe(${pipeIdBinding});`;
-      }
-      const channel = stage.args[1]
-        ? emitExpression(
-            stage.args[1],
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )
-        : `"default"`;
-      const claimedEntity = emitEntityExpression(
-        target,
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        subjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return [
-        `if (!__pipeClaimEntity(${pipeIdBinding}, ${claimedEntity}, ${channel})) {`,
-        indent(`__disposePipe(${pipeIdBinding});\nreturn;`),
-        `}`,
-        remainder,
-      ].join("\n");
-    }
-    case "playSoundOnce": {
-      const sound = emitExpression(
-        stage.args[0]!,
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const options = emitSoundOptions(
-        stage.args[1],
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        subjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return `__createSoundController(${sound}, ${options});\n${remainder}`;
-    }
-    case "destroyTarget": {
-      const targetBinding = `__pipeTarget${state.nextSyntheticBindingId++}`;
-      const remainder = emitPipeStages(
-        rest,
-        currentBinding,
-        subjectBinding,
-        pipeIdBinding,
-        entity,
-        binding,
-        bindingMap,
-        locals,
-        names,
-        state,
-        selfStoreBinding,
-      );
-      return `const ${targetBinding} = __resolvePipeTargetEntity(${currentBinding});\nif (${targetBinding} != null) {\n${indent(`__queueDestroyEntity(${targetBinding});`)}\n}\n${remainder}`;
-    }
-    default:
-      return `__disposePipe(${pipeIdBinding});`;
-  }
+  )} }`;
 }
 
 function emitAnimateDuration(

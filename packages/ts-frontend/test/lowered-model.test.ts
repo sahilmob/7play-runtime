@@ -64,7 +64,7 @@ describe("lowered-model", () => {
           },
           onStart: {
             watch(self, world) {
-              observe(fromEvent("pointerdown"), (_event) => {
+              fromEvent("pointerdown").subscribe((_event) => {
                 if (hitsPointer(self)) {
                   moveTo(vec3(0, 0, 0));
                 }
@@ -160,8 +160,7 @@ describe("lowered-model", () => {
       helper: "moveBy",
     });
     expect(lowered.root.onStart[0]?.operations[0]).toMatchObject({
-      kind: "helper-call",
-      helper: "observe",
+      kind: "observe",
     });
   });
 

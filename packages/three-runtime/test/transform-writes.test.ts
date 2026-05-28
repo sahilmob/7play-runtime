@@ -55,12 +55,6 @@ function createTransformWriteTestWorld() {
       scopeObservationIds: new Map(),
     },
     claims: createRuntimeEntityClaimRegistry(),
-    pipes: {
-      entityPipeIds: new Map(),
-      instances: new Map(),
-      nextId: 1,
-      scopePipeIds: new Map(),
-    },
     instances: undefined as never,
     metadata: {
       pathDefinitions: [],

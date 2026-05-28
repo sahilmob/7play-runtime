@@ -5,6 +5,7 @@ import type {
   RuntimeAssets,
   RuntimeCleanupRegistry,
   RuntimeDebugRegistry,
+  RuntimeDestroyMetadata,
   RuntimeDestroyRegistry,
   RuntimeFsmRegistry,
   RuntimeInputState,
@@ -19,7 +20,6 @@ import type {
   ThreeRuntimeWorld,
   ThreeRuntimeWorldState,
 } from "./types";
-import { createRuntimePipeRegistry, type RuntimePipeRegistry } from "./pipe";
 import { createRuntimeObservationRegistry, type RuntimeObservationRegistry } from "./observation";
 import { createRuntimeEntityClaimRegistry, type RuntimeEntityClaimRegistry } from "./claim";
 import { createRuntimeStateSignalRegistry } from "./state-signals";
@@ -40,7 +40,6 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
     stateSignals: undefined as never,
     claims: undefined as never,
     observations: undefined as never,
-    pipes: undefined as never,
     instances: undefined as never,
     metadata: undefined as never,
     repeatedRender: undefined as never,
@@ -60,7 +59,6 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
   world.stateSignals = createRuntimeStateSignalRegistry();
   world.claims = createRuntimeClaimRegistry();
   world.observations = createRuntimeObservationOwnerRegistry();
-  world.pipes = createRuntimePipeOwnerRegistry();
   world.metadata = createRuntimeMetadataRegistry();
   world.repeatedRender = createRuntimeRepeatedRenderRegistry();
   world.animation = createRuntimeAnimationRegistry();
@@ -134,7 +132,7 @@ function createRuntimeCleanupRegistry(): RuntimeCleanupRegistry {
 
 function createRuntimeDestroyRegistry(): RuntimeDestroyRegistry {
   return {
-    queued: new Set<number>(),
+    queued: new Map<number, RuntimeDestroyMetadata | undefined>(),
   };
 }
 
@@ -171,10 +169,6 @@ function createRuntimeFsmRegistry(): RuntimeFsmRegistry {
     lifecycleHooks: [],
     transitionListeners: [],
   };
-}
-
-function createRuntimePipeOwnerRegistry(): RuntimePipeRegistry {
-  return createRuntimePipeRegistry();
 }
 
 function createRuntimeObservationOwnerRegistry(): RuntimeObservationRegistry {

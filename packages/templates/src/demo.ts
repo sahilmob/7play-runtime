@@ -123,52 +123,44 @@ function pixelFlowColorTint(goal: number) {
 
 function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
   const shotClaimChannel = "projectile-impact";
-  const plateFireChannel = "plate-shot-inflight";
-  return `observe(
-            interval(90),
-            (_tick: any) => {
-              if (
-                !pathActive(self) ||
-                ${plateRef}.propId < 0 ||
-                ${propRef}.state.stock <= 0
-              ) {
-                return;
-              }
-
-              const hits = raycast({
-                origin: vec3(pathPosition(self).x, pathPosition(self).y, pathPosition(self).z),
-                direction: pathSegment(self) <= ${pixelFlowRightRailLastSegment}
-                  ? vec2(-1, 0)
-                  : pathSegment(self) <= ${pixelFlowTopRailLastSegment}
-                    ? vec2(0, -1)
-                    : vec2(1, 0),
-                filters: {
-                  excludeClaimedIn: "${shotClaimChannel}",
-                },
-              });
-
-              pipe(
-                hits,
-                take(1),
+  return `interval(90)
+              .pipe(
                 filter(
-                  (hit: any) =>
-                    hit.itemIndex >= 0 &&
-                    world.cells[hit.itemIndex].components.cellData.goal === ${propRef}.components.propData.goal
+                  (_tick) =>
+                    pathActive(self) &&
+                    ${plateRef}.propId >= 0 &&
+                    ${propRef}.state.stock > 0,
                 ),
-                claimEntity(self, "${plateFireChannel}"),
-                claimEntity($1.target, "${shotClaimChannel}"),
-                spawn(prefabs.shotTracer),
-                animate(moveTo($1.point), { duration: 75 }),
-                playSoundOnce("collect", { volume: 0.35 }),
-                (hit: any) => {
-                  destroy(world.cells[hit.itemIndex]);
-                  sendState(world.props[${plateRef}.propId], "CONSUME_STOCK", {
-                    stockDelta: -1,
-                  });
+                map((_tick) =>
+                  raycast({
+                    origin: vec3(pathPosition(self).x, pathPosition(self).y, pathPosition(self).z),
+                    direction: pathSegment(self) <= ${pixelFlowRightRailLastSegment}
+                      ? vec2(-1, 0)
+                      : pathSegment(self) <= ${pixelFlowTopRailLastSegment}
+                        ? vec2(0, -1)
+                        : vec2(1, 0),
+                    filters: {
+                      excludeClaimedIn: "${shotClaimChannel}",
+                    },
+                  })[0],
+                ),
+                filter(
+                  (hit) =>
+                    !!hit &&
+                    hit.itemIndex >= 0 &&
+                    world.cells[hit.itemIndex].components.cellData.goal === ${propRef}.components.propData.goal,
+                ),
+              )
+              .subscribe((hit) => {
+                if (!claimEntity(hit.target, "${shotClaimChannel}")) {
+                  return;
                 }
-              );
-            }
-          );`;
+
+                const tracer = spawn(prefabs.shotTracer);
+                animate(tracer, moveTo(hit.point), { duration: 75 });
+                playSoundOnce("collect", { volume: 0.35 });
+                destroy(world.cells[hit.itemIndex], { destroyerId: ${propRef} });
+              });`;
 }
 
 function buildWhiteoutSurvivalTemplate() {
@@ -226,7 +218,7 @@ const prefabs = {
       },
       onEnter: {
         depleted(self, world) {
-          observe(timer(self.state.regrowDelay * 1000), (_elapsed) => {
+          timer(self.state.regrowDelay * 1000).subscribe((_elapsed) => {
             self.state.stock = 1;
             sendState(self, "REGROW");
           });
@@ -347,7 +339,11 @@ const root = {
       fsm: {
         initial: "active",
         states: {
-          active: {},
+          active: {
+            PICK_WOOD: "active",
+            DEPOSIT_WOOD: "active",
+            SET_CAPACITY: "active",
+          },
         },
         context: {
           carriedDelta: 0,
@@ -474,6 +470,7 @@ const prefabs = {
         points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
         speed: 1.72,
         orient: "tangent",
+        offset: vec3(0, 0, 0.2),
       },
       sprite: { source: propSquareInset },
       scale: { vec3: vec3(0.58, 1, 0.58) },
@@ -605,9 +602,7 @@ const prefabs = {
         },
         depleted: {},
       },
-      context: {
-        stockDelta: 0,
-      },
+      context: {},
       onEnter: {
         onBelt(self, world) {
           startPath(self);
@@ -634,29 +629,22 @@ const prefabs = {
     },
     onStart: {
       attachDrag(self, world) {
-        observe(self.fsm.context.stockDelta, (stockDelta) => {
-          if (stockDelta !== 0) {
-            self.state.stock = self.state.stock + stockDelta < 0 ? 0 : self.state.stock + stockDelta;
-            self.fsm.context.stockDelta = 0;
+        destroyed(world.cells)
+          .pipe(
+            filter(
+              (event) =>
+                event.destroyerId === self &&
+                event.target.components.cellData.goal === self.components.propData.goal,
+            ),
+          )
+          .subscribe((_event) => {
+            self.state.stock = self.state.stock <= 0 ? 0 : self.state.stock - 1;
             if (self.state.stock <= 0 && !matchesState(self, "depleted")) {
               transition("DEPLETE");
             }
-          }
-        });
+          });
 
-        observe(fromEvent("pointerdown"), (_event) => {
-          if (hitsPointer(self) && !matchesState(self, "depleted")) {
-            self.state.dragging = true;
-          }
-        });
-
-        observe(fromEvent("pointerup"), (_event) => {
-          if (self.state.dragging) {
-            self.state.dragging = false;
-          }
-        });
-
-        observe(self.state.dragging, (dragging) => {
+        self.state.dragging.subscribe((dragging) => {
           if (dragging) {
             if (!matchesState(self, "depleted")) {
               if (matchesState(self, "inDropZone")) {
@@ -665,16 +653,18 @@ const prefabs = {
 
               transition("START_DRAG");
             }
-          } else if (matchesState(self, "dragging")) {
-            if (
-              self.state.stock > 0 &&
-              !matchesState(world.dropZone, "occupied") &&
-              isOverlapping(world.dropZone)
-            ) {
-              sendState(world.dropZone, "OCCUPY", { nextPropId: self.components.propData.goal });
-              transition("DROP_TO_ZONE");
-            } else {
-              transition("CANCEL_DRAG");
+          } else {
+            if (matchesState(self, "dragging")) {
+              if (
+                self.state.stock > 0 &&
+                !matchesState(world.dropZone, "occupied") &&
+                hitsPointer(world.dropZone)
+              ) {
+                transition("DROP_TO_ZONE");
+                sendState(world.dropZone, "OCCUPY", { nextPropId: self.components.propData.goal });
+              } else {
+                transition("CANCEL_DRAG");
+              }
             }
           }
         });
@@ -733,11 +723,11 @@ const root = {
       },
       onStart: {
         trackScore(self, world) {
-          observe(queryChanges(world.cells), (change) => {
-            if (change.removed.length > 0) {
+          queryChanges(world.cells)
+            .pipe(filter((change) => change.removed.length > 0))
+            .subscribe((change) => {
               self.state.score = self.state.score + change.removed.length;
-            }
-          });
+            });
         },
       },
       fsm: {
@@ -750,18 +740,16 @@ const root = {
         },
         onEnter: {
           running(self, world) {
-            observe(interval(1000), (_tick) => {
-              if (self.state.timeLeft <= 0) {
-                transition("TIME_UP");
-              } else {
+            interval(1000)
+              .pipe(filter((_tick) => self.state.timeLeft > 0))
+              .subscribe((_tick) => {
                 self.state.timeLeft = self.state.timeLeft - 1;
                 if (self.state.timeLeft <= 0) {
                   self.state.timeLeft = 0;
                   transition("TIME_UP");
                 }
-              }
-            });
-          }
+              });
+          },
         },
       },
     },
@@ -819,57 +807,6 @@ const root = {
         };
       }),
     }),
-    rack: {
-      state: {
-        dispatchPlateIndex: -1,
-      },
-      fsm: {
-        initial: "idle",
-        states: {
-          idle: {
-            QUEUE_READY: "dispatching",
-          },
-          dispatching: {
-            DISPATCHED: "idle",
-          },
-        },
-        onUpdate: {
-          idle(self, world) {
-            if (matchesState(world.dropZone, "occupied")) {
-              transition("QUEUE_READY");
-            }
-          },
-          dispatching(self, world) {
-            const plateIndexes = range(${pixelFlowParkedPlateStops.length});
-
-            if (!matchesState(world.dropZone, "occupied")) {
-              transition("DISPATCHED");
-            } else if (self.state.dispatchPlateIndex >= 0) {
-              if (pathActive(world.plates[self.state.dispatchPlateIndex])) {
-                self.state.dispatchPlateIndex = -1;
-                transition("DISPATCHED");
-              }
-            } else {
-              for (const plateIndex of plateIndexes) {
-                if (
-                  matchesState(world.dropZone, "occupied") &&
-                  !pathActive(world.plates[plateIndex]) &&
-                  world.plates[plateIndex].state.propId < 0
-                ) {
-                  const queuedPropId = world.dropZone.state.propId;
-                  self.state.dispatchPlateIndex = plateIndex;
-                  sendState(world.plates[plateIndex], "LOAD", {
-                    nextPropId: queuedPropId,
-                  });
-                  sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
-                  sendState(world.dropZone, "CLEAR");
-                }
-              }
-            }
-          },
-        },
-      },
-    },
     rackShelf: {
       components: {
         sprite: { source: propSquareInset },
@@ -1009,6 +946,50 @@ const root = {
         };
       }),
     }),
+    rack: {
+      onStart: {
+        attachDispatch(self, world) {
+          combineLatest(
+            currentState(world.dropZone),
+            query(
+              world.plates,
+              (plate) => !pathActive(plate) && plate.state.propId < 0,
+            ),
+            world.dropZone.state.propId,
+          )
+            .pipe(
+              filter(
+                (dispatchReady) =>
+                  dispatchReady[0] === "occupied" &&
+                  dispatchReady[2] >= 0 &&
+                  dispatchReady[1].length > 0,
+              ),
+            )
+            .subscribe((dispatchReady) => {
+              const queuedPropId = dispatchReady[2];
+              if (!pathActive(world.plates[0]) && world.plates[0].state.propId < 0) {
+                sendState(world.plates[0], "LOAD", {
+                  nextPropId: queuedPropId,
+                });
+                sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
+                sendState(world.dropZone, "CLEAR");
+              } else if (!pathActive(world.plates[1]) && world.plates[1].state.propId < 0) {
+                sendState(world.plates[1], "LOAD", {
+                  nextPropId: queuedPropId,
+                });
+                sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
+                sendState(world.dropZone, "CLEAR");
+              } else if (!pathActive(world.plates[2]) && world.plates[2].state.propId < 0) {
+                sendState(world.plates[2], "LOAD", {
+                  nextPropId: queuedPropId,
+                });
+                sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
+                sendState(world.dropZone, "CLEAR");
+              }
+            });
+        },
+      },
+    },
     hudScore: {
       components: {
         space: {
@@ -1109,7 +1090,7 @@ const root = {
       },
       onStart: {
         attach(self, world) {
-          observe(fromEvent("pointerdown"), (_event) => {
+          fromEvent("pointerdown").subscribe((_event) => {
             if (hitsPointer(self)) {
               destroy(self);
             }
@@ -1163,7 +1144,7 @@ const root = {
       },
       onStart: {
         scanLane(self, world) {
-          observe(fromEvent("pointerdown"), (_event) => {
+          fromEvent("pointerdown").subscribe((_event) => {
             if (hitsPointer(self)) {
               const hits = raycast({
                 origin: vec3(-2.2, 0.35, 0),
@@ -1187,7 +1168,7 @@ const root = {
       },
       onStart: {
         scan(self, world) {
-          observe(fromEvent("pointerdown"), (_event) => {
+          fromEvent("pointerdown").subscribe((_event) => {
             if (hitsPointer(self)) {
               const hits = raycast({
                 origin: vec3(-2.2, 0.35, 0),

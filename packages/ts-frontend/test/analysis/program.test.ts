@@ -14,7 +14,7 @@ describe("analysis/program", () => {
         const root = {
           onStart: {
             watch(self, world) {
-              observe(overlapChanges(tree), (change) => {});
+              overlapChanges(tree).subscribe((change) => {});
             }
           },
           children: {

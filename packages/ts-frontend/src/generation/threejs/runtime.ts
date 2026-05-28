@@ -88,6 +88,15 @@ export function generateRuntimeImports(
     );
   }
 
+  if (features.raycast || features.transformWrites) {
+    imports.push(
+      `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
+    );
+    imports.push(
+      `import { animateRuntimeMoveTo as __animateRuntimeMoveToHelper } from "@7play/three-runtime/runtime/effects";`,
+    );
+  }
+
   if (features.pathFollow) {
     imports.push(`import { PathFollow } from "@7play/three-runtime/runtime/components/path";`);
     imports.push(
@@ -95,18 +104,9 @@ export function generateRuntimeImports(
     );
   }
 
-  if (features.pipe) {
-    imports.push(
-      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
-    );
-    imports.push(
-      `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
-    );
-  }
-
   if (features.observation || features.overlap) {
     imports.push(
-      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper } from "@7play/three-runtime/runtime/composition";`,
+      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDestroyedSource as __runtimeDestroyedSourceHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper } from "@7play/three-runtime/runtime/composition";`,
     );
   }
 
@@ -202,8 +202,6 @@ export function generateRuntimeBinding(
   if (features.pathFollow) {
     lines.push(`attachPathFollow(__runtime);`);
   }
-  if (features.pipe) {
-  }
   if (features.observation || features.overlap) {
   }
   if (features.sound) {
@@ -252,7 +250,13 @@ export function generateRuntimeBinding(
     `const __setDebugEntityName = (entity, name) => { world.metadata.entityNames[entity] = name; };`,
   );
   lines.push(
-    `const __queueDestroyEntity = (entity) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity); };`,
+    `const __queueDestroyEntity = (entity, metadata) => { if (entity != null) __queueRuntimeEntityDestroyHelper(__runtime, entity, metadata); };`,
+  );
+  lines.push(
+    `const __claimEntity = (entity, channel = "default") => __claimRuntimeEntityHelper(world, entity, channel);`,
+  );
+  lines.push(
+    `const __animateMoveTo = (entity, x, y, z, durationMs) => __animateRuntimeMoveToHelper(world, entity, x, y, z, durationMs);`,
   );
   lines.push(
     `const __commitStateWrite = (storeId, field, entity, prev, next) => __commitRuntimeStateWriteHelper(world, storeId, field, entity, prev, next);`,
@@ -283,22 +287,6 @@ export function generateRuntimeBinding(
       `const __rotateEntityBy = (entity, x, y, z) => __rotateRuntimeEntityByHelper(world, entity, x, y, z);`,
     );
   }
-  if (features.pipe) {
-    lines.push(`const __createPipe = (scope) => __createRuntimePipeHelper(world, scope);`);
-    lines.push(
-      `const __pipeAddCleanup = (pipeId, cleanup) => __addRuntimePipeCleanupHelper(world, pipeId, cleanup);`,
-    );
-    lines.push(`const __disposePipe = (pipeId) => __disposeRuntimePipeHelper(world, pipeId);`);
-    lines.push(
-      `const __pipeDelay = (pipeId, delayMs, callback) => __scheduleRuntimePipeDelayHelper(world, pipeId, delayMs, callback);`,
-    );
-    lines.push(
-      `const __pipeClaimEntity = (pipeId, entity, channel) => entity != null && __claimRuntimeEntityHelper(world, pipeId, entity, channel);`,
-    );
-    lines.push(
-      `const __pipeAnimate = (pipeId, durationMs, onProgress, onComplete) => __scheduleRuntimePipeAnimationHelper(world, pipeId, durationMs, onProgress, onComplete);`,
-    );
-  }
   if (features.observation || features.overlap) {
     lines.push(
       `const __observeSource = (scope, source$, callback) => __observeRuntimeObservableHelper(world, scope, source$, callback);`,
@@ -317,6 +305,9 @@ export function generateRuntimeBinding(
     );
     lines.push(
       `const __stateChangesSource = (entity) => __runtimeStateChangesSourceHelper(world, entity);`,
+    );
+    lines.push(
+      `const __destroyedSource = (target) => __runtimeDestroyedSourceHelper(world, target);`,
     );
     lines.push(
       `const __currentStateSource = (entity) => __runtimeCurrentStateSourceHelper(world, entity);`,
@@ -354,11 +345,6 @@ export function generateRuntimeBinding(
   lines.push(
     `const __isOverlapping = (entity, target) => !!world.spatial.entitiesOverlap?.(entity, target);`,
   );
-  if (features.pipe) {
-    lines.push(
-      `const __resolvePipeTargetEntity = (value) => { if (value == null) return null; if (typeof value === "number") return value; if (typeof value === "object" && "target" in value) return value.target ?? null; return __resolveRuntimeObjectEntity(value); };`,
-    );
-  }
   if (features.fsm) {
     lines.push(
       `const __registerStateMachine = (definition) => __registerRuntimeStateMachineHelper(world, definition);`,

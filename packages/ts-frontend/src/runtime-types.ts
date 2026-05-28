@@ -49,35 +49,42 @@ declare global {
   function query<TValue>(
     target: readonly TValue[],
     predicate?: (value: TValue) => Bool,
-  ): readonly TValue[];
-  function query<TValue>(target: TValue, predicate?: (value: TValue) => Bool): readonly TValue[];
+  ): ObservableValue<readonly TValue[]>;
+  function query<TValue>(
+    target: TValue,
+    predicate?: (value: TValue) => Bool,
+  ): ObservableValue<readonly TValue[]>;
   function queryChanges<TValue>(
     target: readonly TValue[],
     predicate?: (value: TValue) => Bool,
-  ): QueryChange<TValue>;
+  ): ObservableValue<QueryChange<TValue>>;
   function queryChanges<TValue>(
     target: TValue,
     predicate?: (value: TValue) => Bool,
-  ): QueryChange<TValue>;
-  function overlapChanges<TValue>(target: TValue): QueryChange<TValue>;
-  function overlap<TValue>(target: TValue): readonly TValue[];
-  function combineLatest<TSources extends readonly unknown[]>(...sources: TSources): TSources;
-  function debounceTime<TValue>(source: TValue, delayMs: Scalar): TValue;
-  function distinctUntilChanged<TValue>(source: TValue): TValue;
-  function fromEvent(type: Str): InputEventPayload;
+  ): ObservableValue<QueryChange<TValue>>;
+  function destroyed<TValue>(target: readonly TValue[]): ObservableValue<DestroyEvent<TValue>>;
+  function destroyed<TValue>(target: TValue): ObservableValue<DestroyEvent<TValue>>;
+  function overlapChanges<TValue>(target: TValue): ObservableValue<QueryChange<TValue>>;
+  function overlap<TValue>(target: TValue): ObservableValue<readonly TValue[]>;
+  function combineLatest<TSources extends readonly unknown[]>(
+    ...sources: TSources
+  ): ObservableValue<{ [K in keyof TSources]: ObservedValue<TSources[K]> }>;
+  function fromEvent(type: Str): ObservableValue<InputEventPayload>;
   function hitsPointer(target: EntityRef): Bool;
-  function timer(delayMs: Scalar): Scalar;
-  function interval(delayMs: Scalar): Scalar;
-  function observe<TValue>(source: TValue, callback: (value: TValue) => void): void;
-  function pipe(source: unknown, ...operators: readonly unknown[]): void;
-  function spawn(target: unknown): unknown;
-  function claimEntity(target: EntityRef, channel?: Str): unknown;
-  function take(count: Scalar): unknown;
-  function filter<TValue>(predicate: (value: TValue) => Bool): unknown;
-  function filter<TValue>(source: TValue, predicate: (value: TValue) => Bool): TValue;
-  function delay(milliseconds: Scalar): unknown;
-  function animate(step: unknown, options: { duration: Scalar }): unknown;
-  function destroyTarget(): unknown;
+  function timer(delayMs: Scalar): ObservableValue<Scalar>;
+  function interval(delayMs: Scalar): ObservableValue<Scalar>;
+  function filter<TValue>(predicate: (value: TValue) => Bool): ObservableOperator<TValue, TValue>;
+  function map<TValue, TResult>(
+    project: (value: TValue) => TResult,
+  ): ObservableOperator<TValue, TResult>;
+  function debounceTime<TValue>(delayMs: Scalar): ObservableOperator<TValue, TValue>;
+  function distinctUntilChanged<TValue>(): ObservableOperator<TValue, TValue>;
+  function take<TValue>(count: Scalar): ObservableOperator<TValue, TValue>;
+  function delay<TValue>(milliseconds: Scalar): ObservableOperator<TValue, TValue>;
+  function tap<TValue>(step: (value: TValue) => unknown): ObservableOperator<TValue, TValue>;
+  function claimEntity(target: EntityRef, channel?: Str): Bool;
+  function spawn(target: unknown): EntityRef;
+  function animate(target: EntityRef, step: unknown, options: { duration: Scalar }): void;
   function pathPosition(target: EntityRef): Vector;
   function pathHeading(target: EntityRef): Scalar;
   function pathSegment(target: EntityRef): Scalar;
@@ -85,9 +92,9 @@ declare global {
   function pathComplete(target: EntityRef): Bool;
   function transition(event: Str, payload?: StateMap): Bool;
   function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool;
-  function currentState(target: EntityRef): Str;
-  function stateChanges(target: EntityRef): StateChange;
-  function matchesState(target: EntityRef, state: Str): Bool;
+  function currentState(target: EntityRef): ObservableValue<Str>;
+  function stateChanges(target: EntityRef): ObservableValue<StateChange>;
+  function matchesState(target: EntityRef, state: Str): ObservableValue<Bool>;
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
   function startPath(target: EntityRef, distance?: Scalar): void;
@@ -103,7 +110,7 @@ declare global {
   function playSoundOnce(sound: unknown, options?: SoundOptions): void;
   function render(target: unknown, overrides?: ComponentConfigMap): void;
   function isOverlapping(target: EntityRef): Bool;
-  function destroy(target: EntityRef): void;
+  function destroy(target: EntityRef, options?: DestroyOptions): void;
   function activate(target: EntityRef): void;
   function deactivate(target: EntityRef): void;
   function vec2(
@@ -216,18 +223,13 @@ export const GLOBAL_HELPER_SIGNATURES = {
     "function query<TValue>(target: readonly TValue[] | TValue, predicate?: (value: TValue) => Bool): readonly TValue[]",
   queryChanges:
     "function queryChanges<TValue>(target: readonly TValue[] | TValue, predicate?: (value: TValue) => Bool): QueryChange<TValue>",
+  destroyed: "function destroyed<TValue>(target: readonly TValue[] | TValue): DestroyEvent<TValue>",
   overlapChanges: "function overlapChanges<TValue>(target: TValue): QueryChange<TValue>",
   overlap: "function overlap<TValue>(target: TValue): readonly TValue[]",
   fromEvent: "function fromEvent(type: Str): InputEventPayload",
   hitsPointer: "function hitsPointer(target: EntityRef): Bool",
   raycast:
     "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar; filters?: { excludeClaimedIn?: Str } }): readonly RaycastHit[]",
-  pipe: "function pipe(source: unknown, ...operators: readonly unknown[]): void",
-  claimEntity: "function claimEntity(target: EntityRef, channel?: Str): unknown",
-  take: "function take(count: Scalar): unknown",
-  filter: "function filter<TValue>(predicate: (value: TValue) => Bool): unknown",
-  delay: "function delay(milliseconds: Scalar): unknown",
-  destroyTarget: "function destroyTarget(): unknown",
   pathPosition: "function pathPosition(target: EntityRef): Vector",
   pathHeading: "function pathHeading(target: EntityRef): Scalar",
   pathSegment: "function pathSegment(target: EntityRef): Scalar",
@@ -235,8 +237,8 @@ export const GLOBAL_HELPER_SIGNATURES = {
   pathComplete: "function pathComplete(target: EntityRef): Bool",
   transition: "function transition(event: Str, payload?: StateMap): Bool",
   sendState: "function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool",
-  currentState: "function currentState(target: EntityRef): Str",
-  stateChanges: "function stateChanges(target: EntityRef): StateChange",
+  currentState: "function currentState(target: EntityRef): ObservableValue<Str>",
+  stateChanges: "function stateChanges(target: EntityRef): ObservableValue<StateChange>",
   moveBy: "function moveBy(offset: Vector): void",
   moveTo: "function moveTo(position: Vector): void",
   startPath: "function startPath(target: EntityRef, distance?: Scalar): void",
@@ -245,7 +247,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
   rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
   playSoundOnce: "function playSoundOnce(sound: unknown, options?: SoundOptions): void",
-  destroy: "function destroy(target: EntityRef): void",
+  destroy: "function destroy(target: EntityRef, options?: DestroyOptions): void",
   activate: "function activate(target: EntityRef): void",
   deactivate: "function deactivate(target: EntityRef): void",
   render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
@@ -288,6 +290,88 @@ export type Scalar = number;
 export type Bool = boolean;
 export type Str = string;
 export type Vector = ReturnType<typeof vec2> | ReturnType<typeof vec3>;
+export type ObservableOperator<TInput, TOutput> = {
+  readonly __observableOperatorInput?: TInput;
+  readonly __observableOperatorOutput?: TOutput;
+};
+export type Observable<TValue> = {
+  pipe<T1>(op1: ObservableOperator<TValue, T1>): ObservableValue<T1>;
+  pipe<T1, T2>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+  ): ObservableValue<T2>;
+  pipe<T1, T2, T3>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+  ): ObservableValue<T3>;
+  pipe<T1, T2, T3, T4>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+  ): ObservableValue<T4>;
+  pipe<T1, T2, T3, T4, T5>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+    op5: ObservableOperator<T4, T5>,
+  ): ObservableValue<T5>;
+  pipe<T1, T2, T3, T4, T5, T6>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+    op5: ObservableOperator<T4, T5>,
+    op6: ObservableOperator<T5, T6>,
+  ): ObservableValue<T6>;
+  pipe<T1, T2, T3, T4, T5, T6, T7>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+    op5: ObservableOperator<T4, T5>,
+    op6: ObservableOperator<T5, T6>,
+    op7: ObservableOperator<T6, T7>,
+  ): ObservableValue<T7>;
+  pipe<T1, T2, T3, T4, T5, T6, T7, T8>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+    op5: ObservableOperator<T4, T5>,
+    op6: ObservableOperator<T5, T6>,
+    op7: ObservableOperator<T6, T7>,
+    op8: ObservableOperator<T7, T8>,
+  ): ObservableValue<T8>;
+  pipe<T1, T2, T3, T4, T5, T6, T7, T8, T9>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+    op5: ObservableOperator<T4, T5>,
+    op6: ObservableOperator<T5, T6>,
+    op7: ObservableOperator<T6, T7>,
+    op8: ObservableOperator<T7, T8>,
+    op9: ObservableOperator<T8, T9>,
+  ): ObservableValue<T9>;
+  pipe<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(
+    op1: ObservableOperator<TValue, T1>,
+    op2: ObservableOperator<T1, T2>,
+    op3: ObservableOperator<T2, T3>,
+    op4: ObservableOperator<T3, T4>,
+    op5: ObservableOperator<T4, T5>,
+    op6: ObservableOperator<T5, T6>,
+    op7: ObservableOperator<T6, T7>,
+    op8: ObservableOperator<T7, T8>,
+    op9: ObservableOperator<T8, T9>,
+    op10: ObservableOperator<T9, T10>,
+  ): ObservableValue<T10>;
+  subscribe(callback: (value: TValue) => unknown): void;
+};
+export type ObservableValue<TValue> = TValue & Observable<TValue>;
+export type ObservedValue<TSource> = TSource extends Observable<infer TValue> ? TValue : TSource;
 export type State = string | boolean | number | Vector | { [key: string]: State } | State[];
 export type StateMap = Record<string, any>;
 export type RaycastHit = {
@@ -308,6 +392,13 @@ export type QueryChange<TValue = unknown> = {
   current: readonly TValue[];
   added: readonly TValue[];
   removed: readonly TValue[];
+};
+export type DestroyOptions = {
+  destroyerId?: EntityRef;
+};
+export type DestroyEvent<TValue = unknown> = {
+  target: TValue;
+  destroyerId: EntityRef | null;
 };
 export type PointerState = {
   screenX: Scalar;
@@ -379,7 +470,9 @@ export type StateMachineConfig = {
   onUpdate?: StateMachineLifecycleMap;
 };
 
-export type ComponentConfigMap = {
+export type AuthoredDataComponentConfig = Record<string, unknown>;
+
+export type BuiltinComponentConfigMap = {
   animate?: {
     clip: Str;
     source?: Str;
@@ -454,6 +547,13 @@ export type ComponentConfigMap = {
   visible?: {
     visible: Bool;
   };
+};
+
+export type ComponentConfigMap = BuiltinComponentConfigMap & {
+  [name: string]:
+    | AuthoredDataComponentConfig
+    | BuiltinComponentConfigMap[keyof BuiltinComponentConfigMap]
+    | undefined;
 };
 
 export type Component = ComponentConfigMap[keyof ComponentConfigMap];

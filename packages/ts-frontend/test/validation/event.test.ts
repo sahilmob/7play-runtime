@@ -62,7 +62,7 @@ describe("validation/event", () => {
           },
           onStart: {
             watch(self, world) {
-              observe(overlapChanges(tree), (change) => {
+              overlapChanges(tree).subscribe((change) => {
                 if (change.added.length > 0) {
                   self.state.ready = true;
                 }

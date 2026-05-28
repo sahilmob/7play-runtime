@@ -15,7 +15,6 @@ import type {
 } from "three";
 import type { RuntimeFsmInstance, RuntimeFsmMachine } from "./fsm";
 import type { RuntimeObservationRegistry } from "./observation";
-import type { RuntimePipeRegistry } from "./pipe";
 import type { RuntimeEntityClaimRegistry } from "./claim";
 import type { RuntimeStateSignalRegistry } from "./state-signals";
 
@@ -112,7 +111,17 @@ export type RuntimeCleanupRegistry = {
 };
 
 export type RuntimeDestroyRegistry = {
-  queued: Set<number>;
+  queued: Map<number, RuntimeDestroyMetadata | undefined>;
+};
+
+export type RuntimeDestroyMetadata = {
+  destroyerId?: number;
+};
+
+export type RuntimeDestroyEvent = {
+  entity: number;
+  target: unknown;
+  destroyerId: number | null;
 };
 
 export type RuntimeSystemRegistry = {
@@ -284,6 +293,7 @@ export type RuntimeMoveIntentState = {
 };
 
 export type RuntimeStreamRegistry = {
+  destroy: Subject<RuntimeDestroyEvent>;
   frame: Subject<RuntimeFrameEvent>;
   input: Subject<RuntimeInputEvent>;
 };
@@ -353,7 +363,6 @@ export type ThreeRuntimeWorldState = {
   stateSignals: RuntimeStateSignalRegistry;
   claims: RuntimeEntityClaimRegistry;
   observations: RuntimeObservationRegistry;
-  pipes: RuntimePipeRegistry;
   instances: RuntimeInstanceRegistry;
   metadata: RuntimeMetadataRegistry;
   repeatedRender: RuntimeRepeatedRenderRegistry;

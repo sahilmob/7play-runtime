@@ -10,12 +10,16 @@ import {
   type MethodDeclaration,
   type Statement,
 } from "ts-morph";
-import { containsPipeCapture } from "@/lib/pipe-capture";
+import { parseObservableSubscription } from "@/lib/observable-chain";
 
 import type { SemanticEntityModel } from "@/semantic-model";
 
-import { getStateAssignmentTarget, lowerExpression } from "./expressions";
-import { DIRECT_PIPE_OPERATOR_HELPERS } from "./pipe";
+import {
+  getStateAssignmentTarget,
+  lowerExpression,
+  lowerQueryPredicate,
+  lowerSourceMapper,
+} from "./expressions";
 import { extendLoweringNames, type LoweringNames } from "./shared";
 import type { LoweredStatement } from "./types";
 
@@ -246,18 +250,6 @@ function lowerExpressionStatement(
 
   if (Node.isCallExpression(expression) && Node.isIdentifier(expression.getExpression())) {
     const helper = expression.getExpression().getText();
-    if (helper === "observe") {
-      return lowerObserveStatement(expression, entity, names);
-    }
-    if (helper === "pipe") {
-      return {
-        kind: "helper-call",
-        helper,
-        args: expression
-          .getArguments()
-          .flatMap((arg) => lowerPipeStatementArgument(arg, entity, names)),
-      };
-    }
     return {
       kind: "helper-call",
       helper,
@@ -268,117 +260,126 @@ function lowerExpressionStatement(
     };
   }
 
+  if (Node.isCallExpression(expression)) {
+    const parsedObservableSubscription = parseObservableSubscription(expression);
+    if (parsedObservableSubscription) {
+      return lowerObservableSubscriptionStatement(parsedObservableSubscription, entity, names);
+    }
+  }
+
   return {
     kind: "expression",
     expression: lowerExpression(expression, entity, names),
   };
 }
 
-function lowerObserveStatement(
-  expression: CallExpression,
+function lowerObservableSubscriptionStatement(
+  parsed: Exclude<ReturnType<typeof parseObservableSubscription>, null>,
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): LoweredStatement | null {
-  const args = expression.getArguments();
-  const source = args[0];
-  const callback = args[1];
-  if (
-    !source ||
-    !Node.isExpression(source) ||
-    !callback ||
-    (!Node.isArrowFunction(callback) && !Node.isFunctionExpression(callback))
-  ) {
-    return null;
+  let source = lowerExpression(parsed.source, entity, names);
+  for (const operator of parsed.operators) {
+    source = lowerObservableOperator(source, operator, entity, names);
   }
-
-  const paramName = callback.getParameters()[0]?.getName() ?? "value";
+  const paramName = parsed.callback.getParameters()[0]?.getName() ?? "value";
   return {
     kind: "observe",
-    source: lowerExpression(source, entity, names),
+    source,
     callback: {
       kind: "observe-callback",
       paramName,
-      body: lowerFunctionBody(callback, entity, extendLoweringNames(names, [paramName])),
+      body: lowerFunctionBody(parsed.callback, entity, extendLoweringNames(names, [paramName])),
     },
   };
 }
 
-function lowerPipeStatementArgument(
-  arg: Node,
+function lowerObservableOperator(
+  currentSource: import("./types").LoweredExpression,
+  operator: CallExpression,
   entity: SemanticEntityModel,
   names: LoweringNames,
-): import("./types").LoweredExpression[] {
-  if (Node.isArrowFunction(arg) || Node.isFunctionExpression(arg)) {
-    return [
-      {
-        kind: "pipe-step",
-        paramName: arg.getParameters()[0]?.getName() ?? "value",
-        body: lowerFunctionBody(
-          arg,
-          entity,
-          extendLoweringNames(names, [arg.getParameters()[0]?.getName() ?? "value"]),
-        ),
-      },
-    ];
+): import("./types").LoweredExpression {
+  const callee = operator.getExpression();
+  if (!Node.isIdentifier(callee)) {
+    return currentSource;
   }
-  if (
-    Node.isCallExpression(arg) &&
-    Node.isIdentifier(arg.getExpression()) &&
-    arg.getExpression().getText() === "filter"
-  ) {
-    const [predicateArg] = arg.getArguments();
+  const helper = callee.getText();
+  if (helper === "filter") {
+    const [predicateArg] = operator.getArguments();
     if (
       predicateArg &&
       (Node.isArrowFunction(predicateArg) || Node.isFunctionExpression(predicateArg))
     ) {
-      const paramName = predicateArg.getParameters()[0]?.getName() ?? "value";
-      const scopedNames = extendLoweringNames(names, [paramName]);
-      const body = predicateArg.getBody();
-      return [
-        {
-          kind: "pipe-filter",
-          paramName,
-          predicate:
-            body && Node.isExpression(body)
-              ? lowerExpression(body, entity, scopedNames)
-              : ({ kind: "raw", text: "false" } satisfies import("./types").LoweredExpression),
-        },
-      ];
+      return {
+        kind: "helper-call",
+        helper: "filter",
+        args: [currentSource, lowerQueryPredicate(predicateArg, entity, names)],
+      };
     }
+    return currentSource;
   }
-  if (
-    Node.isCallExpression(arg) &&
-    Node.isIdentifier(arg.getExpression()) &&
-    DIRECT_PIPE_OPERATOR_HELPERS.has(arg.getExpression().getText())
-  ) {
-    return [lowerExpression(arg, entity, names)];
+  if (helper === "map") {
+    const [mapperArg] = operator.getArguments();
+    if (mapperArg && (Node.isArrowFunction(mapperArg) || Node.isFunctionExpression(mapperArg))) {
+      return {
+        kind: "helper-call",
+        helper: "map",
+        args: [currentSource, lowerSourceMapper(mapperArg, entity, names)],
+      };
+    }
+    return currentSource;
   }
-  if (
-    Node.isCallExpression(arg) &&
-    Node.isIdentifier(arg.getExpression()) &&
-    containsPipeCapture(arg)
-  ) {
-    return [
-      {
-        kind: "pipe-step",
-        paramName: "$1",
-        body: [
+  if (helper === "tap") {
+    const [stepArg] = operator.getArguments();
+    if (stepArg && (Node.isArrowFunction(stepArg) || Node.isFunctionExpression(stepArg))) {
+      return {
+        kind: "helper-call",
+        helper: "tap",
+        args: [
+          currentSource,
           {
-            kind: "helper-call",
-            helper: arg.getExpression().getText(),
-            args: arg
-              .getArguments()
-              .filter(Node.isExpression)
-              .map((stageArg) =>
-                lowerExpression(stageArg, entity, extendLoweringNames(names, ["$1"])),
-              ),
+            kind: "pipe-step",
+            paramName: stepArg.getParameters()[0]?.getName() ?? "value",
+            body: lowerFunctionBody(
+              stepArg,
+              entity,
+              extendLoweringNames(names, [stepArg.getParameters()[0]?.getName() ?? "value"]),
+            ),
           },
         ],
-      },
-    ];
+      };
+    }
+    return currentSource;
   }
-  if (Node.isExpression(arg)) {
-    return [lowerExpression(arg, entity, names)];
+  if (helper === "take" || helper === "delay") {
+    const [arg] = operator.getArguments();
+    if (arg && Node.isExpression(arg)) {
+      return {
+        kind: "helper-call",
+        helper,
+        args: [currentSource, lowerExpression(arg, entity, names)],
+      };
+    }
+    return currentSource;
   }
-  return [];
+  if (helper === "distinctUntilChanged") {
+    return {
+      kind: "helper-call",
+      helper: "distinctUntilChanged",
+      args: [currentSource],
+    };
+  }
+  if (helper === "debounceTime") {
+    const [delayArg] = operator.getArguments();
+    if (delayArg && Node.isExpression(delayArg)) {
+      return {
+        kind: "helper-call",
+        helper: "debounceTime",
+        args: [currentSource, lowerExpression(delayArg, entity, names)],
+      };
+    }
+    return currentSource;
+  }
+  return currentSource;
 }

@@ -49,6 +49,7 @@ export type LoweredExpression =
       worldEntityName: string;
       itemEntityName?: string;
     }
+  | { kind: "parent-runtime-object" }
   | { kind: "helper-call"; helper: string; args: LoweredExpression[] }
   | {
       kind: "pipe-step";
@@ -210,6 +211,7 @@ export type LoweredStateMachine = {
 export type LoweredEntityModel = {
   name: string;
   path: string;
+  parentName?: string;
   stateFields: LoweredStateField[];
   fsmContextFields: LoweredStateField[];
   components: LoweredComponent[];

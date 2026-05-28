@@ -1,7 +1,7 @@
 import { type SevenPlayTsCompileContext, createSevenPlayTsCompileContext } from "@/context";
 import { collectNativeDeclarativeDiagnostics } from "@/validation/native";
 import type { SevenPlayTsCompileOptions } from "@/types";
-import { Node, SyntaxKind, ts } from "ts-morph";
+import { Node, ts } from "ts-morph";
 
 export const collectSevenPlayStructuralDiagnosticsFromContext = (
   context: SevenPlayTsCompileContext,
@@ -34,51 +34,86 @@ function isIgnoredObservableStructuralDiagnostic(
   diagnostic: ts.Diagnostic,
 ): boolean {
   return (
-    isObservableImplicitAnyDiagnostic(diagnostic) ||
+    isObservableImplicitAnyDiagnostic(context, diagnostic) ||
     isObservableMemberStructuralDiagnostic(context, diagnostic)
   );
 }
 
-function isObservableImplicitAnyDiagnostic(diagnostic: ts.Diagnostic): boolean {
-  return diagnostic.code === 7006;
-}
-
-function isObservableMemberStructuralDiagnostic(
+function isObservableImplicitAnyDiagnostic(
   context: SevenPlayTsCompileContext,
   diagnostic: ts.Diagnostic,
 ): boolean {
+  if (
+    diagnostic.code !== 7006 ||
+    !diagnostic.file ||
+    diagnostic.start == null ||
+    diagnostic.length == null
+  ) {
+    return false;
+  }
+
+  const sourceFile = context.project.getSourceFile(diagnostic.file.fileName);
+  if (!sourceFile) {
+    return false;
+  }
+
+  const parameterName = /^Parameter '(.+)' implicitly has an 'any' type\./u.exec(
+    String(diagnostic.messageText),
+  )?.[1];
+  const diagnosticEnd = diagnostic.start + diagnostic.length;
+  const matchingParameter = sourceFile
+    .getDescendants()
+    .find(
+      (node) =>
+        Node.isParameterDeclaration(node) &&
+        (!parameterName || node.getName() === parameterName) &&
+        node.getStart() >= diagnostic.start! &&
+        node.getEnd() <= diagnosticEnd,
+    );
+  if (!matchingParameter) {
+    return false;
+  }
+
+  return isObservableCallbackParameter(matchingParameter);
+}
+
+function isObservableMemberStructuralDiagnostic(
+  _context: SevenPlayTsCompileContext,
+  diagnostic: ts.Diagnostic,
+): boolean {
   const messageText = String(diagnostic.messageText);
-  if (
-    !(
-      (diagnostic.code === 2339 || diagnostic.code === 2551) &&
-      (messageText.includes(`Property 'subscribe' does not exist`) ||
-        messageText.includes(`Property 'pipe' does not exist`))
-    )
-  ) {
-    return false;
-  }
-
-  if (
-    messageText.includes(`Property 'subscribe' does not exist`) ||
-    messageText.includes(`Property 'pipe' does not exist`)
-  ) {
-    return true;
-  }
-
-  if (diagnostic.start == null) {
-    return false;
-  }
-
-  const node = context.sourceFile.getDescendantAtPos(diagnostic.start);
-  const propertyAccess =
-    node?.getFirstAncestorByKind(SyntaxKind.PropertyAccessExpression) ??
-    (node && Node.isPropertyAccessExpression(node) ? node : undefined);
-  if (!propertyAccess) {
-    return false;
-  }
-
   return (
-    (propertyAccess.getName() === "subscribe" || propertyAccess.getName() === "pipe") &&
-    propertyAccess.getParentIfKind(SyntaxKind.CallExpression) != null
+    (diagnostic.code === 2339 || diagnostic.code === 2551) &&
+    (messageText.includes(`Property 'subscribe' does not exist`) ||
+      messageText.includes(`Property 'pipe' does not exist`))
   );
 }
+
+function isObservableCallbackParameter(node: Node): boolean {
+  if (!Node.isParameterDeclaration(node)) {
+    return false;
+  }
+
+  const callback = node.getParent();
+  if (!callback || (!Node.isArrowFunction(callback) && !Node.isFunctionExpression(callback))) {
+    return false;
+  }
+
+  const callbackArgument = callback.getParent();
+  if (!callbackArgument || !Node.isCallExpression(callbackArgument)) {
+    return false;
+  }
+
+  const callee = callbackArgument.getExpression();
+  if (Node.isPropertyAccessExpression(callee)) {
+    return callee.getName() === "subscribe";
+  }
+
+  if (!Node.isIdentifier(callee)) {
+    return false;
+  }
+
+  return OBSERVABLE_CALLBACK_HELPERS.has(callee.getText());
+}
+
+const OBSERVABLE_CALLBACK_HELPERS = new Set(["filter", "map", "tap"]);

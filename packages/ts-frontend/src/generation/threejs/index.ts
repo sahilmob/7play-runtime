@@ -74,7 +74,15 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     }),
   ].filter(Boolean);
 
-  const rootBody = buildEntity(program.root, undefined, bindingMap, names, state, emitStatements);
+  const rootBody = buildEntity(
+    program.root,
+    undefined,
+    undefined,
+    bindingMap,
+    names,
+    state,
+    emitStatements,
+  );
   const lines = [
     ...imports,
     "",

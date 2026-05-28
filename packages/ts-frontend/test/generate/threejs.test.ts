@@ -2005,6 +2005,63 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`__transitionState(props_item, "STOP_DRAG");`);
   });
 
+  it("should expose self.parent as a structural runtime object in nested children", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            panel: {
+              state: {
+                stock: 3
+              },
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {
+                    START: "active"
+                  },
+                  active: {}
+                }
+              },
+              children: {
+                label: {
+                  onStart: {
+                    watch(self, world) {
+                      self.parent.state.stock.subscribe((stock) => {
+                        setText(stock);
+                      });
+                      currentState(self.parent).subscribe((state) => {
+                        log(state);
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __panelRef = { entity: panel, parent: __rootRef, state: {}, components: {}, fsm: { context: __panelFsmContext } };`,
+    );
+    expect(result.code).toContain(
+      `const __labelRef = { entity: label, parent: __panelRef, state: {}, components: {}, fsm: { context: __labelFsmContext } };`,
+    );
+    expect(result.code).toContain(
+      `__stateSource("panel_state", "stock", __resolveRuntimeObjectEntity(__labelRef.parent), undefined)`,
+    );
+    expect(result.code).toContain(
+      `__currentStateSource(__resolveRuntimeObjectEntity(__labelRef.parent))`,
+    );
+  });
+
   it("should include pointer helpers when hitsPointer is used inside a drag-state subscription callback", () => {
     const result = compileSevenPlayTs(
       `

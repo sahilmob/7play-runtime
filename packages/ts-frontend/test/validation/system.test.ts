@@ -1450,7 +1450,6 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(0);
   });
-
   it("should accept matchesState observe sources in the first slice", () => {
     const result = compileSevenPlayTs(
       `
@@ -1539,6 +1538,75 @@ describe("validation/system", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept self.parent state and FSM subscriptions in nested children", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            panel: {
+              state: {
+                stock: 3
+              },
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {
+                    START: "active"
+                  },
+                  active: {}
+                }
+              },
+              children: {
+                label: {
+                  onStart: {
+                    watch(self, world) {
+                      self.parent.state.stock.subscribe((stock) => {
+                        setText(stock);
+                      });
+                      currentState(self.parent).subscribe((state) => {
+                        log(state);
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject self.parent from a root entity with no parent", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          onStart: {
+            watch(self, world) {
+              log(self.parent.state.stock);
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(
+      result.diagnostics.some((diagnostic) =>
+        String(diagnostic.messageText).includes(
+          "cannot access self.parent from a root entity with no parent",
+        ),
+      ),
+    ).toBe(true);
   });
 
   it("should accept transition helper calls for local FSM events", () => {

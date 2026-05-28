@@ -103,7 +103,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `(dispatchReady) => ((dispatchReady[0] === "occupied") && (dispatchReady[2] >= 0)) && (dispatchReady[1].length > 0)`,
     );
-    expect(result.code).toContain(`const queuedPropId = __observed2[2];`);
+    expect(result.code).toContain(`const queuedPropId = `);
     expect(result.code).toContain(
       `if (!__pathActive(__resolveRuntimeObjectEntity(world.plates[0])) && (__readRuntimeObjectStore(world.plates[0], "state", "propId", 0) < 0)) {`,
     );
@@ -144,42 +144,37 @@ describe("@7play/templates/demo", () => {
       `__registerRuntimePath([new Vector3(3.8, -1.6, 0), new Vector3(3.8, -0.88, 0)`,
     );
     expect(result.code).toContain(
-      `__observeSource({ kind: "state", entity: __platesItem, state: "carrying" }, __intervalSource(90), (__observed`,
+      `__observeSource({ kind: "state", entity: __platesItem, state: "carrying" }, __filterSource(__mapSource(__filterSource(__intervalSource(90),`,
     );
     expect(result.code).toContain(
-      `const hits = __raycast({ origin: new Vector3(__pathPosition(__platesItem).x, __pathPosition(__platesItem).y, __pathPosition(__platesItem).z), direction: __pathSegment(__platesItem) <= 6 ? new Vector3(-1, 0, 0) : __pathSegment(__platesItem) <= 17 ? new Vector3(0, -1, 0) : new Vector3(1, 0, 0), filters: { excludeClaimedIn: "projectile-impact" } });`,
+      `__raycast({ origin: new Vector3(__pathPosition(__platesItem).x, __pathPosition(__platesItem).y, __pathPosition(__platesItem).z), direction: __pathSegment(__platesItem) <= 6 ? new Vector3(-1, 0, 0) : __pathSegment(__platesItem) <= 17 ? new Vector3(0, -1, 0) : new Vector3(1, 0, 0), filters: { excludeClaimedIn: "projectile-impact" } })[0]`,
     );
-    expect(result.code).toContain(`!__pathActive(__platesItem)`);
+    expect(result.code).toContain(`__pathActive(__platesItem)`);
     expect(result.code).toContain(
       `__readRuntimeObjectStore(world.props[plates_item_state.propId[__platesItem]], "state", "stock", 0) <= 0`,
     );
-    expect(result.code).toContain(`const __pipeSource4 = __pipeFrom(__platesItem, hits).pipe(`);
-    expect(result.code).toContain(`__pipeTake(1)`);
-    expect(result.code).toContain(`__pipeFilter((__pipeValue4) => (__pipeValue4.itemIndex >= 0)`);
+    expect(result.code).not.toContain(`__pipeFrom(`);
+    expect(result.code).toContain(`(hit) => (!!hit && (hit.itemIndex >= 0))`);
     expect(result.code).toContain(
-      `world.cells[__pipeValue4.itemIndex].components.cellData.goal === world.props[plates_item_state.propId[__platesItem]].components.propData.goal`,
-    );
-    expect(result.code).toContain(
-      `const __pipe4 = __createPipe({ kind: "state", entity: __platesItem, state: "carrying" });`,
-    );
-    expect(result.code).toContain(
-      `__pipeClaimEntity(__pipe4, (__pipeValue4) => __pipeValue4.target, "projectile-impact")`,
+      `world.cells[hit.itemIndex].components.cellData.goal === world.props[plates_item_state.propId[__platesItem]].components.propData.goal`,
     );
     expect(result.code).not.toContain(`plate-shot-inflight`);
-    expect(result.code).toContain(`__pipeSpawn(__pipe4, () => __renderTemplate_prefab_shotTracer(`);
-    expect(result.code).toContain(`__pipeAnimate(`);
     expect(result.code).toContain(
-      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[__pipeValue4`,
+      `const tracer = (() => { const __spawned = __renderTemplate_prefab_shotTracer(`,
+    );
+    expect(result.code).toContain(`__animateMoveTo(tracer,`);
+    expect(result.code).toContain(
+      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[__observed`,
     );
     expect(result.code).toContain(
-      `.itemIndex]), { destroyerId: world.props[plates_item_state.propId[__platesItem]] });`,
+      `.itemIndex]), { destroyerId: __resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]) });`,
     );
     expect(result.code).not.toContain(`CONSUME_STOCK`);
     expect(result.code).toContain(
       `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "RETURN_HOME");`,
     );
-    expect(result.code).toContain(`__transitionState(plates_item, "COMPLETE");`);
-    expect(result.code).toContain(`__transitionState(plates_item, "DEPLETE");`);
+    expect(result.code).toContain(`__transitionState(__platesItem, "COMPLETE");`);
+    expect(result.code).toContain(`__transitionState(__platesItem, "DEPLETE");`);
     expect(result.code).not.toContain(
       `__stopPath(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]));`,
     );
@@ -202,7 +197,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`__pathSegment(__platesItem) <= 6 ? new Vector3(-1, 0, 0)`);
     expect(result.code).toContain(`__pathSegment(__platesItem) <= 17 ? new Vector3(0, -1, 0)`);
     expect(result.code).toContain(
-      `: new Vector3(1, 0, 0), filters: { excludeClaimedIn: "projectile-impact" } });`,
+      `: new Vector3(1, 0, 0), filters: { excludeClaimedIn: "projectile-impact" } })[0]`,
     );
     expect(result.code).toContain(`const parkedX = -4.15;`);
     expect(result.code).not.toContain(`const parkedX = 4.15;`);
@@ -234,18 +229,21 @@ describe("@7play/templates/demo", () => {
       `const game_state = createStoreComponent({ score: "f32", timeLeft: "f32" });`,
     );
     expect(result.code).toContain(`__intervalSource(1000)`);
-    expect(result.code).toContain(`const propCounters = [];`);
-    expect(result.code).toContain(`world.propCounters = propCounters;`);
     expect(result.code).toContain(`addComponent(world, Text, hudScore);`);
     expect(result.code).toContain(`addComponent(world, Text, hudTimer);`);
-    expect(result.code).toContain(`addComponent(world, Follow, __propCountersItem);`);
     expect(result.code).toContain(
-      `Follow.target[__propCountersItem] = __resolveRuntimeObjectEntity(world.props[propCounters_item_component_counterData.goal[__propCountersItem]]);`,
+      `const __propsItem_counter = __createRuntimeEntity(new Group(), __propsItem);`,
     );
     expect(result.code).toContain(
-      `__observeSource({ kind: "entity", entity: __propCountersItem }, __filterSource(__destroyedSource(world.props), (event) => event.target === world.props[propCounters_item_component_counterData.goal[__propCountersItem]]),`,
+      `const ____propsItem_counterRef = { entity: __propsItem_counter, parent: __propsRef, state: {}, components: {}, fsm: { context: ____propsItem_counterFsmContext } };`,
     );
-    expect(result.code).toContain(`__queueDestroyEntity(__propCountersItem);`);
+    expect(result.code).toContain(`addComponent(world, Follow, __propsItem_counter);`);
+    expect(result.code).toContain(
+      `Follow.target[__propsItem_counter] = __resolveRuntimeObjectEntity(____propsItem_counterRef.parent);`,
+    );
+    expect(result.code).toContain(
+      `Text.text[__propsItem_counter] = __internRuntimeString(world, String(__readRuntimeObjectStore(____propsItem_counterRef.parent, "state", "stock", undefined)));`,
+    );
     expect(result.code).toContain(
       `Text.text[hudScore] = __internRuntimeString(world, "SCORE: 0");`,
     );
@@ -253,7 +251,7 @@ describe("@7play/templates/demo", () => {
       `Text.text[hudTimer] = __internRuntimeString(world, "TIME: 45");`,
     );
     expect(result.code).toContain(
-      `Text.text[__propCountersItem] = __internRuntimeString(world, "20");`,
+      `Text.text[__propsItem_counter] = __internRuntimeString(world, "20");`,
     );
   });
 

@@ -116,6 +116,9 @@ export function lowerExpression(
         itemEntityName: collectionInfo?.itemEntityName ?? chain[1]!,
       };
     }
+    if (chain?.[0] === "self" && chain[1] === "parent" && chain.length === 2) {
+      return { kind: "parent-runtime-object" };
+    }
     const componentTarget = getComponentAccessTarget(expression, entity, names);
     if (componentTarget?.componentName && componentTarget.fieldKey) {
       return {
@@ -344,6 +347,22 @@ function getComponentAccessTarget(
     };
   }
 
+  if (
+    chain[0] === "self" &&
+    chain[1] === "parent" &&
+    chain[2] === "components" &&
+    chain[3] &&
+    chain[4]
+  ) {
+    return {
+      entityName: entity.entity.parent?.name ?? "parent",
+      componentName: chain[3],
+      fieldKey: chain[4],
+      category: entity.entity.parent?.componentFields.get(chain[3])?.get(chain[4]),
+      target: { kind: "parent-runtime-object" },
+    };
+  }
+
   if (chain[0] === "world" && chain[1] && chain[2] === "components" && chain[3] && chain[4]) {
     const currentEntity = names.entitiesByName.get(chain[1]);
     return {
@@ -532,6 +551,17 @@ export function getStateAssignmentTarget(
     };
   }
 
+  if (chain[0] === "self" && chain[1] === "parent" && chain[2] === "state" && chain[3]) {
+    const field = entity.entity.parent?.stateFields.get(chain[3]);
+    return {
+      storeKind: "state",
+      entityName: entity.entity.parent?.name ?? "parent",
+      stateKey: chain[3],
+      category: field,
+      target: { kind: "parent-runtime-object" },
+    };
+  }
+
   if (chain[0] === "self" && chain[1] === "fsm" && chain[2] === "context" && chain[3]) {
     const field = entity.fsmContextFields.get(chain[3]);
     return {
@@ -539,6 +569,27 @@ export function getStateAssignmentTarget(
       entityName: entity.entity.name,
       stateKey: chain[3],
       category: field?.category,
+    };
+  }
+
+  if (
+    chain[0] === "self" &&
+    chain[1] === "parent" &&
+    chain[2] === "fsm" &&
+    chain[3] === "context" &&
+    chain[4]
+  ) {
+    const field = entity.entity.parent
+      ? names.analysis?.entitiesByName
+          .get(entity.entity.parent.name)
+          ?.fsmContextFields.get(chain[4])
+      : undefined;
+    return {
+      storeKind: "fsm-context",
+      entityName: entity.entity.parent?.name ?? "parent",
+      stateKey: chain[4],
+      category: field,
+      target: { kind: "parent-runtime-object" },
     };
   }
 

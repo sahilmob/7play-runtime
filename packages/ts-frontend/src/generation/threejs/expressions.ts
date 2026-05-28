@@ -6,6 +6,10 @@ import { findEntity } from "./shared";
 import { resolveCanonicalStateStore } from "./state";
 import { sanitizeRenderName } from "./shared";
 
+function getWrapperBinding(binding: string): string {
+  return `__${sanitizeRenderName(binding)}Ref`;
+}
+
 function unsupportedStateTarget(target: LoweredExpression): never {
   throw new Error(
     `Unsupported indirect state access target during threejs generation: ${target.kind}`,
@@ -65,7 +69,8 @@ function getEntityStateCategory(
 function emitRuntimeObjectEntityExpression(
   runtimeObject:
     | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
-    | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
+    | Extract<LoweredExpression, { kind: "named-runtime-object" }>
+    | Extract<LoweredExpression, { kind: "parent-runtime-object" }>,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
@@ -88,7 +93,8 @@ function emitRuntimeObjectEntityExpression(
 function emitRuntimeObjectWrapperExpression(
   runtimeObject:
     | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
-    | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
+    | Extract<LoweredExpression, { kind: "named-runtime-object" }>
+    | Extract<LoweredExpression, { kind: "parent-runtime-object" }>,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
@@ -96,6 +102,9 @@ function emitRuntimeObjectWrapperExpression(
   locals: Map<string, LocalBinding>,
   selfStoreBinding: string,
 ): string {
+  if (runtimeObject.kind === "parent-runtime-object") {
+    return `${getWrapperBinding(binding)}.parent`;
+  }
   if (runtimeObject.kind === "named-runtime-object") {
     return `world.${runtimeObject.worldEntityName}`;
   }
@@ -152,7 +161,8 @@ function emitCollectionComponentFallback(
 function emitRuntimeObjectStoreAccessor(
   runtimeObject:
     | Extract<LoweredExpression, { kind: "collection-runtime-object" }>
-    | Extract<LoweredExpression, { kind: "named-runtime-object" }>,
+    | Extract<LoweredExpression, { kind: "named-runtime-object" }>
+    | Extract<LoweredExpression, { kind: "parent-runtime-object" }>,
   storeKind: "state" | "fsm-context",
   stateKey: string,
   category: StateFieldCategory | undefined,
@@ -276,7 +286,8 @@ export function emitExpression(
       if (expression.target) {
         if (
           expression.target.kind === "collection-runtime-object" ||
-          expression.target.kind === "named-runtime-object"
+          expression.target.kind === "named-runtime-object" ||
+          expression.target.kind === "parent-runtime-object"
         ) {
           return emitRuntimeObjectStoreAccessor(
             expression.target,
@@ -408,7 +419,8 @@ export function emitExpression(
       if (expression.target) {
         if (
           expression.target.kind === "collection-runtime-object" ||
-          expression.target.kind === "named-runtime-object"
+          expression.target.kind === "named-runtime-object" ||
+          expression.target.kind === "parent-runtime-object"
         ) {
           const item = emitRuntimeObjectWrapperExpression(
             expression.target,
@@ -555,7 +567,8 @@ export function emitExpression(
       if (
         expression.property === "state" &&
         (expression.target.kind === "collection-runtime-object" ||
-          expression.target.kind === "named-runtime-object")
+          expression.target.kind === "named-runtime-object" ||
+          expression.target.kind === "parent-runtime-object")
       ) {
         return `(${emitRuntimeObjectWrapperExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.state ?? {})`;
       }
@@ -564,7 +577,8 @@ export function emitExpression(
         expression.target.kind === "property-access" &&
         expression.target.property === "entity" &&
         (expression.target.target.kind === "collection-runtime-object" ||
-          expression.target.target.kind === "named-runtime-object")
+          expression.target.target.kind === "named-runtime-object" ||
+          expression.target.target.kind === "parent-runtime-object")
       ) {
         return `(${emitRuntimeObjectWrapperExpression(expression.target.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.state ?? {})`;
       }
@@ -573,14 +587,16 @@ export function emitExpression(
         expression.target.kind === "property-access" &&
         expression.target.property === "fsm" &&
         (expression.target.target.kind === "collection-runtime-object" ||
-          expression.target.target.kind === "named-runtime-object")
+          expression.target.target.kind === "named-runtime-object" ||
+          expression.target.target.kind === "parent-runtime-object")
       ) {
         return `(${emitRuntimeObjectWrapperExpression(expression.target.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}?.fsm?.context ?? {})`;
       }
       if (
         expression.property === "entity" &&
         (expression.target.kind === "collection-runtime-object" ||
-          expression.target.kind === "named-runtime-object")
+          expression.target.kind === "named-runtime-object" ||
+          expression.target.kind === "parent-runtime-object")
       ) {
         return emitRuntimeObjectEntityExpression(
           expression.target,
@@ -665,6 +681,7 @@ export function emitExpression(
       return `${emitExpression(expression.target, entity, binding, bindingMap, names, locals, selfStoreBinding)}[${emitExpression(expression.index, entity, binding, bindingMap, names, locals, selfStoreBinding)}]`;
     case "collection-runtime-object":
     case "named-runtime-object":
+    case "parent-runtime-object":
       return emitRuntimeObjectWrapperExpression(
         expression,
         entity,
@@ -849,7 +866,8 @@ export function emitEntityExpression(
 ): string {
   if (
     expression.kind === "collection-runtime-object" ||
-    expression.kind === "named-runtime-object"
+    expression.kind === "named-runtime-object" ||
+    expression.kind === "parent-runtime-object"
   ) {
     return emitRuntimeObjectEntityExpression(
       expression,

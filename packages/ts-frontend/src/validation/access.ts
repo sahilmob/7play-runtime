@@ -169,6 +169,9 @@ export const isKnownEntityReference = (expression: Expression, ctx: ValidationCt
 
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
+    if (chain?.[0] === "self" && chain[1] === "parent" && chain.length === 2) {
+      return true;
+    }
     return (
       !!chain &&
       chain[0] === "world" &&
@@ -238,6 +241,26 @@ const validatePropertyAccessSemantics = (
   }
 
   if (rootCategory === "entity") {
+    if (segments[0] === "parent") {
+      if (segments.length === 1) {
+        return;
+      }
+      if (
+        segments[1] === "state" ||
+        segments[1] === "components" ||
+        (segments[1] === "fsm" && segments[2] === "context")
+      ) {
+        return;
+      }
+
+      pushDiagnostic(
+        ctx,
+        expression,
+        `${systemPath} can only access self.parent through "self.parent.state", "self.parent.components", or "self.parent.fsm.context".`,
+      );
+      return;
+    }
+
     if (
       segments[0] === "state" ||
       segments[0] === "components" ||
@@ -249,7 +272,7 @@ const validatePropertyAccessSemantics = (
     pushDiagnostic(
       ctx,
       expression,
-      `${systemPath} can only access self through "self.state", "self.components", or "self.fsm.context".`,
+      `${systemPath} can only access self through "self.state", "self.components", "self.fsm.context", or "self.parent".`,
     );
     return;
   }

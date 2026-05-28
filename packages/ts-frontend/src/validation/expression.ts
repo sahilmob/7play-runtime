@@ -410,6 +410,21 @@ const inferPropertyAccessCategory = (
     return { category: entityInfo?.stateFields.get(stateKey) ?? "unknown" };
   }
 
+  if (chain[0] === "self" && chain[1] === "parent" && chain.length === 2) {
+    return { category: "runtimeObject" };
+  }
+
+  if (chain[0] === "self" && chain[1] === "parent" && chain[2] === "state") {
+    const parentName = ctx.analysis.entitiesByName.get(currentEntityName)?.parentName;
+    const stateKey = chain[3];
+    if (!parentName || !stateKey) {
+      return { category: "unknown" };
+    }
+
+    const entityInfo = ctx.analysis.entitiesByName.get(parentName);
+    return { category: entityInfo?.stateFields.get(stateKey) ?? "unknown" };
+  }
+
   if (chain[0] === "self" && chain[1] === "fsm" && chain[2] === "context") {
     const stateKey = chain[3];
     if (!stateKey) {
@@ -418,6 +433,34 @@ const inferPropertyAccessCategory = (
 
     const entityInfo = ctx.analysis.entitiesByName.get(currentEntityName);
     return { category: entityInfo?.fsmContextFields.get(stateKey) ?? "unknown" };
+  }
+
+  if (
+    chain[0] === "self" &&
+    chain[1] === "parent" &&
+    chain[2] === "fsm" &&
+    chain[3] === "context"
+  ) {
+    const parentName = ctx.analysis.entitiesByName.get(currentEntityName)?.parentName;
+    const stateKey = chain[4];
+    if (!parentName || !stateKey) {
+      return { category: "unknown" };
+    }
+
+    const entityInfo = ctx.analysis.entitiesByName.get(parentName);
+    return { category: entityInfo?.fsmContextFields.get(stateKey) ?? "unknown" };
+  }
+
+  if (chain[0] === "self" && chain[1] === "parent" && chain[2] === "components") {
+    const parentName = ctx.analysis.entitiesByName.get(currentEntityName)?.parentName;
+    const componentName = chain[3];
+    const fieldKey = chain[4];
+    if (!parentName || !componentName || !fieldKey) {
+      return { category: "unknown" };
+    }
+
+    const entityInfo = ctx.analysis.entitiesByName.get(parentName);
+    return { category: entityInfo?.componentFields.get(componentName)?.get(fieldKey) ?? "unknown" };
   }
 
   if (chain[0] === "world" && chain[2] === "state") {

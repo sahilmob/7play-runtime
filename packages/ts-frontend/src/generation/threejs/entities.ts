@@ -46,6 +46,7 @@ function withPipeScope<T>(state: GeneratorState, scope: string, callback: () => 
 export function buildEntity(
   entity: LoweredEntityModel,
   parentBinding: string | undefined,
+  parentWrapperBinding: string | undefined,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   state: GeneratorState,
@@ -60,6 +61,7 @@ export function buildEntity(
     emitStatements,
     bindingMap.get(entity.path) ?? entity.name,
     bindingMap.get(entity.path) ?? entity.name,
+    parentWrapperBinding,
   );
 }
 
@@ -72,6 +74,7 @@ function buildEntityInternal(
   emitStatements: EmitStatementsFn,
   binding: string,
   storeBinding: string,
+  parentWrapperBinding: string | undefined,
 ): string {
   const lines: string[] = [];
   const wrapperBinding = `__${sanitizeRenderName(binding)}Ref`;
@@ -101,7 +104,7 @@ function buildEntityInternal(
   }
   lines.push(`const ${fsmContextBinding} = {};`);
   lines.push(
-    `const ${wrapperBinding} = { entity: ${binding}, state: {}, components: {}, fsm: { context: ${fsmContextBinding} } };`,
+    `const ${wrapperBinding} = { entity: ${binding}, parent: ${parentWrapperBinding ?? "null"}, state: {}, components: {}, fsm: { context: ${fsmContextBinding} } };`,
   );
   lines.push(...buildNamedEntityStateProxyLines(entity, binding, storeBinding, wrapperBinding));
   lines.push(
@@ -161,12 +164,23 @@ function buildEntityInternal(
         emitStatements,
         childBinding,
         childBinding,
+        wrapperBinding,
       ),
     );
   }
 
   for (const collection of entity.collections.values()) {
-    lines.push(buildCollection(collection, binding, bindingMap, names, state, emitStatements));
+    lines.push(
+      buildCollection(
+        collection,
+        binding,
+        wrapperBinding,
+        bindingMap,
+        names,
+        state,
+        emitStatements,
+      ),
+    );
   }
 
   const setupBody = emitSetupBodies(
@@ -504,6 +518,7 @@ function emitInteractionAndMotionSetup(
 function buildCollection(
   collection: LoweredCollectionModel,
   parentBinding: string,
+  parentWrapperBinding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   state: GeneratorState,
@@ -567,6 +582,7 @@ function buildCollection(
             itemBinding,
             itemStateBinding,
             parentBinding,
+            parentWrapperBinding,
             bindingMap,
             names,
             state,
@@ -578,7 +594,7 @@ function buildCollection(
           `Position.y[${itemBinding}] = __position.y;`,
           `Position.z[${itemBinding}] = __position.z;`,
           `const ${itemFsmContextBinding} = {};`,
-          `const ${itemWrapperBinding} = { entity: ${itemBinding}, state: {}, components: {}, fsm: { context: ${itemFsmContextBinding} } };`,
+          `const ${itemWrapperBinding} = { entity: ${itemBinding}, parent: ${parentWrapperBinding}, state: {}, components: {}, fsm: { context: ${itemFsmContextBinding} } };`,
           ...buildCollectionStateProxyLines(
             collection.item,
             itemBinding,
@@ -610,6 +626,19 @@ function buildCollection(
                 itemFsmContextBinding,
               )
             : "",
+          ...[...collection.item.children.values()].map((child) =>
+            buildEntityInternal(
+              child,
+              itemBinding,
+              bindingMap,
+              names,
+              state,
+              emitStatements,
+              `${itemBinding}_${sanitizeRenderName(child.name)}`,
+              `${itemStateBinding}_${sanitizeRenderName(child.name)}`,
+              itemWrapperBinding,
+            ),
+          ),
           itemSetupBody ? `__pendingSetups.push(() => {\n${indent(itemSetupBody)}\n});` : "",
           `${collectionBinding}[__index] = ${itemWrapperBinding};`,
         ]
@@ -628,6 +657,7 @@ function buildCollectionItemBody(
   binding: string,
   storeBinding: string,
   parentBinding: string,
+  parentWrapperBinding: string,
   bindingMap: Map<string, string>,
   names: GeneratorNames,
   state: GeneratorState,
@@ -676,23 +706,6 @@ function buildCollectionItemBody(
     emitStatements,
     storeBinding,
   );
-
-  for (const child of entity.children.values()) {
-    const childBinding = `${binding}_${sanitizeRenderName(child.name)}`;
-    const childStoreBinding = `${storeBinding}_${sanitizeRenderName(child.name)}`;
-    lines.push(
-      buildEntityInternal(
-        child,
-        binding,
-        bindingMap,
-        names,
-        state,
-        emitStatements,
-        childBinding,
-        childStoreBinding,
-      ),
-    );
-  }
 
   return lines.join("\n");
 }

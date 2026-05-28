@@ -152,10 +152,6 @@ function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
                 ),
               )
               .subscribe((hit) => {
-                if (!claimEntity(hit.target, "${shotClaimChannel}")) {
-                  return;
-                }
-
                 const tracer = spawn(prefabs.shotTracer);
                 animate(tracer, moveTo(hit.point), { duration: 75 });
                 playSoundOnce("collect", { volume: 0.35 });
@@ -558,6 +554,41 @@ const prefabs = {
       stock: 20,
       dragging: false,
     },
+    children: {
+      counter: {
+        components: {
+          space: {
+            screen: true,
+            zIndex: 80,
+          },
+          pos: {
+            pos: vec3(0, 12, 0),
+          },
+          size: {
+            width: 72,
+            height: 28,
+          },
+          anchor: {
+            x: 0.5,
+            y: 1,
+          },
+          text: {
+            value: "20",
+            color: "#ffffff",
+            fontSize: 22,
+            align: "center",
+          },
+          follow: {
+            target: self.parent,
+          },
+        },
+        onUpdate: {
+          sync(self, world) {
+            setText(self.parent.state.stock);
+          },
+        },
+      },
+    },
     components: {
       propData: {
         goal: 0,
@@ -668,51 +699,6 @@ const prefabs = {
             }
           }
         });
-      },
-    },
-  },
-  propCounter: {
-    components: {
-      counterData: {
-        goal: 0,
-      },
-      space: {
-        screen: true,
-        zIndex: 80,
-      },
-      pos: {
-        pos: vec3(0, -34, 0),
-      },
-      size: {
-        width: 72,
-        height: 28,
-      },
-      anchor: {
-        x: 0.5,
-        y: 1,
-      },
-      text: {
-        value: "20",
-        color: "#ffffff",
-        fontSize: 22,
-        align: "center",
-      },
-      follow: {
-        target: world.props[self.components.counterData.goal],
-      },
-    },
-    onStart: {
-      attachLifetime(self, world) {
-        destroyed(world.props)
-          .pipe(filter((event) => event.target === world.props[self.components.counterData.goal]))
-          .subscribe((_event) => {
-            destroy(self);
-          });
-      },
-    },
-    onUpdate: {
-      sync(self, world) {
-        setText(world.props[self.components.counterData.goal].state.stock);
       },
     },
   },
@@ -941,16 +927,6 @@ const root = {
             tint: propTint,
             homeX,
             homeY,
-          },
-        };
-      }),
-    }),
-    propCounters: collection(prefabs.propCounter, {
-      from: map(range(${pixelFlowPropDefs.length}), (_counter, counterIndex) => {
-        return {
-          pos: vec3(0, 0, 0),
-          counterData: {
-            goal: counterIndex,
           },
         };
       }),

@@ -361,6 +361,8 @@ const validateExpression = (
   scope: FunctionScope,
   currentEntityName: string,
 ) => {
+  validateParentAccessUsage(systemPath, expression, ctx, currentEntityName);
+
   if (Node.isBinaryExpression(expression)) {
     validateBinaryExpression(systemPath, expression, ctx, scope, currentEntityName);
   }
@@ -394,6 +396,52 @@ const validateExpression = (
 
     if (Node.isBinaryExpression(descendant)) {
       validateBinaryExpression(systemPath, descendant, ctx, scope, currentEntityName);
+    }
+  }
+};
+
+const validateParentAccessUsage = (
+  systemPath: string,
+  expression: Expression,
+  ctx: ValidationCtx,
+  currentEntityName: string,
+) => {
+  const validateCandidate = (candidate: Expression) => {
+    if (!Node.isPropertyAccessExpression(candidate)) {
+      return;
+    }
+
+    const chain = getPropertyAccessChain(candidate);
+    if (!chain) {
+      return;
+    }
+    if (chain[0] !== "self" || chain[1] !== "parent") {
+      return;
+    }
+
+    const parentName = ctx.analysis.entitiesByName.get(currentEntityName)?.parentName;
+    if (parentName) {
+      return;
+    }
+
+    pushDiagnostic(
+      ctx,
+      candidate,
+      `${systemPath} cannot access self.parent from a root entity with no parent.`,
+    );
+  };
+
+  validateCandidate(expression);
+
+  for (const descendant of expression.getDescendants()) {
+    if (isInsideNestedFunction(descendant, expression)) {
+      continue;
+    }
+    if (isInsideImplicitPipeCaptureOperator(descendant, expression)) {
+      continue;
+    }
+    if (Node.isExpression(descendant)) {
+      validateCandidate(descendant);
     }
   }
 };
@@ -1393,6 +1441,18 @@ function resolveFsmTargetInfoFromExpression(
 
   if (Node.isPropertyAccessExpression(expression)) {
     const chain = getPropertyAccessChain(expression);
+    if (chain?.[0] === "self" && chain[1] === "parent" && chain.length === 2) {
+      const parentName = ctx.analysis.entitiesByName.get(currentEntityName)?.parentName;
+      const entityInfo = parentName ? ctx.analysis.entitiesByName.get(parentName) : undefined;
+      if (entityInfo && entityInfo.fsmStateNames.size > 0) {
+        return {
+          entityName: parentName!,
+          stateNames: entityInfo.fsmStateNames,
+          eventNames: entityInfo.fsmEventNames,
+          contextFields: entityInfo.fsmContextFields,
+        };
+      }
+    }
     if (chain?.[0] === "world" && chain.length === 2) {
       const entityInfo = ctx.analysis.entitiesByName.get(chain[1]!);
       if (entityInfo && entityInfo.fsmStateNames.size > 0) {

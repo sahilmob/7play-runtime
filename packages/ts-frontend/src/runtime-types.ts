@@ -443,6 +443,7 @@ export type SoundOptions = {
 };
 
 export type RuntimeEntityBinding = {
+  parent: RuntimeEntityBinding | null;
   state: Record<string, any>;
   components: Record<string, Record<string, any>>;
   fsm: {

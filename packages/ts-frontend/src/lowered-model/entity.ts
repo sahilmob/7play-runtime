@@ -33,6 +33,7 @@ export function buildLoweredEntityModel(
   return {
     name: entity.entity.name,
     path: entity.entity.path,
+    parentName: entity.entity.parent?.name,
     stateFields: [...entity.stateFields.values()].map((field) => ({
       name: field.name,
       category: field.category,

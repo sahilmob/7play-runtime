@@ -136,6 +136,11 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 2,
     returnCategory: "boolean",
   },
+  frame: {
+    minArgs: 0,
+    maxArgs: 0,
+    returnCategory: "structured",
+  },
   take: {
     args: ["scalar"],
     minArgs: 1,

@@ -1626,6 +1626,7 @@ function isComposableObserveSourceExpression(expression: Expression): boolean {
     helperName === "currentState" ||
     helperName === "stateChanges" ||
     helperName === "matchesState" ||
+    helperName === "frame" ||
     helperName === "timer" ||
     helperName === "interval" ||
     helperName === "fromEvent" ||

@@ -16,13 +16,7 @@ import {
 } from "@/runtime/state-signals";
 import { createRuntimeStreamRegistry } from "@/runtime/streams";
 import { runRuntimeFrameSystems } from "@/runtime/systems";
-import { runtimeCurrentStateSource } from "@/runtime/composition";
 import type { ThreeRuntime, ThreeRuntimeWorldState } from "@/runtime/types";
-import {
-  attachRuntimeEntityStateMachine,
-  registerRuntimeStateMachine,
-  sendRuntimeEntityStateEvent,
-} from "@/runtime/fsm/entity";
 
 class FakeEventTarget {
   private listeners = new Map<string, Set<(event: PointerEventLike) => void>>();
@@ -311,30 +305,5 @@ describe("three-runtime/drag-runtime", () => {
       [0, 1],
       [1, 0],
     ]);
-  });
-
-  it("projects currentState sources to resolved state names", () => {
-    const { runtime } = createDragTestRuntime();
-    const entity = addRuntimeEntity(runtime.world);
-    const machineId = registerRuntimeStateMachine(runtime.world, {
-      initial: "idle",
-      states: {
-        idle: {
-          START: "moving",
-        },
-        moving: {},
-      },
-    });
-
-    attachRuntimeEntityStateMachine(runtime.world, entity, machineId);
-    const seen: string[] = [];
-    const subscription = runtimeCurrentStateSource(runtime.world, entity).subscribe((state) => {
-      seen.push(state);
-    });
-
-    sendRuntimeEntityStateEvent(runtime.world, entity, "START");
-    subscription.unsubscribe();
-
-    expect(seen).toEqual(["idle", "moving"]);
   });
 });

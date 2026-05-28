@@ -599,6 +599,8 @@ function emitObservableSourceExpression(
   switch (source.helper) {
     case "fromEvent":
       return `__fromEventSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "frame":
+      return `__frameSource()`;
     case "timer":
       return `__timerSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "interval":

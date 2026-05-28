@@ -854,6 +854,46 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`console.log(__observed`);
   });
 
+  it("should lower frame observe sources into render-synced observation-owned subscriptions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    frame().subscribe((tick) => {
+                      log(tick.delta);
+                      log(tick.elapsed);
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __frameSource(), (__observed`,
+    );
+    expect(result.code).toContain(`const tick = __observed`);
+    expect(result.code).toContain(`console.log(__observed`);
+    expect(result.code).toContain(`.delta);`);
+    expect(result.code).toContain(`.elapsed);`);
+  });
+
   it("should lower fromEvent(...) observe sources into raw input event observers", () => {
     const result = compileSevenPlayTs(
       `

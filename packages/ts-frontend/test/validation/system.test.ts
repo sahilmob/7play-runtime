@@ -1534,6 +1534,34 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should accept frame observe sources in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                frame().subscribe((tick) => {
+                  log(tick.delta);
+                  log(tick.elapsed);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
   it("should accept self.parent state and FSM subscriptions in nested children", () => {
     const result = compileSevenPlayTs(
       `

@@ -70,6 +70,7 @@ declare global {
     ...sources: TSources
   ): ObservableValue<{ [K in keyof TSources]: ObservedValue<TSources[K]> }>;
   function fromEvent(type: Str): ObservableValue<InputEventPayload>;
+  function frame(): ObservableValue<Frame>;
   function hitsPointer(target: EntityRef): Bool;
   function timer(delayMs: Scalar): ObservableValue<Scalar>;
   function interval(delayMs: Scalar): ObservableValue<Scalar>;
@@ -294,6 +295,10 @@ export type Vector = ReturnType<typeof vec2> | ReturnType<typeof vec3>;
 export type ObservableOperator<TInput, TOutput> = {
   readonly __observableOperatorInput?: TInput;
   readonly __observableOperatorOutput?: TOutput;
+};
+export type Frame = {
+  delta: Scalar;
+  elapsed: Scalar;
 };
 export type Observable<TValue> = {
   pipe<T1>(op1: ObservableOperator<TValue, T1>): ObservableValue<T1>;

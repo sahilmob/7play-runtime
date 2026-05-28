@@ -43,6 +43,14 @@ export function runtimeFromEventSource(
   return world.streams.input.pipe(filter((event) => event.type === eventName));
 }
 
+export function runtimeFrameSource(
+  world: ThreeRuntimeWorld,
+): Observable<{ delta: number; elapsed: number }> {
+  return world.streams.frame.pipe(
+    startWith({ delta: world.time.delta, elapsed: world.time.elapsed }),
+  );
+}
+
 export function runtimeTimerSource(delayMs: number): Observable<number> {
   return timer(Math.max(0, delayMs)).pipe(map(() => delayMs));
 }

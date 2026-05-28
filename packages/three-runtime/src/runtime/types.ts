@@ -1,4 +1,5 @@
 import type { World } from "bitecs";
+import type { Subject } from "rxjs";
 import type {
   AnimationAction,
   AnimationClip,
@@ -223,6 +224,19 @@ export type RuntimeClock = {
   elapsed: number;
 };
 
+export type RuntimeFrameEvent = {
+  delta: number;
+  elapsed: number;
+};
+
+export type RuntimePointerSnapshot = {
+  screenX: number;
+  screenY: number;
+  down: boolean;
+  pressed: boolean;
+  released: boolean;
+};
+
 export type RuntimeKeyboardEventState = {
   type: string;
   key: string;
@@ -234,10 +248,44 @@ export type RuntimeKeyboardEventState = {
   repeat: boolean;
 };
 
+export type RuntimePointerInputEvent = {
+  type: "pointerdown" | "pointermove" | "pointerup";
+  current: RuntimePointerSnapshot;
+  previous: RuntimePointerSnapshot;
+  moved: boolean;
+  downChanged: boolean;
+  pressed: boolean;
+  released: boolean;
+  key: "";
+  code: "";
+  altKey: false;
+  ctrlKey: false;
+  metaKey: false;
+  shiftKey: false;
+  repeat: false;
+};
+
+export type RuntimeKeyboardInputEvent = RuntimeKeyboardEventState & {
+  type: "keydown" | "keyup";
+  current: null;
+  previous: null;
+  moved: false;
+  downChanged: false;
+  pressed: false;
+  released: false;
+};
+
+export type RuntimeInputEvent = RuntimePointerInputEvent | RuntimeKeyboardInputEvent;
+
 export type RuntimeMoveIntentState = {
   x: number;
   y: number;
   active: boolean;
+};
+
+export type RuntimeStreamRegistry = {
+  frame: Subject<RuntimeFrameEvent>;
+  input: Subject<RuntimeInputEvent>;
 };
 
 export type RuntimeInputState = {
@@ -247,8 +295,6 @@ export type RuntimeInputState = {
   pointerDown: boolean;
   pointerPressed: boolean;
   pointerReleased: boolean;
-  keyboardVersion: number;
-  keyboardEvent: RuntimeKeyboardEventState;
   moveIntent: RuntimeMoveIntentState;
 };
 
@@ -313,6 +359,7 @@ export type ThreeRuntimeWorldState = {
   repeatedRender: RuntimeRepeatedRenderRegistry;
   animation: RuntimeAnimationRegistry;
   debug: RuntimeDebugRegistry;
+  streams: RuntimeStreamRegistry;
 };
 
 export type ThreeRuntimeWorld = World<ThreeRuntimeWorldState>;

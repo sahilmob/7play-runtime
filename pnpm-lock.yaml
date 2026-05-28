@@ -178,6 +178,9 @@ importers:
       bitecs:
         specifier: ^0.4.0
         version: 0.4.0
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
       three:
         specifier: ^0.184.0
         version: 0.184.0

@@ -3,7 +3,6 @@ import type {
   RuntimeObservationInstance,
   RuntimeObservationRegistry,
   RuntimeObservationScope,
-  RuntimeObservationTick,
 } from "./types";
 import type { ThreeRuntimeWorld } from "../types";
 
@@ -43,18 +42,6 @@ export function addRuntimeObservationCleanup(
     return;
   }
   instance.cleanups.add(cleanup);
-}
-
-export function setRuntimeObservationTick(
-  world: ThreeRuntimeWorld,
-  observationId: number,
-  tick: RuntimeObservationTick,
-): void {
-  const instance = world.observations.instances.get(observationId);
-  if (!instance || instance.disposed) {
-    return;
-  }
-  instance.tick = tick;
 }
 
 export function disposeRuntimeObservation(world: ThreeRuntimeWorld, observationId: number): void {
@@ -117,15 +104,6 @@ export function resolveRuntimeObservationScopeKey(scope: RuntimeObservationScope
       return `entity:${scope.entity}`;
     case "world":
       return `world:${scope.key}`;
-  }
-}
-
-export function tickRuntimeObservations(world: ThreeRuntimeWorld): void {
-  for (const instance of world.observations.instances.values()) {
-    if (instance.disposed) {
-      continue;
-    }
-    instance.tick?.();
   }
 }
 

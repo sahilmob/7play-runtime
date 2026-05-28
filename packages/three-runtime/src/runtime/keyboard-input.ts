@@ -1,11 +1,17 @@
 import type { ThreeRuntime } from "./types";
 import { addRuntimeCleanup } from "./cleanup";
+import { emitRuntimeInputEvent } from "./streams";
 
 export function attachKeyboardInput(runtime: ThreeRuntime): void {
   const handleKeyboardEvent = (event: KeyboardEvent) => {
-    runtime.world.input.keyboardVersion += 1;
-    runtime.world.input.keyboardEvent = {
-      type: event.type,
+    emitRuntimeInputEvent(runtime.world, {
+      type: event.type as "keydown" | "keyup",
+      current: null,
+      previous: null,
+      moved: false,
+      downChanged: false,
+      pressed: false,
+      released: false,
       key: event.key,
       code: event.code,
       altKey: event.altKey,
@@ -13,7 +19,7 @@ export function attachKeyboardInput(runtime: ThreeRuntime): void {
       metaKey: event.metaKey,
       shiftKey: event.shiftKey,
       repeat: event.repeat,
-    };
+    });
   };
 
   window.addEventListener("keydown", handleKeyboardEvent);

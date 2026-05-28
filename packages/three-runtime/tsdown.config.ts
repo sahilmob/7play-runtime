@@ -5,6 +5,7 @@ export default defineConfig({
     index: "./src/index.ts",
     "esbuild-plugin": "./src/esbuild-plugin.ts",
     "runtime/assets": "./src/runtime/assets.ts",
+    "runtime/composition": "./src/runtime/composition.ts",
     "runtime/core": "./src/runtime/core.ts",
     "runtime/drag": "./src/runtime/drag.ts",
     "runtime/instances": "./src/runtime/instances.ts",

@@ -128,7 +128,7 @@ describe("generate/threejs", () => {
       `RuntimeFlags.visible[runner] = !runner_state.scored[runner] ? 1 : 0;`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "entity", entity: runner }, "pointerdown", (`,
+      `__observeSource({ kind: "entity", entity: runner }, __fromEventSource("pointerdown"), (`,
     );
     expect(result.code).toContain(`if (__hitsPointer(runner) && !runner_state.scored[runner]) {`);
     expect(result.code).toContain(`runner_state.scored[runner] = true;`);
@@ -282,7 +282,7 @@ describe("generate/threejs", () => {
       `__attachEntityStateMachine(root, __registerStateMachine({ initial: "idle", states: { idle: {  } } }), __rootRef.fsm.context);`,
     );
     expect(result.code).toContain(
-      `__observeState({ kind: "state", entity: root, state: "idle" }, "root_fsm_context_state", "ready", root, (`,
+      `__observeSource({ kind: "state", entity: root, state: "idle" }, __stateSource("root_fsm_context_state", "ready", root, undefined), (__observed`,
     );
     expect(result.code).toContain(
       `(() => { const __prev = root_fsm_context_state.ready[root]; root_fsm_context_state.ready[root] = true; __commitStateWrite("root_fsm_context_state", "ready", root, __prev, root_fsm_context_state.ready[root]); })();`,
@@ -321,9 +321,8 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, attachPipe, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
+      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
     );
-    expect(result.code).toContain(`attachPipe(__runtime);`);
     expect(result.code).toContain(
       `const __createPipe = (scope) => __createRuntimePipeHelper(world, scope);`,
     );
@@ -487,14 +486,13 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { addRuntimeObservationCleanup as __addRuntimeObservationCleanupHelper, attachObservation, createRuntimeObservation as __createRuntimeObservationHelper, setRuntimeObservationTick as __setRuntimeObservationTickHelper } from "@7play/three-runtime/runtime/observation";`,
-    );
-    expect(result.code).toContain(`attachObservation(__runtime);`);
-    expect(result.code).toContain(
-      `const __observe = (scope, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); __setRuntimeObservationTickHelper(world, observationId, callback); return observationId; };`,
+      `import { observeRuntimeObservable as __observeRuntimeObservableHelper`,
     );
     expect(result.code).toContain(
-      `__observe({ kind: "state", entity: runner, state: "active" }, () => {`,
+      `const __observeSource = (scope, source$, callback) => __observeRuntimeObservableHelper(world, scope, source$, callback);`,
+    );
+    expect(result.code).toContain(
+      `__observeSource({ kind: "state", entity: runner, state: "active" }, __querySource(() => `,
     );
     expect(result.code).toContain(`const __observed`);
     expect(result.code).toContain(`const __pipe`);
@@ -537,16 +535,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { addRuntimeObservationCleanup as __addRuntimeObservationCleanupHelper, attachObservation, createRuntimeObservation as __createRuntimeObservationHelper, setRuntimeObservationTick as __setRuntimeObservationTickHelper } from "@7play/three-runtime/runtime/observation";`,
-    );
-    expect(result.code).toContain(
-      `import { subscribeRuntimeStateSignal as __subscribeRuntimeStateSignalHelper } from "@7play/three-runtime/runtime/state-signals";`,
-    );
-    expect(result.code).toContain(
-      `const __observeState = (scope, storeId, field, entity, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const unsubscribe = __subscribeRuntimeStateSignalHelper(world, storeId, field, entity, callback); __addRuntimeObservationCleanupHelper(world, observationId, unsubscribe); return observationId; };`,
-    );
-    expect(result.code).toContain(
-      `__observeState({ kind: "state", entity: runner, state: "idle" }, "runner_state", "ready", runner, (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __stateSource("runner_state", "ready", runner, undefined), (__observed`,
     );
     expect(result.code).toContain(`const ready = __observed`);
     expect(result.code).toContain(`console.log(__observed`);
@@ -586,9 +575,8 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `__observeState({ kind: "state", entity: runner, state: "idle" }, "RuntimeStateMachineState", "value", runner, (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __matchesStateSource(runner, "active"), (__observed`,
     );
-    expect(result.code).toContain(`const active = __matchesState(runner, "active");`);
     expect(result.code).toContain(`console.log(__observed`);
   });
 
@@ -625,14 +613,9 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper`);
     expect(result.code).toContain(
-      `const __currentState = (entity) => __resolveRuntimeEntityStateHelper(world, entity);`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __currentStateSource(runner), (__observed`,
     );
-    expect(result.code).toContain(
-      `__observeState({ kind: "state", entity: runner, state: "idle" }, "RuntimeStateMachineState", "value", runner, (__observed`,
-    );
-    expect(result.code).toContain(`const state = __currentState(runner);`);
     expect(result.code).toContain(`console.log(__observed`);
   });
 
@@ -670,13 +653,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper, subscribeRuntimeStateChanges as __subscribeRuntimeStateChangesHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
-    );
-    expect(result.code).toContain(
-      `const __observeStateChanges = (scope, entity, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const unsubscribe = __subscribeRuntimeStateChangesHelper(world, entity, callback); __addRuntimeObservationCleanupHelper(world, observationId, unsubscribe); return observationId; };`,
-    );
-    expect(result.code).toContain(
-      `__observeStateChanges({ kind: "state", entity: runner, state: "idle" }, runner, (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __stateChangesSource(runner), (__observed`,
     );
     expect(result.code).toContain(`const change = __observed`);
     expect(result.code).toContain(`console.log(__observed`);
@@ -732,10 +709,7 @@ describe("generate/threejs", () => {
       `const __query = (target, predicate) => { const values = Array.isArray(target) ? target.filter((value) => value != null) : target == null ? [] : [target]; return predicate ? values.filter(predicate) : values; };`,
     );
     expect(result.code).toContain(
-      `const __observeQuery = (scope, evaluate, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousKeys = []; __setRuntimeObservationTickHelper(world, observationId, () => { const nextValues = evaluate(); const nextKeys = nextValues.map((value) => value?.entity ?? value); const changed = !initialized || nextKeys.length !== previousKeys.length || nextKeys.some((key, index) => key !== previousKeys[index]); if (!changed) { return; } initialized = true; previousKeys = nextKeys; callback(nextValues); }); return observationId; };`,
-    );
-    expect(result.code).toContain(
-      `__observeQuery({ kind: "state", entity: board, state: "idle" }, () => __query(world.cells), (__observed`,
+      `__observeSource({ kind: "state", entity: board, state: "idle" }, __querySource(() => __query(world.cells)), (__observed`,
     );
     expect(result.code).not.toContain(`if (Array.isArray(__observed`);
     expect(result.code).toContain(`console.log(__observed`);
@@ -791,9 +765,11 @@ describe("generate/threejs", () => {
       `const __query = (target, predicate) => { const values = Array.isArray(target) ? target.filter((value) => value != null) : target == null ? [] : [target]; return predicate ? values.filter(predicate) : values; };`,
     );
     expect(result.code).toContain(
-      `__observeQuery({ kind: "state", entity: board, state: "idle" }, () => __query(world.cells, (cell) =>`,
+      `__observeSource({ kind: "state", entity: board, state: "idle" }, __querySource(() => __query(world.cells, (cell) =>`,
     );
-    expect(result.code).toContain(`__readRuntimeObjectState(cell, "goal", undefined) === 0`);
+    expect(result.code).toContain(
+      `__readRuntimeObjectStore(cell, "state", "goal", undefined) === 0`,
+    );
   });
 
   it("should lower queryChanges observe sources into membership delta observations", () => {
@@ -847,10 +823,7 @@ describe("generate/threejs", () => {
       `const __queryChanges = (current, previous) => { const previousKeys = new Set(previous.map((value) => value?.entity ?? value)); const currentKeys = new Set(current.map((value) => value?.entity ?? value)); return { current, added: current.filter((value) => !previousKeys.has(value?.entity ?? value)), removed: previous.filter((value) => !currentKeys.has(value?.entity ?? value)) }; };`,
     );
     expect(result.code).toContain(
-      `const __observeQueryChanges = (scope, evaluate, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousValues = []; let previousKeys = []; __setRuntimeObservationTickHelper(world, observationId, () => { const nextValues = evaluate(); const nextKeys = nextValues.map((value) => value?.entity ?? value); const changed = !initialized || nextKeys.length !== previousKeys.length || nextKeys.some((key, index) => key !== previousKeys[index]); if (!changed) { return; } const change = __queryChanges(nextValues, previousValues); initialized = true; previousValues = nextValues; previousKeys = nextKeys; callback(change); }); return observationId; };`,
-    );
-    expect(result.code).toContain(
-      `__observeQueryChanges({ kind: "state", entity: board, state: "idle" }, () => __query(world.cells, (cell) => __readRuntimeObjectState(cell, "goal", undefined) === 0), (__observed`,
+      `__observeSource({ kind: "state", entity: board, state: "idle" }, __queryChangesSource(() => __query(world.cells, (cell) => __readRuntimeObjectStore(cell, "state", "goal", undefined) === 0)), (__observed`,
     );
     expect(result.code).toContain(`console.log(__observed`);
     expect(result.code).toContain(`.added.length);`);
@@ -895,7 +868,7 @@ describe("generate/threejs", () => {
       `const __queryChanges = (current, previous) => { const previousKeys = new Set(previous.map((value) => value?.entity ?? value)); const currentKeys = new Set(current.map((value) => value?.entity ?? value)); return { current, added: current.filter((value) => !previousKeys.has(value?.entity ?? value)), removed: previous.filter((value) => !currentKeys.has(value?.entity ?? value)) }; };`,
     );
     expect(result.code).toContain(
-      `__observeQueryChanges({ kind: "state", entity: runner, state: "idle" }, () => __overlap(runner, __resolveRuntimeObjectEntity(world.zone), world.zone), (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __queryChangesSource(() => __overlap(runner, __resolveRuntimeObjectEntity(world.zone), world.zone)), (__observed`,
     );
     expect(result.code).toContain(`console.log(__observed`);
     expect(result.code).toContain(`.added.length);`);
@@ -934,10 +907,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __observeTimer = (scope, delayMs, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const timeoutId = globalThis.setTimeout(() => { callback(delayMs); }, Math.max(0, delayMs)); __addRuntimeObservationCleanupHelper(world, observationId, () => globalThis.clearTimeout(timeoutId)); return observationId; };`,
-    );
-    expect(result.code).toContain(
-      `__observeTimer({ kind: "state", entity: runner, state: "idle" }, 250, (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __timerSource(250), (__observed`,
     );
     expect(result.code).toContain(`const elapsed = __observed`);
     expect(result.code).toContain(`console.log(__observed`);
@@ -974,10 +944,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `const __observeInterval = (scope, delayMs, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let tick = 0; const intervalId = globalThis.setInterval(() => { tick += 1; callback(tick); }, Math.max(0, delayMs)); __addRuntimeObservationCleanupHelper(world, observationId, () => globalThis.clearInterval(intervalId)); return observationId; };`,
-    );
-    expect(result.code).toContain(
-      `__observeInterval({ kind: "state", entity: runner, state: "idle" }, 100, (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __intervalSource(100), (__observed`,
     );
     expect(result.code).toContain(`const tick = __observed`);
     expect(result.code).toContain(`console.log(__observed`);
@@ -1029,16 +996,82 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`attachPointerInput(__runtime);`);
     expect(result.code).toContain(`attachKeyboardInput(__runtime);`);
     expect(result.code).toContain(
-      `const __observeInputEvent = (scope, eventName, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousPointer = null; let previousKeyboard = null; __setRuntimeObservationTickHelper(world, observationId, () => { const nextPointer = __snapshotPointer(); const nextKeyboard = __snapshotKeyboard(); if (!initialized) { initialized = true; previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } if (eventName === "pointermove" || eventName === "pointerdown" || eventName === "pointerup") { const moved = nextPointer.screenX !== previousPointer.screenX || nextPointer.screenY !== previousPointer.screenY; const downChanged = nextPointer.down !== previousPointer.down; const shouldEmit = eventName === "pointermove" ? moved : eventName === "pointerdown" ? nextPointer.pressed : nextPointer.released; if (!shouldEmit) { previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } callback({ type: eventName, current: nextPointer, previous: previousPointer, moved, downChanged, pressed: nextPointer.pressed, released: nextPointer.released, key: "", code: "", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, repeat: false }); previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } if (nextKeyboard.version === previousKeyboard.version || nextKeyboard.type !== eventName) { previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } callback({ type: eventName, current: null, previous: null, moved: false, downChanged: false, pressed: false, released: false, key: nextKeyboard.key, code: nextKeyboard.code, altKey: nextKeyboard.altKey, ctrlKey: nextKeyboard.ctrlKey, metaKey: nextKeyboard.metaKey, shiftKey: nextKeyboard.shiftKey, repeat: nextKeyboard.repeat }); previousPointer = nextPointer; previousKeyboard = nextKeyboard; }); return observationId; };`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __fromEventSource("pointerdown"), (__observed`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "state", entity: runner, state: "idle" }, "pointerdown", (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __fromEventSource("pointermove"), (__observed`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "state", entity: runner, state: "idle" }, "pointermove", (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __fromEventSource("keydown"), (__observed`,
+    );
+  });
+
+  it("should lower composed observe sources through the rxjs-backed composition helpers", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          state: {
+            ready: false
+          },
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(
+                  map(
+                    filter(
+                      combineLatest(
+                        distinctUntilChanged(self.state.ready),
+                        debounceTime(fromEvent("pointermove"), 200),
+                        interval(1000)
+                      ),
+                      (value) => value[0]
+                    ),
+                    (value) => value
+                  ),
+                  (value) => {
+                    log(value);
+                  }
+                );
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`runtimeCombineLatest as __runtimeCombineLatestHelper`);
+    expect(result.code).toContain(`runtimeDebounceTime as __runtimeDebounceTimeHelper`);
+    expect(result.code).toContain(
+      `runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper`,
+    );
+    expect(result.code).toContain(`runtimeFilterSource as __runtimeFilterSourceHelper`);
+    expect(result.code).toContain(`runtimeMapSource as __runtimeMapSourceHelper`);
+    expect(result.code).toContain(
+      `const __combineLatest = (sources) => __runtimeCombineLatestHelper(sources);`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "state", entity: runner, state: "idle" }, "keydown", (__observed`,
+      `const __debounceTime = (source$, delayMs) => __runtimeDebounceTimeHelper(source$, delayMs);`,
+    );
+    expect(result.code).toContain(
+      `const __distinctUntilChanged = (source$) => __runtimeDistinctUntilChangedHelper(source$);`,
+    );
+    expect(result.code).toContain(
+      `const __filterSource = (source$, predicate) => __runtimeFilterSourceHelper(source$, predicate);`,
+    );
+    expect(result.code).toContain(
+      `const __mapSource = (source$, project) => __runtimeMapSourceHelper(source$, project);`,
+    );
+    expect(result.code).toContain(
+      `__observeSource({ kind: "state", entity: root, state: "idle" }, __mapSource(__filterSource(__combineLatest([__distinctUntilChanged(__stateSource("root_state", "ready", root, undefined)), __debounceTime(__fromEventSource("pointermove"), 200), __intervalSource(1000)]), (value) => value[0]), (value) => value), (__observed`,
     );
   });
 
@@ -1084,7 +1117,7 @@ describe("generate/threejs", () => {
       `const __hitsPointer = (entity) => __pointerHitsRuntimeEntityHelper(__runtime, entity);`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "state", entity: runner, state: "idle" }, "pointerdown", (__observed`,
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __fromEventSource("pointerdown"), (__observed`,
     );
     expect(result.code).toContain(
       `if (__hitsPointer(__resolveRuntimeObjectEntity(world.button))) {`,
@@ -1123,10 +1156,10 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "world", key: "root" }, "keydown", (__observed`,
+      `__observeSource({ kind: "world", key: "root" }, __fromEventSource("keydown"), (__observed`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "entity", entity: runner }, "pointerdown", (__observed`,
+      `__observeSource({ kind: "entity", entity: runner }, __fromEventSource("pointerdown"), (__observed`,
     );
   });
 
@@ -1166,9 +1199,8 @@ describe("generate/threejs", () => {
       `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
     );
     expect(result.code).toContain(
-      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, attachPipe, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
+      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
     );
-    expect(result.code).toContain(`attachPipe(__runtime);`);
     expect(result.code).toContain(
       `const __pipeAddCleanup = (pipeId, cleanup) => __addRuntimePipeCleanupHelper(world, pipeId, cleanup);`,
     );
@@ -1712,9 +1744,8 @@ describe("generate/threejs", () => {
       `import { attachOverlap } from "@7play/three-runtime/runtime/overlap";`,
     );
     expect(result.code).toContain(`attachOverlap(__runtime);`);
-    expect(result.code).toContain(`attachObservation(__runtime);`);
     expect(result.code).toContain(
-      `__observeQueryChanges({ kind: "entity", entity: runner }, () => __overlap(runner, zone, zone),`,
+      `__observeSource({ kind: "entity", entity: runner }, __queryChangesSource(() => __overlap(runner, zone, zone)),`,
     );
     expect(result.code).toContain(`if (__observed0.added.length > 0) {`);
     expect(result.code).toContain(`if (__observed0.removed.length > 0) {`);
@@ -1759,7 +1790,7 @@ describe("generate/threejs", () => {
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).not.toContain(`OverlapLifecycle`);
     expect(result.code).not.toContain(`__registerOverlapBooleanFlag`);
-    expect(result.code).toContain(`__observeQueryChanges({ kind: "entity", entity: runner }`);
+    expect(result.code).toContain(`__observeSource({ kind: "entity", entity: runner }`);
   });
 
   it("should emit overlap snapshot helpers from native helper calls", () => {
@@ -1835,8 +1866,10 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).not.toContain(`__registerOverlapBooleanFlag`);
-    expect(result.code).toContain(`if (__readRuntimeObjectState(world.zone, "open", false)) {`);
-    expect(result.code).toContain(`__observeQueryChanges({ kind: "entity", entity: runner }`);
+    expect(result.code).toContain(
+      `if (__readRuntimeObjectStore(world.zone, "state", "open", false)) {`,
+    );
+    expect(result.code).toContain(`__observeSource({ kind: "entity", entity: runner }`);
   });
 
   it("should reuse canonical drag and joystick state stores when configured", () => {
@@ -1924,7 +1957,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`DragState.active[token] = false;`);
     expect(result.code).toContain(`if (true) { addComponent(world, DragFollowPointer, token); }`);
     expect(result.code).toContain(
-      `__observeState({ kind: "entity", entity: token }, "DragState.active", "dragging", token, (__observed`,
+      `__observeSource({ kind: "entity", entity: token }, __stateSource("DragState.active", "dragging", token, undefined), (__observed`,
     );
     expect(result.code).not.toContain(`__registerDragHandlers(token, {`);
     expect(result.code).toContain(`token_state.dropped[token] = true;`);
@@ -1975,7 +2008,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`DragState.active[token] = false;`);
     expect(result.code).toContain(`if (true) { addComponent(world, DragFollowPointer, token); }`);
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "entity", entity: token }, "pointerdown", (`,
+      `__observeSource({ kind: "entity", entity: token }, __fromEventSource("pointerdown"), (`,
     );
     expect(result.code).toContain(`if (__hitsPointer(token)) {`);
     expect(result.code).toContain(`const __prev = DragState.active[token];`);
@@ -1983,7 +2016,7 @@ describe("generate/threejs", () => {
       `__commitStateWrite("DragState.active", "dragging", token, __prev, DragState.active[token]);`,
     );
     expect(result.code).toContain(
-      `__observeInputEvent({ kind: "entity", entity: token }, "pointerup", (`,
+      `__observeSource({ kind: "entity", entity: token }, __fromEventSource("pointerup"), (`,
     );
     expect(result.code).not.toContain(`__registerDragHandlers(token, {`);
   });
@@ -2737,7 +2770,7 @@ describe("generate/threejs", () => {
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).not.toContain(`OverlapLifecycle`);
     expect(result.code).toContain(
-      `__observeQueryChanges({ kind: "entity", entity: __renderRoot }, () => __overlap(__renderRoot, targetZone, targetZone),`,
+      `__observeSource({ kind: "entity", entity: __renderRoot }, __queryChangesSource(() => __overlap(__renderRoot, targetZone, targetZone)),`,
     );
     expect(result.code).toContain(
       `__renderRoot_state.visits[__renderRoot] = __renderRoot_state.visits[__renderRoot] + 1;`,
@@ -2774,7 +2807,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const token_state = createStoreComponent({ placed: "ui8" });`);
     expect(result.code).toContain(`token_state.placed[token] = false;`);
     expect(result.code).toContain(
-      `RuntimeFlags.visible[indicator] = __readRuntimeObjectState(world.token, "placed", false) ? 1 : 0;`,
+      `RuntimeFlags.visible[indicator] = __readRuntimeObjectStore(world.token, "state", "placed", false) ? 1 : 0;`,
     );
   });
 

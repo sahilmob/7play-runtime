@@ -1655,7 +1655,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.watch.observe can only be used inside fsm.onEnter state lifecycle hooks.",
+      "root.onUpdate.watch.observe can only be used inside fsm.onEnter state lifecycle hooks or onStart setup hooks.",
     );
   });
 
@@ -2074,6 +2074,49 @@ describe("validation/system", () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 
+  it("should accept composed observe sources with combineLatest and debounce operators", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          state: {
+            ready: false
+          },
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                observe(
+                  map(
+                    filter(
+                      combineLatest(
+                        distinctUntilChanged(self.state.ready),
+                        debounceTime(fromEvent("pointermove"), 200),
+                        interval(1000)
+                      ),
+                      (value) => value[0]
+                    ),
+                    (value) => value
+                  ),
+                  (value) => {
+                    log(value);
+                  }
+                );
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
   it("should allow hitsPointer as a helper inside fromEvent pointer callbacks", () => {
     const result = compileSevenPlayTs(
       `
@@ -2157,7 +2200,7 @@ describe("validation/system", () => {
 
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0].messageText).toBe(
-      "root.fsm.onEnter.idle.observe argument 1 must currently be a raycast(...) source, fromEvent(...), timer(...), interval(...), overlap(...), overlapChanges(...), query(...), queryChanges(...), direct state access, currentState(...), stateChanges(...), or matchesState(...).",
+      "root.fsm.onEnter.idle.observe argument 1 must currently be a raycast(...) source, an observe-compatible composed source, direct state access, currentState(...), stateChanges(...), or matchesState(...).",
     );
   });
 });

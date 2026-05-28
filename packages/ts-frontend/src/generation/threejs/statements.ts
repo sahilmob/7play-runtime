@@ -511,120 +511,7 @@ function emitObserveStatement(
   selfStoreBinding: string,
 ): string {
   const scope = state.currentPipeScope ?? `{ kind: "entity", entity: ${binding} }`;
-  if (statement.source.kind === "state-access") {
-    return emitStateObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (statement.source.kind === "helper-call" && statement.source.helper === "currentState") {
-    return emitCurrentStateObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (statement.source.kind === "helper-call" && statement.source.helper === "stateChanges") {
-    return emitStateChangesObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (statement.source.kind === "helper-call" && statement.source.helper === "matchesState") {
-    return emitMatchesStateObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (statement.source.kind === "helper-call" && statement.source.helper === "fromEvent") {
-    return emitFromEventObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (
-    statement.source.kind === "helper-call" &&
-    (statement.source.helper === "query" || statement.source.helper === "overlap")
-  ) {
-    return emitQueryObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (
-    statement.source.kind === "helper-call" &&
-    (statement.source.helper === "queryChanges" || statement.source.helper === "overlapChanges")
-  ) {
-    return emitQueryChangesObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  if (
-    statement.source.kind === "helper-call" &&
-    (statement.source.helper === "timer" || statement.source.helper === "interval")
-  ) {
-    return emitTimerObserveStatement(
-      statement,
-      scope,
-      entity,
-      binding,
-      bindingMap,
-      locals,
-      names,
-      state,
-      selfStoreBinding,
-    );
-  }
-  const sourceExpression = emitExpression(
+  const sourceExpression = emitObservableSourceExpression(
     statement.source,
     entity,
     binding,
@@ -650,422 +537,136 @@ function emitObserveStatement(
     [],
     selfStoreBinding,
   );
-
-  return `__observe(${scope}, () => {\n${indent(
-    `const ${valueBinding} = ${sourceExpression};\nif (${valueBinding} == null) {\n${indent("return;")}\n}\nif (Array.isArray(${valueBinding}) && ${valueBinding}.length === 0) {\n${indent("return;")}\n}\n${callbackBody}`,
-  )}\n});`;
-}
-
-function emitTimerObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
-  const delayExpression = emitExpression(
-    source.args[0]!,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: valueBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  const helper = source.helper === "timer" ? "__observeTimer" : "__observeInterval";
-  return `${helper}(${scope}, ${delayExpression}, (${valueBinding}) => {\n${indent(
+  return `__observeSource(${scope}, ${sourceExpression}, (${valueBinding}) => {\n${indent(
     `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
   )}\n});`;
 }
 
-function emitFromEventObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
+function emitObservableSourceExpression(
+  source: LoweredExpression,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
   names: GeneratorNames,
-  state: GeneratorState,
+  locals: Map<string, LocalBinding>,
   selfStoreBinding: string,
 ): string {
-  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
-  const eventName = emitExpression(
-    source.args[0]!,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: valueBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  return `__observeInputEvent(${scope}, ${eventName}, (${valueBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
-  )}\n});`;
-}
-
-function emitQueryObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: valueBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  const sourceExpression = emitExpression(
-    statement.source,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-
-  return `__observeQuery(${scope}, () => ${sourceExpression}, (${valueBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
-  )}\n});`;
-}
-
-function emitQueryChangesObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const valueBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: valueBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
-  const sourceExpression =
-    source.helper === "overlapChanges"
-      ? emitExpression(
-          {
-            kind: "helper-call",
-            helper: "overlap",
-            args: source.args,
-          },
-          entity,
-          binding,
-          bindingMap,
-          names,
-          locals,
-          selfStoreBinding,
-        )
-      : emitExpression(
-          {
-            kind: "helper-call",
-            helper: "query",
-            args: source.args,
-          },
-          entity,
-          binding,
-          bindingMap,
-          names,
-          locals,
-          selfStoreBinding,
-        );
-  return `__observeQueryChanges(${scope}, () => ${sourceExpression}, (${valueBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = ${valueBinding};\n${callbackBody}`,
-  )}\n});`;
-}
-
-function emitStateObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const source = statement.source as Extract<LoweredExpression, { kind: "state-access" }>;
-  const targetBinding =
-    source.target != null
-      ? emitEntityExpression(
-          source.target,
-          entity,
-          binding,
-          bindingMap,
-          names,
-          locals,
-          selfStoreBinding,
-        )
-      : source.entityName === entity.name
-        ? binding
-        : (bindingMap.get(source.entityName) ?? source.entityName);
-  const storeSuffix =
-    source.category === "string"
-      ? source.storeKind === "fsm-context"
-        ? "_fsm_context_state_strings"
-        : "_state_strings"
-      : source.category === "structured"
+  if (source.kind === "state-access") {
+    const targetBinding =
+      source.target != null
+        ? emitEntityExpression(
+            source.target,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )
+        : source.entityName === entity.name
+          ? binding
+          : (bindingMap.get(source.entityName) ?? source.entityName);
+    const storeSuffix =
+      source.category === "string"
         ? source.storeKind === "fsm-context"
-          ? "_fsm_context_state_objects"
-          : "_state_objects"
-        : source.storeKind === "fsm-context"
-          ? "_fsm_context_state"
-          : "_state";
-  const canonicalStore =
-    source.storeKind === "state"
-      ? resolveCanonicalStateStore(entity, source.entityName, source.stateKey)
-      : undefined;
-  const storeId = canonicalStore
-    ? canonicalStore.replace(/\[.*$/, "")
-    : `${source.entityName === entity.name ? selfStoreBinding : (bindingMap.get(source.entityName) ?? source.entityName)}${storeSuffix}`;
-  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: nextBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  const resolvedValue =
-    source.category === "string" ? `__resolveRuntimeString(world, ${nextBinding})` : nextBinding;
-  return `__observeState(${scope}, ${JSON.stringify(storeId)}, ${JSON.stringify(source.stateKey)}, ${targetBinding}, (${nextBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = ${resolvedValue};\n${callbackBody}`,
-  )}\n});`;
+          ? "_fsm_context_state_strings"
+          : "_state_strings"
+        : source.category === "structured"
+          ? source.storeKind === "fsm-context"
+            ? "_fsm_context_state_objects"
+            : "_state_objects"
+          : source.storeKind === "fsm-context"
+            ? "_fsm_context_state"
+            : "_state";
+    const canonicalStore =
+      source.storeKind === "state"
+        ? resolveCanonicalStateStore(entity, source.entityName, source.stateKey)
+        : undefined;
+    const storeId = canonicalStore
+      ? canonicalStore.replace(/\[.*$/, "")
+      : `${source.entityName === entity.name ? selfStoreBinding : (bindingMap.get(source.entityName) ?? source.entityName)}${storeSuffix}`;
+    const projector =
+      source.category === "string"
+        ? `(value) => __resolveRuntimeString(world, value)`
+        : `undefined`;
+    return `__stateSource(${JSON.stringify(storeId)}, ${JSON.stringify(source.stateKey)}, ${targetBinding}, ${projector})`;
+  }
+
+  if (source.kind !== "helper-call") {
+    throw new Error(`Unsupported observe source during threejs generation: ${source.kind}`);
+  }
+
+  switch (source.helper) {
+    case "fromEvent":
+      return `__fromEventSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "timer":
+      return `__timerSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "interval":
+      return `__intervalSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "currentState":
+      return `__currentStateSource(${emitEntityExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "stateChanges":
+      return `__stateChangesSource(${emitEntityExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "matchesState":
+      return `__matchesStateSource(${emitEntityExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(source.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "hitsPointer":
+      return `__hitsPointerSource(${emitEntityExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "query":
+    case "overlap":
+      return `__querySource(() => ${emitExpression(source, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "queryChanges":
+      return `__queryChangesSource(() => ${emitExpression({ kind: "helper-call", helper: "query", args: source.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "overlapChanges":
+      return `__queryChangesSource(() => ${emitExpression({ kind: "helper-call", helper: "overlap", args: source.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "combineLatest":
+      return `__combineLatest([${source.args
+        .map((arg) =>
+          emitObservableSourceExpression(
+            arg,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          ),
+        )
+        .join(", ")}])`;
+    case "filter": {
+      const predicateArg = source.args[1];
+      if (!predicateArg || predicateArg.kind !== "pipe-filter") {
+        throw new Error(`Unsupported filter observe source during threejs generation.`);
+      }
+      return `__filterSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${predicateArg.paramName}) => ${emitExpression(predicateArg.predicate, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, predicateArg.paramName), selfStoreBinding)})`;
+    }
+    case "map": {
+      const mapperArg = source.args[1];
+      if (!mapperArg || mapperArg.kind !== "source-map") {
+        return emitExpression(source, entity, binding, bindingMap, names, locals, selfStoreBinding);
+      }
+      return `__mapSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${mapperArg.paramName}) => ${emitExpression(mapperArg.expression, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, mapperArg.paramName), selfStoreBinding)})`;
+    }
+    case "debounceTime":
+      return `__debounceTime(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(source.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "distinctUntilChanged":
+      return `__distinctUntilChanged(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    default:
+      throw new Error(
+        `Unsupported observe helper source during threejs generation: ${source.helper}`,
+      );
+  }
 }
 
-function emitMatchesStateObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
+function createObservableCallbackLocals(
   locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
-  const target = source.args[0];
-  const expectedState = source.args[1];
-  if (!target || !expectedState) {
-    return "";
-  }
-  const targetBinding = emitEntityExpression(
-    target,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-  const expected = emitExpression(
-    expectedState,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
+  paramName: string,
+): Map<string, LocalBinding> {
   const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
+  callbackLocals.set(paramName, {
     kind: "value",
-    emitted: nextBinding,
+    emitted: paramName,
   });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  return `__observeState(${scope}, "RuntimeStateMachineState", "value", ${targetBinding}, (${nextBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = __matchesState(${targetBinding}, ${expected});\n${callbackBody}`,
-  )}\n});`;
-}
-
-function emitCurrentStateObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
-  const target = source.args[0];
-  if (!target) {
-    return "";
-  }
-  const targetBinding = emitEntityExpression(
-    target,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: nextBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  return `__observeState(${scope}, "RuntimeStateMachineState", "value", ${targetBinding}, (${nextBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = __currentState(${targetBinding});\n${callbackBody}`,
-  )}\n});`;
-}
-
-function emitStateChangesObserveStatement(
-  statement: Extract<LoweredStatement, { kind: "observe" }>,
-  scope: string,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  locals: Map<string, LocalBinding>,
-  names: GeneratorNames,
-  state: GeneratorState,
-  selfStoreBinding: string,
-): string {
-  const source = statement.source as Extract<LoweredExpression, { kind: "helper-call" }>;
-  const target = source.args[0];
-  if (!target) {
-    return "";
-  }
-  const targetBinding = emitEntityExpression(
-    target,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
-  const nextBinding = `__observed${state.nextSyntheticBindingId++}`;
-  const callbackLocals = new Map(locals);
-  callbackLocals.set(statement.callback.paramName, {
-    kind: "value",
-    emitted: nextBinding,
-  });
-  const callbackBody = emitStatements(
-    statement.callback.body,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    state,
-    callbackLocals,
-    [],
-    selfStoreBinding,
-  );
-  return `__observeStateChanges(${scope}, ${targetBinding}, (${nextBinding}) => {\n${indent(
-    `const ${statement.callback.paramName} = ${nextBinding};\n${callbackBody}`,
-  )}\n});`;
+  return callbackLocals;
 }
 
 function emitHelperCall(

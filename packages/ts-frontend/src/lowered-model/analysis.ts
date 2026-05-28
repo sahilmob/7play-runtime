@@ -372,6 +372,8 @@ function hasPipeExpression(expression: LoweredExpression): boolean {
       return expression.helper === "pipe" || expression.args.some((arg) => hasPipeExpression(arg));
     case "pipe-filter":
       return hasPipeExpression(expression.predicate);
+    case "source-map":
+      return hasPipeExpression(expression.expression);
     case "property-access":
       return hasPipeExpression(expression.target);
     case "unary":

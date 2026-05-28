@@ -910,6 +910,28 @@ const validateHelperCallArguments = (
   }
 
   if (
+    helperName === "combineLatest" ||
+    helperName === "debounceTime" ||
+    helperName === "distinctUntilChanged" ||
+    (helperName === "filter" &&
+      isInsideObserveSourceContext(expression) &&
+      expression.getArguments().length === 2) ||
+    (helperName === "map" &&
+      isInsideObserveSourceContext(expression) &&
+      expression.getArguments().length === 2)
+  ) {
+    validateComposableSourceHelperCall(
+      systemPath,
+      helperName as "combineLatest" | "debounceTime" | "distinctUntilChanged" | "filter" | "map",
+      expression,
+      ctx,
+      scope,
+      currentEntityName,
+    );
+    return;
+  }
+
+  if (
     helperName === "spawn" ||
     helperName === "claimEntity" ||
     helperName === "take" ||
@@ -1012,13 +1034,7 @@ function validateFromEventHelperCall(
   expression: CallExpression,
   ctx: ValidationCtx,
 ): void {
-  const parentCall = expression.getParentIfKind(SyntaxKind.CallExpression);
-  const isObserveSource =
-    parentCall != null &&
-    Node.isIdentifier(parentCall.getExpression()) &&
-    parentCall.getExpression().getText() === "observe" &&
-    parentCall.getArguments()[0] === expression;
-  if (!isObserveSource) {
+  if (!isInsideObserveSourceContext(expression)) {
     pushDiagnostic(
       ctx,
       expression,
@@ -1062,6 +1078,138 @@ function validateFromEventHelperCall(
   }
 }
 
+function validateComposableSourceHelperCall(
+  systemPath: string,
+  helperName: "combineLatest" | "debounceTime" | "distinctUntilChanged" | "filter" | "map",
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  if (!isInsideObserveSourceContext(expression)) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.${helperName} can currently only be used inside observe argument 1.`,
+    );
+    return;
+  }
+
+  const args = expression.getArguments();
+  if (helperName === "combineLatest") {
+    if (args.length < 2) {
+      pushDiagnostic(
+        ctx,
+        expression,
+        `${systemPath}.combineLatest must receive at least 2 arguments.`,
+      );
+      return;
+    }
+    for (const arg of args) {
+      if (!Node.isExpression(arg)) {
+        continue;
+      }
+      if (!isComposableObserveSourceExpression(arg, ctx, parentScope, currentEntityName)) {
+        pushDiagnostic(
+          ctx,
+          arg,
+          `${systemPath}.combineLatest arguments must be observe-compatible sources.`,
+        );
+      }
+      validateExpression(systemPath, arg, ctx, parentScope, currentEntityName);
+    }
+    return;
+  }
+
+  if (
+    args.length !== 2 &&
+    (helperName === "debounceTime" || helperName === "filter" || helperName === "map")
+  ) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.${helperName} must receive exactly 2 arguments.`,
+    );
+    return;
+  }
+
+  if (args.length !== 1 && helperName === "distinctUntilChanged") {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.distinctUntilChanged must receive exactly 1 argument.`,
+    );
+    return;
+  }
+
+  const sourceArg = args[0];
+  if (sourceArg && Node.isExpression(sourceArg)) {
+    if (!isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)) {
+      pushDiagnostic(
+        ctx,
+        sourceArg,
+        `${systemPath}.${helperName} argument 1 must be an observe-compatible source.`,
+      );
+    }
+    validateExpression(systemPath, sourceArg, ctx, parentScope, currentEntityName);
+  }
+
+  if (helperName === "debounceTime") {
+    const delayArg = args[1];
+    if (delayArg && Node.isExpression(delayArg)) {
+      const category = inferExpressionCategory(systemPath, delayArg, ctx, {
+        scope: parentScope,
+        currentEntityName,
+      }).category;
+      if (isCategoryMismatch("scalar", category)) {
+        pushDiagnostic(ctx, delayArg, `${systemPath}.debounceTime argument 2 must be "scalar".`);
+      }
+      validateExpression(systemPath, delayArg, ctx, parentScope, currentEntityName);
+    }
+  }
+
+  if (helperName === "filter" || helperName === "map") {
+    const callbackArg = args[1];
+    if (
+      !callbackArg ||
+      (!Node.isArrowFunction(callbackArg) && !Node.isFunctionExpression(callbackArg))
+    ) {
+      pushDiagnostic(
+        ctx,
+        expression,
+        `${systemPath}.${helperName} argument 2 must be a function callback.`,
+      );
+      return;
+    }
+
+    if (callbackArg.isAsync()) {
+      pushDiagnostic(ctx, callbackArg, `${systemPath}.${helperName} callbacks cannot be async.`);
+    }
+
+    if (callbackArg.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
+      pushDiagnostic(
+        ctx,
+        callbackArg,
+        `${systemPath}.${helperName} callbacks cannot be generators.`,
+      );
+    }
+
+    const params = callbackArg.getParameters();
+    if (params.length !== 1) {
+      pushDiagnostic(
+        ctx,
+        callbackArg,
+        `${systemPath}.${helperName} callbacks must declare exactly 1 parameter.`,
+      );
+      return;
+    }
+
+    const callbackScope = createFunctionScope(parentScope);
+    declareFunctionScopeBinding(callbackScope, params[0]!.getName(), "structured");
+    validateFunctionBodyWithScope(systemPath, callbackArg, ctx, callbackScope, currentEntityName);
+  }
+}
+
 function validateObserveHelperCall(
   systemPath: string,
   expression: CallExpression,
@@ -1092,67 +1240,14 @@ function validateObserveHelperCall(
     scope: parentScope,
     currentEntityName,
   }).category;
-  const isStateSource =
-    Node.isPropertyAccessExpression(sourceArg) &&
-    (sourceArg.getText().includes(".state.") || sourceArg.getText().includes(".fsm.context."));
-  const isCurrentStateSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "currentState";
-  const isStateChangesSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "stateChanges";
-  const isMatchesStateSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "matchesState";
-  const isQuerySource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "query";
-  const isTimerSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "timer";
-  const isIntervalSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "interval";
-  const isFromEventSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "fromEvent";
-  const isOverlapSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "overlap";
-  const isOverlapChangesSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "overlapChanges";
-  const isQueryChangesSource =
-    Node.isCallExpression(sourceArg) &&
-    Node.isIdentifier(sourceArg.getExpression()) &&
-    sourceArg.getExpression().getText() === "queryChanges";
   if (
-    !isStateSource &&
-    !isCurrentStateSource &&
-    !isStateChangesSource &&
-    !isMatchesStateSource &&
-    !isTimerSource &&
-    !isIntervalSource &&
-    !isFromEventSource &&
-    !isOverlapSource &&
-    !isOverlapChangesSource &&
-    !isQuerySource &&
-    !isQueryChangesSource &&
+    !isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName) &&
     isCategoryMismatch("raycastHits", sourceCategory)
   ) {
     pushDiagnostic(
       ctx,
       sourceArg,
-      `${systemPath}.observe argument 1 must currently be a raycast(...) source, fromEvent(...), timer(...), interval(...), overlap(...), overlapChanges(...), query(...), queryChanges(...), direct state access, currentState(...), stateChanges(...), or matchesState(...).`,
+      `${systemPath}.observe argument 1 must currently be a raycast(...) source, an observe-compatible composed source, direct state access, currentState(...), stateChanges(...), or matchesState(...).`,
     );
   }
 
@@ -1190,6 +1285,125 @@ function validateObserveHelperCall(
   const observeScope = createFunctionScope(parentScope);
   declareFunctionScopeBinding(observeScope, params[0]!.getName(), sourceCategory);
   validateFunctionBodyWithScope(systemPath, callbackArg, ctx, observeScope, currentEntityName);
+}
+
+function isComposableObserveSourceExpression(
+  expression: Expression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): boolean {
+  if (
+    Node.isPropertyAccessExpression(expression) &&
+    (expression.getText().includes(".state.") || expression.getText().includes(".fsm.context."))
+  ) {
+    return true;
+  }
+
+  if (!Node.isCallExpression(expression) || !Node.isIdentifier(expression.getExpression())) {
+    return false;
+  }
+
+  const helperName = expression.getExpression().getText();
+  if (
+    helperName === "currentState" ||
+    helperName === "stateChanges" ||
+    helperName === "matchesState" ||
+    helperName === "timer" ||
+    helperName === "interval" ||
+    helperName === "fromEvent" ||
+    helperName === "overlap" ||
+    helperName === "overlapChanges" ||
+    helperName === "query" ||
+    helperName === "queryChanges"
+  ) {
+    return true;
+  }
+
+  if (helperName === "distinctUntilChanged") {
+    const sourceArg = expression.getArguments()[0];
+    return (
+      !!(sourceArg && Node.isExpression(sourceArg)) &&
+      isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)
+    );
+  }
+
+  if (helperName === "debounceTime") {
+    const sourceArg = expression.getArguments()[0];
+    const delayArg = expression.getArguments()[1];
+    return (
+      !!(
+        sourceArg &&
+        Node.isExpression(sourceArg) &&
+        isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)
+      ) &&
+      !!(
+        delayArg &&
+        Node.isExpression(delayArg) &&
+        !isCategoryMismatch(
+          "scalar",
+          inferExpressionCategory("", delayArg, ctx, {
+            scope: parentScope,
+            currentEntityName,
+          }).category,
+        )
+      )
+    );
+  }
+
+  if (helperName === "filter" || helperName === "map") {
+    const sourceArg = expression.getArguments()[0];
+    const callbackArg = expression.getArguments()[1];
+    return (
+      !!(
+        sourceArg &&
+        Node.isExpression(sourceArg) &&
+        isComposableObserveSourceExpression(sourceArg, ctx, parentScope, currentEntityName)
+      ) &&
+      !!(
+        callbackArg &&
+        (Node.isArrowFunction(callbackArg) || Node.isFunctionExpression(callbackArg)) &&
+        callbackArg.getParameters().length === 1
+      )
+    );
+  }
+
+  if (helperName === "combineLatest") {
+    return (
+      expression.getArguments().length >= 2 &&
+      expression.getArguments().every((arg) => {
+        return (
+          Node.isExpression(arg) &&
+          isComposableObserveSourceExpression(arg, ctx, parentScope, currentEntityName)
+        );
+      })
+    );
+  }
+
+  return false;
+}
+
+function isInsideObserveSourceContext(expression: CallExpression): boolean {
+  let current: Node = expression;
+  while (true) {
+    const parentCall = current.getParentIfKind(SyntaxKind.CallExpression);
+    if (!parentCall) {
+      return false;
+    }
+
+    if (
+      Node.isIdentifier(parentCall.getExpression()) &&
+      parentCall.getExpression().getText() === "observe" &&
+      parentCall.getArguments()[0] === current
+    ) {
+      return true;
+    }
+
+    if (!parentCall.getArguments().some((arg) => arg === current)) {
+      return false;
+    }
+    current = parentCall;
+  }
 }
 
 function validateQueryLikeHelperCall(

@@ -72,6 +72,32 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "structured",
   },
+  combineLatest: {
+    minArgs: 2,
+    returnCategory: "structured",
+  },
+  map: {
+    minArgs: 1,
+    maxArgs: 2,
+    returnCategory: "structured",
+  },
+  filter: {
+    minArgs: 1,
+    maxArgs: 2,
+    returnCategory: "pipeOperator",
+  },
+  debounceTime: {
+    args: ["structured", "scalar"],
+    minArgs: 2,
+    maxArgs: 2,
+    returnCategory: "structured",
+  },
+  distinctUntilChanged: {
+    args: ["structured"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
   fromEvent: {
     minArgs: 1,
     maxArgs: 1,
@@ -114,11 +140,6 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   },
   take: {
     args: ["scalar"],
-    minArgs: 1,
-    maxArgs: 1,
-    returnCategory: "pipeOperator",
-  },
-  filter: {
     minArgs: 1,
     maxArgs: 1,
     returnCategory: "pipeOperator",

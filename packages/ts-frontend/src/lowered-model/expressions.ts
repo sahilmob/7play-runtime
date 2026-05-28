@@ -164,6 +164,41 @@ export function lowerExpression(
         args: loweredArgs,
       };
     }
+    if (helper === "filter" && expression.getArguments().length === 2) {
+      const [sourceArg, predicateArg] = expression.getArguments();
+      const loweredArgs: LoweredExpression[] = [];
+      if (sourceArg && Node.isExpression(sourceArg)) {
+        loweredArgs.push(lowerExpression(sourceArg, entity, names));
+      }
+      if (
+        predicateArg &&
+        (Node.isArrowFunction(predicateArg) || Node.isFunctionExpression(predicateArg))
+      ) {
+        loweredArgs.push(lowerQueryPredicate(predicateArg, entity, names));
+      }
+      return {
+        kind: "helper-call",
+        helper,
+        args: loweredArgs,
+      };
+    }
+    if (helper === "map" && expression.getArguments().length === 2) {
+      const [sourceArg, mapperArg] = expression.getArguments();
+      const loweredArgs: LoweredExpression[] = [];
+      if (sourceArg && Node.isExpression(sourceArg)) {
+        loweredArgs.push(lowerExpression(sourceArg, entity, names));
+      }
+      if (mapperArg && (Node.isArrowFunction(mapperArg) || Node.isFunctionExpression(mapperArg))) {
+        loweredArgs.push(lowerSourceMapper(mapperArg, entity, names));
+      } else if (mapperArg && Node.isExpression(mapperArg)) {
+        loweredArgs.push(lowerExpression(mapperArg, entity, names));
+      }
+      return {
+        kind: "helper-call",
+        helper,
+        args: loweredArgs,
+      };
+    }
     const args = expression.getArguments().flatMap((arg) => {
       if (Node.isExpression(arg)) {
         return [lowerExpression(arg, entity, names)];
@@ -383,6 +418,24 @@ function lowerQueryPredicate(
       body && Node.isExpression(body)
         ? lowerExpression(body, entity, scopedNames)
         : ({ kind: "raw", text: "false" } satisfies LoweredExpression),
+  };
+}
+
+function lowerSourceMapper(
+  fn: ArrowFunction | FunctionExpression,
+  entity: SemanticEntityModel,
+  names: LoweringNames,
+): LoweredExpression {
+  const paramName = fn.getParameters()[0]?.getName() ?? "value";
+  const scopedNames = extendLoweringNames(names, [paramName]);
+  const body = fn.getBody();
+  return {
+    kind: "source-map",
+    paramName,
+    expression:
+      body && Node.isExpression(body)
+        ? lowerExpression(body, entity, scopedNames)
+        : ({ kind: "raw", text: "undefined" } satisfies LoweredExpression),
   };
 }
 

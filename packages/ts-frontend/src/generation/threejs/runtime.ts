@@ -97,7 +97,7 @@ export function generateRuntimeImports(
 
   if (features.pipe) {
     imports.push(
-      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, attachPipe, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
+      `import { addRuntimePipeCleanup as __addRuntimePipeCleanupHelper, createRuntimePipe as __createRuntimePipeHelper, disposeRuntimePipe as __disposeRuntimePipeHelper, scheduleRuntimePipeAnimation as __scheduleRuntimePipeAnimationHelper, scheduleRuntimePipeDelay as __scheduleRuntimePipeDelayHelper } from "@7play/three-runtime/runtime/pipe";`,
     );
     imports.push(
       `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
@@ -106,16 +106,13 @@ export function generateRuntimeImports(
 
   if (features.observation || features.overlap) {
     imports.push(
-      `import { addRuntimeObservationCleanup as __addRuntimeObservationCleanupHelper, attachObservation, createRuntimeObservation as __createRuntimeObservationHelper, setRuntimeObservationTick as __setRuntimeObservationTickHelper } from "@7play/three-runtime/runtime/observation";`,
-    );
-    imports.push(
-      `import { subscribeRuntimeStateSignal as __subscribeRuntimeStateSignalHelper } from "@7play/three-runtime/runtime/state-signals";`,
+      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper } from "@7play/three-runtime/runtime/composition";`,
     );
   }
 
   if (features.fsm) {
     imports.push(
-      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper, subscribeRuntimeStateChanges as __subscribeRuntimeStateChangesHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
+      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
     );
   }
 
@@ -206,10 +203,8 @@ export function generateRuntimeBinding(
     lines.push(`attachPathFollow(__runtime);`);
   }
   if (features.pipe) {
-    lines.push(`attachPipe(__runtime);`);
   }
   if (features.observation || features.overlap) {
-    lines.push(`attachObservation(__runtime);`);
   }
   if (features.sound) {
     lines.push(`attachSound(__runtime);`);
@@ -306,37 +301,45 @@ export function generateRuntimeBinding(
   }
   if (features.observation || features.overlap) {
     lines.push(
-      `const __observe = (scope, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); __setRuntimeObservationTickHelper(world, observationId, callback); return observationId; };`,
+      `const __observeSource = (scope, source$, callback) => __observeRuntimeObservableHelper(world, scope, source$, callback);`,
     );
     lines.push(
-      `const __observeQuery = (scope, evaluate, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousKeys = []; __setRuntimeObservationTickHelper(world, observationId, () => { const nextValues = evaluate(); const nextKeys = nextValues.map((value) => value?.entity ?? value); const changed = !initialized || nextKeys.length !== previousKeys.length || nextKeys.some((key, index) => key !== previousKeys[index]); if (!changed) { return; } initialized = true; previousKeys = nextKeys; callback(nextValues); }); return observationId; };`,
+      `const __fromEventSource = (eventName) => __runtimeFromEventSourceHelper(world, eventName);`,
+    );
+    lines.push(`const __timerSource = (delayMs) => __runtimeTimerSourceHelper(delayMs);`);
+    lines.push(`const __intervalSource = (delayMs) => __runtimeIntervalSourceHelper(delayMs);`);
+    lines.push(`const __querySource = (evaluate) => __runtimeQuerySourceHelper(world, evaluate);`);
+    lines.push(
+      `const __queryChangesSource = (evaluate) => __runtimeQueryChangesSourceHelper(world, evaluate);`,
     );
     lines.push(
-      `const __observeQueryChanges = (scope, evaluate, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousValues = []; let previousKeys = []; __setRuntimeObservationTickHelper(world, observationId, () => { const nextValues = evaluate(); const nextKeys = nextValues.map((value) => value?.entity ?? value); const changed = !initialized || nextKeys.length !== previousKeys.length || nextKeys.some((key, index) => key !== previousKeys[index]); if (!changed) { return; } const change = __queryChanges(nextValues, previousValues); initialized = true; previousValues = nextValues; previousKeys = nextKeys; callback(change); }); return observationId; };`,
+      `const __stateSource = (storeId, field, entity, project) => __runtimeStateSourceHelper(world, storeId, field, entity, project);`,
     );
     lines.push(
-      `const __observeState = (scope, storeId, field, entity, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const unsubscribe = __subscribeRuntimeStateSignalHelper(world, storeId, field, entity, callback); __addRuntimeObservationCleanupHelper(world, observationId, unsubscribe); return observationId; };`,
+      `const __stateChangesSource = (entity) => __runtimeStateChangesSourceHelper(world, entity);`,
     );
     lines.push(
-      `const __observeStateChanges = (scope, entity, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const unsubscribe = __subscribeRuntimeStateChangesHelper(world, entity, callback); __addRuntimeObservationCleanupHelper(world, observationId, unsubscribe); return observationId; };`,
+      `const __currentStateSource = (entity) => __runtimeCurrentStateSourceHelper(world, entity);`,
     );
     lines.push(
-      `const __observeTimer = (scope, delayMs, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); const timeoutId = globalThis.setTimeout(() => { callback(delayMs); }, Math.max(0, delayMs)); __addRuntimeObservationCleanupHelper(world, observationId, () => globalThis.clearTimeout(timeoutId)); return observationId; };`,
+      `const __matchesStateSource = (entity, expectedState) => __runtimeMatchesStateSourceHelper(world, entity, expectedState);`,
     );
     lines.push(
-      `const __observeInterval = (scope, delayMs, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let tick = 0; const intervalId = globalThis.setInterval(() => { tick += 1; callback(tick); }, Math.max(0, delayMs)); __addRuntimeObservationCleanupHelper(world, observationId, () => globalThis.clearInterval(intervalId)); return observationId; };`,
+      `const __hitsPointerSource = (entity) => __runtimeFrameValueSourceHelper(world, () => __hitsPointer(entity));`,
     );
-    if (features.pointer) {
-      lines.push(
-        `const __snapshotPointer = () => ({ screenX: world.input.pointerScreenX, screenY: world.input.pointerScreenY, down: world.input.pointerDown, pressed: world.input.pointerPressed, released: world.input.pointerReleased });`,
-      );
-      lines.push(
-        `const __snapshotKeyboard = () => ({ version: world.input.keyboardVersion, ...world.input.keyboardEvent });`,
-      );
-      lines.push(
-        `const __observeInputEvent = (scope, eventName, callback) => { const observationId = __createRuntimeObservationHelper(world, scope); let initialized = false; let previousPointer = null; let previousKeyboard = null; __setRuntimeObservationTickHelper(world, observationId, () => { const nextPointer = __snapshotPointer(); const nextKeyboard = __snapshotKeyboard(); if (!initialized) { initialized = true; previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } if (eventName === "pointermove" || eventName === "pointerdown" || eventName === "pointerup") { const moved = nextPointer.screenX !== previousPointer.screenX || nextPointer.screenY !== previousPointer.screenY; const downChanged = nextPointer.down !== previousPointer.down; const shouldEmit = eventName === "pointermove" ? moved : eventName === "pointerdown" ? nextPointer.pressed : nextPointer.released; if (!shouldEmit) { previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } callback({ type: eventName, current: nextPointer, previous: previousPointer, moved, downChanged, pressed: nextPointer.pressed, released: nextPointer.released, key: "", code: "", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, repeat: false }); previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } if (nextKeyboard.version === previousKeyboard.version || nextKeyboard.type !== eventName) { previousPointer = nextPointer; previousKeyboard = nextKeyboard; return; } callback({ type: eventName, current: null, previous: null, moved: false, downChanged: false, pressed: false, released: false, key: nextKeyboard.key, code: nextKeyboard.code, altKey: nextKeyboard.altKey, ctrlKey: nextKeyboard.ctrlKey, metaKey: nextKeyboard.metaKey, shiftKey: nextKeyboard.shiftKey, repeat: nextKeyboard.repeat }); previousPointer = nextPointer; previousKeyboard = nextKeyboard; }); return observationId; };`,
-      );
-    }
+    lines.push(`const __combineLatest = (sources) => __runtimeCombineLatestHelper(sources);`);
+    lines.push(
+      `const __debounceTime = (source$, delayMs) => __runtimeDebounceTimeHelper(source$, delayMs);`,
+    );
+    lines.push(
+      `const __distinctUntilChanged = (source$) => __runtimeDistinctUntilChangedHelper(source$);`,
+    );
+    lines.push(
+      `const __filterSource = (source$, predicate) => __runtimeFilterSourceHelper(source$, predicate);`,
+    );
+    lines.push(
+      `const __mapSource = (source$, project) => __runtimeMapSourceHelper(source$, project);`,
+    );
   }
   lines.push(`const __resolveRuntimeObjectEntity = (item) => item?.entity ?? null;`);
   lines.push(

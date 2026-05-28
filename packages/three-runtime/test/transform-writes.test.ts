@@ -5,6 +5,7 @@ import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
 import { Position, Rotation, RuntimeFlags, Transform } from "@/runtime/components/core";
 import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
+import { createRuntimeStreamRegistry } from "@/runtime/streams";
 import {
   attachTransformWrites,
   stageRuntimeEntityMovement,
@@ -22,17 +23,6 @@ function createTransformWriteTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      keyboardVersion: 0,
-      keyboardEvent: {
-        type: "",
-        key: "",
-        code: "",
-        altKey: false,
-        ctrlKey: false,
-        metaKey: false,
-        shiftKey: false,
-        repeat: false,
-      },
       moveIntent: {
         x: 0,
         y: 0,
@@ -90,6 +80,7 @@ function createTransformWriteTestWorld() {
       overlapsVerbose: false,
       transformConflicts: false,
     },
+    streams: createRuntimeStreamRegistry(),
   });
 }
 

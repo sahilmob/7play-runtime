@@ -10,11 +10,11 @@ import {
 } from "@/runtime/fsm";
 import {
   addRuntimeObservationCleanup,
-  attachObservation,
   createRuntimeObservation,
   disposeRuntimeObservationScope,
-  setRuntimeObservationTick,
+  observeRuntimeFrame,
 } from "@/runtime/observation";
+import { attachRuntimeStreams } from "@/runtime/streams";
 import type { ThreeRuntime } from "@/runtime/types";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { createRuntimeWorld } from "@/runtime/world";
@@ -129,20 +129,23 @@ describe("three-runtime/observation", () => {
     expect(runtime.world.observations.instances.has(observationId)).toBe(false);
   });
 
-  it("ticks active observations through the shared observation frame system", () => {
+  it("emits frame-backed observations through the shared runtime stream system", () => {
     const runtime = createTestRuntime();
     const entity = createAliveEntity(runtime);
     const calls: string[] = [];
-    attachObservation(runtime);
+    attachRuntimeStreams(runtime);
 
-    const observationId = createRuntimeObservation(runtime.world, {
-      kind: "state",
-      entity,
-      state: "carrying",
-    });
-    setRuntimeObservationTick(runtime.world, observationId, () => {
-      calls.push("tick");
-    });
+    observeRuntimeFrame(
+      runtime.world,
+      {
+        kind: "state",
+        entity,
+        state: "carrying",
+      },
+      () => {
+        calls.push("tick");
+      },
+    );
 
     for (const frameSystem of runtime.world.systems.frame) {
       frameSystem.system();

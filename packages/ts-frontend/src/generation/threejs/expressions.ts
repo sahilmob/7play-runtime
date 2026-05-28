@@ -775,6 +775,7 @@ export function emitExpression(
       return `${expression.helper}(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
     case "pipe-step":
     case "pipe-filter":
+    case "source-map":
     case "observe-callback":
       throw new Error("Pipe step expressions cannot be emitted directly.");
     case "object-literal":

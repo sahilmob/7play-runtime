@@ -1,9 +1,9 @@
+import { distinctUntilChanged, map, scan, startWith, takeWhile, timer } from "rxjs";
 import type {
   RuntimePipeCleanup,
   RuntimePipeInstance,
   RuntimePipeRegistry,
   RuntimePipeScope,
-  RuntimePipeTick,
 } from "./types";
 import type { ThreeRuntimeWorld } from "../types";
 
@@ -42,18 +42,6 @@ export function addRuntimePipeCleanup(
   instance.cleanups.add(cleanup);
 }
 
-export function setRuntimePipeTick(
-  world: ThreeRuntimeWorld,
-  pipeId: number,
-  tick: RuntimePipeTick,
-): void {
-  const instance = world.pipes.instances.get(pipeId);
-  if (!instance || instance.disposed) {
-    return;
-  }
-  instance.tick = tick;
-}
-
 export function scheduleRuntimePipeDelay(
   world: ThreeRuntimeWorld,
   pipeId: number,
@@ -65,23 +53,15 @@ export function scheduleRuntimePipeDelay(
     return;
   }
 
-  let active = true;
-  const cleanup = () => {
-    if (!active) {
+  const subscription = timer(Math.max(0, delayMs)).subscribe(() => {
+    if (instance.disposed) {
       return;
     }
-    active = false;
-    clearTimeout(timeoutId);
-  };
-  const timeoutId = setTimeout(() => {
-    if (!active || instance.disposed) {
-      return;
-    }
-    active = false;
     instance.cleanups.delete(cleanup);
     callback();
-  }, delayMs);
+  });
 
+  const cleanup = () => subscription.unsubscribe();
   instance.cleanups.add(cleanup);
 }
 
@@ -97,37 +77,33 @@ export function scheduleRuntimePipeAnimation(
     return;
   }
 
-  let active = true;
-  let elapsedMs = 0;
   const clampedDurationMs = Math.max(0, durationMs);
-  const cleanup = () => {
-    if (!active) {
-      return;
-    }
-    active = false;
-    if (instance.tick === tick) {
-      instance.tick = undefined;
-    }
-  };
-  const tick = () => {
-    if (!active || instance.disposed) {
-      return;
-    }
-    elapsedMs += world.time.delta * 1000;
-    const progress = clampedDurationMs <= 0 ? 1 : Math.min(1, elapsedMs / clampedDurationMs);
-    onProgress(progress);
-    if (progress >= 1) {
-      active = false;
-      if (instance.tick === tick) {
-        instance.tick = undefined;
-      }
-      instance.cleanups.delete(cleanup);
-      onComplete();
-    }
-  };
+  const cleanup = () => subscription.unsubscribe();
+  const subscription = world.streams.frame
+    .pipe(
+      map((frame) => frame.delta * 1000),
+      scan((elapsedMs, deltaMs) => elapsedMs + deltaMs, 0),
+      map((elapsedMs) => (clampedDurationMs <= 0 ? 1 : Math.min(1, elapsedMs / clampedDurationMs))),
+      startWith(0),
+      distinctUntilChanged(),
+      takeWhile((progress) => progress < 1, true),
+    )
+    .subscribe({
+      next: (progress) => {
+        if (instance.disposed) {
+          return;
+        }
+        onProgress(progress);
+      },
+      complete: () => {
+        if (instance.disposed) {
+          return;
+        }
+        instance.cleanups.delete(cleanup);
+        onComplete();
+      },
+    });
 
-  onProgress(0);
-  instance.tick = tick;
   instance.cleanups.add(cleanup);
 }
 
@@ -190,15 +166,6 @@ export function resolveRuntimePipeScopeKey(scope: RuntimePipeScope): string {
       return `entity:${scope.entity}`;
     case "world":
       return `world:${scope.key}`;
-  }
-}
-
-export function tickRuntimePipes(world: ThreeRuntimeWorld): void {
-  for (const instance of world.pipes.instances.values()) {
-    if (instance.disposed) {
-      continue;
-    }
-    instance.tick?.();
   }
 }
 

@@ -8,6 +8,7 @@
     ".": "./dist/index.mjs",
     "./esbuild-plugin": "./dist/esbuild-plugin.mjs",
     "./runtime/assets": "./dist/runtime/assets.mjs",
+    "./runtime/composition": "./dist/runtime/composition.mjs",
     "./runtime/core": "./dist/runtime/core.mjs",
     "./runtime/drag": "./dist/runtime/drag.mjs",
     "./runtime/instances": "./dist/runtime/instances.mjs",
@@ -32,6 +33,7 @@
   },
   "dependencies": {
     "bitecs": "^0.4.0",
+    "rxjs": "^7.8.2",
     "three": "^0.184.0",
     "three-mesh-bvh": "^0.9.10",
     "troika-three-text": "^0.52.4"

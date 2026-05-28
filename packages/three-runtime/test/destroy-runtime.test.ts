@@ -17,6 +17,7 @@ import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { createRuntimePipe } from "@/runtime/pipe";
 import { raycastRuntimeEntities } from "@/runtime/spatial";
 import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
+import { createRuntimeStreamRegistry } from "@/runtime/streams";
 import type { ThreeRuntime, ThreeRuntimeWorldState } from "@/runtime/types";
 
 function createDestroyTestWorld() {
@@ -30,17 +31,6 @@ function createDestroyTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      keyboardVersion: 0,
-      keyboardEvent: {
-        type: "",
-        key: "",
-        code: "",
-        altKey: false,
-        ctrlKey: false,
-        metaKey: false,
-        shiftKey: false,
-        repeat: false,
-      },
       moveIntent: {
         x: 0,
         y: 0,
@@ -127,6 +117,7 @@ function createDestroyTestWorld() {
       overlapsVerbose: false,
       transformConflicts: false,
     },
+    streams: createRuntimeStreamRegistry(),
   });
   world.instances = createRuntimeInstanceRegistry(world);
   return world;

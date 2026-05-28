@@ -5,14 +5,12 @@ export type RuntimePipeScope =
   | { kind: "world"; key: string };
 
 export type RuntimePipeCleanup = () => void;
-export type RuntimePipeTick = () => void;
 
 export type RuntimePipeInstance = {
   cleanups: Set<RuntimePipeCleanup>;
   disposed: boolean;
   id: number;
   scope: RuntimePipeScope;
-  tick?: RuntimePipeTick;
 };
 
 export type RuntimePipeRegistry = {

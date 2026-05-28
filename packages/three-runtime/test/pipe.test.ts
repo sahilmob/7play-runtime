@@ -10,7 +10,6 @@ import {
   sendRuntimeEntityStateEvent,
 } from "@/runtime/fsm";
 import {
-  attachPipe,
   addRuntimePipeCleanup,
   createRuntimePipe,
   disposeRuntimePipeScope,
@@ -18,6 +17,7 @@ import {
   scheduleRuntimePipeAnimation,
   scheduleRuntimePipeDelay,
 } from "@/runtime/pipe";
+import { attachRuntimeStreams } from "@/runtime/streams";
 import type { ThreeRuntime } from "@/runtime/types";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { createRuntimeWorld } from "@/runtime/world";
@@ -156,7 +156,7 @@ describe("three-runtime/pipe", () => {
     const entity = createPipeTestEntity(runtime);
     const progress: number[] = [];
     const calls: string[] = [];
-    attachPipe(runtime);
+    attachRuntimeStreams(runtime);
 
     const pipeId = createRuntimePipe(runtime.world, {
       kind: "entity",

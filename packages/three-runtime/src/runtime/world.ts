@@ -23,6 +23,7 @@ import { createRuntimePipeRegistry, type RuntimePipeRegistry } from "./pipe";
 import { createRuntimeObservationRegistry, type RuntimeObservationRegistry } from "./observation";
 import { createRuntimeEntityClaimRegistry, type RuntimeEntityClaimRegistry } from "./claim";
 import { createRuntimeStateSignalRegistry } from "./state-signals";
+import { createRuntimeStreamRegistry } from "./streams";
 
 export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRuntimeWorld {
   const world = createWorld<ThreeRuntimeWorldState>({
@@ -45,6 +46,7 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
     repeatedRender: undefined as never,
     animation: undefined as never,
     debug: undefined as never,
+    streams: undefined as never,
   }) as ThreeRuntimeWorld;
 
   world.registry = createRuntimeRegistry();
@@ -63,6 +65,7 @@ export function createRuntimeWorld(options: ThreeRuntimeOptions = {}): ThreeRunt
   world.repeatedRender = createRuntimeRepeatedRenderRegistry();
   world.animation = createRuntimeAnimationRegistry();
   world.debug = createRuntimeDebugRegistry(options);
+  world.streams = createRuntimeStreamRegistry();
 
   return world;
 }
@@ -82,17 +85,6 @@ function createRuntimeInputState(): RuntimeInputState {
     pointerDown: false,
     pointerPressed: false,
     pointerReleased: false,
-    keyboardVersion: 0,
-    keyboardEvent: {
-      type: "",
-      key: "",
-      code: "",
-      altKey: false,
-      ctrlKey: false,
-      metaKey: false,
-      shiftKey: false,
-      repeat: false,
-    },
     moveIntent: {
       x: 0,
       y: 0,

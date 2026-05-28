@@ -8,6 +8,7 @@ import { RuntimeFlags } from "@/runtime/components/core";
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
 import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
+import { createRuntimeStreamRegistry } from "@/runtime/streams";
 import type { ThreeRuntimeWorldState } from "@/runtime/types";
 
 function createInstanceTestWorld() {
@@ -20,17 +21,6 @@ function createInstanceTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      keyboardVersion: 0,
-      keyboardEvent: {
-        type: "",
-        key: "",
-        code: "",
-        altKey: false,
-        ctrlKey: false,
-        metaKey: false,
-        shiftKey: false,
-        repeat: false,
-      },
       moveIntent: {
         x: 0,
         y: 0,
@@ -110,6 +100,7 @@ function createInstanceTestWorld() {
       overlapsVerbose: false,
       transformConflicts: false,
     },
+    streams: createRuntimeStreamRegistry(),
   });
   world.instances = createRuntimeInstanceRegistry(world);
   return world;

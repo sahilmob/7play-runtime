@@ -12,7 +12,8 @@
     "**/dist/**",
     "**/.tsbuild/**",
     "packages/kaplay-runtime/src/generated/**",
-    "packages/three-runtime/src/generated/**"
+    "packages/three-runtime/src/generated/**",
+    "packages/three-runtime/src/generated/runtime-sources.ts"
   ],
   "categories": {
     "correctness": "error"

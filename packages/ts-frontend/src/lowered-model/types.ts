@@ -61,6 +61,11 @@ export type LoweredExpression =
       predicate: LoweredExpression;
     }
   | {
+      kind: "source-map";
+      paramName: string;
+      expression: LoweredExpression;
+    }
+  | {
       kind: "observe-callback";
       paramName: string;
       body: LoweredStatement[];

@@ -7,6 +7,7 @@ import { RuntimeFlags, Transform } from "@/runtime/components/core";
 import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
 import { createRuntimeStateSignalRegistry } from "@/runtime/state-signals";
+import { createRuntimeStreamRegistry } from "@/runtime/streams";
 import {
   beginRepeatedRenderFrame,
   endRepeatedRenderFrame,
@@ -24,17 +25,6 @@ function createRepeatedRenderTestWorld() {
       pointerDown: false,
       pointerPressed: false,
       pointerReleased: false,
-      keyboardVersion: 0,
-      keyboardEvent: {
-        type: "",
-        key: "",
-        code: "",
-        altKey: false,
-        ctrlKey: false,
-        metaKey: false,
-        shiftKey: false,
-        repeat: false,
-      },
       moveIntent: {
         x: 0,
         y: 0,
@@ -114,6 +104,7 @@ function createRepeatedRenderTestWorld() {
       overlapsVerbose: false,
       transformConflicts: false,
     },
+    streams: createRuntimeStreamRegistry(),
   });
   world.instances = createRuntimeInstanceRegistry(world);
   return world;

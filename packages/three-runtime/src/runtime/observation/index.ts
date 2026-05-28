@@ -1,6 +1,5 @@
 export {
   addRuntimeObservationCleanup,
-  setRuntimeObservationTick,
   createRuntimeObservation,
   createRuntimeObservationRegistry,
   disposeAllRuntimeObservations,
@@ -8,13 +7,16 @@ export {
   disposeRuntimeObservation,
   disposeRuntimeObservationScope,
   resolveRuntimeObservationScopeKey,
-  tickRuntimeObservations,
 } from "./instance";
-export { attachObservation } from "./runtime";
+export {
+  observeRuntimeFrame,
+  observeRuntimeInputEvent,
+  observeRuntimeInterval,
+  observeRuntimeTimer,
+} from "./runtime";
 export type {
   RuntimeObservationCleanup,
   RuntimeObservationInstance,
   RuntimeObservationRegistry,
   RuntimeObservationScope,
-  RuntimeObservationTick,
 } from "./types";

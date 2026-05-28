@@ -5,14 +5,12 @@ export type RuntimeObservationScope =
   | { kind: "world"; key: string };
 
 export type RuntimeObservationCleanup = () => void;
-export type RuntimeObservationTick = () => void;
 
 export type RuntimeObservationInstance = {
   cleanups: Set<RuntimeObservationCleanup>;
   disposed: boolean;
   id: number;
   scope: RuntimeObservationScope;
-  tick?: RuntimeObservationTick;
 };
 
 export type RuntimeObservationRegistry = {

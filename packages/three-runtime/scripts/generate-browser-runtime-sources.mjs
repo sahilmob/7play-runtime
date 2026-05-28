@@ -68,6 +68,7 @@ modules.set(
   "troika-three-text/dist/troika-three-text.esm.js",
   await bundleBrowserModule("troika-three-text"),
 );
+modules.set("rxjs", await bundleBrowserModule("rxjs"));
 
 const moduleOutputPath = path.join(
   threeRuntimeProjectRoot,
@@ -95,12 +96,12 @@ writeFileSync(
 );
 
 function requireResolveFromProject(specifier) {
-  return createRequire(import.meta.url).resolve(specifier, { paths: [projectRoot] });
+  return createRequire(import.meta.url).resolve(specifier, { paths: [threeRuntimeProjectRoot] });
 }
 
 async function bundleBrowserModule(specifier) {
   const result = await esbuild.build({
-    absWorkingDir: projectRoot,
+    absWorkingDir: threeRuntimeProjectRoot,
     bundle: true,
     entryPoints: [specifier],
     format: "esm",

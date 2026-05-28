@@ -210,6 +210,23 @@ const inferCallExpressionCategory = (
     return { category: "raycastHits" };
   }
 
+  if (
+    helperName === "debounceTime" ||
+    helperName === "distinctUntilChanged" ||
+    helperName === "filter" ||
+    helperName === "map"
+  ) {
+    const sourceArg = expression.getArguments()[0];
+    if (sourceArg && Node.isExpression(sourceArg)) {
+      return inferExpressionCategory(systemPath, sourceArg, ctx, _options);
+    }
+    return { category: "unknown" };
+  }
+
+  if (helperName === "combineLatest") {
+    return { category: "structured" };
+  }
+
   const helperSpec = FUNCTION_BODY_HELPER_SPECS[
     helperName as keyof typeof FUNCTION_BODY_HELPER_SPECS
   ] as

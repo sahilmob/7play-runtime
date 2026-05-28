@@ -19,6 +19,7 @@ declare global {
     source: readonly TItem[],
     mapper: (item: TItem, index: Scalar) => TResult,
   ): readonly TResult[];
+  function map<TValue, TResult>(source: TValue, mapper: (value: TValue) => TResult): TResult;
   function collection<TItem>(
     target: unknown,
     options: CollectionOptions<TItem>,
@@ -60,6 +61,9 @@ declare global {
   ): QueryChange<TValue>;
   function overlapChanges<TValue>(target: TValue): QueryChange<TValue>;
   function overlap<TValue>(target: TValue): readonly TValue[];
+  function combineLatest<TSources extends readonly unknown[]>(...sources: TSources): TSources;
+  function debounceTime<TValue>(source: TValue, delayMs: Scalar): TValue;
+  function distinctUntilChanged<TValue>(source: TValue): TValue;
   function fromEvent(type: Str): InputEventPayload;
   function hitsPointer(target: EntityRef): Bool;
   function timer(delayMs: Scalar): Scalar;
@@ -70,6 +74,7 @@ declare global {
   function claimEntity(target: EntityRef, channel?: Str): unknown;
   function take(count: Scalar): unknown;
   function filter<TValue>(predicate: (value: TValue) => Bool): unknown;
+  function filter<TValue>(source: TValue, predicate: (value: TValue) => Bool): TValue;
   function delay(milliseconds: Scalar): unknown;
   function animate(step: unknown, options: { duration: Scalar }): unknown;
   function destroyTarget(): unknown;

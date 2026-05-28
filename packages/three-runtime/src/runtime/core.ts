@@ -31,6 +31,7 @@ import {
 } from "./bitecs";
 import { createRuntimeInstanceRegistry } from "./instances";
 import { resolveSpatialProfile } from "./spatial-profile";
+import { attachRuntimeStreams, disposeRuntimeStreams } from "./streams";
 import { createRuntimeWorld } from "./world";
 import { clearRuntimeMoveIntent } from "./move-intent";
 import { disposeAllRuntimePipes, disposeRuntimeEntityPipes } from "./pipe";
@@ -217,6 +218,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
 
   attachCameraSync(runtime);
   attachCameraProjection(runtime);
+  attachRuntimeStreams(runtime);
   if (world.debug.inspector) {
     const debugApi = {
       runtime,
@@ -260,6 +262,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
   addRuntimeCleanup(runtime, () => {
     disposeAllRuntimeObservations(world);
     disposeAllRuntimePipes(world);
+    disposeRuntimeStreams(world);
     renderer.setAnimationLoop(null);
     timer.disconnect();
     window.removeEventListener("resize", handleResize);

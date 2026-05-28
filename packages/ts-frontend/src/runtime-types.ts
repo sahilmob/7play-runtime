@@ -84,7 +84,6 @@ declare global {
   function tap<TValue>(step: (value: TValue) => unknown): ObservableOperator<TValue, TValue>;
   function claimEntity(target: EntityRef, channel?: Str): Bool;
   function spawn(target: unknown): EntityRef;
-  function animate(target: EntityRef, step: unknown, options: { duration: Scalar }): void;
   function pathPosition(target: EntityRef): Vector;
   function pathHeading(target: EntityRef): Scalar;
   function pathSegment(target: EntityRef): Scalar;

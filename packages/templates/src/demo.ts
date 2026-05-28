@@ -152,8 +152,6 @@ function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
                 ),
               )
               .subscribe((hit) => {
-                const tracer = spawn(prefabs.shotTracer);
-                animate(tracer, moveTo(hit.point), { duration: 75 });
                 playSoundOnce("collect", { volume: 0.35 });
                 destroy(world.cells[hit.itemIndex], { destroyerId: ${propRef} });
               });`;

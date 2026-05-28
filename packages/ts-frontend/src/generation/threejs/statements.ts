@@ -809,69 +809,6 @@ function emitHelperCall(
         : `"default"`;
       return `__claimEntity(${emittedTarget}, ${channel});`;
     }
-    case "animate": {
-      const target = args[0];
-      const step = args[1];
-      const options = args[2];
-      if (
-        !target ||
-        !step ||
-        step.kind !== "helper-call" ||
-        step.helper !== "moveTo" ||
-        !step.args[0]
-      ) {
-        return "";
-      }
-      const emittedTarget = emitEntityExpression(
-        target,
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const nextX = emitVectorAxisExpression(
-        step.args[0],
-        "x",
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const nextY = emitVectorAxisExpression(
-        step.args[0],
-        "y",
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const nextZ = emitVectorAxisExpression(
-        step.args[0],
-        "z",
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      const duration = emitAnimateDuration(
-        options,
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
-      return `__animateMoveTo(${emittedTarget}, ${nextX}, ${nextY}, ${nextZ}, ${duration});`;
-    }
     case "destroy":
       return `__queueDestroyEntity(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitDestroyOptions(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "activate":
@@ -927,33 +864,6 @@ function emitDestroyOptions(
     locals,
     selfStoreBinding,
   )} }`;
-}
-
-function emitAnimateDuration(
-  options: LoweredExpression | undefined,
-  entity: LoweredEntityModel,
-  binding: string,
-  bindingMap: Map<string, string>,
-  names: GeneratorNames,
-  locals: Map<string, LocalBinding>,
-  selfStoreBinding: string,
-): string {
-  if (!options || options.kind !== "object-literal") {
-    return "0";
-  }
-  const durationEntry = options.entries.find((entry) => entry.key === "duration");
-  if (!durationEntry) {
-    return "0";
-  }
-  return emitExpression(
-    durationEntry.value,
-    entity,
-    binding,
-    bindingMap,
-    names,
-    locals,
-    selfStoreBinding,
-  );
 }
 
 function emitAuthorityMoveLike(

@@ -333,10 +333,6 @@ describe("generate/threejs", () => {
   it("should lower helper-driven raycast flow without runtime pipe helpers", () => {
     const result = compileSevenPlayTs(
       `
-        const prefabs = {
-          tracer: {}
-        };
-
         const root = {
           onUpdate: {
             shoot(self, world) {
@@ -346,8 +342,6 @@ describe("generate/threejs", () => {
               });
               const hit = hits[0];
               claimEntity(hit.target, "projectile-impact");
-              const tracer = spawn(prefabs.tracer);
-              animate(tracer, moveTo(hit.point), { duration: 75 });
               destroy(hit.target);
             }
           }
@@ -363,10 +357,6 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`@7play/three-runtime/runtime/pipe`);
     expect(result.code).toContain(`const hits = __raycast(`);
     expect(result.code).toContain(`__claimEntity(`);
-    expect(result.code).toContain(
-      `const tracer = (() => { const __spawned = __renderTemplate_prefab_tracer`,
-    );
-    expect(result.code).toContain(`__animateMoveTo(`);
     expect(result.code).toContain(`__queueDestroyEntity(hit.target);`);
   });
 
@@ -1118,7 +1108,7 @@ describe("generate/threejs", () => {
     ).toBeLessThan(result.code.indexOf(`for (const __setup of __pendingSetups) {`));
   });
 
-  it("should lower animate helper calls into runtime move animations", () => {
+  it("should reject removed animate helper calls", () => {
     const result = compileSevenPlayTs(
       `
         const prefabs = {
@@ -1147,11 +1137,10 @@ describe("generate/threejs", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).not.toContain(`@7play/three-runtime/runtime/pipe`);
-    expect(result.code).toContain(`__claimEntity(hit.target, "default");`);
-    expect(result.code).toContain(`__animateMoveTo(tracer`);
-    expect(result.code).toContain(`__queueDestroyEntity(hit.target);`);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      `root.onUpdate.shoot uses unsupported helper "animate".`,
+    );
   });
 
   it("should lower activate and deactivate helper calls into runtime activation helpers", () => {

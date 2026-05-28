@@ -1258,13 +1258,9 @@ describe("validation/system", () => {
     );
   });
 
-  it("should accept helper-driven raycast flow in update bodies", () => {
+  it("should accept helper-driven raycast flow in update bodies without animate", () => {
     const result = compileSevenPlayTs(
       `
-        const prefabs = {
-          tracer: {}
-        };
-
         const ${ROOT} = {
           onUpdate: {
             shoot(self, world) {
@@ -1273,9 +1269,7 @@ describe("validation/system", () => {
                 direction: vec3(1, 0, 0)
               });
               const hit = hits[0];
-              const tracer = spawn(prefabs.tracer);
               claimEntity(hit.target, "projectile-impact");
-              animate(tracer, moveTo(hit.point), { duration: 75 });
               destroy(hit.target);
             }
           }

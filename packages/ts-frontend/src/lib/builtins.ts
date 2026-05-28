@@ -153,10 +153,6 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "pipeOperator",
   },
-  animate: {
-    minArgs: 3,
-    maxArgs: 3,
-  },
   pathPosition: {
     args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,

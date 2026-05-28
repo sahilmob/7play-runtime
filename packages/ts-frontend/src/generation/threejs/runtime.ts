@@ -92,9 +92,6 @@ export function generateRuntimeImports(
     imports.push(
       `import { claimRuntimeEntity as __claimRuntimeEntityHelper } from "@7play/three-runtime/runtime/claim";`,
     );
-    imports.push(
-      `import { animateRuntimeMoveTo as __animateRuntimeMoveToHelper } from "@7play/three-runtime/runtime/effects";`,
-    );
   }
 
   if (features.pathFollow) {
@@ -254,9 +251,6 @@ export function generateRuntimeBinding(
   );
   lines.push(
     `const __claimEntity = (entity, channel = "default") => __claimRuntimeEntityHelper(world, entity, channel);`,
-  );
-  lines.push(
-    `const __animateMoveTo = (entity, x, y, z, durationMs) => __animateRuntimeMoveToHelper(world, entity, x, y, z, durationMs);`,
   );
   lines.push(
     `const __commitStateWrite = (storeId, field, entity, prev, next) => __commitRuntimeStateWriteHelper(world, storeId, field, entity, prev, next);`,

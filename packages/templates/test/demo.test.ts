@@ -160,10 +160,6 @@ describe("@7play/templates/demo", () => {
     );
     expect(result.code).not.toContain(`plate-shot-inflight`);
     expect(result.code).toContain(
-      `const tracer = (() => { const __spawned = __renderTemplate_prefab_shotTracer(`,
-    );
-    expect(result.code).toContain(`__animateMoveTo(tracer,`);
-    expect(result.code).toContain(
       `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[__observed`,
     );
     expect(result.code).toContain(

@@ -60,6 +60,7 @@ function createInstanceTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      pendingRemoteEvents: [],
       transitionListeners: [],
     },
     stateSignals: createRuntimeStateSignalRegistry(),

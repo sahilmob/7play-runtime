@@ -660,8 +660,8 @@ const prefabs = {
                 !matchesState(world.dropZone, "occupied") &&
                 hitsPointer(world.dropZone)
               ) {
-                transition("DROP_TO_ZONE");
                 sendState(world.dropZone, "OCCUPY", { nextPropId: self.components.propData.goal });
+                transition("DROP_TO_ZONE");
               } else {
                 transition("CANCEL_DRAG");
               }
@@ -699,6 +699,15 @@ const prefabs = {
       },
       follow: {
         target: world.props[self.components.counterData.goal],
+      },
+    },
+    onStart: {
+      attachLifetime(self, world) {
+        destroyed(world.props)
+          .pipe(filter((event) => event.target === world.props[self.components.counterData.goal]))
+          .subscribe((_event) => {
+            destroy(self);
+          });
       },
     },
     onUpdate: {

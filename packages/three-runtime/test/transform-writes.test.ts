@@ -45,6 +45,7 @@ function createTransformWriteTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      pendingRemoteEvents: [],
       transitionListeners: [],
     },
     stateSignals: createRuntimeStateSignalRegistry(),

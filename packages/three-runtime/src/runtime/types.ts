@@ -171,6 +171,12 @@ export type RuntimeEntityStateChange = RuntimeEntityStateLifecycleContext;
 
 export type RuntimeEntityStateChangeListener = (change: RuntimeEntityStateChange) => void;
 
+export type RuntimeQueuedStateEvent = {
+  entity: number;
+  event: string;
+  payload?: Record<string, unknown>;
+};
+
 export type RuntimeEntityStateLifecycleHooks = {
   onEnter?: (world: ThreeRuntimeWorld, context: RuntimeEntityStateLifecycleContext) => void;
   onExit?: (world: ThreeRuntimeWorld, context: RuntimeEntityStateLifecycleContext) => void;
@@ -182,6 +188,7 @@ export type RuntimeFsmRegistry = {
   instances: Array<RuntimeEntityStateMachineInstance | undefined>;
   machineIds: Array<number | undefined>;
   lifecycleHooks: Array<RuntimeEntityStateLifecycleHooks | undefined>;
+  pendingRemoteEvents: RuntimeQueuedStateEvent[];
   transitionListeners: Array<Set<RuntimeEntityStateChangeListener> | undefined>;
 };
 

@@ -2,6 +2,8 @@ export { createRuntimeFsmMachine } from "./machine";
 export { createRuntimeFsmInstance, matchesRuntimeFsmState, sendRuntimeFsmEvent } from "./instance";
 export {
   attachRuntimeEntityStateMachine,
+  enqueueRuntimeEntityStateEvent,
+  flushQueuedRuntimeEntityStateEvents,
   matchesRuntimeEntityState,
   registerRuntimeStateMachine,
   registerRuntimeEntityStateLifecycle,

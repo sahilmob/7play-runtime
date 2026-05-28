@@ -92,6 +92,7 @@ declare global {
   function pathComplete(target: EntityRef): Bool;
   function transition(event: Str, payload?: StateMap): Bool;
   function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool;
+  function sendStateSync(target: EntityRef, event: Str, payload?: StateMap): Bool;
   function currentState(target: EntityRef): ObservableValue<Str>;
   function stateChanges(target: EntityRef): ObservableValue<StateChange>;
   function matchesState(target: EntityRef, state: Str): ObservableValue<Bool>;
@@ -237,6 +238,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
   pathComplete: "function pathComplete(target: EntityRef): Bool",
   transition: "function transition(event: Str, payload?: StateMap): Bool",
   sendState: "function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool",
+  sendStateSync: "function sendStateSync(target: EntityRef, event: Str, payload?: StateMap): Bool",
   currentState: "function currentState(target: EntityRef): ObservableValue<Str>",
   stateChanges: "function stateChanges(target: EntityRef): ObservableValue<StateChange>",
   moveBy: "function moveBy(offset: Vector): void",

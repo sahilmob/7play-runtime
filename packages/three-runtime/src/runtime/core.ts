@@ -38,6 +38,7 @@ import { releaseRuntimeEntityClaims } from "./claim";
 import { disposeAllRuntimeObservations, disposeRuntimeEntityObservations } from "./observation";
 import { disposeRuntimeEntityStateSignals } from "./state-signals";
 import { disposeRuntimeEntityStateChanges } from "./fsm/entity";
+import { flushQueuedRuntimeEntityStateEvents } from "./fsm/entity";
 import type { RuntimeDestroyMetadata } from "./types";
 
 export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRuntime {
@@ -185,6 +186,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
       timer.update();
       world.time.delta = 0;
       world.time.elapsed = timer.getElapsed();
+      flushQueuedRuntimeEntityStateEvents(world);
       for (const entity of updatableQuery(world)) {
         if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
         runRuntimeEntityUpdate(runtime, entity);
@@ -198,6 +200,7 @@ export function createCoreRuntime(options: ThreeRuntimeOptions = {}): ThreeRunti
         timer.update();
         world.time.delta = timer.getDelta();
         world.time.elapsed = timer.getElapsed();
+        flushQueuedRuntimeEntityStateEvents(world);
         for (const entity of updatableQuery(world)) {
           if (RuntimeFlags.alive[entity] !== 1 || RuntimeFlags.active[entity] !== 1) continue;
           runRuntimeEntityUpdate(runtime, entity);

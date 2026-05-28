@@ -76,6 +76,7 @@ function createDestroyTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      pendingRemoteEvents: [],
       transitionListeners: [],
     },
     stateSignals: createRuntimeStateSignalRegistry(),

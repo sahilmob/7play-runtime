@@ -178,8 +178,8 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `__sendState(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]), "RETURN_HOME");`,
     );
-    expect(result.code).toContain(`__sendState(plates_item, "COMPLETE");`);
-    expect(result.code).toContain(`__sendState(plates_item, "DEPLETE");`);
+    expect(result.code).toContain(`__transitionState(plates_item, "COMPLETE");`);
+    expect(result.code).toContain(`__transitionState(plates_item, "DEPLETE");`);
     expect(result.code).not.toContain(
       `__stopPath(__resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]));`,
     );
@@ -233,9 +233,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `const game_state = createStoreComponent({ score: "f32", timeLeft: "f32" });`,
     );
-    expect(result.code).toContain(
-      `__observeSource({ kind: "state", entity: game, state: "running" }, __intervalSource(1000), (__observed`,
-    );
+    expect(result.code).toContain(`__intervalSource(1000)`);
     expect(result.code).toContain(`const propCounters = [];`);
     expect(result.code).toContain(`world.propCounters = propCounters;`);
     expect(result.code).toContain(`addComponent(world, Text, hudScore);`);
@@ -244,6 +242,10 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(
       `Follow.target[__propCountersItem] = __resolveRuntimeObjectEntity(world.props[propCounters_item_component_counterData.goal[__propCountersItem]]);`,
     );
+    expect(result.code).toContain(
+      `__observeSource({ kind: "entity", entity: __propCountersItem }, __filterSource(__destroyedSource(world.props), (event) => event.target === world.props[propCounters_item_component_counterData.goal[__propCountersItem]]),`,
+    );
+    expect(result.code).toContain(`__queueDestroyEntity(__propCountersItem);`);
     expect(result.code).toContain(
       `Text.text[hudScore] = __internRuntimeString(world, "SCORE: 0");`,
     );

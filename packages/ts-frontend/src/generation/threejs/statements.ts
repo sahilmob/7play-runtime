@@ -711,9 +711,11 @@ function emitHelperCall(
     case "stopPath":
       return `__stopPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "transition":
-      return `__sendState(${binding}, ${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
+      return `__transitionState(${binding}, ${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "sendState":
       return `__sendState(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[2] ? `, ${emitExpression(args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
+    case "sendStateSync":
+      return `__sendStateSync(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[2] ? `, ${emitExpression(args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "setText": {
       const value = emitExpression(
         args[0],

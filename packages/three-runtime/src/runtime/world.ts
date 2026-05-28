@@ -167,6 +167,7 @@ function createRuntimeFsmRegistry(): RuntimeFsmRegistry {
     instances: [],
     machineIds: [],
     lifecycleHooks: [],
+    pendingRemoteEvents: [],
     transitionListeners: [],
   };
 }

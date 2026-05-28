@@ -937,6 +937,7 @@ const validateHelperCallArguments = (
   if (
     helperName === "transition" ||
     helperName === "sendState" ||
+    helperName === "sendStateSync" ||
     helperName === "currentState" ||
     helperName === "stateChanges" ||
     helperName === "matchesState"
@@ -1177,7 +1178,13 @@ function validateDestroyHelperCall(
 
 function validateStateMachineHelperCall(
   systemPath: string,
-  helperName: "transition" | "sendState" | "currentState" | "stateChanges" | "matchesState",
+  helperName:
+    | "transition"
+    | "sendState"
+    | "sendStateSync"
+    | "currentState"
+    | "stateChanges"
+    | "matchesState",
   expression: CallExpression,
   ctx: ValidationCtx,
   parentScope: FunctionScope,
@@ -1187,7 +1194,7 @@ function validateStateMachineHelperCall(
   const expectedArgCounts =
     helperName === "transition"
       ? [1, 2]
-      : helperName === "sendState"
+      : helperName === "sendState" || helperName === "sendStateSync"
         ? [2, 3]
         : helperName === "matchesState"
           ? [2, 2]

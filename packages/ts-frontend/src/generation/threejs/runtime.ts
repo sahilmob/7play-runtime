@@ -112,7 +112,7 @@ export function generateRuntimeImports(
 
   if (features.fsm) {
     imports.push(
-      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
+      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, enqueueRuntimeEntityStateEvent as __enqueueRuntimeEntityStateEventHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
     );
   }
 
@@ -356,7 +356,13 @@ export function generateRuntimeBinding(
       `const __registerEntityStateLifecycle = (entity, hooks) => __registerRuntimeEntityStateLifecycleHelper(world, entity, hooks);`,
     );
     lines.push(
-      `const __sendState = (entity, event, payload) => __sendRuntimeEntityStateEventHelper(world, entity, event, payload);`,
+      `const __transitionState = (entity, event, payload) => __sendRuntimeEntityStateEventHelper(world, entity, event, payload);`,
+    );
+    lines.push(
+      `const __sendState = (entity, event, payload) => __enqueueRuntimeEntityStateEventHelper(world, entity, event, payload);`,
+    );
+    lines.push(
+      `const __sendStateSync = (entity, event, payload) => __sendRuntimeEntityStateEventHelper(world, entity, event, payload);`,
     );
     lines.push(
       `const __currentState = (entity) => __resolveRuntimeEntityStateHelper(world, entity);`,

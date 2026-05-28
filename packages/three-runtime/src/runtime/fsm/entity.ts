@@ -94,6 +94,70 @@ export function sendRuntimeEntityStateEvent(
   if (!instance) {
     return false;
   }
+  const previousState = resolveRuntimeEntityState(world, entity);
+  if (!previousState) {
+    return false;
+  }
+  const transition = instance.machine.states[previousState]?.on?.[eventType];
+  if (!transition) {
+    return false;
+  }
+  return dispatchRuntimeEntityStateEvent(world, entity, eventType, payload);
+}
+
+export function enqueueRuntimeEntityStateEvent(
+  world: ThreeRuntimeWorld,
+  entity: number | null | undefined,
+  eventType: string,
+  payload?: Record<string, unknown>,
+): boolean {
+  if (entity == null) {
+    return false;
+  }
+  const instance = world.fsm.instances[entity];
+  if (!instance) {
+    return false;
+  }
+  const previousState = resolveRuntimeEntityState(world, entity);
+  if (!previousState) {
+    return false;
+  }
+  const transition = instance.machine.states[previousState]?.on?.[eventType];
+  if (!transition) {
+    return false;
+  }
+  world.fsm.pendingRemoteEvents.push({ entity, event: eventType, payload });
+  return true;
+}
+
+export function flushQueuedRuntimeEntityStateEvents(world: ThreeRuntimeWorld): void {
+  if (world.fsm.pendingRemoteEvents.length === 0) {
+    return;
+  }
+  const queuedEvents = world.fsm.pendingRemoteEvents.splice(
+    0,
+    world.fsm.pendingRemoteEvents.length,
+  );
+  for (const queuedEvent of queuedEvents) {
+    dispatchRuntimeEntityStateEvent(
+      world,
+      queuedEvent.entity,
+      queuedEvent.event,
+      queuedEvent.payload,
+    );
+  }
+}
+
+function dispatchRuntimeEntityStateEvent(
+  world: ThreeRuntimeWorld,
+  entity: number,
+  eventType: string,
+  payload?: Record<string, unknown>,
+): boolean {
+  const instance = world.fsm.instances[entity];
+  if (!instance) {
+    return false;
+  }
   const context = resolveRuntimeEntityFsmContext(world, entity);
   const previousState = resolveRuntimeEntityState(world, entity);
   if (!previousState) {

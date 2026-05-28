@@ -199,6 +199,12 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 3,
     returnCategory: "boolean",
   },
+  sendStateSync: {
+    args: [["entity", "runtimeObject", "entityRef"], "string", "structured"],
+    minArgs: 2,
+    maxArgs: 3,
+    returnCategory: "boolean",
+  },
   currentState: {
     args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,

@@ -1608,6 +1608,7 @@ describe("validation/system", () => {
             tick(self, world) {
               transition("MISSING");
               sendState(world.worker, "START", { wrongField: 1 });
+              sendStateSync(world.worker, "START", { wrongFieldSync: 1 });
               matchesState(world.worker, "missing");
             }
           }
@@ -1622,6 +1623,7 @@ describe("validation/system", () => {
       expect.arrayContaining([
         `root.onUpdate.tick.transition event references undeclared event "MISSING" on root.`,
         `root.onUpdate.tick.sendState payload for world.worker references undeclared fsm.context field "wrongField" on worker.`,
+        `root.onUpdate.tick.sendStateSync payload for world.worker references undeclared fsm.context field "wrongFieldSync" on worker.`,
         `root.onUpdate.tick.matchesState state references undeclared state "missing" on worker.`,
       ]),
     );

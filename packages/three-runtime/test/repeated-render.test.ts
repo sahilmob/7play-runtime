@@ -64,6 +64,7 @@ function createRepeatedRenderTestWorld() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      pendingRemoteEvents: [],
       transitionListeners: [],
     },
     stateSignals: createRuntimeStateSignalRegistry(),

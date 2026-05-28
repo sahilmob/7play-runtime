@@ -6,6 +6,8 @@ import {
   attachRuntimeEntityStateMachine,
   createRuntimeFsmInstance,
   createRuntimeFsmMachine,
+  enqueueRuntimeEntityStateEvent,
+  flushQueuedRuntimeEntityStateEvents,
   matchesRuntimeFsmState,
   matchesRuntimeEntityState,
   registerRuntimeStateMachine,
@@ -250,5 +252,47 @@ describe("three-runtime/fsm", () => {
     unsubscribe();
     expect(sendRuntimeEntityStateEvent(world, entity, "START")).toBe(true);
     expect(changes).toEqual([`idle->moving:START:${entity}`, `moving->idle:STOP:${entity}`]);
+  });
+
+  it("queues remote entity state events and flushes them in batches", () => {
+    const world = createRuntimeWorld();
+    const sourceEntity = addRuntimeEntity(world);
+    const targetEntity = addRuntimeEntity(world);
+    const machineId = registerRuntimeStateMachine(world, {
+      initial: "idle",
+      states: {
+        idle: {
+          START: "moving",
+        },
+        moving: {
+          STOP: "idle",
+        },
+      },
+    });
+
+    attachRuntimeEntityStateMachine(world, sourceEntity, machineId);
+    attachRuntimeEntityStateMachine(world, targetEntity, machineId);
+
+    const changes: string[] = [];
+    const unsubscribe = subscribeRuntimeStateChanges(world, targetEntity, (change) => {
+      changes.push(`${change.from ?? "null"}->${change.to}:${change.event ?? "null"}`);
+      if (change.to === "moving") {
+        expect(enqueueRuntimeEntityStateEvent(world, targetEntity, "STOP")).toBe(true);
+      }
+    });
+
+    expect(enqueueRuntimeEntityStateEvent(world, targetEntity, "START")).toBe(true);
+    expect(resolveRuntimeEntityState(world, targetEntity)).toBe("idle");
+    expect(changes).toEqual([]);
+
+    flushQueuedRuntimeEntityStateEvents(world);
+    expect(resolveRuntimeEntityState(world, targetEntity)).toBe("moving");
+    expect(changes).toEqual(["idle->moving:START"]);
+
+    flushQueuedRuntimeEntityStateEvents(world);
+    expect(resolveRuntimeEntityState(world, targetEntity)).toBe("idle");
+    expect(changes).toEqual(["idle->moving:START", "moving->idle:STOP"]);
+
+    unsubscribe();
   });
 });

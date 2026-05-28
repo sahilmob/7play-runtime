@@ -108,6 +108,7 @@ function createDragTestRuntime() {
       instances: [],
       machineIds: [],
       lifecycleHooks: [],
+      pendingRemoteEvents: [],
       transitionListeners: [],
     },
     stateSignals: createRuntimeStateSignalRegistry(),

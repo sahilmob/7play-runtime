@@ -762,10 +762,13 @@ export function emitExpression(
         return `__pathComplete(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
       if (expression.helper === "transition") {
-        return `__sendState(${binding}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[1] ? `, ${emitExpression(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
+        return `__transitionState(${binding}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[1] ? `, ${emitExpression(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
       }
       if (expression.helper === "sendState") {
         return `__sendState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[2] ? `, ${emitExpression(expression.args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
+      }
+      if (expression.helper === "sendStateSync") {
+        return `__sendStateSync(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[2] ? `, ${emitExpression(expression.args[2], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;
       }
       if (expression.helper === "currentState") {
         return `__currentState(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;

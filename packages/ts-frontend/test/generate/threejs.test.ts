@@ -1233,7 +1233,7 @@ describe("generate/threejs", () => {
 
     expect(result.diagnostics).toHaveLength(0);
     expect(result.code).toContain(
-      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
+      `import { attachRuntimeEntityStateMachine as __attachRuntimeEntityStateMachineHelper, enqueueRuntimeEntityStateEvent as __enqueueRuntimeEntityStateEventHelper, matchesRuntimeEntityState as __matchesRuntimeEntityStateHelper, registerRuntimeEntityStateLifecycle as __registerRuntimeEntityStateLifecycleHelper, registerRuntimeStateMachine as __registerRuntimeStateMachineHelper, resolveRuntimeEntityState as __resolveRuntimeEntityStateHelper, sendRuntimeEntityStateEvent as __sendRuntimeEntityStateEventHelper } from "@7play/three-runtime/runtime/fsm/entity";`,
     );
     expect(result.code).toContain(
       `const __registerStateMachine = (definition) => __registerRuntimeStateMachineHelper(world, definition);`,
@@ -1242,7 +1242,7 @@ describe("generate/threejs", () => {
       `const __registerEntityStateLifecycle = (entity, hooks) => __registerRuntimeEntityStateLifecycleHelper(world, entity, hooks);`,
     );
     expect(result.code).toContain(
-      `__attachEntityStateMachine(worker, __registerStateMachine({ initial: "idle", states: { idle: { START: "moving" }, moving: { STOP: "idle" } }, context: {} }));`,
+      `__attachEntityStateMachine(worker, __registerStateMachine({ initial: "idle", states: { idle: { START: "moving" }, moving: { STOP: "idle" } } }), __workerRef.fsm.context);`,
     );
     expect(result.code).toContain(`__registerEntityStateLifecycle(worker, {`);
     expect(result.code).toContain(`if (__transition.to === "moving") {`);
@@ -1250,7 +1250,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`if (__matchesState(worker, "moving")) {`);
     expect(result.code).toContain(`__rotateEntityTo(worker, 0, 90, 0);`);
     expect(result.code).toContain(`if (__matchesState(worker, "idle")) {`);
-    expect(result.code).toContain(`__sendState(worker, "START");`);
+    expect(result.code).toContain(`__transitionState(worker, "START");`);
   });
 
   it("should lower transition payloads onto the current entity FSM", () => {
@@ -1287,7 +1287,51 @@ describe("generate/threejs", () => {
     );
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`__sendState(worker, "START", { nextGoal: 2 });`);
+    expect(result.code).toContain(`__transitionState(worker, "START", { nextGoal: 2 });`);
+  });
+
+  it("should lower sendStateSync onto immediate cross-entity FSM dispatch", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            worker: {
+              fsm: {
+                initial: "idle",
+                context: {
+                  nextGoal: 0
+                },
+                states: {
+                  idle: {
+                    START: "moving"
+                  },
+                  moving: {}
+                }
+              }
+            },
+            controller: {
+              onUpdate: {
+                tick(self, world) {
+                  sendStateSync(world.worker, "START", { nextGoal: 2 });
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `const __sendStateSync = (entity, event, payload) => __sendRuntimeEntityStateEventHelper(world, entity, event, payload);`,
+    );
+    expect(result.code).toContain(
+      `__sendStateSync(__resolveRuntimeObjectEntity(world.worker), "START", { nextGoal: 2 });`,
+    );
   });
 
   it("should lower named sprite resources through a shared sprite manifest", () => {
@@ -1955,10 +1999,10 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(
       `__observeSource({ kind: "entity", entity: __propsItem }, __stateSource("DragState.active", "dragging", __propsItem, undefined),`,
     );
-    expect(result.code).toContain(`__sendState(__propsItem, "START_DRAG");`);
-    expect(result.code).toContain(`__sendState(__propsItem, "STOP_DRAG");`);
-    expect(result.code).not.toContain(`__sendState(props_item, "START_DRAG");`);
-    expect(result.code).not.toContain(`__sendState(props_item, "STOP_DRAG");`);
+    expect(result.code).toContain(`__transitionState(__propsItem, "START_DRAG");`);
+    expect(result.code).toContain(`__transitionState(__propsItem, "STOP_DRAG");`);
+    expect(result.code).not.toContain(`__transitionState(props_item, "START_DRAG");`);
+    expect(result.code).not.toContain(`__transitionState(props_item, "STOP_DRAG");`);
   });
 
   it("should include pointer helpers when hitsPointer is used inside a drag-state subscription callback", () => {

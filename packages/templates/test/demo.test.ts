@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import demoTemplates from "@7play/templates/demo";
-import { compileSevenPlayTs } from "@7play/ts-frontend";
+import demoTemplates from "../src/demo";
+import { compileSevenPlayTs } from "../../ts-frontend/dist/index.mjs";
 
 describe("@7play/templates/demo", () => {
   for (const [templateId, template] of Object.entries(demoTemplates)) {
@@ -159,11 +159,21 @@ describe("@7play/templates/demo", () => {
       `world.cells[hit.itemIndex].components.cellData.goal === world.props[plates_item_state.propId[__platesItem]].components.propData.goal`,
     );
     expect(result.code).not.toContain(`plate-shot-inflight`);
+    expect(result.code).toContain(`const __renderTemplate_prefab_shotTracer = (`);
+    expect(result.code).toContain(`____renderTemplate_prefab_shotTracerRoot_state.startX`);
+    expect(result.code).toContain(`____renderTemplate_prefab_shotTracerRoot_state.targetItemIndex`);
+    expect(result.code).toContain(`____renderTemplate_prefab_shotTracerRoot_state.destroyerPropId`);
+    expect(result.code).toContain(`__tweenSource({ duration: 75, ease: "linear" })`);
+    expect(result.code).toContain(`__moveEntityTo(____renderTemplate_prefab_shotTracerRoot,`);
+    expect(result.code).toContain(`__createSoundController("collect", { volume: 0.35 });`);
     expect(result.code).toContain(
-      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[__observed`,
+      `__queueDestroyEntity(____renderTemplate_prefab_shotTracerRoot);`,
     );
     expect(result.code).toContain(
-      `.itemIndex]), { destroyerId: __resolveRuntimeObjectEntity(world.props[plates_item_state.propId[__platesItem]]) });`,
+      `__queueDestroyEntity(__resolveRuntimeObjectEntity(world.cells[____renderTemplate_prefab_shotTracerRoot_state.targetItemIndex`,
+    );
+    expect(result.code).toContain(
+      `[____renderTemplate_prefab_shotTracerRoot]]), { destroyerId: __resolveRuntimeObjectEntity(world.props[____renderTemplate_prefab_shotTracerRoot_state.destroyerPropId[____renderTemplate_prefab_shotTracerRoot]]) });`,
     );
     expect(result.code).not.toContain(`CONSUME_STOCK`);
     expect(result.code).toContain(

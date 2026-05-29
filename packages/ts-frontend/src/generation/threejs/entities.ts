@@ -358,6 +358,7 @@ export function buildRenderTemplateDeclaration(
 ): string {
   const templateRootBinding = `__${sanitizeRenderName(functionName)}Root`;
   const templateParentBinding = `__${sanitizeRenderName(functionName)}Parent`;
+  const templateInitBinding = `__${sanitizeRenderName(functionName)}Init`;
   const templateBindingMap = new Map<string, string>();
   collectTemplateBindings(entity, templateRootBinding, templateBindingMap);
   const declarations = collectTemplateStateDeclarations(entity, templateBindingMap);
@@ -371,7 +372,7 @@ export function buildRenderTemplateDeclaration(
   );
   return [
     declarations.join("\n"),
-    `const ${functionName} = (${templateParentBinding}) => {\n${indent(`const __pendingSetups = [];\n${body}\nfor (const __setup of __pendingSetups) {\n  __setup();\n}\nreturn ${templateRootBinding};`)}\n};`,
+    `const ${functionName} = (${templateParentBinding}, ${templateInitBinding}) => {\n${indent(`const __pendingSetups = [];\n${body}\nif (${templateInitBinding}) {\n  ${templateInitBinding}(${templateRootBinding});\n}\nfor (const __setup of __pendingSetups) {\n  __setup();\n}\nreturn ${templateRootBinding};`)}\n};`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -392,6 +393,7 @@ function buildRenderTemplateEntityBody(
     collectionComponentFields: new Map(),
     collectionFsmContextFields: new Map(),
     collectionStateFields: new Map(),
+    prefabEntities: state.program.prefabs,
     modelNames: new Set(state.program.models.keys()),
     spatialProfile: resolveGeneratorSpatialProfile(state.program),
     spriteNames: new Set(state.program.sprites.keys()),
@@ -1144,6 +1146,7 @@ function collectTemplateStateDeclarations(
   const visit = (current: LoweredEntityModel) => {
     const binding = bindingMap.get(current.path) ?? current.name;
     lines.push(...buildStateStorageDeclarations(current, binding));
+    lines.push(...buildFsmContextStorageDeclarations(current, binding));
     for (const child of current.children.values()) {
       visit(child);
     }

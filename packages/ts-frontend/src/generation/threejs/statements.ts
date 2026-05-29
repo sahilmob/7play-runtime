@@ -89,6 +89,37 @@ function emitAssignmentRuntimeStoreRoot(storeKind: "state" | "fsm-context"): str
   return storeKind === "fsm-context" ? "fsm.context" : "state";
 }
 
+function resolveLocalStoreTargetName(
+  target: LoweredExpression,
+  storeKind: "state" | "fsm-context",
+): string | undefined {
+  if (target.kind !== "property-access") {
+    return undefined;
+  }
+
+  if (
+    storeKind === "state" &&
+    target.target.kind === "property-access" &&
+    target.target.property === "state" &&
+    target.target.target.kind === "identifier"
+  ) {
+    return target.target.target.name;
+  }
+
+  if (
+    storeKind === "fsm-context" &&
+    target.target.kind === "property-access" &&
+    target.target.property === "context" &&
+    target.target.target.kind === "property-access" &&
+    target.target.target.property === "fsm" &&
+    target.target.target.target.kind === "identifier"
+  ) {
+    return target.target.target.target.name;
+  }
+
+  return undefined;
+}
+
 function getEntityStoreCategory(
   entity: LoweredEntityModel,
   entityName: string,
@@ -323,20 +354,7 @@ function emitStatement(
         return "";
       }
       if (statement.target) {
-        const localTargetName =
-          statement.target.kind === "property-access"
-            ? statement.storeKind === "state" &&
-              statement.target.property === "state" &&
-              statement.target.target.kind === "identifier"
-              ? statement.target.target.name
-              : statement.storeKind === "fsm-context" &&
-                  statement.target.property === "context" &&
-                  statement.target.target.kind === "property-access" &&
-                  statement.target.target.property === "fsm" &&
-                  statement.target.target.target.kind === "identifier"
-                ? statement.target.target.target.name
-                : undefined
-            : undefined;
+        const localTargetName = resolveLocalStoreTargetName(statement.target, statement.storeKind);
         const assignedValue = emitExpression(
           statement.value,
           entity,
@@ -601,6 +619,8 @@ function emitObservableSourceExpression(
       return `__fromEventSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "frame":
       return `__frameSource()`;
+    case "tween":
+      return `__tweenSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "timer":
       return `__timerSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "interval":
@@ -690,6 +710,7 @@ function emitHelperCall(
       return emitAuthorityMoveLike(
         "__moveEntityBy",
         args[0],
+        args[1],
         entity,
         binding,
         bindingMap,
@@ -701,6 +722,7 @@ function emitHelperCall(
       return emitAuthorityMoveLike(
         "__moveEntityTo",
         args[0],
+        args[1],
         entity,
         binding,
         bindingMap,
@@ -734,6 +756,7 @@ function emitHelperCall(
       return emitAuthorityMoveLike(
         "__rotateEntityBy",
         args[0],
+        args[1],
         entity,
         binding,
         bindingMap,
@@ -745,6 +768,7 @@ function emitHelperCall(
       return emitAuthorityMoveLike(
         "__rotateEntityTo",
         args[0],
+        args[1],
         entity,
         binding,
         bindingMap,
@@ -811,6 +835,20 @@ function emitHelperCall(
         : `"default"`;
       return `__claimEntity(${emittedTarget}, ${channel});`;
     }
+    case "spawn":
+      return `${emitExpression(
+        {
+          kind: "helper-call",
+          helper: "spawn",
+          args,
+        },
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      )};`;
     case "destroy":
       return `__queueDestroyEntity(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitDestroyOptions(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "activate":
@@ -870,7 +908,8 @@ function emitDestroyOptions(
 
 function emitAuthorityMoveLike(
   helperName: "__moveEntityBy" | "__moveEntityTo" | "__rotateEntityBy" | "__rotateEntityTo",
-  vector: LoweredExpression | undefined,
+  targetOrVector: LoweredExpression | undefined,
+  maybeVector: LoweredExpression | undefined,
   entity: LoweredEntityModel,
   binding: string,
   bindingMap: Map<string, string>,
@@ -878,13 +917,28 @@ function emitAuthorityMoveLike(
   names: GeneratorNames,
   selfStoreBinding = binding,
 ): string {
+  const explicitTarget = maybeVector ? targetOrVector : undefined;
+  const vector = maybeVector ?? targetOrVector;
   if (!vector) {
     return "";
   }
 
+  const targetBinding = explicitTarget
+    ? emitEntityExpression(
+        explicitTarget,
+        entity,
+        binding,
+        bindingMap,
+        names,
+        locals,
+        selfStoreBinding,
+      )
+    : binding;
+
   if (helperName === "__rotateEntityBy" || helperName === "__rotateEntityTo") {
     return emitAuthorityRotationMoveLike(
       helperName,
+      targetBinding,
       vector,
       entity,
       binding,
@@ -925,11 +979,12 @@ function emitAuthorityMoveLike(
     locals,
     selfStoreBinding,
   );
-  return `${helperName}(${binding}, ${x}, ${y}, ${z});`;
+  return `${helperName}(${targetBinding}, ${x}, ${y}, ${z});`;
 }
 
 function emitAuthorityRotationMoveLike(
   helperName: "__rotateEntityBy" | "__rotateEntityTo",
+  targetBinding: string,
   amount: LoweredExpression,
   entity: LoweredEntityModel,
   binding: string,
@@ -948,7 +1003,7 @@ function emitAuthorityRotationMoveLike(
     selfStoreBinding,
   );
   const rotationAxis = names.spatialProfile.rotationAxis;
-  return `${helperName}(${binding}, ${rotationAxis === "x" ? emitted : "0"}, ${rotationAxis === "y" ? emitted : "0"}, ${rotationAxis === "z" ? emitted : "0"});`;
+  return `${helperName}(${targetBinding}, ${rotationAxis === "x" ? emitted : "0"}, ${rotationAxis === "y" ? emitted : "0"}, ${rotationAxis === "z" ? emitted : "0"});`;
 }
 
 function getLocalBindingForInitializer(
@@ -1019,6 +1074,21 @@ function getLocalBindingForInitializer(
       emitted: fallbackName,
       entityName: initializer.name,
       storeBinding: resolvedBinding,
+    };
+  }
+
+  if (
+    initializer.kind === "helper-call" &&
+    initializer.helper === "spawn" &&
+    initializer.args[0]?.kind === "resource" &&
+    initializer.args[0].resource === "prefab"
+  ) {
+    const prefabName = initializer.args[0].name;
+    return {
+      kind: "entityRef",
+      emitted: fallbackName,
+      entityName: prefabName,
+      storeBinding: sanitizeRenderName(prefabName),
     };
   }
 

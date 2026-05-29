@@ -5,6 +5,8 @@ import { threeRuntimeTsSources } from "../generated/runtime-sources";
 import {
   BITECS_MODULE_ID,
   BITECS_ROOT_MODULE,
+  POPMOTION_MODULE_ID,
+  POPMOTION_ROOT_MODULE,
   RXJS_MODULE_ID,
   RXJS_ROOT_MODULE,
   THREE_ADDITIONS_PREFIX,
@@ -83,6 +85,17 @@ export const createVirtualThreeJsPlugin = (): Plugin => ({
 
       return {
         path: RXJS_ROOT_MODULE,
+        namespace: THREE_MODULE_NAMESPACE,
+      };
+    });
+
+    build.onResolve({ filter: /^popmotion$/ }, (args) => {
+      if (args.path !== POPMOTION_MODULE_ID) {
+        return;
+      }
+
+      return {
+        path: POPMOTION_ROOT_MODULE,
         namespace: THREE_MODULE_NAMESPACE,
       };
     });

@@ -108,6 +108,12 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "structured",
   },
+  tween: {
+    args: ["structured"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "scalar",
+  },
   hitsPointer: {
     args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
@@ -128,7 +134,7 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   },
   spawn: {
     minArgs: 1,
-    maxArgs: 1,
+    maxArgs: 2,
     returnCategory: "entityRef",
   },
   claimEntity: {
@@ -228,7 +234,8 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     args: ["vector"],
   },
   moveTo: {
-    args: ["vector"],
+    minArgs: 1,
+    maxArgs: 2,
   },
   startPath: {
     args: [["entity", "runtimeObject", "entityRef"], "scalar"],
@@ -286,6 +293,24 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     args: [["entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
     maxArgs: 1,
+  },
+  lerp: {
+    args: ["scalar", "scalar", "scalar"],
+    minArgs: 3,
+    maxArgs: 3,
+    returnCategory: "scalar",
+  },
+  lerpVec2: {
+    args: ["vector", "vector", "scalar"],
+    minArgs: 3,
+    maxArgs: 3,
+    returnCategory: "vector",
+  },
+  lerpVec3: {
+    args: ["vector", "vector", "scalar"],
+    minArgs: 3,
+    maxArgs: 3,
+    returnCategory: "vector",
   },
   render: {
     args: [["prefab", "entity"]],

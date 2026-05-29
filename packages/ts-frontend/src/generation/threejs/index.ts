@@ -38,6 +38,7 @@ export const generateThreeJsProgram = (program: LoweredProgramModel): string => 
     collectionComponentFields,
     collectionStateFields,
     collectionFsmContextFields,
+    prefabEntities: program.prefabs,
     modelNames: new Set(program.models.keys()),
     spatialProfile: resolveGeneratorSpatialProfile(program),
     spriteNames: new Set(program.sprites.keys()),

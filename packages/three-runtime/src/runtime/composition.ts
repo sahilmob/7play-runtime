@@ -10,6 +10,19 @@ import {
   startWith,
   timer,
 } from "rxjs";
+import {
+  anticipate as popmotionAnticipate,
+  backIn as popmotionBackIn,
+  backInOut as popmotionBackInOut,
+  backOut as popmotionBackOut,
+  circIn as popmotionCircIn,
+  circInOut as popmotionCircInOut,
+  circOut as popmotionCircOut,
+  easeIn as popmotionEaseIn,
+  easeInOut as popmotionEaseInOut,
+  easeOut as popmotionEaseOut,
+  linear as popmotionLinear,
+} from "popmotion";
 import { resolveRuntimeEntityState, subscribeRuntimeStateChanges } from "./fsm/entity";
 import { subscribeRuntimeStateSignal } from "./state-signals";
 import { resolveRuntimeString } from "./string-table";
@@ -49,6 +62,40 @@ export function runtimeFrameSource(
   return world.streams.frame.pipe(
     startWith({ delta: world.time.delta, elapsed: world.time.elapsed }),
   );
+}
+
+export function runtimeTweenSource(
+  world: ThreeRuntimeWorld,
+  options: {
+    duration: number;
+    ease?: string;
+  },
+): Observable<number> {
+  return new Observable<number>((subscriber) => {
+    const durationMs = Math.max(0, options.duration);
+    const ease = resolveRuntimeTweenEasing(options.ease);
+    const startElapsedMs = world.time.elapsed * 1000;
+    let subscription: { unsubscribe(): void } | null = null;
+
+    const emitProgress = (elapsedSeconds: number) => {
+      const progress =
+        durationMs === 0
+          ? 1
+          : Math.min(Math.max((elapsedSeconds * 1000 - startElapsedMs) / durationMs, 0), 1);
+      subscriber.next(ease(progress));
+      if (progress >= 1) {
+        subscriber.complete();
+        subscription?.unsubscribe();
+      }
+    };
+
+    emitProgress(world.time.elapsed);
+    subscription = world.streams.frame.subscribe((frame) => {
+      emitProgress(frame.elapsed);
+    });
+
+    return () => subscription?.unsubscribe();
+  });
 }
 
 export function runtimeTimerSource(delayMs: number): Observable<number> {
@@ -178,6 +225,34 @@ export function runtimeMapSource<TValue, TOutput>(
   project: (value: TValue) => TOutput,
 ): Observable<TOutput> {
   return source$.pipe(map(project));
+}
+
+function resolveRuntimeTweenEasing(name: string | undefined): (progress: number) => number {
+  switch (name) {
+    case "linear":
+      return popmotionLinear;
+    case "easeIn":
+      return popmotionEaseIn;
+    case "easeInOut":
+      return popmotionEaseInOut;
+    case "circIn":
+      return popmotionCircIn;
+    case "circOut":
+      return popmotionCircOut;
+    case "circInOut":
+      return popmotionCircInOut;
+    case "backIn":
+      return popmotionBackIn;
+    case "backOut":
+      return popmotionBackOut;
+    case "backInOut":
+      return popmotionBackInOut;
+    case "anticipate":
+      return popmotionAnticipate;
+    case "easeOut":
+    default:
+      return popmotionEaseOut;
+  }
 }
 
 function areObservedCollectionsEqual(left: unknown[], right: unknown[]): boolean {

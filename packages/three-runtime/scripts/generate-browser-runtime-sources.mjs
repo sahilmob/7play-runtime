@@ -69,6 +69,7 @@ modules.set(
   await bundleBrowserModule("troika-three-text"),
 );
 modules.set("rxjs", await bundleBrowserModule("rxjs"));
+modules.set("popmotion/dist/es/index.mjs", await bundleBrowserModule("popmotion"));
 
 const moduleOutputPath = path.join(
   threeRuntimeProjectRoot,

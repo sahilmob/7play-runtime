@@ -103,7 +103,7 @@ export function generateRuntimeImports(
 
   if (features.observation || features.overlap) {
     imports.push(
-      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDestroyedSource as __runtimeDestroyedSourceHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameSource as __runtimeFrameSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper } from "@7play/three-runtime/runtime/composition";`,
+      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDestroyedSource as __runtimeDestroyedSourceHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameSource as __runtimeFrameSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper, runtimeTweenSource as __runtimeTweenSourceHelper } from "@7play/three-runtime/runtime/composition";`,
     );
   }
 
@@ -289,6 +289,7 @@ export function generateRuntimeBinding(
       `const __fromEventSource = (eventName) => __runtimeFromEventSourceHelper(world, eventName);`,
     );
     lines.push(`const __frameSource = () => __runtimeFrameSourceHelper(world);`);
+    lines.push(`const __tweenSource = (options) => __runtimeTweenSourceHelper(world, options);`);
     lines.push(`const __timerSource = (delayMs) => __runtimeTimerSourceHelper(delayMs);`);
     lines.push(`const __intervalSource = (delayMs) => __runtimeIntervalSourceHelper(delayMs);`);
     lines.push(`const __querySource = (evaluate) => __runtimeQuerySourceHelper(world, evaluate);`);

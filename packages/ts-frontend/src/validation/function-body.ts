@@ -39,7 +39,7 @@ import {
   getKnownFunctionScopeCategory,
   validateExpressionAccess,
 } from "./access";
-import { validateComponentOverrideObject } from "./component";
+import { validateComponentOverrideObject, validateSpawnOverrideObject } from "./component";
 import { inferExpressionCategory, validateExpectedExpressionCategory } from "./expression";
 import { getEntityBindingName, ValidationCtx } from "./shared";
 
@@ -1011,13 +1011,13 @@ const validateHelperCallArguments = (
     return;
   }
 
-  if (helperName === "claimEntity") {
-    validateClaimEntityHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+  if (helperName === "moveTo") {
+    validateMoveToHelperCall(systemPath, expression, ctx, scope, currentEntityName);
     return;
   }
 
-  if (helperName === "animate") {
-    validateAnimateHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+  if (helperName === "claimEntity") {
+    validateClaimEntityHelperCall(systemPath, expression, ctx, scope, currentEntityName);
     return;
   }
 
@@ -1627,6 +1627,7 @@ function isComposableObserveSourceExpression(expression: Expression): boolean {
     helperName === "stateChanges" ||
     helperName === "matchesState" ||
     helperName === "frame" ||
+    helperName === "tween" ||
     helperName === "timer" ||
     helperName === "interval" ||
     helperName === "fromEvent" ||
@@ -2225,8 +2226,8 @@ function validateSpawnHelperCall(
   currentEntityName: string,
 ): void {
   const args = expression.getArguments();
-  if (args.length !== 1) {
-    pushDiagnostic(ctx, expression, `${systemPath}.spawn must receive exactly 1 argument.`);
+  if (args.length < 1 || args.length > 2) {
+    pushDiagnostic(ctx, expression, `${systemPath}.spawn must receive 1 or 2 arguments.`);
     return;
   }
 
@@ -2243,6 +2244,78 @@ function validateSpawnHelperCall(
     pushDiagnostic(ctx, targetArg, `${systemPath}.spawn argument 1 must be a prefab expression.`);
   }
   validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
+
+  const overridesArg = args[1];
+  if (
+    overridesArg &&
+    Node.isExpression(overridesArg) &&
+    inferred.category === "prefab" &&
+    Node.isPropertyAccessExpression(targetArg)
+  ) {
+    const chain = getPropertyAccessChain(targetArg);
+    if (chain?.[0] === "prefabs" && chain[1]) {
+      validateSpawnOverrideObject(
+        `${systemPath}.spawn`,
+        overridesArg,
+        ctx,
+        currentEntityName,
+        chain[1],
+      );
+    }
+  }
+  if (overridesArg && Node.isExpression(overridesArg)) {
+    validateExpression(systemPath, overridesArg, ctx, parentScope, currentEntityName);
+  }
+}
+
+function validateMoveToHelperCall(
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  const args = expression.getArguments();
+  if (args.length !== 1 && args.length !== 2) {
+    pushDiagnostic(ctx, expression, `${systemPath}.moveTo must receive 1 or 2 arguments.`);
+    return;
+  }
+
+  if (args.length === 1) {
+    const vectorArg = args[0];
+    if (vectorArg && Node.isExpression(vectorArg)) {
+      validateExpectedExpressionCategory(systemPath, "moveTo", vectorArg, "vector", ctx, {
+        scope: parentScope,
+        currentEntityName,
+      });
+      validateExpression(systemPath, vectorArg, ctx, parentScope, currentEntityName);
+    }
+    return;
+  }
+
+  const targetArg = args[0];
+  const vectorArg = args[1];
+  if (targetArg && Node.isExpression(targetArg)) {
+    const inferred = inferExpressionCategory(systemPath, targetArg, ctx, {
+      scope: parentScope,
+      currentEntityName,
+    });
+    if (isCategoryMismatch(["entity", "runtimeObject", "entityRef"], inferred.category)) {
+      pushDiagnostic(
+        ctx,
+        targetArg,
+        `${systemPath}.moveTo argument 1 must be entity, entityRef, or runtimeObject.`,
+      );
+    }
+    validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
+  }
+  if (vectorArg && Node.isExpression(vectorArg)) {
+    validateExpectedExpressionCategory(systemPath, "moveTo", vectorArg, "vector", ctx, {
+      scope: parentScope,
+      currentEntityName,
+    });
+    validateExpression(systemPath, vectorArg, ctx, parentScope, currentEntityName);
+  }
 }
 
 function validateClaimEntityHelperCall(
@@ -2288,103 +2361,6 @@ function validateClaimEntityHelperCall(
     );
     validateExpression(systemPath, channelArg, ctx, parentScope, currentEntityName);
   }
-}
-
-function validateAnimateHelperCall(
-  systemPath: string,
-  expression: CallExpression,
-  ctx: ValidationCtx,
-  parentScope: FunctionScope,
-  currentEntityName: string,
-): void {
-  const args = expression.getArguments();
-  if (args.length !== 3) {
-    pushDiagnostic(ctx, expression, `${systemPath}.animate must receive exactly 3 arguments.`);
-    return;
-  }
-
-  const targetArg = args[0];
-  if (!targetArg || !Node.isExpression(targetArg)) {
-    return;
-  }
-  const targetCategory = inferExpressionCategory(systemPath, targetArg, ctx, {
-    scope: parentScope,
-    currentEntityName,
-  }).category;
-  if (isCategoryMismatch(["entity", "runtimeObject", "entityRef"], targetCategory)) {
-    pushDiagnostic(
-      ctx,
-      targetArg,
-      `${systemPath}.animate argument 1 must be an entity expression.`,
-    );
-  }
-  validateExpression(systemPath, targetArg, ctx, parentScope, currentEntityName);
-
-  const stepArg = args[1];
-  if (!stepArg || !Node.isCallExpression(stepArg) || !Node.isIdentifier(stepArg.getExpression())) {
-    pushDiagnostic(
-      ctx,
-      expression,
-      `${systemPath}.animate argument 2 must be a motion helper call.`,
-    );
-    return;
-  }
-
-  const motionHelper = stepArg.getExpression().getText();
-  if (motionHelper !== "moveTo") {
-    pushDiagnostic(
-      ctx,
-      stepArg,
-      `${systemPath}.animate currently supports only moveTo(...) as its motion step.`,
-    );
-  }
-  validateHelperCallArguments(
-    systemPath,
-    motionHelper,
-    stepArg,
-    ctx,
-    parentScope,
-    currentEntityName,
-  );
-
-  const optionsArg = args[2];
-  if (!optionsArg || !Node.isObjectLiteralExpression(optionsArg)) {
-    pushDiagnostic(
-      ctx,
-      expression,
-      `${systemPath}.animate argument 3 must be an object literal like { duration: 75 }.`,
-    );
-    return;
-  }
-
-  const durationProperty = optionsArg.getProperty("duration");
-  if (!durationProperty || !Node.isPropertyAssignment(durationProperty)) {
-    pushDiagnostic(
-      ctx,
-      optionsArg,
-      `${systemPath}.animate options must include a duration property.`,
-    );
-    return;
-  }
-
-  validateExpectedExpressionCategory(
-    systemPath,
-    "animate.duration",
-    durationProperty.getInitializerOrThrow(),
-    "scalar",
-    ctx,
-    {
-      scope: parentScope,
-      currentEntityName,
-    },
-  );
-  validateExpression(
-    systemPath,
-    durationProperty.getInitializerOrThrow(),
-    ctx,
-    parentScope,
-    currentEntityName,
-  );
 }
 
 function validateObservableOperatorContext(
@@ -2498,7 +2474,23 @@ const validateRenderHelperCall = (
     return;
   }
 
-  validateComponentOverrideObject(`${systemPath}.render`, overridesArg, ctx, currentEntityName);
+  let allowedComponentFields: Map<string, Map<string, StateFieldCategory>> | undefined;
+  if (Node.isPropertyAccessExpression(targetArg)) {
+    const chain = getPropertyAccessChain(targetArg);
+    if (chain?.[0] === "prefabs" && chain[1]) {
+      allowedComponentFields = ctx.analysis.prefabComponentFieldsByName.get(chain[1]);
+    }
+  } else if (Node.isIdentifier(targetArg)) {
+    allowedComponentFields = ctx.analysis.entitiesByName.get(targetArg.getText())?.componentFields;
+  }
+
+  validateComponentOverrideObject(
+    `${systemPath}.render`,
+    overridesArg,
+    ctx,
+    currentEntityName,
+    allowedComponentFields,
+  );
 };
 
 const validateSoundOptionsObject = (

@@ -10,6 +10,11 @@ function getWrapperBinding(binding: string): string {
   return `__${sanitizeRenderName(binding)}Ref`;
 }
 
+function getPrefabTemplateRootBinding(prefabName: string): string {
+  const functionName = `__renderTemplate_prefab_${sanitizeRenderName(prefabName)}`;
+  return `__${sanitizeRenderName(functionName)}Root`;
+}
+
 function unsupportedStateTarget(target: LoweredExpression): never {
   throw new Error(
     `Unsupported indirect state access target during threejs generation: ${target.kind}`,
@@ -156,6 +161,344 @@ function emitCollectionComponentFallback(
     default:
       return `undefined`;
   }
+}
+
+function emitSpawnStoreAssignment(
+  storeBinding: string,
+  targetBinding: string,
+  storeKind: "state" | "fsm-context",
+  stateKey: string,
+  category: StateFieldCategory | undefined,
+  value: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const storePrefix = storeKind === "fsm-context" ? "_fsm_context_state" : "_state";
+  const storeSuffix =
+    category === "string"
+      ? `${storePrefix}_strings`
+      : category === "structured"
+        ? `${storePrefix}_objects`
+        : storePrefix;
+  const targetAccessor = `${storeBinding}${storeSuffix}.${stateKey}[${targetBinding}]`;
+  const assignedValue = emitExpression(
+    value,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+
+  if (category === "string") {
+    return `${targetAccessor} = __internRuntimeString(world, ${assignedValue});`;
+  }
+  if (category === "structured" && value.kind === "object-literal") {
+    return `${targetAccessor} = Object.assign({}, ${targetAccessor}, ${assignedValue});`;
+  }
+  return `${targetAccessor} = ${assignedValue};`;
+}
+
+function emitSpawnOverrideInitBody(
+  overrides: LoweredExpression,
+  prefabName: string,
+  prefabEntity: LoweredEntityModel,
+  targetBinding: string,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  if (overrides.kind !== "object-literal") {
+    return "";
+  }
+
+  const lines: string[] = [];
+  const storeBinding = getPrefabTemplateRootBinding(prefabName);
+
+  for (const entry of overrides.entries) {
+    if (entry.key === "state" && entry.value.kind === "object-literal") {
+      for (const field of entry.value.entries) {
+        lines.push(
+          emitSpawnStoreAssignment(
+            storeBinding,
+            targetBinding,
+            "state",
+            field.key,
+            prefabEntity.stateFields.find((item) => item.name === field.key)?.category,
+            field.value,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (entry.key === "fsm" && entry.value.kind === "object-literal") {
+      const contextEntry = entry.value.entries.find((item) => item.key === "context");
+      if (contextEntry?.value.kind === "object-literal") {
+        for (const field of contextEntry.value.entries) {
+          lines.push(
+            emitSpawnStoreAssignment(
+              storeBinding,
+              targetBinding,
+              "fsm-context",
+              field.key,
+              prefabEntity.fsmContextFields.find((item) => item.name === field.key)?.category,
+              field.value,
+              entity,
+              binding,
+              bindingMap,
+              names,
+              locals,
+              selfStoreBinding,
+            ),
+          );
+        }
+      }
+      continue;
+    }
+
+    if (entry.key === "pos" && entry.value.kind === "object-literal") {
+      const posValue = entry.value.entries.find((item) => item.key === "pos")?.value;
+      if (posValue) {
+        lines.push(`addComponent(world, Position, ${targetBinding});`);
+        lines.push(
+          `Position.x[${targetBinding}] = ${emitVectorAxisExpression(
+            posValue,
+            "x",
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+        lines.push(
+          `Position.y[${targetBinding}] = ${emitVectorAxisExpression(
+            posValue,
+            "y",
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+        lines.push(
+          `Position.z[${targetBinding}] = ${emitVectorAxisExpression(
+            posValue,
+            "z",
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+      }
+      continue;
+    }
+
+    if (entry.key === "follow" && entry.value.kind === "object-literal") {
+      const targetValue = entry.value.entries.find((item) => item.key === "target")?.value;
+      if (targetValue) {
+        lines.push(`addComponent(world, Follow, ${targetBinding});`);
+        lines.push(
+          `Follow.target[${targetBinding}] = ${emitEntityExpression(
+            targetValue,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+      }
+      continue;
+    }
+
+    if (entry.key === "text" && entry.value.kind === "object-literal") {
+      const valueOption = entry.value.entries.find((item) => item.key === "value")?.value;
+      const colorOption = entry.value.entries.find((item) => item.key === "color")?.value;
+      const fontSizeOption = entry.value.entries.find((item) => item.key === "fontSize")?.value;
+      const alignOption = entry.value.entries.find((item) => item.key === "align")?.value;
+      if (valueOption) {
+        lines.push(`addComponent(world, Text, ${targetBinding});`);
+        lines.push(
+          `Text.text[${targetBinding}] = __internRuntimeString(world, ${emitExpression(
+            valueOption,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )});`,
+        );
+        if (colorOption) {
+          lines.push(
+            `Text.color[${targetBinding}] = __internRuntimeString(world, ${emitExpression(
+              colorOption,
+              entity,
+              binding,
+              bindingMap,
+              names,
+              locals,
+              selfStoreBinding,
+            )});`,
+          );
+        }
+        if (fontSizeOption) {
+          lines.push(
+            `Text.fontSize[${targetBinding}] = ${emitExpression(
+              fontSizeOption,
+              entity,
+              binding,
+              bindingMap,
+              names,
+              locals,
+              selfStoreBinding,
+            )};`,
+          );
+        }
+        if (alignOption) {
+          const emittedAlign = emitExpression(
+            alignOption,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
+          lines.push(
+            `Text.align[${targetBinding}] = ((${emittedAlign}) === "center" ? 1 : ((${emittedAlign}) === "right" ? 2 : 0));`,
+          );
+        }
+      }
+      continue;
+    }
+
+    if (entry.key === "pathFollow" && entry.value.kind === "object-literal") {
+      const pointsValue = entry.value.entries.find((item) => item.key === "points")?.value;
+      const speedValue = entry.value.entries.find((item) => item.key === "speed")?.value;
+      const loopValue = entry.value.entries.find((item) => item.key === "loop")?.value;
+      const orientValue = entry.value.entries.find((item) => item.key === "orient")?.value;
+      const offsetValue = entry.value.entries.find((item) => item.key === "offset")?.value;
+      if (pointsValue) {
+        lines.push(`addComponent(world, PathFollow, ${targetBinding});`);
+        lines.push(
+          `PathFollow.pathId[${targetBinding}] = __registerRuntimePath(${emitExpression(
+            pointsValue,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )});`,
+        );
+      }
+      if (speedValue) {
+        lines.push(
+          `PathFollow.speed[${targetBinding}] = ${emitExpression(
+            speedValue,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+      }
+      if (loopValue) {
+        lines.push(
+          `PathFollow.loop[${targetBinding}] = ${emitExpression(
+            loopValue,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )} ? 1 : 0;`,
+        );
+      }
+      if (orientValue) {
+        const emittedOrient = emitExpression(
+          orientValue,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        lines.push(
+          `PathFollow.orient[${targetBinding}] = ((${emittedOrient}) === "tangent" ? 1 : 0);`,
+        );
+      }
+      if (offsetValue) {
+        lines.push(
+          `PathFollow.offsetX[${targetBinding}] = ${emitVectorAxisExpression(
+            offsetValue,
+            "x",
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+        lines.push(
+          `PathFollow.offsetY[${targetBinding}] = ${emitVectorAxisExpression(
+            offsetValue,
+            "y",
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+        lines.push(
+          `PathFollow.offsetZ[${targetBinding}] = ${emitVectorAxisExpression(
+            offsetValue,
+            "z",
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )};`,
+        );
+      }
+      continue;
+    }
+  }
+
+  return lines.join("\n");
 }
 
 function emitRuntimeObjectStoreAccessor(
@@ -711,6 +1054,69 @@ export function emitExpression(
       if (expression.helper === "soundController") {
         return `__createSoundController(${emitExpression(expression.args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitSoundOptions(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
+      if (expression.helper === "lerp") {
+        return `(${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)} + ((${emitExpression(expression.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}) - (${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})) * (${emitExpression(expression.args[2]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}))`;
+      }
+      if (expression.helper === "lerpVec2") {
+        const from = emitExpression(
+          expression.args[0]!,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        const to = emitExpression(
+          expression.args[1]!,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        const t = emitExpression(
+          expression.args[2]!,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        return `new Vector3(${from}.x + ((${to}.x) - (${from}.x)) * (${t}), ${from}.y + ((${to}.y) - (${from}.y)) * (${t}), ${from}.z + ((${to}.z) - (${from}.z)) * (${t}))`;
+      }
+      if (expression.helper === "lerpVec3") {
+        const from = emitExpression(
+          expression.args[0]!,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        const to = emitExpression(
+          expression.args[1]!,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        const t = emitExpression(
+          expression.args[2]!,
+          entity,
+          binding,
+          bindingMap,
+          names,
+          locals,
+          selfStoreBinding,
+        );
+        return `new Vector3(${from}.x + ((${to}.x) - (${from}.x)) * (${t}), ${from}.y + ((${to}.y) - (${from}.y)) * (${t}), ${from}.z + ((${to}.z) - (${from}.z)) * (${t}))`;
+      }
       if (expression.helper === "raycast") {
         return `__raycast(${expression.args.map((arg) => emitExpression(arg, entity, binding, bindingMap, names, locals, selfStoreBinding)).join(", ")})`;
       }
@@ -833,7 +1239,31 @@ export function emitExpression(
         const target = expression.args[0];
         if (target?.kind === "resource" && target.resource === "prefab") {
           const functionName = `__renderTemplate_prefab_${sanitizeRenderName(target.name)}`;
-          return `(() => { const __spawned = ${functionName}(world.root?.entity ?? ${binding}); __moveEntityTo(__spawned, Position.x[${binding}] ?? 0, Position.y[${binding}] ?? 0, Position.z[${binding}] ?? 0); return __spawned; })()`;
+          const prefabEntity = names.prefabEntities.get(target.name);
+          const overrides = expression.args[1];
+          const initBody =
+            overrides && prefabEntity
+              ? emitSpawnOverrideInitBody(
+                  overrides,
+                  target.name,
+                  prefabEntity,
+                  "__spawned",
+                  entity,
+                  binding,
+                  bindingMap,
+                  names,
+                  locals,
+                  selfStoreBinding,
+                )
+              : "";
+          const hasPosOverride =
+            overrides?.kind === "object-literal" &&
+            overrides.entries.some((entry) => entry.key === "pos");
+          const initArg = initBody ? `, (__spawned) => {\n${initBody}\n}` : "";
+          const defaultMove = hasPosOverride
+            ? ""
+            : ` __moveEntityTo(__spawned, Position.x[${binding}] ?? 0, Position.y[${binding}] ?? 0, Position.z[${binding}] ?? 0);`;
+          return `(() => { const __spawned = ${functionName}(world.root?.entity ?? ${binding}${initArg});${defaultMove} return __spawned; })()`;
         }
         return `null`;
       }

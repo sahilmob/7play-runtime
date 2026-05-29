@@ -10,5 +10,7 @@ export const TROIKA_THREE_TEXT_MODULE_ID = "troika-three-text";
 export const TROIKA_THREE_TEXT_ROOT_MODULE = "troika-three-text/dist/troika-three-text.esm.js";
 export const RXJS_MODULE_ID = "rxjs";
 export const RXJS_ROOT_MODULE = "rxjs";
+export const POPMOTION_MODULE_ID = "popmotion";
+export const POPMOTION_ROOT_MODULE = "popmotion/dist/es/index.mjs";
 export const THREE_RUNTIME_PREFIX = "@7play/three-runtime/runtime";
 export const THREE_RUNTIME_LIB_PREFIX = "@7play/three-runtime/lib";

@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import { addRuntimeEntity } from "@/runtime/bitecs";
 import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
-import { runtimeCurrentStateSource, runtimeFrameSource } from "@/runtime/composition";
+import {
+  runtimeCurrentStateSource,
+  runtimeFrameSource,
+  runtimeTweenSource,
+} from "@/runtime/composition";
 import {
   attachRuntimeEntityStateMachine,
   registerRuntimeStateMachine,
@@ -173,5 +177,34 @@ describe("three-runtime/composition-runtime", () => {
       { delta: 0, elapsed: 0 },
       { delta: 0.016, elapsed: 1.25 },
     ]);
+  });
+
+  it("samples tween progress from the runtime frame stream", () => {
+    const { runtime } = createCompositionTestRuntime();
+    runtime.world.time.elapsed = 2;
+
+    const seen: number[] = [];
+    const subscription = runtimeTweenSource(runtime.world, {
+      duration: 100,
+      ease: "linear",
+    }).subscribe((value) => {
+      seen.push(value);
+    });
+
+    runtime.world.time.elapsed = 2.06;
+    runtime.world.streams.frame.next({
+      delta: 0.06,
+      elapsed: runtime.world.time.elapsed,
+    });
+    runtime.world.time.elapsed = 2.1;
+    runtime.world.streams.frame.next({
+      delta: 0.04,
+      elapsed: runtime.world.time.elapsed,
+    });
+    subscription.unsubscribe();
+
+    expect(seen[0]).toBeCloseTo(0);
+    expect(seen[1]).toBeCloseTo(0.6);
+    expect(seen[2]).toBeCloseTo(1);
   });
 });

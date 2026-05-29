@@ -12,6 +12,7 @@ export type GeneratorNames = {
     string,
     Map<string, Map<string, LoweredStateField["category"] | undefined>>
   >;
+  prefabEntities: ReadonlyMap<string, LoweredEntityModel>;
   modelNames: ReadonlySet<string>;
   spatialProfile: GeneratorSpatialProfile;
   spriteNames: ReadonlySet<string>;

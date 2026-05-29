@@ -894,6 +894,52 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`.elapsed);`);
   });
 
+  it("should lower tween observe sources and lerp helpers into sampled animation subscriptions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {}
+        };
+
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    const tracer = spawn(prefabs.tracer);
+                    tween({ duration: 120, ease: "linear" }).subscribe((t) => {
+                      moveTo(tracer, lerpVec3(vec3(0, 0, 0), vec3(2, 4, 6), t));
+                      log(lerp(0, 10, t));
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, __tweenSource({ duration: 120, ease: "linear" }), (__observed`,
+    );
+    expect(result.code).toContain(`const tracer = (() => { const __spawned =`);
+    expect(result.code).toContain(`const t = __observed`);
+    expect(result.code).toContain(`new Vector3(`);
+    expect(result.code).toContain(`__moveEntityTo(tracer,`);
+    expect(result.code).toContain(`console.log((0 + ((10) - (0)) * (__observed`);
+  });
+
   it("should lower fromEvent(...) observe sources into raw input event observers", () => {
     const result = compileSevenPlayTs(
       `
@@ -1181,6 +1227,60 @@ describe("generate/threejs", () => {
     expect(result.diagnostics[0].messageText).toBe(
       `root.onUpdate.shoot uses unsupported helper "animate".`,
     );
+  });
+
+  it("should keep bare spawn helper statements inside reactive callbacks", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {
+            state: {
+              startX: 0
+            },
+            components: {
+              pos: { pos: vec3(0, 0, 0) }
+            }
+          }
+        };
+
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    interval(90).subscribe((_tick) => {
+                      spawn(prefabs.tracer, {
+                        state: { startX: 7 },
+                        pos: { pos: vec3(1, 2, 3) }
+                      });
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`(() => { const __spawned = __renderTemplate_prefab_tracer(`);
+    expect(result.code).toContain(
+      `____renderTemplate_prefab_tracerRoot_state.startX[__spawned] = 7;`,
+    );
+    expect(result.code).toContain(`Position.x[__spawned] = 1;`);
+    expect(result.code).toContain(`Position.y[__spawned] = 2;`);
+    expect(result.code).toContain(`Position.z[__spawned] = 3;`);
+    expect(result.code).not.toContain(`__spawned_state`);
   });
 
   it("should lower activate and deactivate helper calls into runtime activation helpers", () => {

@@ -152,8 +152,21 @@ function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
                 ),
               )
               .subscribe((hit) => {
-                playSoundOnce("collect", { volume: 0.35 });
-                destroy(world.cells[hit.itemIndex], { destroyerId: ${propRef} });
+                spawn(prefabs.shotTracer, {
+                  state: {
+                    startX: pathPosition(self).x,
+                    startY: pathPosition(self).y,
+                    startZ: pathPosition(self).z,
+                    endX: hit.point.x,
+                    endY: hit.point.y,
+                    endZ: hit.point.z,
+                    targetItemIndex: hit.itemIndex,
+                    destroyerPropId: self.state.propId,
+                  },
+                  pos: {
+                    pos: vec3(pathPosition(self).x, pathPosition(self).y, pathPosition(self).z),
+                  },
+                });
               });`;
 }
 
@@ -444,10 +457,37 @@ const prefabs = {
     },
   },
   shotTracer: {
+    state: {
+      startX: 0,
+      startY: 0,
+      startZ: 0,
+      endX: 0,
+      endY: 0,
+      endZ: 0,
+      targetItemIndex: -1,
+      destroyerPropId: -1,
+    },
     components: {
+      pos: { pos: vec3(0, 0, 0) },
       sprite: { source: propSquare },
       scale: { scalar: 0.12 },
       tint: { color: "#f6f8ff" },
+    },
+    onStart: {
+      fly(self, world) {
+        const tracerStart = vec3(self.state.startX, self.state.startY, self.state.startZ);
+        const tracerEnd = vec3(self.state.endX, self.state.endY, self.state.endZ);
+        tween({ duration: 75, ease: "linear" }).subscribe((t) => {
+          moveTo(lerpVec3(tracerStart, tracerEnd, t));
+          if (t >= 1) {
+            playSoundOnce("collect", { volume: 0.35 });
+            destroy(world.cells[self.state.targetItemIndex], {
+              destroyerId: world.props[self.state.destroyerPropId],
+            });
+            destroy(self);
+          }
+        });
+      },
     },
   },
   beltPlate: {
@@ -460,6 +500,7 @@ const prefabs = {
         parkedX: 0,
         parkedY: 0,
       },
+      pos: { pos: vec3(0, 0, 0.2) },
       pathFollow: {
         points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
         speed: 1.72,
@@ -522,6 +563,7 @@ const prefabs = {
       rackPadData: {
         tint: "#ffffff",
       },
+      pos: { pos: vec3(0, 0, 0.18) },
       sprite: { source: propSquareInset },
       scale: { vec3: vec3(1.04, 1, 1.04) },
       tint: { color: self.components.rackPadData.tint },
@@ -533,6 +575,7 @@ const prefabs = {
         goal: 0,
         tint: "#ffffff",
       },
+      pos: { pos: vec3(0, 0, 0.24) },
       sprite: {
         source: self.components.cellData.goal === 0
           ? pixelRed
@@ -594,6 +637,7 @@ const prefabs = {
         homeX: 0,
         homeY: 0,
       },
+      pos: { pos: vec3(0, 0, 0.3) },
       draggable: {
         dragging: self.state.dragging,
         followPointer: true,

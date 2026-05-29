@@ -1227,6 +1227,187 @@ describe("validation/system", () => {
     );
   });
 
+  it("should reject render overrides for components not declared on the target entity", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          pixel: {
+            components: {
+              tint: {
+                color: "#fff"
+              }
+            }
+          }
+        };
+
+        const ${ROOT} = {
+          onUpdate: {
+            draw(self, world) {
+              render(prefabs.pixel, {
+                pos: {
+                  pos: vec3(0, 0, 0)
+                }
+              });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.draw.render.pos does not exist on the target.",
+    );
+  });
+
+  it("should reject spawn overrides for properties not declared on the prefab", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {
+            state: {
+              endX: 0
+            },
+            components: {
+              tint: {
+                color: "#fff"
+              }
+            }
+          }
+        };
+
+        const ${ROOT} = {
+          onUpdate: {
+            draw(self, world) {
+              spawn(prefabs.tracer, {
+                state: {
+                  startX: 0
+                },
+                pos: {
+                  pos: vec3(0, 0, 0)
+                }
+              });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(2);
+    expect(result.diagnostics[0].messageText).toBe(
+      "root.onUpdate.draw.spawn.state.startX does not exist on the target.",
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      "root.onUpdate.draw.spawn.pos does not exist on the target.",
+    );
+  });
+
+  it("should accept spawn overrides for declared follow, pathFollow, and text components", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          label: {
+            components: {
+              text: {
+                value: "idle",
+                color: "#fff",
+                fontSize: 16,
+                align: "left"
+              },
+              follow: {
+                target: self
+              },
+              pathFollow: {
+                points: [vec2(0, 0), vec2(1, 0)],
+                speed: 1,
+                loop: false,
+                orient: "tangent",
+                offset: vec3(0, 0, 0)
+              }
+            }
+          }
+        };
+
+        const ${ROOT} = {
+          onUpdate: {
+            draw(self, world) {
+              spawn(prefabs.label, {
+                text: {
+                  value: "go",
+                  color: "#0f0",
+                  fontSize: 20,
+                  align: "center"
+                },
+                follow: {
+                  target: self
+                },
+                pathFollow: {
+                  points: [vec2(0, 0), vec2(2, 0)],
+                  speed: 2,
+                  loop: true,
+                  orient: "tangent",
+                  offset: vec3(0, 0, 0.2)
+                }
+              });
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should reject collection mapper overrides for properties not declared on the prefab", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          cell: {
+            state: {
+              goal: 0
+            },
+            components: {
+              tint: {
+                color: "#fff"
+              }
+            }
+          }
+        };
+
+        const ${ROOT} = {
+          children: {
+            cells: collection(prefabs.cell, {
+              from: map(range(1), (_item, index) => ({
+                pos: vec3(index, 0, 0),
+                health: index
+              }))
+            })
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(2);
+    expect(result.diagnostics[0].messageText).toBe(
+      'root.children.cells.pos does not exist on prefab "cell".',
+    );
+    expect(result.diagnostics[1].messageText).toBe(
+      'root.children.cells.health does not exist on prefab "cell".',
+    );
+  });
+
   it("should reject object spread syntax in function bodies", () => {
     const result = compileSevenPlayTs(
       `
@@ -1548,6 +1729,39 @@ describe("validation/system", () => {
                 frame().subscribe((tick) => {
                   log(tick.delta);
                   log(tick.elapsed);
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept tween observe sources with lerp helpers in the first slice", () => {
+    const result = compileSevenPlayTs(
+      `
+        const prefabs = {
+          tracer: {}
+        };
+
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                const tracer = spawn(prefabs.tracer);
+                tween({ duration: 120, ease: "linear" }).subscribe((t) => {
+                  moveTo(tracer, lerpVec3(vec3(0, 0, 0), vec3(2, 4, 6), t));
+                  log(lerp(0, 10, t));
                 });
               }
             }

@@ -1,4 +1,5 @@
 import { PREFABS, ROOT, SOUNDS, SPRITES } from "@/lib/constants";
+import { resolveCollectionTargetEntityName } from "@/shared/collection-target";
 import {
   Expression,
   Node,
@@ -378,32 +379,6 @@ function collectCustomComponentFieldCategories(
     }
 
     const componentName = property.getName();
-    if (
-      componentName in
-      {
-        animate: true,
-        draggable: true,
-        joystick: true,
-        raycastable: true,
-        droppable: true,
-        model: true,
-        tint: true,
-        pos: true,
-        space: true,
-        size: true,
-        anchor: true,
-        text: true,
-        follow: true,
-        pathFollow: true,
-        sprite: true,
-        rotate: true,
-        scale: true,
-        visible: true,
-      }
-    ) {
-      continue;
-    }
-
     const initializer = property.getInitializer();
     if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
       continue;
@@ -429,23 +404,6 @@ function collectCustomComponentFieldCategories(
 
   return componentFields;
 }
-
-const resolveCollectionTargetEntityName = (target: Expression | undefined): string | undefined => {
-  if (!target) {
-    return undefined;
-  }
-  if (Node.isIdentifier(target)) {
-    return target.getText();
-  }
-  if (
-    Node.isPropertyAccessExpression(target) &&
-    Node.isIdentifier(target.getExpression()) &&
-    target.getExpression().getText() === PREFABS
-  ) {
-    return target.getName();
-  }
-  return undefined;
-};
 
 const isCollectionCall = (expression: Expression | undefined): expression is Expression =>
   !!expression &&

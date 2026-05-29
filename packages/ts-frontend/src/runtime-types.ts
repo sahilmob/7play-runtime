@@ -71,6 +71,7 @@ declare global {
   ): ObservableValue<{ [K in keyof TSources]: ObservedValue<TSources[K]> }>;
   function fromEvent(type: Str): ObservableValue<InputEventPayload>;
   function frame(): ObservableValue<Frame>;
+  function tween(options: TweenOptions): ObservableValue<Scalar>;
   function hitsPointer(target: EntityRef): Bool;
   function timer(delayMs: Scalar): ObservableValue<Scalar>;
   function interval(delayMs: Scalar): ObservableValue<Scalar>;
@@ -84,7 +85,7 @@ declare global {
   function delay<TValue>(milliseconds: Scalar): ObservableOperator<TValue, TValue>;
   function tap<TValue>(step: (value: TValue) => unknown): ObservableOperator<TValue, TValue>;
   function claimEntity(target: EntityRef, channel?: Str): Bool;
-  function spawn(target: unknown): EntityRef;
+  function spawn(target: unknown, overrides?: SpawnOverrides): RuntimeEntityBinding;
   function pathPosition(target: EntityRef): Vector;
   function pathHeading(target: EntityRef): Scalar;
   function pathSegment(target: EntityRef): Scalar;
@@ -98,6 +99,7 @@ declare global {
   function matchesState(target: EntityRef, state: Str): ObservableValue<Bool>;
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
+  function moveTo(target: EntityRef, position: Vector): void;
   function startPath(target: EntityRef, distance?: Scalar): void;
   function stopPath(target: EntityRef): void;
   function setText(value: Str | Scalar): void;
@@ -114,6 +116,9 @@ declare global {
   function destroy(target: EntityRef, options?: DestroyOptions): void;
   function activate(target: EntityRef): void;
   function deactivate(target: EntityRef): void;
+  function lerp(from: Scalar, to: Scalar, t: Scalar): Scalar;
+  function lerpVec2(from: Vector, to: Vector, t: Scalar): Vector;
+  function lerpVec3(from: Vector, to: Vector, t: Scalar): Vector;
   function vec2(
     x: number,
     y: number,
@@ -228,6 +233,7 @@ export const GLOBAL_HELPER_SIGNATURES = {
   overlapChanges: "function overlapChanges<TValue>(target: TValue): QueryChange<TValue>",
   overlap: "function overlap<TValue>(target: TValue): readonly TValue[]",
   fromEvent: "function fromEvent(type: Str): InputEventPayload",
+  tween: "function tween(options: TweenOptions): ObservableValue<Scalar>",
   hitsPointer: "function hitsPointer(target: EntityRef): Bool",
   raycast:
     "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar; filters?: { excludeClaimedIn?: Str } }): readonly RaycastHit[]",
@@ -242,7 +248,8 @@ export const GLOBAL_HELPER_SIGNATURES = {
   currentState: "function currentState(target: EntityRef): ObservableValue<Str>",
   stateChanges: "function stateChanges(target: EntityRef): ObservableValue<StateChange>",
   moveBy: "function moveBy(offset: Vector): void",
-  moveTo: "function moveTo(position: Vector): void",
+  moveTo:
+    "function moveTo(position: Vector): void; function moveTo(target: EntityRef, position: Vector): void",
   startPath: "function startPath(target: EntityRef, distance?: Scalar): void",
   stopPath: "function stopPath(target: EntityRef): void",
   setText: "function setText(value: Str | Scalar): void",
@@ -252,6 +259,9 @@ export const GLOBAL_HELPER_SIGNATURES = {
   destroy: "function destroy(target: EntityRef, options?: DestroyOptions): void",
   activate: "function activate(target: EntityRef): void",
   deactivate: "function deactivate(target: EntityRef): void",
+  lerp: "function lerp(from: Scalar, to: Scalar, t: Scalar): Scalar",
+  lerpVec2: "function lerpVec2(from: Vector, to: Vector, t: Scalar): Vector",
+  lerpVec3: "function lerpVec3(from: Vector, to: Vector, t: Scalar): Vector",
   render: "function render(target: unknown, overrides?: ComponentConfigMap): void",
   ringPositions:
     "function ringPositions(center: Vector, radius: Scalar, count: Scalar, startAngle?: Scalar): readonly Vector[]",
@@ -299,6 +309,22 @@ export type ObservableOperator<TInput, TOutput> = {
 export type Frame = {
   delta: Scalar;
   elapsed: Scalar;
+};
+export type TweenEase =
+  | "linear"
+  | "easeIn"
+  | "easeOut"
+  | "easeInOut"
+  | "circIn"
+  | "circOut"
+  | "circInOut"
+  | "backIn"
+  | "backOut"
+  | "backInOut"
+  | "anticipate";
+export type TweenOptions = {
+  duration: Scalar;
+  ease?: TweenEase;
 };
 export type Observable<TValue> = {
   pipe<T1>(op1: ObservableOperator<TValue, T1>): ObservableValue<T1>;
@@ -444,6 +470,21 @@ export type SoundOptions = {
   paused?: Bool;
   volume?: Scalar;
   speed?: Scalar;
+};
+
+export type SpawnOverrides = {
+  state?: StateMap;
+  fsm?: {
+    context?: StateMap;
+  };
+  follow?: BuiltinComponentConfigMap["follow"];
+  pathFollow?: BuiltinComponentConfigMap["pathFollow"];
+  pos?: BuiltinComponentConfigMap["pos"];
+  rotate?: BuiltinComponentConfigMap["rotate"];
+  scale?: BuiltinComponentConfigMap["scale"];
+  text?: BuiltinComponentConfigMap["text"];
+  tint?: BuiltinComponentConfigMap["tint"];
+  visible?: BuiltinComponentConfigMap["visible"];
 };
 
 export type RuntimeEntityBinding = {

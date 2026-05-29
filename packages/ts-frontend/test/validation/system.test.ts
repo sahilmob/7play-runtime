@@ -1394,7 +1394,7 @@ describe("validation/system", () => {
     );
   });
 
-  it("should reject object spread syntax in function bodies", () => {
+  it("should accept object spread syntax in function bodies", () => {
     const result = compileSevenPlayTs(
       `
         const ${ROOT} = {
@@ -1419,10 +1419,7 @@ describe("validation/system", () => {
       },
     );
 
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].messageText).toBe(
-      "root.onUpdate.move does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.",
-    );
+    expect(result.diagnostics).toHaveLength(0);
   });
 
   it("should accept helper-driven raycast flow in update bodies without animate", () => {

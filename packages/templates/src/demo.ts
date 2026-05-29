@@ -836,7 +836,7 @@ const root = {
         (cellPos, cellIndex) => {
           const cellCol = cellIndex % ${pixelFlowBoardCols};
           const cellRow = (cellIndex - cellCol) / ${pixelFlowBoardCols};
-          const cellGoal = (cellCol - cellRow + 4) % 4;
+          const cellGoal = ((cellCol - cellRow) % 4 + 4) % 4;
           return {
             pos: vec3(cellPos.x, cellPos.y, 0.24),
             cellData: {

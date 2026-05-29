@@ -40,7 +40,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`const __mapped = (() => {`);
     expect(result.code).toContain(`const cellCol = __index % 12;`);
     expect(result.code).toContain(`const cellRow = (__index - cellCol) / 12;`);
-    expect(result.code).toContain(`const cellGoal = ((cellCol - cellRow) + 4) % 4;`);
+    expect(result.code).toContain(`const cellGoal = (((cellCol - cellRow) % 4) + 4) % 4;`);
     expect(result.code).toContain(`pos: new Vector3(__item.x, __item.y, 0.24)`);
     expect(result.code).toContain(`const __spriteUrls = {`);
     expect(result.code).toContain(`propSquare: "./pixelflow/props/prop-square.png"`);
@@ -175,6 +175,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`candidateCells`);
     expect(result.code).not.toContain(`.perimeter`);
     expect(result.code).not.toContain(`.alive`);
+    expect(result.code).not.toContain(`[yellow-left]`);
   });
 
   it("keeps the Pixel Flow layout on the intended side and traversal order", () => {
@@ -189,7 +190,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`direction: new Vector3(-1, 0, 0)`);
     expect(result.code).toContain(`direction: new Vector3(0, -1, 0)`);
     expect(result.code).toContain(`direction: new Vector3(1, 0, 0)`);
-    expect(result.code).toContain(`filters: { excludeClaimedIn: "projectile-impact" } })[0]`);
+    expect(result.code).toContain(`excludeClaimedIn: "projectile-impact"`);
     expect(result.code).toContain(`const parkedX = -4.15;`);
     expect(result.code).not.toContain(`const parkedX = 4.15;`);
   });

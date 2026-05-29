@@ -1090,6 +1090,46 @@ describe("generate/threejs", () => {
     expect(result.code).not.toContain(`=> { position: new Vector3(`);
   });
 
+  it("should preserve object spread inside observable map callback returns", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    from([{ lane: 1 }])
+                      .pipe(
+                        map((candidate) => ({
+                          ...candidate,
+                          laneKey: candidate.lane * 100,
+                        })),
+                      )
+                      .subscribe((candidate) => {
+                        log(candidate.laneKey);
+                      });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`=> ({ ...candidate, laneKey: candidate.lane * 100 })`);
+  });
+
   it("should lower fromEvent(...) observe sources into raw input event observers", () => {
     const result = compileSevenPlayTs(
       `

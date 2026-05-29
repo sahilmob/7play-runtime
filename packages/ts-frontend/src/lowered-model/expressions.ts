@@ -506,32 +506,44 @@ function lowerObjectLiteral(
   entity: SemanticEntityModel,
   names: LoweringNames,
 ): LoweredExpression {
+  const entries: Extract<LoweredExpression, { kind: "object-literal" }>["entries"] = [];
+
+  for (const property of expression.getProperties()) {
+    if (Node.isPropertyAssignment(property)) {
+      const initializer = property.getInitializer();
+      entries.push({
+        kind: "property",
+        key: property.getName(),
+        value: initializer
+          ? lowerExpression(initializer, entity, names)
+          : ({ kind: "raw", text: "undefined" } satisfies LoweredExpression),
+      });
+      continue;
+    }
+
+    if (Node.isShorthandPropertyAssignment(property)) {
+      entries.push({
+        kind: "property",
+        key: property.getName(),
+        value: lowerExpression(property.getNameNode(), entity, names),
+      });
+      continue;
+    }
+
+    if (Node.isSpreadAssignment(property)) {
+      const spreadExpression = property.getExpression();
+      if (spreadExpression) {
+        entries.push({
+          kind: "spread",
+          value: lowerExpression(spreadExpression, entity, names),
+        });
+      }
+    }
+  }
+
   return {
     kind: "object-literal",
-    entries: expression.getProperties().flatMap((property) => {
-      if (Node.isPropertyAssignment(property)) {
-        const initializer = property.getInitializer();
-        return [
-          {
-            key: property.getName(),
-            value: initializer
-              ? lowerExpression(initializer, entity, names)
-              : ({ kind: "raw", text: "undefined" } satisfies LoweredExpression),
-          },
-        ];
-      }
-
-      if (Node.isShorthandPropertyAssignment(property)) {
-        return [
-          {
-            key: property.getName(),
-            value: lowerExpression(property.getNameNode(), entity, names),
-          },
-        ];
-      }
-
-      return [];
-    }),
+    entries,
   };
 }
 

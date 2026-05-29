@@ -73,7 +73,10 @@ export type LoweredExpression =
     }
   | {
       kind: "object-literal";
-      entries: Array<{ key: string; value: LoweredExpression }>;
+      entries: Array<
+        | { kind: "property"; key: string; value: LoweredExpression }
+        | { kind: "spread"; value: LoweredExpression }
+      >;
     }
   | { kind: "raw"; text: string };
 

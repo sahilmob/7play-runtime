@@ -224,8 +224,14 @@ function emitSpawnOverrideInitBody(
   const storeBinding = getPrefabTemplateRootBinding(prefabName);
 
   for (const entry of overrides.entries) {
+    if (entry.kind === "spread") {
+      continue;
+    }
     if (entry.key === "state" && entry.value.kind === "object-literal") {
       for (const field of entry.value.entries) {
+        if (field.kind !== "property") {
+          continue;
+        }
         lines.push(
           emitSpawnStoreAssignment(
             storeBinding,
@@ -247,9 +253,14 @@ function emitSpawnOverrideInitBody(
     }
 
     if (entry.key === "fsm" && entry.value.kind === "object-literal") {
-      const contextEntry = entry.value.entries.find((item) => item.key === "context");
+      const contextEntry = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "context",
+      );
       if (contextEntry?.value.kind === "object-literal") {
         for (const field of contextEntry.value.entries) {
+          if (field.kind !== "property") {
+            continue;
+          }
           lines.push(
             emitSpawnStoreAssignment(
               storeBinding,
@@ -271,8 +282,10 @@ function emitSpawnOverrideInitBody(
       continue;
     }
 
-    if (entry.key === "pos" && entry.value.kind === "object-literal") {
-      const posValue = entry.value.entries.find((item) => item.key === "pos")?.value;
+    if (entry.kind === "property" && entry.key === "pos" && entry.value.kind === "object-literal") {
+      const posValue = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "pos",
+      )?.value;
       if (posValue) {
         lines.push(`addComponent(world, Position, ${targetBinding});`);
         lines.push(
@@ -315,8 +328,14 @@ function emitSpawnOverrideInitBody(
       continue;
     }
 
-    if (entry.key === "follow" && entry.value.kind === "object-literal") {
-      const targetValue = entry.value.entries.find((item) => item.key === "target")?.value;
+    if (
+      entry.kind === "property" &&
+      entry.key === "follow" &&
+      entry.value.kind === "object-literal"
+    ) {
+      const targetValue = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "target",
+      )?.value;
       if (targetValue) {
         lines.push(`addComponent(world, Follow, ${targetBinding});`);
         lines.push(
@@ -334,11 +353,23 @@ function emitSpawnOverrideInitBody(
       continue;
     }
 
-    if (entry.key === "text" && entry.value.kind === "object-literal") {
-      const valueOption = entry.value.entries.find((item) => item.key === "value")?.value;
-      const colorOption = entry.value.entries.find((item) => item.key === "color")?.value;
-      const fontSizeOption = entry.value.entries.find((item) => item.key === "fontSize")?.value;
-      const alignOption = entry.value.entries.find((item) => item.key === "align")?.value;
+    if (
+      entry.kind === "property" &&
+      entry.key === "text" &&
+      entry.value.kind === "object-literal"
+    ) {
+      const valueOption = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "value",
+      )?.value;
+      const colorOption = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "color",
+      )?.value;
+      const fontSizeOption = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "fontSize",
+      )?.value;
+      const alignOption = entry.value.entries.find(
+        (item) => item.kind === "property" && item.key === "align",
+      )?.value;
       if (valueOption) {
         lines.push(`addComponent(world, Text, ${targetBinding});`);
         lines.push(
@@ -1142,7 +1173,7 @@ export function emitExpression(
               : "";
           const hasPosOverride =
             overrides?.kind === "object-literal" &&
-            overrides.entries.some((entry) => entry.key === "pos");
+            overrides.entries.some((entry) => entry.kind === "property" && entry.key === "pos");
           const initArg = initBody ? `, (__spawned) => {\n${initBody}\n}` : "";
           const defaultMove = hasPosOverride
             ? ""
@@ -1159,9 +1190,10 @@ export function emitExpression(
       throw new Error("Pipe step expressions cannot be emitted directly.");
     case "object-literal":
       return `{ ${expression.entries
-        .map(
-          (entry) =>
-            `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`,
+        .map((entry) =>
+          entry.kind === "spread"
+            ? `...${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`
+            : `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`,
         )
         .join(", ")} }`;
     case "raw":
@@ -1236,9 +1268,10 @@ export function emitSoundOptions(
   }
 
   return `{ ${expression.entries
-    .map(
-      (entry) =>
-        `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`,
+    .map((entry) =>
+      entry.kind === "spread"
+        ? `...${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`
+        : `${entry.key}: ${emitExpression(entry.value, entity, binding, bindingMap, names, locals, selfStoreBinding)}`,
     )
     .join(", ")} }`;
 }

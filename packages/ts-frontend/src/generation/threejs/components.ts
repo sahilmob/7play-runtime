@@ -368,6 +368,9 @@ function getRenderOverrideComponents(overrides: LoweredExpression): LoweredCompo
   const components: LoweredComponent[] = [];
 
   for (const entry of overrides.entries) {
+    if (entry.kind !== "property") {
+      continue;
+    }
     if (entry.value.kind !== "object-literal") {
       continue;
     }
@@ -376,10 +379,11 @@ function getRenderOverrideComponents(overrides: LoweredExpression): LoweredCompo
       kind: entry.key,
       builtin: true,
       options: new Map(
-        entry.value.entries.map((option) => [
-          option.key,
-          { name: option.key, value: option.value },
-        ]),
+        entry.value.entries.flatMap((option) =>
+          option.kind === "property"
+            ? [[option.key, { name: option.key, value: option.value }] as const]
+            : [],
+        ),
       ),
     });
   }

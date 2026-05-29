@@ -380,15 +380,6 @@ const validateExpression = (
     if (isInsideImplicitPipeCaptureOperator(descendant, expression)) {
       continue;
     }
-    if (Node.isSpreadAssignment(descendant)) {
-      pushDiagnostic(
-        ctx,
-        descendant,
-        `${systemPath} does not support object spread syntax in function bodies; object replacement merges existing fields implicitly.`,
-      );
-      continue;
-    }
-
     if (Node.isCallExpression(descendant)) {
       validateCallExpression(systemPath, descendant, ctx, scope, currentEntityName);
       continue;

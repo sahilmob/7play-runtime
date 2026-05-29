@@ -938,7 +938,9 @@ function emitDestroyOptions(
     return `{}`;
   }
 
-  const destroyerId = expression.entries.find((entry) => entry.key === "destroyerId");
+  const destroyerId = expression.entries.find(
+    (entry) => entry.kind === "property" && entry.key === "destroyerId",
+  );
   if (!destroyerId) {
     return `{}`;
   }

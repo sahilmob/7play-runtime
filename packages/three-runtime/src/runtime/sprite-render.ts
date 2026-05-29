@@ -1,11 +1,13 @@
 import {
+  ClampToEdgeWrapping,
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
+  NearestFilter,
   PlaneGeometry,
   SRGBColorSpace,
+  Texture,
   TextureLoader,
-  type Texture,
 } from "three";
 import { addRuntimeCleanup } from "./cleanup";
 import { hasRuntimeComponent, observeRuntimeOnRemove, queryRuntime } from "./bitecs";
@@ -19,6 +21,8 @@ import type { ThreeRuntime } from "./types";
 
 type WorldSpriteNode = {
   frameCount: number;
+  lastSource: string;
+  loadVersion: number;
   material: MeshBasicMaterial;
   mesh: Mesh;
   texture?: Texture;
@@ -53,7 +57,8 @@ export function attachSpriteRender(runtime: ThreeRuntime): void {
       if (hasRuntimeComponent(runtime.world, entity, Space)) {
         continue;
       }
-      const node = ensureWorldSpriteNode(runtime, entity, nodes, loader);
+      const node = ensureWorldSpriteNode(runtime, entity, nodes);
+      syncWorldSpriteTexture(runtime, entity, node, loader);
       updateWorldSpriteNode(runtime, entity, node);
     }
   });
@@ -63,7 +68,6 @@ function ensureWorldSpriteNode(
   runtime: ThreeRuntime,
   entity: number,
   nodes: Map<number, WorldSpriteNode>,
-  loader: TextureLoader,
 ): WorldSpriteNode {
   const existing = nodes.get(entity);
   if (existing) {
@@ -83,25 +87,17 @@ function ensureWorldSpriteNode(
   material.toneMapped = false;
   const mesh = new Mesh(new PlaneGeometry(1, 1), material);
   mesh.frustumCulled = false;
+  mesh.userData.__7playSpriteMesh = true;
   mesh.rotation.set(...resolveWorldSpriteEuler(runtime, entity));
   parent.add(mesh);
 
   const node: WorldSpriteNode = {
     frameCount: 1,
+    lastSource: "",
+    loadVersion: 0,
     material,
     mesh,
   };
-
-  const source = resolveRuntimeString(runtime.world, Sprite.source[entity]);
-  if (source) {
-    loader.load(source, (texture) => {
-      node.texture = texture;
-      texture.colorSpace = SRGBColorSpace;
-      material.map = texture;
-      material.needsUpdate = true;
-      node.frameCount = inferFrameCount(entity, texture);
-    });
-  }
 
   nodes.set(entity, node);
   return node;
@@ -154,6 +150,76 @@ function resolveWorldSpriteEuler(
     default:
       return runtime.spatialProfile.worldSpriteEuler;
   }
+}
+
+function syncWorldSpriteTexture(
+  runtime: ThreeRuntime,
+  entity: number,
+  node: WorldSpriteNode,
+  loader: TextureLoader,
+): void {
+  const source = resolveRuntimeString(runtime.world, Sprite.source[entity]);
+  if (source === node.lastSource) {
+    return;
+  }
+
+  node.lastSource = source;
+  node.loadVersion += 1;
+  const loadVersion = node.loadVersion;
+
+  if (node.texture) {
+    node.texture.dispose();
+    node.texture = undefined;
+  }
+  node.frameCount = 1;
+  node.material.map = null;
+  node.material.needsUpdate = true;
+
+  if (!source) {
+    return;
+  }
+
+  loader.load(
+    source,
+    (texture) => {
+      if (loadVersion !== node.loadVersion) {
+        texture.dispose();
+        return;
+      }
+      node.texture = texture;
+      configureWorldSpriteTexture(texture);
+      node.material.map = texture;
+      node.material.needsUpdate = true;
+      node.frameCount = inferFrameCount(entity, texture);
+    },
+    undefined,
+    () => {
+      if (loadVersion !== node.loadVersion) {
+        return;
+      }
+      node.texture = undefined;
+      node.frameCount = 1;
+      node.material.map = null;
+      node.material.needsUpdate = true;
+    },
+  );
+}
+
+function configureWorldSpriteTexture(texture: Texture): void {
+  texture.colorSpace = SRGBColorSpace;
+
+  const image = texture.image as { width?: number; height?: number } | undefined;
+  const width = image?.width ?? 0;
+  const height = image?.height ?? 0;
+  if (width > 0 && height > 0 && width <= 64 && height <= 64) {
+    texture.generateMipmaps = false;
+    texture.wrapS = ClampToEdgeWrapping;
+    texture.wrapT = ClampToEdgeWrapping;
+    texture.magFilter = NearestFilter;
+    texture.minFilter = NearestFilter;
+  }
+
+  texture.needsUpdate = true;
 }
 
 function disposeWorldSpriteNode(node: WorldSpriteNode | undefined): void {

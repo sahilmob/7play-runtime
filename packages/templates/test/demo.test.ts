@@ -71,7 +71,7 @@ describe("@7play/templates/demo", () => {
       `__attachEntityStateMachine(__propsItem, __registerStateMachine({`,
     );
     expect(result.code).toContain(
-      `Sprite.source[__propsItem] = __internRuntimeString(world, __spriteUrls.propSquare);`,
+      `Sprite.source[__propsItem] = __internRuntimeString(world, props_item_component_propData.goal[__propsItem] === 0 ? __spriteUrls.propSquareRed : props_item_component_propData.goal[__propsItem] === 1 ? __spriteUrls.propSquareGreen : props_item_component_propData.goal[__propsItem] === 2 ? __spriteUrls.propSquareBlue : __spriteUrls.propSquareYellow);`,
     );
     expect(result.code).toContain(`__setEntityUpdate(__propsItem, () => {`);
     expect(result.code).toContain(

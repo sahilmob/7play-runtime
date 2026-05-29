@@ -6,6 +6,10 @@ import pixelFlowBeltStripVerticalUrl from "./assets/pixelflow/belt/belt-strip-ve
 import pixelFlowBeltTileUrl from "./assets/pixelflow/belt/belt-tile.png?url";
 import pixelFlowPropSquareUrl from "./assets/pixelflow/props/prop-square.png?url";
 import pixelFlowPropSquareInsetUrl from "./assets/pixelflow/props/prop-square-inset.png?url";
+import pixelFlowPropSquareRedUrl from "./assets/pixelflow/props/prop-square-red.png?url";
+import pixelFlowPropSquareGreenUrl from "./assets/pixelflow/props/prop-square-green.png?url";
+import pixelFlowPropSquareBlueUrl from "./assets/pixelflow/props/prop-square-blue.png?url";
+import pixelFlowPropSquareYellowUrl from "./assets/pixelflow/props/prop-square-yellow.png?url";
 import pixelFlowPixelRedUrl from "./assets/pixelflow/pixels/pixel-red.png?url";
 import pixelFlowPixelYellowUrl from "./assets/pixelflow/pixels/pixel-yellow.png?url";
 import pixelFlowPixelGreenUrl from "./assets/pixelflow/pixels/pixel-green.png?url";
@@ -35,6 +39,10 @@ const assetReplacements: ReadonlyArray<[string, string]> = [
   ["./pixelflow/belt/belt-tile.png", pixelFlowBeltTileUrl],
   ["./pixelflow/props/prop-square.png", pixelFlowPropSquareUrl],
   ["./pixelflow/props/prop-square-inset.png", pixelFlowPropSquareInsetUrl],
+  ["./pixelflow/props/prop-square-red.png", pixelFlowPropSquareRedUrl],
+  ["./pixelflow/props/prop-square-green.png", pixelFlowPropSquareGreenUrl],
+  ["./pixelflow/props/prop-square-blue.png", pixelFlowPropSquareBlueUrl],
+  ["./pixelflow/props/prop-square-yellow.png", pixelFlowPropSquareYellowUrl],
   ["./pixelflow/pixels/pixel-red.png", pixelFlowPixelRedUrl],
   ["./pixelflow/pixels/pixel-yellow.png", pixelFlowPixelYellowUrl],
   ["./pixelflow/pixels/pixel-green.png", pixelFlowPixelGreenUrl],
@@ -48,7 +56,7 @@ const assetReplacements: ReadonlyArray<[string, string]> = [
   ["./whiteout-lumber.gltf", whiteoutLumberModelUrl],
 ] as const;
 
-function injectAssetUrls(src: string): string {
+export function injectAssetUrls(src: string): string {
   let next = src;
   for (const [placeholder, assetUrl] of assetReplacements) {
     next = next.split(placeholder).join(assetUrl);
@@ -56,14 +64,6 @@ function injectAssetUrls(src: string): string {
   return next;
 }
 
-export const demoTemplates = Object.fromEntries(
-  Object.entries(demoTemplateSource).map(([templateId, template]) => [
-    templateId,
-    {
-      ...template,
-      src: injectAssetUrls(template.src),
-    },
-  ]),
-) as Record<string, DemoTemplate>;
+export const demoTemplates = demoTemplateSource as Record<string, DemoTemplate>;
 
 export const defaultTemplateId = "whiteoutSurvivalPrototype";

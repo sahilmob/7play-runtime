@@ -150,6 +150,9 @@ export function attachModelAssets(runtime: ThreeRuntime): void {
       const mesh = node as Mesh & {
         material?: Material | Material[];
       };
+      if (node.userData.__7playSpriteMesh) {
+        return;
+      }
       if (!mesh.isMesh || !mesh.material) {
         return;
       }

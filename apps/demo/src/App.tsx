@@ -20,6 +20,7 @@ import {
   demoDocumentUri,
   demoLanguageId,
   demoTemplates,
+  injectAssetUrls,
 } from "./templates";
 import type { WorkerDiagnostic } from "./languageServiceProtocol";
 
@@ -209,7 +210,7 @@ export function App() {
           }
 
           const compile = createBrowserCompiler(esbuild);
-          const result = await compile(sourceTextRef.current, {
+          const result = await compile(injectAssetUrls(sourceTextRef.current), {
             htmlTemplate: initialHtmlTemplate,
             backend: demoBackend,
             fileName: demoDocumentUri,

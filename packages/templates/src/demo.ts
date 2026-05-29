@@ -466,6 +466,10 @@ const sprites = {
   beltTile: "./pixelflow/belt/belt-tile.png",
   propSquare: "./pixelflow/props/prop-square.png",
   propSquareInset: "./pixelflow/props/prop-square-inset.png",
+  propSquareRed: "./pixelflow/props/prop-square-red.png",
+  propSquareGreen: "./pixelflow/props/prop-square-green.png",
+  propSquareBlue: "./pixelflow/props/prop-square-blue.png",
+  propSquareYellow: "./pixelflow/props/prop-square-yellow.png",
   pixelRed: "./pixelflow/pixels/pixel-red.png",
   pixelYellow: "./pixelflow/pixels/pixel-yellow.png",
   pixelGreen: "./pixelflow/pixels/pixel-green.png",
@@ -610,7 +614,7 @@ const prefabs = {
       },
       scale: { scalar: 0.26 },
       raycastable: {},
-      tint: { color: self.components.cellData.tint },
+      tint: { color: "#ffffff" },
     },
   },
   prop: {
@@ -666,9 +670,17 @@ const prefabs = {
         dragging: self.state.dragging,
         followPointer: true,
       },
-      sprite: { source: propSquare },
+      sprite: {
+        source: self.components.propData.goal === 0
+          ? propSquareRed
+          : self.components.propData.goal === 1
+            ? propSquareGreen
+            : self.components.propData.goal === 2
+              ? propSquareBlue
+              : propSquareYellow,
+      },
       scale: { scalar: 0.62 },
-      tint: { color: self.components.propData.tint },
+      tint: { color: "#ffffff" },
     },
     fsm: {
       initial: "atHome",

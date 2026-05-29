@@ -130,7 +130,6 @@ describe("lowered-model", () => {
         joystick: true,
         model: true,
         motion: true,
-        pathFollow: false,
         raycast: false,
         repeatedRender: false,
         sound: true,
@@ -160,7 +159,7 @@ describe("lowered-model", () => {
       helper: "moveBy",
     });
     expect(lowered.root.onStart[0]?.operations[0]).toMatchObject({
-      kind: "observe",
+      kind: "helper-call",
     });
   });
 

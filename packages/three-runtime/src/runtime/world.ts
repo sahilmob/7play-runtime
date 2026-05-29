@@ -182,8 +182,6 @@ function createRuntimeClaimRegistry(): RuntimeEntityClaimRegistry {
 
 function createRuntimeMetadataRegistry(): RuntimeMetadataRegistry {
   return {
-    pathDefinitions: [],
-    pathIds: new Map(),
     runtimeObjectIndexes: [],
     runtimeObjectSlots: [],
     namedEntitySlots: [],

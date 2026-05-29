@@ -10,6 +10,8 @@ export const OBSERVABLE_OPERATOR_NAMES = new Set([
   "take",
   "filter",
   "map",
+  "concatMap",
+  "shareLatest",
   "delay",
   "debounceTime",
   "distinctUntilChanged",
@@ -20,6 +22,8 @@ export type ObservableOperatorName =
   | "take"
   | "filter"
   | "map"
+  | "concatMap"
+  | "shareLatest"
   | "delay"
   | "debounceTime"
   | "distinctUntilChanged"

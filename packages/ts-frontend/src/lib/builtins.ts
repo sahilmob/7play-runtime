@@ -60,6 +60,12 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 2,
     returnCategory: "structured",
   },
+  from: {
+    args: ["structured"],
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "structured",
+  },
   destroyed: {
     args: [["structured", "entity", "runtimeObject", "entityRef"]],
     minArgs: 1,
@@ -86,6 +92,16 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     minArgs: 1,
     maxArgs: 2,
     returnCategory: "structured",
+  },
+  concatMap: {
+    minArgs: 1,
+    maxArgs: 1,
+    returnCategory: "pipeOperator",
+  },
+  shareLatest: {
+    minArgs: 0,
+    maxArgs: 0,
+    returnCategory: "pipeOperator",
   },
   filter: {
     minArgs: 1,
@@ -164,36 +180,6 @@ export const FUNCTION_BODY_HELPER_SPECS = {
     maxArgs: 1,
     returnCategory: "pipeOperator",
   },
-  pathPosition: {
-    args: [["entity", "runtimeObject", "entityRef"]],
-    minArgs: 1,
-    maxArgs: 1,
-    returnCategory: "vector",
-  },
-  pathHeading: {
-    args: [["entity", "runtimeObject", "entityRef"]],
-    minArgs: 1,
-    maxArgs: 1,
-    returnCategory: "scalar",
-  },
-  pathSegment: {
-    args: [["entity", "runtimeObject", "entityRef"]],
-    minArgs: 1,
-    maxArgs: 1,
-    returnCategory: "scalar",
-  },
-  pathActive: {
-    args: [["entity", "runtimeObject", "entityRef"]],
-    minArgs: 1,
-    maxArgs: 1,
-    returnCategory: "boolean",
-  },
-  pathComplete: {
-    args: [["entity", "runtimeObject", "entityRef"]],
-    minArgs: 1,
-    maxArgs: 1,
-    returnCategory: "boolean",
-  },
   transition: {
     args: ["string", "structured"],
     minArgs: 1,
@@ -236,16 +222,6 @@ export const FUNCTION_BODY_HELPER_SPECS = {
   moveTo: {
     minArgs: 1,
     maxArgs: 2,
-  },
-  startPath: {
-    args: [["entity", "runtimeObject", "entityRef"], "scalar"],
-    minArgs: 1,
-    maxArgs: 2,
-  },
-  stopPath: {
-    args: [["entity", "runtimeObject", "entityRef"]],
-    minArgs: 1,
-    maxArgs: 1,
   },
   setText: {
     args: [["string", "scalar"]],

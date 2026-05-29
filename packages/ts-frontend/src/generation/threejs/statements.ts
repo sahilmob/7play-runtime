@@ -303,15 +303,25 @@ function emitStatement(
       return `for (const ${statement.itemName} of ${iterable}) {\n${indent(body)}\n}`;
     }
     case "const": {
-      const initializer = emitExpression(
-        statement.initializer,
-        entity,
-        binding,
-        bindingMap,
-        names,
-        locals,
-        selfStoreBinding,
-      );
+      const initializer = isObservableLoweredSourceExpression(statement.initializer)
+        ? emitObservableSourceExpression(
+            statement.initializer,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          )
+        : emitExpression(
+            statement.initializer,
+            entity,
+            binding,
+            bindingMap,
+            names,
+            locals,
+            selfStoreBinding,
+          );
       const localBinding = getLocalBindingForInitializer(
         statement.initializer,
         statement.name,
@@ -610,6 +620,16 @@ function emitObservableSourceExpression(
     return `__stateSource(${JSON.stringify(storeId)}, ${JSON.stringify(source.stateKey)}, ${targetBinding}, ${projector})`;
   }
 
+  if (source.kind === "identifier") {
+    const local = locals.get(source.name);
+    if (local?.kind === "observable") {
+      return local.emitted;
+    }
+    throw new Error(
+      `Unsupported observable identifier source during threejs generation: ${source.name}`,
+    );
+  }
+
   if (source.kind !== "helper-call") {
     throw new Error(`Unsupported observe source during threejs generation: ${source.kind}`);
   }
@@ -640,6 +660,8 @@ function emitObservableSourceExpression(
       return `__queryChangesSource(() => ${emitExpression({ kind: "helper-call", helper: "query", args: source.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "destroyed":
       return `__destroyedSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
+    case "from":
+      return `__fromSource(${emitExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "overlapChanges":
       return `__queryChangesSource(() => ${emitExpression({ kind: "helper-call", helper: "overlap", args: source.args }, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "combineLatest":
@@ -661,15 +683,24 @@ function emitObservableSourceExpression(
       if (!predicateArg || predicateArg.kind !== "pipe-filter") {
         throw new Error(`Unsupported filter observe source during threejs generation.`);
       }
-      return `__filterSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${predicateArg.paramName}) => ${emitExpression(predicateArg.predicate, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, predicateArg.paramName), selfStoreBinding)})`;
+      return `__filterSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${predicateArg.paramName}) => ${emitObservableArrowBody(predicateArg.predicate, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, predicateArg.paramName), selfStoreBinding)})`;
     }
     case "map": {
       const mapperArg = source.args[1];
       if (!mapperArg || mapperArg.kind !== "source-map") {
         return emitExpression(source, entity, binding, bindingMap, names, locals, selfStoreBinding);
       }
-      return `__mapSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${mapperArg.paramName}) => ${emitExpression(mapperArg.expression, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, mapperArg.paramName), selfStoreBinding)})`;
+      return `__mapSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${mapperArg.paramName}) => ${emitObservableArrowBody(mapperArg.expression, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, mapperArg.paramName), selfStoreBinding)})`;
     }
+    case "concatMap": {
+      const mapperArg = source.args[1];
+      if (!mapperArg || mapperArg.kind !== "source-map") {
+        throw new Error(`Unsupported concatMap observe source during threejs generation.`);
+      }
+      return `__concatMapSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, (${mapperArg.paramName}) => ${emitObservableSourceExpression(mapperArg.expression, entity, binding, bindingMap, names, createObservableCallbackLocals(locals, mapperArg.paramName), selfStoreBinding)})`;
+    }
+    case "shareLatest":
+      return `__shareLatestSource(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "debounceTime":
       return `__debounceTime(${emitObservableSourceExpression(source.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(source.args[1]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
     case "distinctUntilChanged":
@@ -691,6 +722,27 @@ function createObservableCallbackLocals(
     emitted: paramName,
   });
   return callbackLocals;
+}
+
+function emitObservableArrowBody(
+  expression: LoweredExpression,
+  entity: LoweredEntityModel,
+  binding: string,
+  bindingMap: Map<string, string>,
+  names: GeneratorNames,
+  locals: Map<string, LocalBinding>,
+  selfStoreBinding: string,
+): string {
+  const emitted = emitExpression(
+    expression,
+    entity,
+    binding,
+    bindingMap,
+    names,
+    locals,
+    selfStoreBinding,
+  );
+  return expression.kind === "object-literal" ? `(${emitted})` : emitted;
 }
 
 function emitHelperCall(
@@ -730,10 +782,6 @@ function emitHelperCall(
         names,
         selfStoreBinding,
       );
-    case "startPath":
-      return `__startPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
-    case "stopPath":
-      return `__stopPath(${emitEntityExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)});`;
     case "transition":
       return `__transitionState(${binding}, ${emitExpression(args[0], entity, binding, bindingMap, names, locals, selfStoreBinding)}${args[1] ? `, ${emitExpression(args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""});`;
     case "sendState":
@@ -1015,6 +1063,10 @@ function getLocalBindingForInitializer(
   locals: Map<string, LocalBinding>,
   selfStoreBinding: string,
 ): LocalBinding {
+  if (isObservableLoweredSourceExpression(initializer)) {
+    return { kind: "observable", emitted: fallbackName };
+  }
+
   if (initializer.kind === "property-access" && initializer.property === "target") {
     return { kind: "entityRef", emitted: fallbackName };
   }
@@ -1093,4 +1145,51 @@ function getLocalBindingForInitializer(
   }
 
   return { kind: "value", emitted: fallbackName };
+}
+
+function isObservableLoweredSourceExpression(expression: LoweredExpression): boolean {
+  if (expression.kind === "state-access") {
+    return true;
+  }
+
+  if (expression.kind === "identifier") {
+    return false;
+  }
+
+  if (expression.kind !== "helper-call") {
+    return false;
+  }
+
+  if (
+    expression.helper === "fromEvent" ||
+    expression.helper === "from" ||
+    expression.helper === "frame" ||
+    expression.helper === "tween" ||
+    expression.helper === "timer" ||
+    expression.helper === "interval" ||
+    expression.helper === "currentState" ||
+    expression.helper === "stateChanges" ||
+    expression.helper === "matchesState" ||
+    expression.helper === "query" ||
+    expression.helper === "queryChanges" ||
+    expression.helper === "destroyed" ||
+    expression.helper === "overlap" ||
+    expression.helper === "overlapChanges" ||
+    expression.helper === "combineLatest"
+  ) {
+    return true;
+  }
+
+  if (
+    expression.helper === "filter" ||
+    expression.helper === "map" ||
+    expression.helper === "concatMap" ||
+    expression.helper === "debounceTime" ||
+    expression.helper === "distinctUntilChanged" ||
+    expression.helper === "shareLatest"
+  ) {
+    return !!expression.args[0] && isObservableLoweredSourceExpression(expression.args[0]!);
+  }
+
+  return false;
 }

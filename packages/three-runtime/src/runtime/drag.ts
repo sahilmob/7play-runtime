@@ -8,8 +8,6 @@ import { getRuntimeObject3D } from "./core";
 import { addFrameSystem } from "./systems";
 import { addRuntimeCleanup } from "./cleanup";
 import { hasRuntimeComponent, observeRuntimeOnRemove, queryRuntime } from "./bitecs";
-import { PathFollow } from "./components/path";
-import { stopRuntimePath } from "./path-follow";
 import { stageRuntimeEntityMovement } from "./transform-writes";
 import { commitRuntimeStateWrite } from "./state-signals";
 
@@ -166,9 +164,6 @@ export function attachDrag(runtime: ThreeRuntime): void {
           ) {
             return;
           }
-          if (hasRuntimeComponent(runtime.world, dragEntity, PathFollow)) {
-            stopRuntimePath(runtime.world, dragEntity);
-          }
           bindDraggedEntity(dragEntity);
           if (DragState.active[dragEntity] !== 1) {
             const prev = DragState.active[dragEntity] ?? 0;
@@ -206,9 +201,6 @@ export function attachDrag(runtime: ThreeRuntime): void {
             DragState.active[entity] !== 1
           ) {
             continue;
-          }
-          if (hasRuntimeComponent(runtime.world, entity, PathFollow)) {
-            stopRuntimePath(runtime.world, entity);
           }
           if (bindDraggedEntity(entity)) {
             updatePointerPositionFromScreen(

@@ -2,11 +2,9 @@ import type { ThreeRuntime } from "./types";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
 import { JoystickControl, JoystickMotion, JoystickState } from "./components/controller";
 import { CameraBounds } from "./components/camera";
-import { PathFollow } from "./components/path";
 import { addFrameSystem } from "./systems";
-import { hasRuntimeComponent, queryRuntime } from "./bitecs";
+import { queryRuntime } from "./bitecs";
 import { getPrimaryCameraEntity } from "./core";
-import { stopRuntimePath } from "./path-follow";
 import { stageRuntimeEntityMovement, stageRuntimeEntityRotation } from "./transform-writes";
 
 const CONTROLLER_JOYSTICK_DEADZONE = 0.18;
@@ -60,12 +58,6 @@ export function attachController(runtime: ThreeRuntime): void {
               ? Rotation.y[entity]
               : Rotation.z[entity];
         if (steering) {
-          if (
-            hasRuntimeComponent(runtime.world, entity, PathFollow) &&
-            PathFollow.active[entity] === 1
-          ) {
-            stopRuntimePath(runtime.world, entity);
-          }
           const desiredHeading = Math.atan2(inputX, inputY) * (180 / Math.PI);
           const headingDelta = normalizeAngle(desiredHeading - heading);
           const nextHeadingDelta = clamp(headingDelta, -TURN_SPEED * dt, TURN_SPEED * dt);

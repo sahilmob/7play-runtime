@@ -5,8 +5,11 @@ import { describe, expect, it } from "vitest";
 import { addRuntimeEntity } from "@/runtime/bitecs";
 import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import {
+  runtimeConcatMapSource,
   runtimeCurrentStateSource,
   runtimeFrameSource,
+  runtimeFromSource,
+  runtimeShareLatestSource,
   runtimeTweenSource,
 } from "@/runtime/composition";
 import {
@@ -77,8 +80,6 @@ function createCompositionTestRuntime() {
     claims: createRuntimeEntityClaimRegistry(),
     instances: undefined as never,
     metadata: {
-      pathDefinitions: [],
-      pathIds: new Map(),
       runtimeObjectIndexes: [],
       runtimeObjectSlots: [],
       namedEntitySlots: [],
@@ -206,5 +207,37 @@ describe("three-runtime/composition-runtime", () => {
     expect(seen[0]).toBeCloseTo(0);
     expect(seen[1]).toBeCloseTo(0.6);
     expect(seen[2]).toBeCloseTo(1);
+  });
+
+  it("flattens from sources sequentially with runtimeConcatMapSource", () => {
+    const seen: number[] = [];
+    const subscription = runtimeConcatMapSource(runtimeFromSource([1, 2]), (value) =>
+      runtimeFromSource([value, value + 10]),
+    ).subscribe((value) => {
+      seen.push(value);
+    });
+
+    subscription.unsubscribe();
+
+    expect(seen).toEqual([1, 11, 2, 12]);
+  });
+
+  it("shares and replays the latest value with runtimeShareLatestSource", () => {
+    const shared = runtimeShareLatestSource(runtimeFromSource([1, 2, 3]));
+    const first: number[] = [];
+    const second: number[] = [];
+
+    const firstSubscription = shared.subscribe((value) => {
+      first.push(value);
+    });
+    const secondSubscription = shared.subscribe((value) => {
+      second.push(value);
+    });
+
+    firstSubscription.unsubscribe();
+    secondSubscription.unsubscribe();
+
+    expect(first).toEqual([1, 2, 3]);
+    expect(second).toEqual([3]);
   });
 });

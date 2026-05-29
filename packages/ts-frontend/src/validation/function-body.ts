@@ -718,6 +718,17 @@ function findNearestLocalVariableDeclaration(
   return declarations.at(-1) ?? null;
 }
 
+function resolveObservableIdentifierInitializer(
+  identifier: import("ts-morph").Identifier,
+): Expression | null {
+  const declaration = findNearestLocalVariableDeclaration(identifier, identifier.getText());
+  const initializer = declaration?.getInitializer();
+  if (!initializer || !Node.isExpression(initializer)) {
+    return null;
+  }
+  return initializer;
+}
+
 const isAllowedStructuredMutationTarget = (
   systemPath: string,
   expression: Expression,
@@ -955,6 +966,11 @@ const validateHelperCallArguments = (
     return;
   }
 
+  if (helperName === "from") {
+    validateFromHelperCall(systemPath, expression, ctx, scope, currentEntityName);
+    return;
+  }
+
   if (helperName === "destroyed") {
     validateDestroyedHelperCall(systemPath, expression, ctx, scope, currentEntityName);
     return;
@@ -975,6 +991,8 @@ const validateHelperCallArguments = (
   if (
     (helperName === "filter" ||
       helperName === "map" ||
+      helperName === "concatMap" ||
+      helperName === "shareLatest" ||
       helperName === "debounceTime" ||
       helperName === "distinctUntilChanged") &&
     isInsideObservablePipeContext(expression)
@@ -1024,12 +1042,14 @@ const validateHelperCallArguments = (
   if (
     helperName === "take" ||
     helperName === "filter" ||
+    helperName === "concatMap" ||
+    helperName === "shareLatest" ||
     helperName === "delay" ||
     helperName === "tap"
   ) {
     validateObservableOperatorHelperCall(
       systemPath,
-      helperName as "take" | "filter" | "delay" | "tap",
+      helperName as "take" | "filter" | "concatMap" | "shareLatest" | "delay" | "tap",
       expression,
       ctx,
       scope,
@@ -1504,7 +1524,10 @@ function validateFromEventHelperCall(
   expression: CallExpression,
   ctx: ValidationCtx,
 ): void {
-  if (!isInsideObserveSourceContext(expression)) {
+  if (
+    !isInsideObserveSourceContext(expression) &&
+    !isInsideObservableLocalInitializerContext(expression)
+  ) {
     pushDiagnostic(
       ctx,
       expression,
@@ -1548,6 +1571,46 @@ function validateFromEventHelperCall(
   }
 }
 
+function validateFromHelperCall(
+  systemPath: string,
+  expression: CallExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+): void {
+  if (
+    !isInsideObserveSourceContext(expression) &&
+    !isInsideObservableLocalInitializerContext(expression)
+  ) {
+    pushDiagnostic(
+      ctx,
+      expression,
+      `${systemPath}.from can currently only be used as an observable source.`,
+    );
+    return;
+  }
+
+  const args = expression.getArguments();
+  if (args.length !== 1) {
+    pushDiagnostic(ctx, expression, `${systemPath}.from must receive exactly 1 argument.`);
+    return;
+  }
+
+  const sourceArg = args[0];
+  if (!sourceArg || !Node.isExpression(sourceArg)) {
+    return;
+  }
+
+  const category = inferExpressionCategory(systemPath, sourceArg, ctx, {
+    scope: parentScope,
+    currentEntityName,
+  }).category;
+  if (isCategoryMismatch("structured", category)) {
+    pushDiagnostic(ctx, sourceArg, `${systemPath}.from argument 1 must be structured.`);
+  }
+  validateExpression(systemPath, sourceArg, ctx, parentScope, currentEntityName);
+}
+
 function validateComposableSourceHelperCall(
   systemPath: string,
   helperName: "combineLatest",
@@ -1556,7 +1619,10 @@ function validateComposableSourceHelperCall(
   parentScope: FunctionScope,
   currentEntityName: string,
 ): void {
-  if (!isInsideObserveSourceContext(expression)) {
+  if (
+    !isInsideObserveSourceContext(expression) &&
+    !isInsideObservableLocalInitializerContext(expression)
+  ) {
     pushDiagnostic(
       ctx,
       expression,
@@ -1603,11 +1669,18 @@ function isComposableObserveSourceExpression(expression: Expression): boolean {
           Node.isIdentifier(callee) &&
           (callee.getText() === "filter" ||
             callee.getText() === "map" ||
+            callee.getText() === "concatMap" ||
+            callee.getText() === "shareLatest" ||
             callee.getText() === "debounceTime" ||
             callee.getText() === "distinctUntilChanged")
         );
       })
     );
+  }
+
+  if (Node.isIdentifier(expression)) {
+    const initializer = resolveObservableIdentifierInitializer(expression);
+    return initializer ? isComposableObserveSourceExpression(initializer) : false;
   }
 
   if (
@@ -1630,6 +1703,7 @@ function isComposableObserveSourceExpression(expression: Expression): boolean {
     helperName === "tween" ||
     helperName === "timer" ||
     helperName === "interval" ||
+    helperName === "from" ||
     helperName === "fromEvent" ||
     helperName === "destroyed" ||
     helperName === "overlap" ||
@@ -1697,6 +1771,18 @@ function isInsideObservablePipeContext(expression: CallExpression): boolean {
     Node.isCallExpression(parent) &&
     parseObservablePipeExpression(parent) !== null &&
     parent.getArguments().some((arg) => arg === expression)
+  );
+}
+
+function isInsideObservableLocalInitializerContext(expression: CallExpression): boolean {
+  const declaration = expression.getFirstAncestor(Node.isVariableDeclaration);
+  if (!declaration) {
+    return false;
+  }
+  const initializer = declaration.getInitializer();
+  return (
+    initializer === expression ||
+    (initializer != null && initializer.getDescendants().includes(expression))
   );
 }
 
@@ -1895,6 +1981,39 @@ function validateObservableOperatorChain(
         currentEntityName,
         valueCategory,
       );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
+      continue;
+    }
+
+    if (operatorName === "concatMap") {
+      const [mapperArg] = operator.getArguments();
+      if (
+        !mapperArg ||
+        (!Node.isArrowFunction(mapperArg) && !Node.isFunctionExpression(mapperArg))
+      ) {
+        pushDiagnostic(
+          ctx,
+          operator,
+          `${systemPath}.pipe concatMap must receive exactly 1 function argument.`,
+        );
+        continue;
+      }
+      validateObservableConcatMapOperatorCall(
+        systemPath,
+        mapperArg,
+        ctx,
+        scope,
+        currentEntityName,
+        valueCategory,
+      );
+      valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
+      continue;
+    }
+
+    if (operatorName === "shareLatest") {
+      if (operator.getArguments().length !== 0) {
+        pushDiagnostic(ctx, operator, `${systemPath}.pipe shareLatest must not receive arguments.`);
+      }
       valueCategory = advanceObservableValueCategory(valueCategory, operatorName);
       continue;
     }
@@ -2108,6 +2227,12 @@ function advanceObservableValueCategory(
   if (operatorName === "map") {
     return "unknown";
   }
+  if (operatorName === "concatMap") {
+    return "unknown";
+  }
+  if (operatorName === "shareLatest") {
+    return valueCategory;
+  }
   return valueCategory;
 }
 
@@ -2146,7 +2271,7 @@ function validateObservableFilterOperatorCall(
 
 function validateObservableOperatorHelperCall(
   systemPath: string,
-  helperName: "take" | "filter" | "delay" | "tap",
+  helperName: "take" | "filter" | "concatMap" | "shareLatest" | "delay" | "tap",
   expression: CallExpression,
   ctx: ValidationCtx,
   scope: FunctionScope,
@@ -2177,6 +2302,34 @@ function validateObservableOperatorHelperCall(
       return;
     }
     validateObservableStepFunction(systemPath, stepArg, ctx, scope, currentEntityName, "unknown");
+    return;
+  }
+
+  if (helperName === "concatMap") {
+    const [stepArg] = expression.getArguments();
+    if (!stepArg || (!Node.isArrowFunction(stepArg) && !Node.isFunctionExpression(stepArg))) {
+      pushDiagnostic(
+        ctx,
+        expression,
+        `${systemPath}.pipe concatMap must receive exactly 1 function argument.`,
+      );
+      return;
+    }
+    validateObservableConcatMapOperatorCall(
+      systemPath,
+      stepArg,
+      ctx,
+      scope,
+      currentEntityName,
+      "unknown",
+    );
+    return;
+  }
+
+  if (helperName === "shareLatest") {
+    if (expression.getArguments().length !== 0) {
+      pushDiagnostic(ctx, expression, `${systemPath}.pipe shareLatest must not receive arguments.`);
+    }
     return;
   }
 
@@ -2216,6 +2369,50 @@ function validateObservableOperatorHelperCall(
       );
     }
   }
+}
+
+function validateObservableConcatMapOperatorCall(
+  systemPath: string,
+  fn: ArrowFunction | FunctionExpression,
+  ctx: ValidationCtx,
+  parentScope: FunctionScope,
+  currentEntityName: string,
+  valueCategory: import("./expression").ExpressionCategory,
+): void {
+  if (fn.isAsync()) {
+    pushDiagnostic(ctx, fn, `${systemPath}.pipe callbacks cannot be async.`);
+  }
+
+  if (fn.getFirstChildByKind(SyntaxKind.AsteriskToken)) {
+    pushDiagnostic(ctx, fn, `${systemPath}.pipe callbacks cannot be generators.`);
+  }
+
+  const params = fn.getParameters();
+  if (params.length !== 1) {
+    pushDiagnostic(ctx, fn, `${systemPath}.pipe callbacks must declare exactly 1 parameter.`);
+    return;
+  }
+
+  const body = fn.getBody();
+  if (!body || !Node.isExpression(body)) {
+    pushDiagnostic(
+      ctx,
+      fn,
+      `${systemPath}.pipe concatMap callbacks must return an observable source expression directly.`,
+    );
+    return;
+  }
+
+  const scope = createFunctionScope(parentScope);
+  declareFunctionScopeBinding(scope, params[0]!.getName(), valueCategory);
+  if (!isComposableObserveSourceExpression(body)) {
+    pushDiagnostic(
+      ctx,
+      body,
+      `${systemPath}.pipe concatMap callbacks must return an observable-compatible source.`,
+    );
+  }
+  validateExpression(systemPath, body, ctx, scope, currentEntityName);
 }
 
 function validateSpawnHelperCall(

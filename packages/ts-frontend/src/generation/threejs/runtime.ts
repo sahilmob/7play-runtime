@@ -94,16 +94,9 @@ export function generateRuntimeImports(
     );
   }
 
-  if (features.pathFollow) {
-    imports.push(`import { PathFollow } from "@7play/three-runtime/runtime/components/path";`);
-    imports.push(
-      `import { attachPathFollow, getRuntimePathHeading as __getRuntimePathHeadingHelper, getRuntimePathPosition as __getRuntimePathPositionHelper, getRuntimePathSegment as __getRuntimePathSegmentHelper, isRuntimePathActive as __isRuntimePathActiveHelper, isRuntimePathComplete as __isRuntimePathCompleteHelper, registerRuntimePath as __registerRuntimePathHelper, startRuntimePath as __startRuntimePathHelper, stopRuntimePath as __stopRuntimePathHelper } from "@7play/three-runtime/runtime/path-follow";`,
-    );
-  }
-
   if (features.observation || features.overlap) {
     imports.push(
-      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDestroyedSource as __runtimeDestroyedSourceHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameSource as __runtimeFrameSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper, runtimeTweenSource as __runtimeTweenSourceHelper } from "@7play/three-runtime/runtime/composition";`,
+      `import { observeRuntimeObservable as __observeRuntimeObservableHelper, runtimeCombineLatest as __runtimeCombineLatestHelper, runtimeConcatMapSource as __runtimeConcatMapSourceHelper, runtimeCurrentStateSource as __runtimeCurrentStateSourceHelper, runtimeDebounceTime as __runtimeDebounceTimeHelper, runtimeDestroyedSource as __runtimeDestroyedSourceHelper, runtimeDistinctUntilChanged as __runtimeDistinctUntilChangedHelper, runtimeFilterSource as __runtimeFilterSourceHelper, runtimeFrameSource as __runtimeFrameSourceHelper, runtimeFrameValueSource as __runtimeFrameValueSourceHelper, runtimeFromEventSource as __runtimeFromEventSourceHelper, runtimeFromSource as __runtimeFromSourceHelper, runtimeIntervalSource as __runtimeIntervalSourceHelper, runtimeMapSource as __runtimeMapSourceHelper, runtimeMatchesStateSource as __runtimeMatchesStateSourceHelper, runtimeQueryChangesSource as __runtimeQueryChangesSourceHelper, runtimeQuerySource as __runtimeQuerySourceHelper, runtimeShareLatestSource as __runtimeShareLatestSourceHelper, runtimeStateChangesSource as __runtimeStateChangesSourceHelper, runtimeStateSource as __runtimeStateSourceHelper, runtimeTimerSource as __runtimeTimerSourceHelper, runtimeTweenSource as __runtimeTweenSourceHelper } from "@7play/three-runtime/runtime/composition";`,
     );
   }
 
@@ -196,9 +189,6 @@ export function generateRuntimeBinding(
     lines.push(`attachTransformWrites(__runtime);`);
     lines.push(`if (import.meta.env?.DEV) { attachTransformConflictDebug(__runtime); }`);
   }
-  if (features.pathFollow) {
-    lines.push(`attachPathFollow(__runtime);`);
-  }
   if (features.observation || features.overlap) {
   }
   if (features.sound) {
@@ -288,6 +278,7 @@ export function generateRuntimeBinding(
     lines.push(
       `const __fromEventSource = (eventName) => __runtimeFromEventSourceHelper(world, eventName);`,
     );
+    lines.push(`const __fromSource = (source) => __runtimeFromSourceHelper(source);`);
     lines.push(`const __frameSource = () => __runtimeFrameSourceHelper(world);`);
     lines.push(`const __tweenSource = (options) => __runtimeTweenSourceHelper(world, options);`);
     lines.push(`const __timerSource = (delayMs) => __runtimeTimerSourceHelper(delayMs);`);
@@ -326,6 +317,12 @@ export function generateRuntimeBinding(
     );
     lines.push(
       `const __mapSource = (source$, project) => __runtimeMapSourceHelper(source$, project);`,
+    );
+    lines.push(
+      `const __concatMapSource = (source$, project) => __runtimeConcatMapSourceHelper(source$, project);`,
+    );
+    lines.push(
+      `const __shareLatestSource = (source$) => __runtimeShareLatestSourceHelper(source$);`,
     );
   }
   lines.push(`const __resolveRuntimeObjectEntity = (item) => item?.entity ?? null;`);
@@ -367,20 +364,6 @@ export function generateRuntimeBinding(
     lines.push(
       `const __matchesState = (entity, state) => __matchesRuntimeEntityStateHelper(world, entity, state);`,
     );
-  }
-  if (features.pathFollow) {
-    lines.push(
-      `const __registerRuntimePath = (points) => __registerRuntimePathHelper(world, points);`,
-    );
-    lines.push(
-      `const __startPath = (entity, distance) => __startRuntimePathHelper(world, entity, distance);`,
-    );
-    lines.push(`const __stopPath = (entity) => __stopRuntimePathHelper(world, entity);`);
-    lines.push(`const __pathPosition = (entity) => __getRuntimePathPositionHelper(world, entity);`);
-    lines.push(`const __pathHeading = (entity) => __getRuntimePathHeadingHelper(world, entity);`);
-    lines.push(`const __pathSegment = (entity) => __getRuntimePathSegmentHelper(world, entity);`);
-    lines.push(`const __pathActive = (entity) => __isRuntimePathActiveHelper(world, entity);`);
-    lines.push(`const __pathComplete = (entity) => __isRuntimePathCompleteHelper(world, entity);`);
   }
   if (features.raycast) {
     lines.push(`const __raycast = (query) => __raycastRuntimeEntitiesHelper(__runtime, query);`);

@@ -62,6 +62,7 @@ declare global {
     target: TValue,
     predicate?: (value: TValue) => Bool,
   ): ObservableValue<QueryChange<TValue>>;
+  function from<TValue>(source: readonly TValue[]): ObservableValue<TValue>;
   function destroyed<TValue>(target: readonly TValue[]): ObservableValue<DestroyEvent<TValue>>;
   function destroyed<TValue>(target: TValue): ObservableValue<DestroyEvent<TValue>>;
   function overlapChanges<TValue>(target: TValue): ObservableValue<QueryChange<TValue>>;
@@ -79,6 +80,10 @@ declare global {
   function map<TValue, TResult>(
     project: (value: TValue) => TResult,
   ): ObservableOperator<TValue, TResult>;
+  function concatMap<TValue, TResult>(
+    project: (value: TValue) => ObservableValue<TResult>,
+  ): ObservableOperator<TValue, TResult>;
+  function shareLatest<TValue>(): ObservableOperator<TValue, TValue>;
   function debounceTime<TValue>(delayMs: Scalar): ObservableOperator<TValue, TValue>;
   function distinctUntilChanged<TValue>(): ObservableOperator<TValue, TValue>;
   function take<TValue>(count: Scalar): ObservableOperator<TValue, TValue>;
@@ -86,11 +91,6 @@ declare global {
   function tap<TValue>(step: (value: TValue) => unknown): ObservableOperator<TValue, TValue>;
   function claimEntity(target: EntityRef, channel?: Str): Bool;
   function spawn(target: unknown, overrides?: SpawnOverrides): RuntimeEntityBinding;
-  function pathPosition(target: EntityRef): Vector;
-  function pathHeading(target: EntityRef): Scalar;
-  function pathSegment(target: EntityRef): Scalar;
-  function pathActive(target: EntityRef): Bool;
-  function pathComplete(target: EntityRef): Bool;
   function transition(event: Str, payload?: StateMap): Bool;
   function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool;
   function sendStateSync(target: EntityRef, event: Str, payload?: StateMap): Bool;
@@ -100,8 +100,6 @@ declare global {
   function moveBy(offset: Vector): void;
   function moveTo(position: Vector): void;
   function moveTo(target: EntityRef, position: Vector): void;
-  function startPath(target: EntityRef, distance?: Scalar): void;
-  function stopPath(target: EntityRef): void;
   function setText(value: Str | Scalar): void;
   function rotateTo(amount: Scalar): void;
   function rotateBy(amount: Scalar): void;
@@ -186,13 +184,6 @@ export const COMPONENT_OPTION_CATEGORIES = {
   follow: {
     target: "entity",
   },
-  pathFollow: {
-    points: "structured",
-    speed: "scalar",
-    loop: "boolean",
-    orient: "string",
-    offset: "vector",
-  },
   sprite: {
     source: "string",
     align: "string",
@@ -237,11 +228,6 @@ export const GLOBAL_HELPER_SIGNATURES = {
   hitsPointer: "function hitsPointer(target: EntityRef): Bool",
   raycast:
     "function raycast(options: { origin: Vector; direction: Vector; maxDistance?: Scalar; filters?: { excludeClaimedIn?: Str } }): readonly RaycastHit[]",
-  pathPosition: "function pathPosition(target: EntityRef): Vector",
-  pathHeading: "function pathHeading(target: EntityRef): Scalar",
-  pathSegment: "function pathSegment(target: EntityRef): Scalar",
-  pathActive: "function pathActive(target: EntityRef): Bool",
-  pathComplete: "function pathComplete(target: EntityRef): Bool",
   transition: "function transition(event: Str, payload?: StateMap): Bool",
   sendState: "function sendState(target: EntityRef, event: Str, payload?: StateMap): Bool",
   sendStateSync: "function sendStateSync(target: EntityRef, event: Str, payload?: StateMap): Bool",
@@ -250,8 +236,6 @@ export const GLOBAL_HELPER_SIGNATURES = {
   moveBy: "function moveBy(offset: Vector): void",
   moveTo:
     "function moveTo(position: Vector): void; function moveTo(target: EntityRef, position: Vector): void",
-  startPath: "function startPath(target: EntityRef, distance?: Scalar): void",
-  stopPath: "function stopPath(target: EntityRef): void",
   setText: "function setText(value: Str | Scalar): void",
   rotateTo: "function rotateTo(amount: Scalar): void",
   pauseSound: "function pauseSound(controller: SoundControllerHandle): void",
@@ -478,7 +462,6 @@ export type SpawnOverrides = {
     context?: StateMap;
   };
   follow?: BuiltinComponentConfigMap["follow"];
-  pathFollow?: BuiltinComponentConfigMap["pathFollow"];
   pos?: BuiltinComponentConfigMap["pos"];
   rotate?: BuiltinComponentConfigMap["rotate"];
   scale?: BuiltinComponentConfigMap["scale"];
@@ -565,13 +548,6 @@ export type BuiltinComponentConfigMap = {
   };
   follow?: {
     target: Entity;
-  };
-  pathFollow?: {
-    points: readonly Vector[];
-    speed: Scalar;
-    loop?: Bool;
-    orient?: Str;
-    offset?: Vector;
   };
   sprite?: {
     source: Str;

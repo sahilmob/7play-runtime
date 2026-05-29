@@ -31,6 +31,10 @@ export type LocalBinding =
       emitted: string;
     }
   | {
+      kind: "observable";
+      emitted: string;
+    }
+  | {
       kind: "collectionRuntimeObject";
       emitted: string;
       collectionName: string;

@@ -249,7 +249,6 @@ export type LoweredProgramFeatures = {
   motion: boolean;
   observation: boolean;
   pointer: boolean;
-  pathFollow: boolean;
   raycast: boolean;
   repeatedRender: boolean;
   sound: boolean;

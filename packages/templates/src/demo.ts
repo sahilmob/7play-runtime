@@ -53,38 +53,6 @@ const pixelFlowGrid = [
   [1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0],
 ] as const;
 
-const pixelFlowConveyorStops = [
-  { x: 3.8, y: -1.6 },
-  { x: 3.8, y: -0.88 },
-  { x: 3.8, y: -0.16 },
-  { x: 3.8, y: 0.56 },
-  { x: 3.8, y: 1.28 },
-  { x: 3.8, y: 2.0 },
-  { x: 3.8, y: 2.72 },
-  { x: 3.8, y: 3.2 },
-  { x: 3.08, y: 3.2 },
-  { x: 2.36, y: 3.2 },
-  { x: 1.64, y: 3.2 },
-  { x: 0.92, y: 3.2 },
-  { x: 0.2, y: 3.2 },
-  { x: -0.52, y: 3.2 },
-  { x: -1.24, y: 3.2 },
-  { x: -1.96, y: 3.2 },
-  { x: -2.68, y: 3.2 },
-  { x: -3.4, y: 3.2 },
-  { x: -3.8, y: 3.2 },
-  { x: -3.8, y: 2.48 },
-  { x: -3.8, y: 1.76 },
-  { x: -3.8, y: 1.04 },
-  { x: -3.8, y: 0.32 },
-  { x: -3.8, y: -0.4 },
-  { x: -3.8, y: -1.12 },
-  { x: -3.8, y: -1.6 },
-] as const;
-
-const pixelFlowRightRailLastSegment = 6;
-const pixelFlowTopRailLastSegment = 17;
-
 const pixelFlowParkedPlateStops = [
   { x: -4.15, y: -5.9 },
   { x: -4.15, y: -4.95 },
@@ -103,6 +71,26 @@ const pixelFlowConveyorRailWidth = 0.78;
 const pixelFlowConveyorRailHeight = pixelFlowConveyorTopY - pixelFlowConveyorBottomY;
 const pixelFlowConveyorRailCenterY = (pixelFlowConveyorTopY + pixelFlowConveyorBottomY) / 2;
 const pixelFlowConveyorTopWidth = pixelFlowConveyorRailX * 2;
+const pixelFlowConveyorSpeed = 1.72;
+const pixelFlowRightRailSegment = {
+  start: { x: pixelFlowConveyorRailX, y: pixelFlowConveyorBottomY },
+  end: { x: pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
+  durationMs:
+    (Math.hypot(0, pixelFlowConveyorTopY - pixelFlowConveyorBottomY) / pixelFlowConveyorSpeed) *
+    1000,
+} as const;
+const pixelFlowTopRailSegment = {
+  start: { x: pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
+  end: { x: -pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
+  durationMs: (Math.hypot(pixelFlowConveyorRailX * 2, 0) / pixelFlowConveyorSpeed) * 1000,
+} as const;
+const pixelFlowLeftRailSegment = {
+  start: { x: -pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
+  end: { x: -pixelFlowConveyorRailX, y: pixelFlowConveyorBottomY },
+  durationMs:
+    (Math.hypot(0, pixelFlowConveyorTopY - pixelFlowConveyorBottomY) / pixelFlowConveyorSpeed) *
+    1000,
+} as const;
 const pixelFlowBoardRows = pixelFlowGrid.length;
 const pixelFlowBoardCols = pixelFlowGrid[0].length;
 function pixelFlowVec2(x: number, y: number) {
@@ -113,50 +101,95 @@ function pixelFlowVec3(x: number, y: number, z = 0.18) {
   return `vec3(${x}, ${y}, ${z})`;
 }
 
-function pixelFlowVec2List(stops: ReadonlyArray<{ x: number; y: number }>) {
-  return `[${stops.map((stop) => pixelFlowVec2(stop.x, stop.y)).join(", ")}]`;
-}
-
 function pixelFlowColorTint(goal: number) {
   return pixelFlowPropDefs[goal]!.tint;
 }
 
-function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
-  const shotClaimChannel = "projectile-impact";
-  return `interval(90)
-              .pipe(
-                filter(
-                  (_tick) =>
-                    pathActive(self) &&
-                    ${plateRef}.propId >= 0 &&
-                    ${propRef}.state.stock > 0,
+function buildPixelFlowSegmentSequence(z: number, onComplete: string, trackSegmentState = false) {
+  return `const beltSegments = [
+            {
+              index: 0,
+              start: ${pixelFlowVec3(pixelFlowRightRailSegment.start.x, pixelFlowRightRailSegment.start.y, z)},
+              end: ${pixelFlowVec3(pixelFlowRightRailSegment.end.x, pixelFlowRightRailSegment.end.y, z)},
+              durationMs: ${Math.round(pixelFlowRightRailSegment.durationMs)},
+              direction: vec2(-1, 0),
+            },
+            {
+              index: 1,
+              start: ${pixelFlowVec3(pixelFlowTopRailSegment.start.x, pixelFlowTopRailSegment.start.y, z)},
+              end: ${pixelFlowVec3(pixelFlowTopRailSegment.end.x, pixelFlowTopRailSegment.end.y, z)},
+              durationMs: ${Math.round(pixelFlowTopRailSegment.durationMs)},
+              direction: vec2(0, -1),
+            },
+            {
+              index: 2,
+              start: ${pixelFlowVec3(pixelFlowLeftRailSegment.start.x, pixelFlowLeftRailSegment.start.y, z)},
+              end: ${pixelFlowVec3(pixelFlowLeftRailSegment.end.x, pixelFlowLeftRailSegment.end.y, z)},
+              durationMs: ${Math.round(pixelFlowLeftRailSegment.durationMs)},
+              direction: vec2(1, 0),
+            },
+          ];
+          const movement = from(beltSegments)
+            .pipe(
+              concatMap((segment) =>
+                tween({ duration: segment.durationMs, ease: "linear" }).pipe(
+                  map((t) => ({
+                    segmentIndex: segment.index,
+                    position: lerpVec3(segment.start, segment.end, t),
+                    direction: segment.direction,
+                    done: t >= 1,
+                  })),
                 ),
-                map((_tick) =>
+              ),
+              shareLatest(),
+            );
+          movement.subscribe((step) => {
+              ${trackSegmentState ? `self.state.beltSegment = step.segmentIndex;` : ""}
+              moveTo(step.position);
+              if (step.done && step.segmentIndex === 2) {
+                ${onComplete}
+              }
+            });`;
+}
+
+function buildPixelFlowAttackObserver() {
+  const shotClaimChannel = "projectile-impact";
+  return `combineLatest(frame(), movement)
+              .pipe(
+                map((parts) => parts[1]),
+                filter(
+                  (step) =>
+                    self.state.propId >= 0 &&
+                    world.props[self.state.propId].state.stock > 0,
+                ),
+                map((step) => ({
+                  step,
+                  hit:
                   raycast({
-                    origin: vec3(pathPosition(self).x, pathPosition(self).y, pathPosition(self).z),
-                    direction: pathSegment(self) <= ${pixelFlowRightRailLastSegment}
-                      ? vec2(-1, 0)
-                      : pathSegment(self) <= ${pixelFlowTopRailLastSegment}
-                        ? vec2(0, -1)
-                        : vec2(1, 0),
+                    origin: step.position,
+                    direction: step.direction,
                     filters: {
                       excludeClaimedIn: "${shotClaimChannel}",
                     },
                   })[0],
-                ),
+                })),
                 filter(
-                  (hit) =>
-                    !!hit &&
-                    hit.itemIndex >= 0 &&
-                    world.cells[hit.itemIndex].components.cellData.goal === ${propRef}.components.propData.goal,
+                  (candidate) =>
+                    !!candidate.hit &&
+                    candidate.hit.itemIndex >= 0 &&
+                    world.cells[candidate.hit.itemIndex].components.cellData.goal === world.props[self.state.propId].components.propData.goal,
                 ),
               )
-              .subscribe((hit) => {
+              .subscribe((candidate) => {
+                const hit = candidate.hit;
+                if (!claimEntity(world.cells[hit.itemIndex], "${shotClaimChannel}")) {
+                  return;
+                }
                 spawn(prefabs.shotTracer, {
                   state: {
-                    startX: pathPosition(self).x,
-                    startY: pathPosition(self).y,
-                    startZ: pathPosition(self).z,
+                    startX: candidate.step.position.x,
+                    startY: candidate.step.position.y,
+                    startZ: 0.2,
                     endX: hit.point.x,
                     endY: hit.point.y,
                     endZ: hit.point.z,
@@ -164,7 +197,7 @@ function buildPixelFlowAttackObserver(plateRef: string, propRef: string) {
                     destroyerPropId: self.state.propId,
                   },
                   pos: {
-                    pos: vec3(pathPosition(self).x, pathPosition(self).y, pathPosition(self).z),
+                    pos: candidate.step.position,
                   },
                 });
               });`;
@@ -493,6 +526,8 @@ const prefabs = {
   beltPlate: {
     state: {
       propId: -1,
+      moving: false,
+      beltSegment: -1,
     },
     components: {
       beltPlateData: {
@@ -501,12 +536,6 @@ const prefabs = {
         parkedY: 0,
       },
       pos: { pos: vec3(0, 0, 0.2) },
-      pathFollow: {
-        points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
-        speed: 1.72,
-        orient: "tangent",
-        offset: vec3(0, 0, 0.2),
-      },
       sprite: { source: propSquareInset },
       scale: { vec3: vec3(0.58, 1, 0.58) },
       tint: { color: "#71778f" },
@@ -515,9 +544,9 @@ const prefabs = {
       initial: "parked",
       states: {
         parked: {
-          LOAD: "carrying",
+          LOAD: "running",
         },
-        carrying: {
+        running: {
           COMPLETE: "parked",
           DEPLETE: "parked",
         },
@@ -528,17 +557,15 @@ const prefabs = {
       onEnter: {
         parked(self, world) {
           self.state.propId = -1;
+          self.state.moving = false;
+          self.state.beltSegment = -1;
         },
-        carrying(self, world) {
+        running(self, world) {
           self.state.propId = self.fsm.context.nextPropId;
           self.fsm.context.nextPropId = -1;
-          startPath(self);
-          ${buildPixelFlowAttackObserver("self.state", "world.props[self.state.propId]")}
-        },
-      },
-      onExit: {
-        carrying(self, world) {
-          stopPath(self);
+          self.state.moving = true;
+          ${buildPixelFlowSegmentSequence(0.2, `transition("COMPLETE");`, true)}
+          ${buildPixelFlowAttackObserver()}
         },
       },
       onUpdate: {
@@ -546,13 +573,9 @@ const prefabs = {
           rotateTo(0);
           moveTo(vec3(self.components.beltPlateData.parkedX, self.components.beltPlateData.parkedY, 0.2));
         },
-        carrying(self, world) {
+        running(self, world) {
           if (world.props[self.state.propId].state.stock <= 0) {
-            sendState(world.props[self.state.propId], "DEPLETE");
             transition("DEPLETE");
-          } else if (pathComplete(self)) {
-            sendState(world.props[self.state.propId], "RETURN_HOME");
-            transition("COMPLETE");
           }
         },
       },
@@ -594,6 +617,7 @@ const prefabs = {
     state: {
       stock: 20,
       dragging: false,
+      beltSegment: -1,
     },
     children: {
       counter: {
@@ -642,12 +666,6 @@ const prefabs = {
         dragging: self.state.dragging,
         followPointer: true,
       },
-      pathFollow: {
-        points: ${pixelFlowVec2List(pixelFlowConveyorStops)},
-        speed: 1.72,
-        orient: "tangent",
-        offset: vec3(0, 0, 0.34),
-      },
       sprite: { source: propSquare },
       scale: { scalar: 0.62 },
       tint: { color: self.components.propData.tint },
@@ -678,23 +696,20 @@ const prefabs = {
       context: {},
       onEnter: {
         onBelt(self, world) {
-          startPath(self);
+          ${buildPixelFlowSegmentSequence(0.34, `transition("RETURN_HOME");`)}
         },
         depleted(self, world) {
           destroy(self);
         },
       },
-      onExit: {
-        onBelt(self, world) {
-          stopPath(self);
-        },
-      },
       onUpdate: {
         inDropZone(self, world) {
+          self.state.beltSegment = -1;
           rotateTo(0);
           moveTo(${pixelFlowVec3(pixelFlowDropZone.x, pixelFlowDropZone.y, 0.58)});
         },
         atHome(self, world) {
+          self.state.beltSegment = -1;
           rotateTo(0);
           moveTo(vec3(self.components.propData.homeX, self.components.propData.homeY, 0.3));
         },
@@ -980,7 +995,7 @@ const root = {
             currentState(world.dropZone),
             query(
               world.plates,
-              (plate) => !pathActive(plate) && plate.state.propId < 0,
+              (plate) => plate.state.moving === false && plate.state.propId < 0,
             ),
             world.dropZone.state.propId,
           )
@@ -994,19 +1009,19 @@ const root = {
             )
             .subscribe((dispatchReady) => {
               const queuedPropId = dispatchReady[2];
-              if (!pathActive(world.plates[0]) && world.plates[0].state.propId < 0) {
+              if (!world.plates[0].state.moving && world.plates[0].state.propId < 0) {
                 sendState(world.plates[0], "LOAD", {
                   nextPropId: queuedPropId,
                 });
                 sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
                 sendState(world.dropZone, "CLEAR");
-              } else if (!pathActive(world.plates[1]) && world.plates[1].state.propId < 0) {
+              } else if (!world.plates[1].state.moving && world.plates[1].state.propId < 0) {
                 sendState(world.plates[1], "LOAD", {
                   nextPropId: queuedPropId,
                 });
                 sendState(world.props[queuedPropId], "DISPATCH_TO_BELT");
                 sendState(world.dropZone, "CLEAR");
-              } else if (!pathActive(world.plates[2]) && world.plates[2].state.propId < 0) {
+              } else if (!world.plates[2].state.moving && world.plates[2].state.propId < 0) {
                 sendState(world.plates[2], "LOAD", {
                   nextPropId: queuedPropId,
                 });
@@ -1153,6 +1168,7 @@ const prefabs = {
     },
     components: {
       model: { model: orb },
+      pos: { pos: vec3(0, 0, 0) },
       scale: { vec3: vec3(0.7, 0.7, 0.7) },
       raycastable: {},
       tint: { color: "#f1c94c" },

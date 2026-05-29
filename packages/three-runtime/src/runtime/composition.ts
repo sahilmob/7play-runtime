@@ -1,12 +1,15 @@
 import {
   Observable,
   combineLatest as combineLatestStreams,
+  concatMap as concatMapStream,
   debounceTime as debounceStream,
   distinctUntilChanged as distinctUntilChangedStream,
   filter,
+  from as fromStream,
   interval,
   map,
   pairwise,
+  shareReplay,
   startWith,
   timer,
 } from "rxjs";
@@ -145,6 +148,10 @@ export function runtimeDestroyedSource<TValue>(
   );
 }
 
+export function runtimeFromSource<TValue>(source: readonly TValue[]): Observable<TValue> {
+  return fromStream(source);
+}
+
 export function runtimeStateSource<TValue, TOutput = TValue>(
   world: ThreeRuntimeWorld,
   storeId: string,
@@ -225,6 +232,17 @@ export function runtimeMapSource<TValue, TOutput>(
   project: (value: TValue) => TOutput,
 ): Observable<TOutput> {
   return source$.pipe(map(project));
+}
+
+export function runtimeConcatMapSource<TValue, TOutput>(
+  source$: Observable<TValue>,
+  project: (value: TValue) => Observable<TOutput>,
+): Observable<TOutput> {
+  return source$.pipe(concatMapStream(project));
+}
+
+export function runtimeShareLatestSource<TValue>(source$: Observable<TValue>): Observable<TValue> {
+  return source$.pipe(shareReplay({ bufferSize: 1, refCount: true }));
 }
 
 function resolveRuntimeTweenEasing(name: string | undefined): (progress: number) => number {

@@ -330,6 +330,24 @@ function lowerObservableOperator(
     }
     return currentSource;
   }
+  if (helper === "concatMap") {
+    const [mapperArg] = operator.getArguments();
+    if (mapperArg && (Node.isArrowFunction(mapperArg) || Node.isFunctionExpression(mapperArg))) {
+      return {
+        kind: "helper-call",
+        helper: "concatMap",
+        args: [currentSource, lowerSourceMapper(mapperArg, entity, names)],
+      };
+    }
+    return currentSource;
+  }
+  if (helper === "shareLatest") {
+    return {
+      kind: "helper-call",
+      helper: "shareLatest",
+      args: [currentSource],
+    };
+  }
   if (helper === "tap") {
     const [stepArg] = operator.getArguments();
     if (stepArg && (Node.isArrowFunction(stepArg) || Node.isFunctionExpression(stepArg))) {

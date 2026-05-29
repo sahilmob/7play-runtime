@@ -22,7 +22,6 @@ export function collectProgramFeatures(
     motion: false,
     observation: false,
     pointer: false,
-    pathFollow: false,
     raycast: false,
     repeatedRender: false,
     sound: program.sounds.size > 0,
@@ -42,7 +41,6 @@ export function collectProgramFeatures(
     features.motion ||= hasStaticMotionStatements(entity);
     features.observation ||= hasObserveStatements(entity);
     features.pointer ||= hasPointerObserveStatements(entity);
-    features.pathFollow ||= entity.components.some((component) => component.kind === "pathFollow");
     features.raycast ||= entity.features.render.raycastable || hasRaycastStatements(entity);
     features.repeatedRender ||=
       hasRenderStatements(entity.onStart) || hasRenderStatements(entity.onUpdate);
@@ -51,7 +49,6 @@ export function collectProgramFeatures(
     features.transformWrites ||=
       entity.features.interactions.dragSource ||
       entity.features.interactions.joystick ||
-      entity.components.some((component) => component.kind === "pathFollow") ||
       hasTransformWriteStatements(entity);
     features.overlap ||= hasOverlapChecks(entity);
 

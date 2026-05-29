@@ -7,7 +7,6 @@ import { ValidationCtx } from "./shared";
 
 const SPAWN_OVERRIDE_COMPONENT_KEY_SET = new Set<ComponentKeys>([
   "follow",
-  "pathFollow",
   "pos",
   "rotate",
   "scale",

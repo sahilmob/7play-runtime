@@ -216,6 +216,8 @@ const inferCallExpressionCategory = (
     helperName === "take" ||
     helperName === "delay" ||
     helperName === "tap" ||
+    helperName === "concatMap" ||
+    helperName === "shareLatest" ||
     helperName === "debounceTime" ||
     helperName === "distinctUntilChanged" ||
     helperName === "filter" ||

@@ -940,6 +940,156 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`console.log((0 + ((10) - (0)) * (__observed`);
   });
 
+  it("should lower from sources and concatMap tween pipelines into sequential sampled subscriptions", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    const segments = [
+                      { start: vec3(0, 0, 0), end: vec3(1, 0, 0), durationMs: 50 },
+                      { start: vec3(1, 0, 0), end: vec3(1, 1, 0), durationMs: 50 },
+                    ];
+
+                    from(segments)
+                      .pipe(
+                        concatMap((segment) =>
+                          tween({ duration: segment.durationMs, ease: "linear" }).pipe(
+                            map((t) => lerpVec3(segment.start, segment.end, t)),
+                          ),
+                        ),
+                      )
+                      .subscribe((position) => {
+                        moveTo(position);
+                      });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`__fromSource(segments)`);
+    expect(result.code).toContain(`__concatMapSource(`);
+    expect(result.code).toContain(
+      `__tweenSource({ duration: segment.durationMs, ease: "linear" })`,
+    );
+    expect(result.code).toContain(`__mapSource(`);
+    expect(result.code).toContain(`__moveEntityTo(runner,`);
+  });
+
+  it("should lower shareLatest on reusable movement streams", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    const movement = from([
+                      { start: vec3(0, 0, 0), end: vec3(1, 0, 0), durationMs: 50 },
+                    ]).pipe(
+                      concatMap((segment) =>
+                        tween({ duration: segment.durationMs, ease: "linear" }).pipe(
+                          map((t) => lerpVec3(segment.start, segment.end, t)),
+                        ),
+                      ),
+                      shareLatest(),
+                    );
+
+                    movement.subscribe((position) => {
+                      moveTo(position);
+                    });
+
+                    combineLatest(frame(), movement).subscribe((parts) => {
+                      moveTo(parts[1]);
+                    });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`const movement = __shareLatestSource(__concatMapSource(`);
+    expect(result.code).toContain(
+      `__observeSource({ kind: "state", entity: runner, state: "idle" }, movement,`,
+    );
+    expect(result.code).toContain(`__combineLatest([__frameSource(), movement])`);
+  });
+
+  it("should wrap object literal arrow bodies inside observable map callbacks", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            runner: {
+              fsm: {
+                initial: "idle",
+                states: {
+                  idle: {}
+                },
+                onEnter: {
+                  idle(self, world) {
+                    from([{ start: vec3(0, 0, 0), end: vec3(1, 0, 0), durationMs: 50 }])
+                      .pipe(
+                        concatMap((segment) =>
+                          tween({ duration: segment.durationMs, ease: "linear" }).pipe(
+                            map((t) => ({
+                              position: lerpVec3(segment.start, segment.end, t),
+                              done: t >= 1,
+                            })),
+                          ),
+                        ),
+                        shareLatest(),
+                      )
+                      .subscribe((step) => {
+                        moveTo(step.position);
+                      });
+                  }
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(`=> ({ position: new Vector3(`);
+    expect(result.code).not.toContain(`=> { position: new Vector3(`);
+  });
+
   it("should lower fromEvent(...) observe sources into raw input event observers", () => {
     const result = compileSevenPlayTs(
       `
@@ -1502,67 +1652,6 @@ describe("generate/threejs", () => {
       `Sprite.source[tile] = __internRuntimeString(world, __spriteUrls.pixelCell);`,
     );
     expect(result.code).toContain(`Sprite.align[tile] = -1;`);
-  });
-
-  it("should lower path-follow components and helpers into the runtime capability", () => {
-    const result = compileSevenPlayTs(
-      `
-        const root = {
-          children: {
-            plate: {
-              components: {
-                pathFollow: {
-                  points: [vec2(0, 0), vec2(2, 0), vec2(2, 2)],
-                  speed: 2,
-                  orient: "tangent",
-                  offset: vec3(0, 0, 0.2),
-                }
-              },
-              onUpdate: {
-                tick(self, world) {
-                  startPath(self);
-                  const pos = pathPosition(self);
-                  const heading = pathHeading(self);
-                  const segment = pathSegment(self);
-                  const active = pathActive(self);
-                  const complete = pathComplete(self);
-                  log(pos.x + heading + segment + (active ? 1 : 0) + (complete ? 1 : 0));
-                  stopPath(self);
-                }
-              }
-            }
-          }
-        };
-      `,
-      {
-        backend: "threejs",
-        fileName: "playable.sp",
-      },
-    );
-
-    expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(
-      `import { PathFollow } from "@7play/three-runtime/runtime/components/path";`,
-    );
-    expect(result.code).toContain(
-      `import { attachPathFollow, getRuntimePathHeading as __getRuntimePathHeadingHelper, getRuntimePathPosition as __getRuntimePathPositionHelper, getRuntimePathSegment as __getRuntimePathSegmentHelper, isRuntimePathActive as __isRuntimePathActiveHelper, isRuntimePathComplete as __isRuntimePathCompleteHelper, registerRuntimePath as __registerRuntimePathHelper, startRuntimePath as __startRuntimePathHelper, stopRuntimePath as __stopRuntimePathHelper } from "@7play/three-runtime/runtime/path-follow";`,
-    );
-    expect(result.code).toContain(`attachPathFollow(__runtime);`);
-    expect(result.code).toContain(`addComponent(world, PathFollow, plate);`);
-    expect(result.code).toContain(
-      `PathFollow.pathId[plate] = __registerRuntimePath([new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(2, 2, 0)]);`,
-    );
-    expect(result.code).toContain(`PathFollow.speed[plate] = 2;`);
-    expect(result.code).toContain(
-      `PathFollow.orient[plate] = (("tangent") === "tangent" ? 1 : 0);`,
-    );
-    expect(result.code).toContain(`__startPath(plate);`);
-    expect(result.code).toContain(`const pos = __pathPosition(plate);`);
-    expect(result.code).toContain(`const heading = __pathHeading(plate);`);
-    expect(result.code).toContain(`const segment = __pathSegment(plate);`);
-    expect(result.code).toContain(`const active = __pathActive(plate);`);
-    expect(result.code).toContain(`const complete = __pathComplete(plate);`);
-    expect(result.code).toContain(`__stopPath(plate);`);
   });
 
   it("should lower explicit sprite alignment modes", () => {

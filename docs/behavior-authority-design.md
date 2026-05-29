@@ -152,10 +152,6 @@ Preferred pattern:
 
 Examples:
 
-- `pathFollow`
-  - declared as component data
-  - controlled by helpers like `startPath(...)` / `stopPath(...)`
-
 - sound
   - should move toward declared sound mappings on the entity
   - lowered to long-lived sound controllers

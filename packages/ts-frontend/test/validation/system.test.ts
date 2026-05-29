@@ -1308,7 +1308,7 @@ describe("validation/system", () => {
     );
   });
 
-  it("should accept spawn overrides for declared follow, pathFollow, and text components", () => {
+  it("should accept spawn overrides for declared follow and text components", () => {
     const result = compileSevenPlayTs(
       `
         const prefabs = {
@@ -1322,13 +1322,6 @@ describe("validation/system", () => {
               },
               follow: {
                 target: self
-              },
-              pathFollow: {
-                points: [vec2(0, 0), vec2(1, 0)],
-                speed: 1,
-                loop: false,
-                orient: "tangent",
-                offset: vec3(0, 0, 0)
               }
             }
           }
@@ -1346,13 +1339,6 @@ describe("validation/system", () => {
                 },
                 follow: {
                   target: self
-                },
-                pathFollow: {
-                  points: [vec2(0, 0), vec2(2, 0)],
-                  speed: 2,
-                  loop: true,
-                  orient: "tangent",
-                  offset: vec3(0, 0, 0.2)
                 }
               });
             }
@@ -1762,6 +1748,88 @@ describe("validation/system", () => {
                 tween({ duration: 120, ease: "linear" }).subscribe((t) => {
                   moveTo(tracer, lerpVec3(vec3(0, 0, 0), vec3(2, 4, 6), t));
                   log(lerp(0, 10, t));
+                });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept from sources with concatMap tween pipelines", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                const segments = [
+                  { start: vec3(0, 0, 0), end: vec3(1, 0, 0), durationMs: 50 },
+                  { start: vec3(1, 0, 0), end: vec3(1, 1, 0), durationMs: 50 },
+                ];
+
+                from(segments)
+                  .pipe(
+                    concatMap((segment) =>
+                      tween({ duration: segment.durationMs, ease: "linear" }).pipe(
+                        map((t) => lerpVec3(segment.start, segment.end, t)),
+                      ),
+                    ),
+                  )
+                  .subscribe((position) => {
+                    moveTo(position);
+                  });
+              }
+            }
+          }
+        };
+      `,
+      {
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("should accept shareLatest on reusable movement streams", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          fsm: {
+            initial: "idle",
+            states: {
+              idle: {}
+            },
+            onEnter: {
+              idle(self, world) {
+                const movement = from([
+                  { start: vec3(0, 0, 0), end: vec3(1, 0, 0), durationMs: 50 },
+                ]).pipe(
+                  concatMap((segment) =>
+                    tween({ duration: segment.durationMs, ease: "linear" }).pipe(
+                      map((t) => lerpVec3(segment.start, segment.end, t)),
+                    ),
+                  ),
+                  shareLatest(),
+                );
+
+                movement.subscribe((position) => {
+                  moveTo(position);
+                });
+
+                combineLatest(frame(), movement).subscribe((parts) => {
+                  moveTo(parts[1]);
                 });
               }
             }

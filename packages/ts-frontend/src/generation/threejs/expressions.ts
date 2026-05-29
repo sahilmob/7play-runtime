@@ -395,107 +395,6 @@ function emitSpawnOverrideInitBody(
       }
       continue;
     }
-
-    if (entry.key === "pathFollow" && entry.value.kind === "object-literal") {
-      const pointsValue = entry.value.entries.find((item) => item.key === "points")?.value;
-      const speedValue = entry.value.entries.find((item) => item.key === "speed")?.value;
-      const loopValue = entry.value.entries.find((item) => item.key === "loop")?.value;
-      const orientValue = entry.value.entries.find((item) => item.key === "orient")?.value;
-      const offsetValue = entry.value.entries.find((item) => item.key === "offset")?.value;
-      if (pointsValue) {
-        lines.push(`addComponent(world, PathFollow, ${targetBinding});`);
-        lines.push(
-          `PathFollow.pathId[${targetBinding}] = __registerRuntimePath(${emitExpression(
-            pointsValue,
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )});`,
-        );
-      }
-      if (speedValue) {
-        lines.push(
-          `PathFollow.speed[${targetBinding}] = ${emitExpression(
-            speedValue,
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )};`,
-        );
-      }
-      if (loopValue) {
-        lines.push(
-          `PathFollow.loop[${targetBinding}] = ${emitExpression(
-            loopValue,
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )} ? 1 : 0;`,
-        );
-      }
-      if (orientValue) {
-        const emittedOrient = emitExpression(
-          orientValue,
-          entity,
-          binding,
-          bindingMap,
-          names,
-          locals,
-          selfStoreBinding,
-        );
-        lines.push(
-          `PathFollow.orient[${targetBinding}] = ((${emittedOrient}) === "tangent" ? 1 : 0);`,
-        );
-      }
-      if (offsetValue) {
-        lines.push(
-          `PathFollow.offsetX[${targetBinding}] = ${emitVectorAxisExpression(
-            offsetValue,
-            "x",
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )};`,
-        );
-        lines.push(
-          `PathFollow.offsetY[${targetBinding}] = ${emitVectorAxisExpression(
-            offsetValue,
-            "y",
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )};`,
-        );
-        lines.push(
-          `PathFollow.offsetZ[${targetBinding}] = ${emitVectorAxisExpression(
-            offsetValue,
-            "z",
-            entity,
-            binding,
-            bindingMap,
-            names,
-            locals,
-            selfStoreBinding,
-          )};`,
-        );
-      }
-      continue;
-    }
   }
 
   return lines.join("\n");
@@ -1168,21 +1067,6 @@ export function emitExpression(
       }
       if (expression.helper === "overlap") {
         return `__overlap(${emitEntityExpression({ kind: "identifier", name: "self" }, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
-      }
-      if (expression.helper === "pathPosition") {
-        return `__pathPosition(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
-      }
-      if (expression.helper === "pathHeading") {
-        return `__pathHeading(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
-      }
-      if (expression.helper === "pathSegment") {
-        return `__pathSegment(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
-      }
-      if (expression.helper === "pathActive") {
-        return `__pathActive(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
-      }
-      if (expression.helper === "pathComplete") {
-        return `__pathComplete(${emitEntityExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)})`;
       }
       if (expression.helper === "transition") {
         return `__transitionState(${binding}, ${emitExpression(expression.args[0]!, entity, binding, bindingMap, names, locals, selfStoreBinding)}${expression.args[1] ? `, ${emitExpression(expression.args[1], entity, binding, bindingMap, names, locals, selfStoreBinding)}` : ""})`;

@@ -58,8 +58,6 @@ function createTransformWriteTestWorld() {
     claims: createRuntimeEntityClaimRegistry(),
     instances: undefined as never,
     metadata: {
-      pathDefinitions: [],
-      pathIds: new Map(),
       runtimeObjectIndexes: [],
       runtimeObjectSlots: [],
       namedEntitySlots: [],
@@ -128,7 +126,7 @@ describe("three-runtime/transform-writes", () => {
     expect(() => stageRuntimeEntityMovement(world, entity, 4, 5, 6, "drag")).not.toThrow();
 
     world.debug.transformConflicts = true;
-    stageRuntimeEntityRotation(world, entity, 0, 0, 10, "pathFollow");
+    stageRuntimeEntityRotation(world, entity, 0, 0, 10, "motion");
     expect(() => stageRuntimeEntityRotation(world, entity, 0, 0, 20, "controller")).toThrow(
       "rotation write conflict on entity",
     );

@@ -303,6 +303,30 @@ function lowerObservablePipeExpression(
       };
       continue;
     }
+    if (helper === "concatMap") {
+      const mapperArg = operator.getArguments()[0];
+      source = {
+        kind: "helper-call",
+        helper,
+        args: [
+          source,
+          mapperArg && (Node.isArrowFunction(mapperArg) || Node.isFunctionExpression(mapperArg))
+            ? lowerSourceMapper(mapperArg, entity, names)
+            : mapperArg && Node.isExpression(mapperArg)
+              ? lowerExpression(mapperArg, entity, names)
+              : { kind: "raw", text: "undefined" },
+        ],
+      };
+      continue;
+    }
+    if (helper === "shareLatest") {
+      source = {
+        kind: "helper-call",
+        helper,
+        args: [source],
+      };
+      continue;
+    }
     source = {
       kind: "helper-call",
       helper,

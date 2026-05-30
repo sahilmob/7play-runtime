@@ -12,7 +12,7 @@ import { Text as TroikaText } from "troika-three-text";
 import type { ThreeRuntime } from "./types";
 import { Position, Rotation, RuntimeFlags } from "./components/core";
 import { Anchor, Follow, Overlay, Size, Space, Text } from "./components/overlay";
-import { Sprite } from "./components/render";
+import { Sprite, SpriteSequence } from "./components/render";
 import { addRuntimeCleanup } from "./cleanup";
 import { addFrameSystem } from "./systems";
 import { observeRuntimeOnRemove, queryRuntime } from "./bitecs";
@@ -22,8 +22,12 @@ import { toRadians } from "../lib/helpers";
 
 type OverlaySpriteNode = {
   frameCount: number;
+  lastSource: string;
+  lastSequenceKey: string;
+  loadVersion: number;
   material: MeshBasicMaterial;
   mesh: Mesh;
+  sequenceTextures?: Texture[];
   texture?: Texture;
 };
 
@@ -41,6 +45,7 @@ export function attachOverlay(runtime: ThreeRuntime): void {
   const overlaySpriteQuery = queryRuntime([Space, Overlay, Size, Sprite, RuntimeFlags]);
   const overlayTextQuery = queryRuntime([Space, Overlay, Size, Text, RuntimeFlags]);
   const loader = new TextureLoader();
+  const sequenceTextureCache = new Map<string, Promise<Texture>>();
   const spriteNodes = new Map<number, OverlaySpriteNode>();
   const textNodes = new Map<number, OverlayTextNode>();
   const { overlayScene } = runtime;
@@ -68,7 +73,8 @@ export function attachOverlay(runtime: ThreeRuntime): void {
     runtime,
     () => {
       for (const entity of overlaySpriteQuery(runtime.world)) {
-        const node = ensureOverlaySpriteNode(runtime, entity, overlayScene, spriteNodes, loader);
+        const node = ensureOverlaySpriteNode(overlayScene, spriteNodes, entity);
+        syncOverlaySpriteTexture(runtime, entity, node, loader, sequenceTextureCache);
         updateOverlaySpriteNode(runtime, entity, node);
       }
       for (const entity of overlayTextQuery(runtime.world)) {
@@ -81,11 +87,9 @@ export function attachOverlay(runtime: ThreeRuntime): void {
 }
 
 function ensureOverlaySpriteNode(
-  runtime: ThreeRuntime,
-  entity: number,
   overlayScene: Scene,
   nodes: Map<number, OverlaySpriteNode>,
-  loader: TextureLoader,
+  entity: number,
 ): OverlaySpriteNode {
   const existing = nodes.get(entity);
   if (existing) {
@@ -104,20 +108,12 @@ function ensureOverlaySpriteNode(
 
   const node: OverlaySpriteNode = {
     frameCount: 1,
+    lastSource: "",
+    lastSequenceKey: "",
+    loadVersion: 0,
     material,
     mesh,
   };
-
-  const source = resolveRuntimeString(runtime.world, Sprite.source[entity]);
-  if (source) {
-    loader.load(source, (texture) => {
-      node.texture = texture;
-      texture.colorSpace = SRGBColorSpace;
-      material.map = texture;
-      material.needsUpdate = true;
-      node.frameCount = inferOverlayFrameCount(entity, texture);
-    });
-  }
 
   nodes.set(entity, node);
   return node;
@@ -250,6 +246,21 @@ function updateOverlaySpriteAnimation(
     return;
   }
 
+  if (node.sequenceTextures && node.sequenceTextures.length > 0) {
+    const fps = Sprite.fps[entity];
+    const frame =
+      fps > 0 ? Math.floor(runtime.world.time.elapsed * fps) % node.sequenceTextures.length : 0;
+    const currentTexture = node.sequenceTextures[frame]!;
+    if (node.material.map !== currentTexture) {
+      node.material.map = currentTexture;
+      node.material.needsUpdate = true;
+    }
+    node.texture = currentTexture;
+    currentTexture.repeat.set(1, 1);
+    currentTexture.offset.set(0, 0);
+    return;
+  }
+
   const frameWidth = Sprite.frameWidth[entity];
   const frameHeight = Sprite.frameHeight[entity];
   const fps = Sprite.fps[entity];
@@ -271,6 +282,136 @@ function inferOverlayFrameCount(entity: number, texture: Texture): number {
     return 1;
   }
   return Math.max(1, Math.round(image.width / frameWidth));
+}
+
+function syncOverlaySpriteTexture(
+  runtime: ThreeRuntime,
+  entity: number,
+  node: OverlaySpriteNode,
+  loader: TextureLoader,
+  sequenceTextureCache: Map<string, Promise<Texture>>,
+): void {
+  const source = resolveRuntimeString(runtime.world, Sprite.source[entity]);
+  const sequenceSources = resolveOverlaySpriteSequenceSources(entity);
+  const nextSequenceKey = sequenceSources.join("\n");
+  if (source === node.lastSource && nextSequenceKey === node.lastSequenceKey) {
+    return;
+  }
+
+  node.lastSource = source;
+  node.lastSequenceKey = nextSequenceKey;
+  node.loadVersion += 1;
+  const loadVersion = node.loadVersion;
+
+  if (node.texture && !node.sequenceTextures?.includes(node.texture)) {
+    node.texture.dispose();
+  }
+  node.texture = undefined;
+  node.sequenceTextures = undefined;
+  node.frameCount = 1;
+  node.material.map = null;
+  node.material.needsUpdate = true;
+
+  if (sequenceSources.length > 0) {
+    Promise.all(
+      sequenceSources.map((frameSource) =>
+        loadOverlaySequenceTexture(frameSource, loader, sequenceTextureCache),
+      ),
+    )
+      .then((textures) => {
+        if (loadVersion !== node.loadVersion) {
+          return;
+        }
+        node.sequenceTextures = textures;
+        node.frameCount = textures.length;
+        node.texture = textures[0];
+        node.material.map = textures[0] ?? null;
+        node.material.needsUpdate = true;
+      })
+      .catch(() => {
+        if (loadVersion !== node.loadVersion) {
+          return;
+        }
+        node.texture = undefined;
+        node.sequenceTextures = undefined;
+        node.frameCount = 1;
+        node.material.map = null;
+        node.material.needsUpdate = true;
+      });
+    return;
+  }
+
+  if (!source) {
+    return;
+  }
+
+  loader.load(
+    source,
+    (texture) => {
+      if (loadVersion !== node.loadVersion) {
+        texture.dispose();
+        return;
+      }
+      node.texture = texture;
+      configureOverlaySpriteTexture(texture);
+      node.material.map = texture;
+      node.material.needsUpdate = true;
+      node.frameCount = inferOverlayFrameCount(entity, texture);
+    },
+    undefined,
+    () => {
+      if (loadVersion !== node.loadVersion) {
+        return;
+      }
+      node.texture = undefined;
+      node.sequenceTextures = undefined;
+      node.frameCount = 1;
+      node.material.map = null;
+      node.material.needsUpdate = true;
+    },
+  );
+}
+
+function resolveOverlaySpriteSequenceSources(entity: number): string[] {
+  const sources = SpriteSequence.sources[entity];
+  if (!Array.isArray(sources)) {
+    return [];
+  }
+  return sources.filter((value): value is string => typeof value === "string" && value.length > 0);
+}
+
+function configureOverlaySpriteTexture(texture: Texture): void {
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+}
+
+function loadOverlaySequenceTexture(
+  source: string,
+  loader: TextureLoader,
+  cache: Map<string, Promise<Texture>>,
+): Promise<Texture> {
+  const cached = cache.get(source);
+  if (cached) {
+    return cached;
+  }
+
+  const pending = new Promise<Texture>((resolve, reject) => {
+    loader.load(
+      source,
+      (texture) => {
+        configureOverlaySpriteTexture(texture);
+        resolve(texture);
+      },
+      undefined,
+      reject,
+    );
+  }).catch((error) => {
+    cache.delete(source);
+    throw error;
+  });
+
+  cache.set(source, pending);
+  return pending;
 }
 
 function resolveOverlayRect(
@@ -319,7 +460,9 @@ function disposeOverlaySpriteNode(node: OverlaySpriteNode | undefined, overlaySc
   }
   overlayScene.remove(node.mesh);
   node.mesh.geometry.dispose();
-  node.material.map?.dispose();
+  if (!node.sequenceTextures?.includes(node.material.map as Texture)) {
+    node.material.map?.dispose();
+  }
   node.material.dispose();
 }
 

@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addRuntimeComponent, addRuntimeEntity } from "@/runtime/bitecs";
 import { createRuntimeEntityClaimRegistry } from "@/runtime/claim";
 import { RuntimeFlags, Transform } from "@/runtime/components/core";
-import { Sprite, Tint } from "@/runtime/components/render";
+import { Sprite, SpriteSequence, Tint } from "@/runtime/components/render";
 import { attachModelAssets } from "@/runtime/assets";
 import { getRuntimeObject3D } from "@/runtime/core";
 import { createRuntimeInstanceRegistry } from "@/runtime/instances";
@@ -165,6 +165,7 @@ describe("three-runtime/sprite-render", () => {
 
     attachSpriteRender(runtime);
     runRuntimeFrameSystems(runtime);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     runRuntimeFrameSystems(runtime);
 
     const object = getRuntimeObject3D(runtime, entity) as Group;
@@ -332,5 +333,60 @@ describe("three-runtime/sprite-render", () => {
 
     expect(spriteMesh.userData.__7playSpriteMesh).toBe(true);
     expect(spriteMaterial.map).toBeInstanceOf(Texture);
+  });
+
+  it("animates sprite frame sequences from cached textures", async () => {
+    const loadSpy = vi.spyOn(TextureLoader.prototype, "load").mockImplementation((url, onLoad) => {
+      const texture = new Texture({ width: 256, height: 256 } as HTMLImageElement);
+      onLoad?.(texture);
+      return texture as never;
+    });
+    const { runtime } = createSpriteRenderTestRuntime();
+    const entity = addRuntimeEntity(runtime.world);
+    addRuntimeComponent(runtime.world, RuntimeFlags, entity);
+    addRuntimeComponent(runtime.world, Transform, entity);
+    addRuntimeComponent(runtime.world, Sprite, entity);
+    runtime.world.registry.registerObject3D(entity, new Group());
+    RuntimeFlags.alive[entity] = 1;
+    RuntimeFlags.active[entity] = 1;
+    RuntimeFlags.visible[entity] = 1;
+    Sprite.align[entity] = -1;
+    Sprite.fps[entity] = 10;
+    SpriteSequence.sources[entity] = ["/belt-a.png", "/belt-b.png"];
+
+    attachSpriteRender(runtime);
+    runRuntimeFrameSystems(runtime);
+
+    const object = getRuntimeObject3D(runtime, entity) as Group;
+    const spriteMesh = object.children[0] as Mesh;
+    const spriteMaterial = spriteMesh.material as Mesh["material"] & {
+      map?: Texture | null;
+    };
+    for (let attempt = 0; attempt < 5 && !spriteMaterial.map; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      runRuntimeFrameSystems(runtime);
+    }
+    const firstTexture = spriteMaterial.map as Texture;
+
+    runtime.world.time.elapsed = 0.11;
+    runRuntimeFrameSystems(runtime);
+
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+    expect(loadSpy).toHaveBeenNthCalledWith(
+      1,
+      "/belt-a.png",
+      expect.any(Function),
+      undefined,
+      expect.any(Function),
+    );
+    expect(loadSpy).toHaveBeenNthCalledWith(
+      2,
+      "/belt-b.png",
+      expect.any(Function),
+      undefined,
+      expect.any(Function),
+    );
+    expect(spriteMaterial.map).toBeInstanceOf(Texture);
+    expect(spriteMaterial.map).not.toBe(firstTexture);
   });
 });

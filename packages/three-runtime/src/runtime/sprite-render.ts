@@ -12,7 +12,7 @@ import {
 import { addRuntimeCleanup } from "./cleanup";
 import { hasRuntimeComponent, observeRuntimeOnRemove, queryRuntime } from "./bitecs";
 import { RuntimeFlags, Transform } from "./components/core";
-import { Sprite, Tint } from "./components/render";
+import { Sprite, SpriteSequence, Tint } from "./components/render";
 import { Space } from "./components/overlay";
 import { getRuntimeObject3D } from "./core";
 import { resolveRuntimeString } from "./string-table";
@@ -22,9 +22,11 @@ import type { ThreeRuntime } from "./types";
 type WorldSpriteNode = {
   frameCount: number;
   lastSource: string;
+  lastSequenceKey: string;
   loadVersion: number;
   material: MeshBasicMaterial;
   mesh: Mesh;
+  sequenceTextures?: Texture[];
   texture?: Texture;
 };
 
@@ -38,6 +40,7 @@ export function attachSpriteRender(runtime: ThreeRuntime): void {
   const spriteQuery = queryRuntime([Sprite, Transform, RuntimeFlags]);
   const loader = new TextureLoader();
   const nodes = new Map<number, WorldSpriteNode>();
+  const sequenceTextureCache = new Map<string, Promise<Texture>>();
 
   const stopSpriteRemoveObserver = observeRuntimeOnRemove(runtime.world, Sprite, (entity) => {
     disposeWorldSpriteNode(nodes.get(entity));
@@ -58,7 +61,7 @@ export function attachSpriteRender(runtime: ThreeRuntime): void {
         continue;
       }
       const node = ensureWorldSpriteNode(runtime, entity, nodes);
-      syncWorldSpriteTexture(runtime, entity, node, loader);
+      syncWorldSpriteTexture(runtime, entity, node, loader, sequenceTextureCache);
       updateWorldSpriteNode(runtime, entity, node);
     }
   });
@@ -94,6 +97,7 @@ function ensureWorldSpriteNode(
   const node: WorldSpriteNode = {
     frameCount: 1,
     lastSource: "",
+    lastSequenceKey: "",
     loadVersion: 0,
     material,
     mesh,
@@ -111,6 +115,21 @@ function updateWorldSpriteNode(runtime: ThreeRuntime, entity: number, node: Worl
   node.material.color.set(tint);
 
   if (!node.texture) {
+    return;
+  }
+
+  if (node.sequenceTextures && node.sequenceTextures.length > 0) {
+    const fps = Sprite.fps[entity];
+    const frame =
+      fps > 0 ? Math.floor(runtime.world.time.elapsed * fps) % node.sequenceTextures.length : 0;
+    const currentTexture = node.sequenceTextures[frame]!;
+    if (node.material.map !== currentTexture) {
+      node.material.map = currentTexture;
+      node.material.needsUpdate = true;
+    }
+    node.texture = currentTexture;
+    currentTexture.repeat.set(1, 1);
+    currentTexture.offset.set(0, 0);
     return;
   }
 
@@ -157,23 +176,57 @@ function syncWorldSpriteTexture(
   entity: number,
   node: WorldSpriteNode,
   loader: TextureLoader,
+  sequenceTextureCache: Map<string, Promise<Texture>>,
 ): void {
   const source = resolveRuntimeString(runtime.world, Sprite.source[entity]);
-  if (source === node.lastSource) {
+  const sequenceSources = resolveSpriteSequenceSources(entity);
+  const nextSequenceKey = sequenceSources.join("\n");
+  if (source === node.lastSource && nextSequenceKey === node.lastSequenceKey) {
     return;
   }
 
   node.lastSource = source;
+  node.lastSequenceKey = nextSequenceKey;
   node.loadVersion += 1;
   const loadVersion = node.loadVersion;
 
-  if (node.texture) {
+  if (node.texture && !node.sequenceTextures?.includes(node.texture)) {
     node.texture.dispose();
-    node.texture = undefined;
   }
+  node.texture = undefined;
+  node.sequenceTextures = undefined;
   node.frameCount = 1;
   node.material.map = null;
   node.material.needsUpdate = true;
+
+  if (sequenceSources.length > 0) {
+    Promise.all(
+      sequenceSources.map((frameSource) =>
+        loadSequenceTexture(frameSource, loader, sequenceTextureCache),
+      ),
+    )
+      .then((textures) => {
+        if (loadVersion !== node.loadVersion) {
+          return;
+        }
+        node.sequenceTextures = textures;
+        node.frameCount = textures.length;
+        node.texture = textures[0];
+        node.material.map = textures[0] ?? null;
+        node.material.needsUpdate = true;
+      })
+      .catch(() => {
+        if (loadVersion !== node.loadVersion) {
+          return;
+        }
+        node.texture = undefined;
+        node.sequenceTextures = undefined;
+        node.frameCount = 1;
+        node.material.map = null;
+        node.material.needsUpdate = true;
+      });
+    return;
+  }
 
   if (!source) {
     return;
@@ -222,6 +275,43 @@ function configureWorldSpriteTexture(texture: Texture): void {
   texture.needsUpdate = true;
 }
 
+function resolveSpriteSequenceSources(entity: number): string[] {
+  const sources = SpriteSequence.sources[entity];
+  if (!Array.isArray(sources)) {
+    return [];
+  }
+  return sources.filter((value): value is string => typeof value === "string" && value.length > 0);
+}
+
+function loadSequenceTexture(
+  source: string,
+  loader: TextureLoader,
+  cache: Map<string, Promise<Texture>>,
+): Promise<Texture> {
+  const cached = cache.get(source);
+  if (cached) {
+    return cached;
+  }
+
+  const pending = new Promise<Texture>((resolve, reject) => {
+    loader.load(
+      source,
+      (texture) => {
+        configureWorldSpriteTexture(texture);
+        resolve(texture);
+      },
+      undefined,
+      reject,
+    );
+  }).catch((error) => {
+    cache.delete(source);
+    throw error;
+  });
+
+  cache.set(source, pending);
+  return pending;
+}
+
 function disposeWorldSpriteNode(node: WorldSpriteNode | undefined): void {
   if (!node) {
     return;
@@ -229,6 +319,8 @@ function disposeWorldSpriteNode(node: WorldSpriteNode | undefined): void {
 
   node.mesh.parent?.remove(node.mesh);
   node.mesh.geometry.dispose();
-  node.material.map?.dispose();
+  if (!node.sequenceTextures?.includes(node.material.map as Texture)) {
+    node.material.map?.dispose();
+  }
   node.material.dispose();
 }

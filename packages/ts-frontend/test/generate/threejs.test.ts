@@ -1682,7 +1682,7 @@ describe("generate/threejs", () => {
     expect(result.code).toContain(`const __spriteUrls = {`);
     expect(result.code).toContain(`pixelCell: "./pixel-cell.png"`);
     expect(result.code).toContain(
-      `import { Sprite } from "@7play/three-runtime/runtime/components/render";`,
+      `import { Sprite, SpriteSequence } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result.code).toContain(
       `import { attachSpriteRender } from "@7play/three-runtime/runtime/sprite-render";`,
@@ -2853,7 +2853,7 @@ describe("generate/threejs", () => {
       `import { Anchor, Follow, Overlay, Size, Space, Text } from "@7play/three-runtime/runtime/components/overlay";`,
     );
     expect(result.code).toContain(
-      `import { Sprite } from "@7play/three-runtime/runtime/components/render";`,
+      `import { Sprite, SpriteSequence } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result.code).toContain(
       `import { attachOverlay } from "@7play/three-runtime/runtime/overlay-space";`,
@@ -2887,7 +2887,7 @@ describe("generate/threejs", () => {
       `import { Anchor, Follow, Overlay, Size, Space, Text } from "@7play/three-runtime/runtime/components/overlay";`,
     );
     expect(result.code).toContain(
-      `import { Sprite } from "@7play/three-runtime/runtime/components/render";`,
+      `import { Sprite, SpriteSequence } from "@7play/three-runtime/runtime/components/render";`,
     );
     expect(result.code).toContain(
       `import { createDefaultJoystickBaseSprite, createDefaultJoystickThumbSprite, createDefaultTutorialSpriteSheet, DEFAULT_JOYSTICK_SIZE, DEFAULT_TUTORIAL_FPS, DEFAULT_TUTORIAL_FRAME_HEIGHT, DEFAULT_TUTORIAL_FRAME_WIDTH } from "@7play/three-runtime/runtime/default-hud";`,
@@ -2965,6 +2965,40 @@ describe("generate/threejs", () => {
       `let __tutorial_swipe_hasShown = __tutorial_swipe_initialVisible && 1.5 <= 0;`,
     );
     expect(result.code).toContain(`const __delay = __tutorial_swipe_hasShown ? 0.75 : 1.5;`);
+  });
+
+  it("should lower sprite frame sequences into sprite object stores", () => {
+    const result = compileSevenPlayTs(
+      `
+        const root = {
+          children: {
+            belt: {
+              components: {
+                sprite: {
+                  sources: ["./belt-0.png", "./belt-1.png", "./belt-2.png"],
+                  fps: 10
+                }
+              }
+            }
+          }
+        };
+      `,
+      {
+        backend: "threejs",
+        fileName: "playable.sp",
+      },
+    );
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.code).toContain(
+      `import { Sprite, SpriteSequence } from "@7play/three-runtime/runtime/components/render";`,
+    );
+    expect(result.code).toContain(`addComponent(world, Sprite, belt);`);
+    expect(result.code).toContain(
+      `SpriteSequence.sources[belt] = ["./belt-0.png", "./belt-1.png", "./belt-2.png"];`,
+    );
+    expect(result.code).toContain(`Sprite.source[belt] = 0;`);
+    expect(result.code).toContain(`Sprite.fps[belt] = 10;`);
   });
 
   it("should hoist local state storage for rendered prefab templates", () => {

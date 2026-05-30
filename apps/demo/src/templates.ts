@@ -4,6 +4,27 @@ import pedestalModelUrl from "./assets/models/pedestal.glb?url";
 import pixelFlowBeltStripUrl from "./assets/pixelflow/belt/belt-strip.png?url";
 import pixelFlowBeltStripVerticalUrl from "./assets/pixelflow/belt/belt-strip-vertical.png?url";
 import pixelFlowBeltTileUrl from "./assets/pixelflow/belt/belt-tile.png?url";
+import pixelFlowVerticalToUpUrl from "./assets/pixelflow/belt/vertical_to_up.png?url";
+import pixelFlowVerticalToUp01Url from "./assets/pixelflow/belt/vertical_to_up_01.png?url";
+import pixelFlowVerticalToUp02Url from "./assets/pixelflow/belt/vertical_to_up_02.png?url";
+import pixelFlowVerticalToUp03Url from "./assets/pixelflow/belt/vertical_to_up_03.png?url";
+import pixelFlowVerticalToUp04Url from "./assets/pixelflow/belt/vertical_to_up_04.png?url";
+import pixelFlowHorizontalToLeft01Url from "./assets/pixelflow/belt/horizontal_to_left_01.png?url";
+import pixelFlowHorizontalToLeft02Url from "./assets/pixelflow/belt/horizontal_to_left_02.png?url";
+import pixelFlowHorizontalToLeft03Url from "./assets/pixelflow/belt/horizontal_to_left_03.png?url";
+import pixelFlowHorizontalToLeft04Url from "./assets/pixelflow/belt/horizontal_to_left_04.png?url";
+import pixelFlowCornerInnerTopLeft01Url from "./assets/pixelflow/belt/corner_inner_top_left_01.png?url";
+import pixelFlowCornerInnerTopLeft02Url from "./assets/pixelflow/belt/corner_inner_top_left_02.png?url";
+import pixelFlowCornerInnerTopLeft03Url from "./assets/pixelflow/belt/corner_inner_top_left_03.png?url";
+import pixelFlowCornerInnerTopLeft04Url from "./assets/pixelflow/belt/corner_inner_top_left_04.png?url";
+import pixelFlowCornerInnerBottomRight01Url from "./assets/pixelflow/belt/corner_inner_bottom_right_01.png?url";
+import pixelFlowCornerInnerBottomRight02Url from "./assets/pixelflow/belt/corner_inner_bottom_right_02.png?url";
+import pixelFlowCornerInnerBottomRight03Url from "./assets/pixelflow/belt/corner_inner_bottom_right_03.png?url";
+import pixelFlowCornerInnerBottomRight04Url from "./assets/pixelflow/belt/corner_inner_bottom_right_04.png?url";
+import pixelFlowVerticalToDown01Url from "./assets/pixelflow/belt/vertical_to_down_01.png?url";
+import pixelFlowVerticalToDown02Url from "./assets/pixelflow/belt/vertical_to_down_02.png?url";
+import pixelFlowVerticalToDown03Url from "./assets/pixelflow/belt/vertical_to_down_03.png?url";
+import pixelFlowVerticalToDown04Url from "./assets/pixelflow/belt/vertical_to_down_04.png?url";
 import pixelFlowPropSquareUrl from "./assets/pixelflow/props/prop-square.png?url";
 import pixelFlowPropSquareInsetUrl from "./assets/pixelflow/props/prop-square-inset.png?url";
 import pixelFlowPropSquareRedUrl from "./assets/pixelflow/props/prop-square-red.png?url";
@@ -37,6 +58,27 @@ const assetReplacements: ReadonlyArray<[string, string]> = [
   ["./pixelflow/belt/belt-strip.png", pixelFlowBeltStripUrl],
   ["./pixelflow/belt/belt-strip-vertical.png", pixelFlowBeltStripVerticalUrl],
   ["./pixelflow/belt/belt-tile.png", pixelFlowBeltTileUrl],
+  ["./pixelflow/belt/vertical_to_up.png", pixelFlowVerticalToUpUrl],
+  ["./pixelflow/belt/vertical_to_up_01.png", pixelFlowVerticalToUp01Url],
+  ["./pixelflow/belt/vertical_to_up_02.png", pixelFlowVerticalToUp02Url],
+  ["./pixelflow/belt/vertical_to_up_03.png", pixelFlowVerticalToUp03Url],
+  ["./pixelflow/belt/vertical_to_up_04.png", pixelFlowVerticalToUp04Url],
+  ["./pixelflow/belt/horizontal_to_left_01.png", pixelFlowHorizontalToLeft01Url],
+  ["./pixelflow/belt/horizontal_to_left_02.png", pixelFlowHorizontalToLeft02Url],
+  ["./pixelflow/belt/horizontal_to_left_03.png", pixelFlowHorizontalToLeft03Url],
+  ["./pixelflow/belt/horizontal_to_left_04.png", pixelFlowHorizontalToLeft04Url],
+  ["./pixelflow/belt/corner_inner_top_left_01.png", pixelFlowCornerInnerTopLeft01Url],
+  ["./pixelflow/belt/corner_inner_top_left_02.png", pixelFlowCornerInnerTopLeft02Url],
+  ["./pixelflow/belt/corner_inner_top_left_03.png", pixelFlowCornerInnerTopLeft03Url],
+  ["./pixelflow/belt/corner_inner_top_left_04.png", pixelFlowCornerInnerTopLeft04Url],
+  ["./pixelflow/belt/corner_inner_bottom_right_01.png", pixelFlowCornerInnerBottomRight01Url],
+  ["./pixelflow/belt/corner_inner_bottom_right_02.png", pixelFlowCornerInnerBottomRight02Url],
+  ["./pixelflow/belt/corner_inner_bottom_right_03.png", pixelFlowCornerInnerBottomRight03Url],
+  ["./pixelflow/belt/corner_inner_bottom_right_04.png", pixelFlowCornerInnerBottomRight04Url],
+  ["./pixelflow/belt/vertical_to_down_01.png", pixelFlowVerticalToDown01Url],
+  ["./pixelflow/belt/vertical_to_down_02.png", pixelFlowVerticalToDown02Url],
+  ["./pixelflow/belt/vertical_to_down_03.png", pixelFlowVerticalToDown03Url],
+  ["./pixelflow/belt/vertical_to_down_04.png", pixelFlowVerticalToDown04Url],
   ["./pixelflow/props/prop-square.png", pixelFlowPropSquareUrl],
   ["./pixelflow/props/prop-square-inset.png", pixelFlowPropSquareInsetUrl],
   ["./pixelflow/props/prop-square-red.png", pixelFlowPropSquareRedUrl],

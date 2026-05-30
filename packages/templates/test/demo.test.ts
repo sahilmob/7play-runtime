@@ -120,16 +120,34 @@ describe("@7play/templates/demo", () => {
     expect(result.code).not.toContain(`plates_item_state.progress`);
     expect(result.code).not.toContain(`plates_item_state.cooldown`);
     expect(result.code).not.toContain(`plates_item_state.heading`);
-    expect(result.code).toContain(`const leftBelt = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`const leftBelt = [];`);
+    expect(result.code).toContain(`world.leftBelt = leftBelt;`);
     expect(result.code).toContain(`const rackShelf = __createRuntimeEntity(new Group(), root);`);
     expect(result.code).toContain(
       `const dropZoneFrame = __createRuntimeEntity(new Group(), root);`,
     );
+    expect(result.code).toContain(`__renderTemplate_prefab_leftBeltTile = (`);
     expect(result.code).toContain(
-      `Sprite.source[leftBelt] = __internRuntimeString(world, __spriteUrls.beltStripVertical);`,
+      `SpriteSequence.sources[____renderTemplate_prefab_leftBeltTileRoot] = ["./pixelflow/belt/vertical_to_down_01.png", "./pixelflow/belt/vertical_to_down_02.png", "./pixelflow/belt/vertical_to_down_03.png", "./pixelflow/belt/vertical_to_down_04.png"];`,
     );
-    expect(result.code).toContain(`const topBelt = __createRuntimeEntity(new Group(), root);`);
-    expect(result.code).toContain(`const rightBelt = __createRuntimeEntity(new Group(), root);`);
+    expect(result.code).toContain(`const topBelt = [];`);
+    expect(result.code).toContain(`world.topBelt = topBelt;`);
+    expect(result.code).toContain(`__renderTemplate_prefab_topBeltTile = (`);
+    expect(result.code).toContain(
+      `SpriteSequence.sources[____renderTemplate_prefab_topBeltTileRoot] = ["./pixelflow/belt/horizontal_to_left_01.png", "./pixelflow/belt/horizontal_to_left_02.png", "./pixelflow/belt/horizontal_to_left_03.png", "./pixelflow/belt/horizontal_to_left_04.png"];`,
+    );
+    expect(result.code).toContain(`const rightBelt = [];`);
+    expect(result.code).toContain(`world.rightBelt = rightBelt;`);
+    expect(result.code).toContain(`__renderTemplate_prefab_rightBeltTile = (`);
+    expect(result.code).toContain(
+      `SpriteSequence.sources[____renderTemplate_prefab_rightBeltTileRoot] = ["./pixelflow/belt/vertical_to_up.png", "./pixelflow/belt/vertical_to_up_01.png", "./pixelflow/belt/vertical_to_up_02.png", "./pixelflow/belt/vertical_to_up_03.png", "./pixelflow/belt/vertical_to_up_04.png"];`,
+    );
+    expect(result.code).toContain(
+      `SpriteSequence.sources[rightBeltCorner] = ["./pixelflow/belt/corner_inner_bottom_right_01.png", "./pixelflow/belt/corner_inner_bottom_right_02.png", "./pixelflow/belt/corner_inner_bottom_right_03.png", "./pixelflow/belt/corner_inner_bottom_right_04.png"];`,
+    );
+    expect(result.code).toContain(
+      `SpriteSequence.sources[leftBeltCorner] = ["./pixelflow/belt/corner_inner_top_left_01.png", "./pixelflow/belt/corner_inner_top_left_02.png", "./pixelflow/belt/corner_inner_top_left_03.png", "./pixelflow/belt/corner_inner_top_left_04.png"];`,
+    );
     expect(result.code).toContain(
       `const movement = __shareLatestSource(__concatMapSource(__fromSource(beltSegments),`,
     );
@@ -171,7 +189,7 @@ describe("@7play/templates/demo", () => {
     expect(result.code).toContain(`__transitionState(__platesItem, "DEPLETE");`);
     expect(result.code).toContain(`__transitionState(__propsItem, "RETURN_HOME");`);
     expect(result.code).toContain(`durationMs: 2791`);
-    expect(result.code).toContain(`durationMs: 4419`);
+    expect(result.code).toContain(`durationMs: 4312`);
     expect(result.code).not.toContain(`candidateCells`);
     expect(result.code).not.toContain(`.perimeter`);
     expect(result.code).not.toContain(`.alive`);
@@ -185,8 +203,8 @@ describe("@7play/templates/demo", () => {
     });
 
     expect(result.diagnostics).toHaveLength(0);
-    expect(result.code).toContain(`new Vector3(3.8, -1.6, 0.2)`);
-    expect(result.code).toContain(`new Vector3(-3.8, 3.2, 0.2)`);
+    expect(result.code).toContain(`new Vector3(3.70859375, -1.6, 0.2)`);
+    expect(result.code).toContain(`new Vector3(-3.70859375, 3.1695312500000004, 0.2)`);
     expect(result.code).toContain(`direction: new Vector3(-1, 0, 0)`);
     expect(result.code).toContain(`direction: new Vector3(0, -1, 0)`);
     expect(result.code).toContain(`direction: new Vector3(1, 0, 0)`);

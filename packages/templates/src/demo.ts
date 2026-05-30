@@ -68,25 +68,74 @@ const pixelFlowConveyorTopY = 3.2;
 const pixelFlowConveyorBottomY = -1.6;
 const pixelFlowConveyorRailX = 3.8;
 const pixelFlowConveyorRailWidth = 0.78;
-const pixelFlowConveyorRailHeight = pixelFlowConveyorTopY - pixelFlowConveyorBottomY;
 const pixelFlowConveyorRailCenterY = (pixelFlowConveyorTopY + pixelFlowConveyorBottomY) / 2;
-const pixelFlowConveyorTopWidth = pixelFlowConveyorRailX * 2;
 const pixelFlowConveyorSpeed = 1.72;
+
+// Belt art is authored on a 256px tile grid, so keep visual tuning in pixel units.
+const pixelFlowBeltArtTilePx = 256;
+const pixelFlowBeltEdgeTrimPx = 10;
+const pixelFlowBeltSideInsetPx = 20;
+const pixelFlowTopCornerYOffsetPx = 3;
+const pixelFlowTopRightCornerXOffsetPx = 4;
+const pixelFlowTopLeftCornerYOffsetPx = -2;
+const pixelFlowBeltPxToWorld = pixelFlowConveyorRailWidth / pixelFlowBeltArtTilePx;
+
+const pixelFlowRightBeltTileCount = 6;
+const pixelFlowRightBeltTileHeight = pixelFlowConveyorRailWidth;
+const pixelFlowVerticalBeltEdgeOffset = pixelFlowBeltPxToWorld * pixelFlowBeltEdgeTrimPx;
+const pixelFlowSideVisualInset = pixelFlowBeltPxToWorld * pixelFlowBeltSideInsetPx;
+const pixelFlowRightBeltStackHeight = pixelFlowRightBeltTileHeight * pixelFlowRightBeltTileCount;
+const pixelFlowRightBeltYOffset = -0.24;
+const pixelFlowRightBeltStartY =
+  pixelFlowConveyorRailCenterY -
+  pixelFlowRightBeltStackHeight / 2 +
+  pixelFlowRightBeltTileHeight / 2 +
+  pixelFlowRightBeltYOffset;
+const pixelFlowLeftBeltTileCount = pixelFlowRightBeltTileCount;
+const pixelFlowLeftBeltTileHeight = pixelFlowConveyorRailWidth;
+const pixelFlowLeftBeltStackHeight = pixelFlowLeftBeltTileHeight * pixelFlowLeftBeltTileCount;
+const pixelFlowLeftBeltYOffset = -0.24;
+const pixelFlowLeftBeltStartY =
+  pixelFlowConveyorRailCenterY -
+  pixelFlowLeftBeltStackHeight / 2 +
+  pixelFlowLeftBeltTileHeight / 2 +
+  pixelFlowLeftBeltYOffset;
+const pixelFlowTopBeltTileCount = 9;
+const pixelFlowTopBeltTileWidth = pixelFlowConveyorRailWidth;
+const pixelFlowTopBeltStackWidth = pixelFlowTopBeltTileWidth * pixelFlowTopBeltTileCount;
+const pixelFlowTopBeltCornerOverlap = pixelFlowBeltPxToWorld * pixelFlowBeltEdgeTrimPx;
+const pixelFlowTopBeltYOffset = -pixelFlowBeltPxToWorld * pixelFlowBeltEdgeTrimPx;
+const pixelFlowTopCornerInset = pixelFlowBeltPxToWorld * pixelFlowBeltEdgeTrimPx;
+const pixelFlowTopCornerYOffset = pixelFlowBeltPxToWorld * pixelFlowTopCornerYOffsetPx;
+const pixelFlowTopRightCornerXOffset = pixelFlowBeltPxToWorld * pixelFlowTopRightCornerXOffsetPx;
+const pixelFlowTopLeftCornerYOffset = pixelFlowBeltPxToWorld * pixelFlowTopLeftCornerYOffsetPx;
+const pixelFlowRightBeltPathX =
+  pixelFlowConveyorRailX - pixelFlowVerticalBeltEdgeOffset - pixelFlowSideVisualInset;
+const pixelFlowLeftBeltPathX = -pixelFlowRightBeltPathX;
+const pixelFlowTopBeltRunLeftX =
+  -pixelFlowConveyorRailX + pixelFlowConveyorRailWidth - pixelFlowTopBeltCornerOverlap;
+const pixelFlowTopBeltRunRightX =
+  pixelFlowConveyorRailX - pixelFlowConveyorRailWidth + pixelFlowTopBeltCornerOverlap;
+const pixelFlowTopBeltRunCenterX = (pixelFlowTopBeltRunLeftX + pixelFlowTopBeltRunRightX) / 2;
+const pixelFlowTopBeltStartX =
+  pixelFlowTopBeltRunCenterX - pixelFlowTopBeltStackWidth / 2 + pixelFlowTopBeltTileWidth / 2;
 const pixelFlowRightRailSegment = {
-  start: { x: pixelFlowConveyorRailX, y: pixelFlowConveyorBottomY },
-  end: { x: pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
+  start: { x: pixelFlowRightBeltPathX, y: pixelFlowConveyorBottomY },
+  end: { x: pixelFlowRightBeltPathX, y: pixelFlowConveyorTopY + pixelFlowTopBeltYOffset },
   durationMs:
     (Math.hypot(0, pixelFlowConveyorTopY - pixelFlowConveyorBottomY) / pixelFlowConveyorSpeed) *
     1000,
 } as const;
 const pixelFlowTopRailSegment = {
-  start: { x: pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
-  end: { x: -pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
-  durationMs: (Math.hypot(pixelFlowConveyorRailX * 2, 0) / pixelFlowConveyorSpeed) * 1000,
+  start: { x: pixelFlowRightBeltPathX, y: pixelFlowConveyorTopY + pixelFlowTopBeltYOffset },
+  end: { x: pixelFlowLeftBeltPathX, y: pixelFlowConveyorTopY + pixelFlowTopBeltYOffset },
+  durationMs:
+    (Math.hypot(pixelFlowRightBeltPathX - pixelFlowLeftBeltPathX, 0) / pixelFlowConveyorSpeed) *
+    1000,
 } as const;
 const pixelFlowLeftRailSegment = {
-  start: { x: -pixelFlowConveyorRailX, y: pixelFlowConveyorTopY },
-  end: { x: -pixelFlowConveyorRailX, y: pixelFlowConveyorBottomY },
+  start: { x: pixelFlowLeftBeltPathX, y: pixelFlowConveyorTopY + pixelFlowTopBeltYOffset },
+  end: { x: pixelFlowLeftBeltPathX, y: pixelFlowConveyorBottomY },
   durationMs:
     (Math.hypot(0, pixelFlowConveyorTopY - pixelFlowConveyorBottomY) / pixelFlowConveyorSpeed) *
     1000,
@@ -596,6 +645,55 @@ const prefabs = {
       tint: { color: self.components.rackPadData.tint },
     },
   },
+  rightBeltTile: {
+    components: {
+      pos: { pos: vec3(0, 0, 0.16) },
+      sprite: {
+        sources: [
+          "./pixelflow/belt/vertical_to_up.png",
+          "./pixelflow/belt/vertical_to_up_01.png",
+          "./pixelflow/belt/vertical_to_up_02.png",
+          "./pixelflow/belt/vertical_to_up_03.png",
+          "./pixelflow/belt/vertical_to_up_04.png",
+        ],
+        fps: 10,
+      },
+      scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowRightBeltTileHeight}, 1) },
+      rotate: { rotation: vec3(0, 0, 0) },
+    },
+  },
+  leftBeltTile: {
+    components: {
+      pos: { pos: vec3(0, 0, 0.16) },
+      sprite: {
+        sources: [
+          "./pixelflow/belt/vertical_to_down_01.png",
+          "./pixelflow/belt/vertical_to_down_02.png",
+          "./pixelflow/belt/vertical_to_down_03.png",
+          "./pixelflow/belt/vertical_to_down_04.png",
+        ],
+        fps: 10,
+      },
+      scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowLeftBeltTileHeight}, 1) },
+      rotate: { rotation: vec3(0, 0, 0) },
+    },
+  },
+  topBeltTile: {
+    components: {
+      pos: { pos: vec3(0, 0, 0.16) },
+      sprite: {
+        sources: [
+          "./pixelflow/belt/horizontal_to_left_01.png",
+          "./pixelflow/belt/horizontal_to_left_02.png",
+          "./pixelflow/belt/horizontal_to_left_03.png",
+          "./pixelflow/belt/horizontal_to_left_04.png",
+        ],
+        fps: 10,
+      },
+      scale: { vec3: vec3(${pixelFlowTopBeltTileWidth}, ${pixelFlowConveyorRailWidth}, 1) },
+      rotate: { rotation: vec3(0, 0, 0) },
+    },
+  },
   boardPixel: {
     components: {
       cellData: {
@@ -879,42 +977,83 @@ const root = {
         tint: { color: "#1c2231" },
       },
     },
-    leftBelt: {
-      components: {
-        sprite: { source: beltStripVertical },
-        pos: { pos: vec3(-${pixelFlowConveyorRailX}, ${pixelFlowConveyorRailCenterY}, 0.16) },
-        scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailHeight}, 1) },
-        rotate: { rotation: vec3(0, 0, 0) },
-      },
-    },
-    topBelt: {
-      components: {
-        sprite: { source: beltStrip },
-        pos: { pos: vec3(0, ${pixelFlowConveyorTopY}, 0.16) },
-        scale: { vec3: vec3(${pixelFlowConveyorTopWidth}, ${pixelFlowConveyorRailWidth}, 1) },
-        rotate: { rotation: vec3(0, 0, 0) },
-      },
-    },
-    rightBelt: {
-      components: {
-        sprite: { source: beltStripVertical },
-        pos: { pos: vec3(${pixelFlowConveyorRailX}, ${pixelFlowConveyorRailCenterY}, 0.16) },
-        scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailHeight}, 1) },
-        rotate: { rotation: vec3(0, 0, 0) },
-      },
-    },
+    leftBelt: collection(prefabs.leftBeltTile, {
+      from: map(range(${pixelFlowLeftBeltTileCount}), (_tile, tileIndex) => ({
+        pos: vec3(
+          -${pixelFlowConveyorRailX - pixelFlowVerticalBeltEdgeOffset - pixelFlowSideVisualInset},
+          ${pixelFlowLeftBeltStartY} + tileIndex * ${pixelFlowLeftBeltTileHeight},
+          0.16,
+        ),
+      })),
+    }),
+    topBelt: collection(prefabs.topBeltTile, {
+      from: map(range(${pixelFlowTopBeltTileCount}), (_tile, tileIndex) => ({
+        pos: vec3(
+          ${pixelFlowTopBeltStartX} + tileIndex * ${pixelFlowTopBeltTileWidth},
+          ${pixelFlowConveyorTopY + pixelFlowTopBeltYOffset},
+          0.16,
+        ),
+      })),
+    }),
+    rightBelt: collection(prefabs.rightBeltTile, {
+      from: map(range(${pixelFlowRightBeltTileCount}), (_tile, tileIndex) => ({
+        pos: vec3(
+          ${pixelFlowConveyorRailX - pixelFlowVerticalBeltEdgeOffset - pixelFlowSideVisualInset},
+          ${pixelFlowRightBeltStartY} + tileIndex * ${pixelFlowRightBeltTileHeight},
+          0.16,
+        ),
+      })),
+    }),
     leftBeltCorner: {
       components: {
-        sprite: { source: beltTile },
-        pos: { pos: vec3(-${pixelFlowConveyorRailX}, ${pixelFlowConveyorTopY}, 0.16) },
+        sprite: {
+          sources: [
+            "./pixelflow/belt/corner_inner_top_left_01.png",
+            "./pixelflow/belt/corner_inner_top_left_02.png",
+            "./pixelflow/belt/corner_inner_top_left_03.png",
+            "./pixelflow/belt/corner_inner_top_left_04.png",
+          ],
+          fps: 10,
+        },
+        pos: {
+          pos: vec3(
+            -${pixelFlowConveyorRailX - pixelFlowTopCornerInset - pixelFlowSideVisualInset},
+            ${
+              pixelFlowConveyorTopY -
+              pixelFlowTopCornerInset +
+              pixelFlowTopCornerYOffset +
+              pixelFlowTopLeftCornerYOffset
+            },
+            0.18,
+          ),
+        },
         scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailWidth}, 1) },
         rotate: { rotation: vec3(0, 0, 0) },
       },
     },
     rightBeltCorner: {
       components: {
-        sprite: { source: beltTile },
-        pos: { pos: vec3(${pixelFlowConveyorRailX}, ${pixelFlowConveyorTopY}, 0.16) },
+        sprite: {
+          sources: [
+            "./pixelflow/belt/corner_inner_bottom_right_01.png",
+            "./pixelflow/belt/corner_inner_bottom_right_02.png",
+            "./pixelflow/belt/corner_inner_bottom_right_03.png",
+            "./pixelflow/belt/corner_inner_bottom_right_04.png",
+          ],
+          fps: 10,
+        },
+        pos: {
+          pos: vec3(
+            ${
+              pixelFlowConveyorRailX -
+              pixelFlowTopCornerInset -
+              pixelFlowSideVisualInset +
+              pixelFlowTopRightCornerXOffset
+            },
+            ${pixelFlowConveyorTopY - pixelFlowTopCornerInset + pixelFlowTopCornerYOffset},
+            0.18,
+          ),
+        },
         scale: { vec3: vec3(${pixelFlowConveyorRailWidth}, ${pixelFlowConveyorRailWidth}, 1) },
         rotate: { rotation: vec3(0, 0, 90) },
       },

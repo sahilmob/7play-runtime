@@ -186,6 +186,7 @@ export const COMPONENT_OPTION_CATEGORIES = {
   },
   sprite: {
     source: "string",
+    sources: "structured",
     align: "string",
     frameWidth: "scalar",
     frameHeight: "scalar",
@@ -550,7 +551,8 @@ export type BuiltinComponentConfigMap = {
     target: Entity;
   };
   sprite?: {
-    source: Str;
+    source?: Str;
+    sources?: readonly Str[];
     align?: Str;
     frameWidth?: Scalar;
     frameHeight?: Scalar;

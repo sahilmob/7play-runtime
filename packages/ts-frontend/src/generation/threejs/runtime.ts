@@ -38,6 +38,7 @@ export function generateRuntimeImports(
   const renderComponentImports = [
     features.model ? "ModelRef" : "",
     features.sprite || options?.overlay ? "Sprite" : "",
+    features.sprite || options?.overlay ? "SpriteSequence" : "",
     features.tint ? "Tint" : "",
   ].filter(Boolean);
 

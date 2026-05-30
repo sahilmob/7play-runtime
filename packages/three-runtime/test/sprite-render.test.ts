@@ -270,6 +270,35 @@ describe("three-runtime/sprite-render", () => {
     expect(texture.minFilter).not.toBe(NearestFilter);
   });
 
+  it("preserves world sprite aspect ratio from the source texture", async () => {
+    vi.spyOn(TextureLoader.prototype, "load").mockImplementation((url, onLoad) => {
+      const texture = new Texture({ width: 19, height: 34 } as HTMLImageElement);
+      onLoad?.(texture);
+      return texture as never;
+    });
+    const { runtime } = createSpriteRenderTestRuntime();
+    const entity = addRuntimeEntity(runtime.world);
+    addRuntimeComponent(runtime.world, RuntimeFlags, entity);
+    addRuntimeComponent(runtime.world, Transform, entity);
+    addRuntimeComponent(runtime.world, Sprite, entity);
+    runtime.world.registry.registerObject3D(entity, new Group());
+    RuntimeFlags.alive[entity] = 1;
+    RuntimeFlags.active[entity] = 1;
+    RuntimeFlags.visible[entity] = 1;
+    Sprite.align[entity] = -1;
+    Sprite.source[entity] = internRuntimeString(runtime.world, "/pixel-red.png");
+
+    attachSpriteRender(runtime);
+    runRuntimeFrameSystems(runtime);
+    runRuntimeFrameSystems(runtime);
+
+    const object = getRuntimeObject3D(runtime, entity) as Group;
+    const spriteMesh = object.children[0] as Mesh;
+
+    expect(spriteMesh.scale.x).toBeCloseTo(19 / 34, 5);
+    expect(spriteMesh.scale.y).toBeCloseTo(1, 5);
+  });
+
   it("loads repeated world sprite sources per entity", async () => {
     const loadSpy = vi.spyOn(TextureLoader.prototype, "load").mockImplementation((url, onLoad) => {
       const texture = new Texture({} as HTMLImageElement);

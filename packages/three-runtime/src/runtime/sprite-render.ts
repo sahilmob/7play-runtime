@@ -130,6 +130,7 @@ function updateWorldSpriteNode(runtime: ThreeRuntime, entity: number, node: Worl
     node.texture = currentTexture;
     currentTexture.repeat.set(1, 1);
     currentTexture.offset.set(0, 0);
+    applyWorldSpriteAspectScale(entity, node.mesh, currentTexture);
     return;
   }
 
@@ -140,11 +141,13 @@ function updateWorldSpriteNode(runtime: ThreeRuntime, entity: number, node: Worl
     const frame = Math.floor(runtime.world.time.elapsed * fps) % node.frameCount;
     node.texture.repeat.set(1 / node.frameCount, 1);
     node.texture.offset.set(frame / node.frameCount, 0);
+    applyWorldSpriteAspectScale(entity, node.mesh, node.texture);
     return;
   }
 
   node.texture.repeat.set(1, 1);
   node.texture.offset.set(0, 0);
+  applyWorldSpriteAspectScale(entity, node.mesh, node.texture);
 }
 
 function inferFrameCount(entity: number, texture: Texture): number {
@@ -154,6 +157,21 @@ function inferFrameCount(entity: number, texture: Texture): number {
     return 1;
   }
   return Math.max(1, Math.round(image.width / frameWidth));
+}
+
+function applyWorldSpriteAspectScale(entity: number, mesh: Mesh, texture: Texture): void {
+  const frameWidth = Sprite.frameWidth[entity];
+  const frameHeight = Sprite.frameHeight[entity];
+  const image = texture.image as { width?: number; height?: number } | undefined;
+  const sourceWidth = frameWidth > 0 ? frameWidth : (image?.width ?? 0);
+  const sourceHeight = frameHeight > 0 ? frameHeight : (image?.height ?? 0);
+  if (sourceWidth <= 0 || sourceHeight <= 0) {
+    mesh.scale.set(1, 1, 1);
+    return;
+  }
+
+  const maxDimension = Math.max(sourceWidth, sourceHeight);
+  mesh.scale.set(sourceWidth / maxDimension, sourceHeight / maxDimension, 1);
 }
 
 function resolveWorldSpriteEuler(

@@ -128,25 +128,25 @@ describe("@7play/templates/demo", () => {
     );
     expect(result.code).toContain(`__renderTemplate_prefab_leftBeltTile = (`);
     expect(result.code).toContain(
-      `SpriteSequence.sources[____renderTemplate_prefab_leftBeltTileRoot] = ["./pixelflow/belt/vertical_to_down_01.png", "./pixelflow/belt/vertical_to_down_02.png", "./pixelflow/belt/vertical_to_down_03.png", "./pixelflow/belt/vertical_to_down_04.png"];`,
+      `SpriteSequence.sources[____renderTemplate_prefab_leftBeltTileRoot] = ["./pixelflow/belt/vertical_to_down_01.svg", "./pixelflow/belt/vertical_to_down_02.svg", "./pixelflow/belt/vertical_to_down_03.svg", "./pixelflow/belt/vertical_to_down_04.svg"];`,
     );
     expect(result.code).toContain(`const topBelt = [];`);
     expect(result.code).toContain(`world.topBelt = topBelt;`);
     expect(result.code).toContain(`__renderTemplate_prefab_topBeltTile = (`);
     expect(result.code).toContain(
-      `SpriteSequence.sources[____renderTemplate_prefab_topBeltTileRoot] = ["./pixelflow/belt/horizontal_to_left_01.png", "./pixelflow/belt/horizontal_to_left_02.png", "./pixelflow/belt/horizontal_to_left_03.png", "./pixelflow/belt/horizontal_to_left_04.png"];`,
+      `SpriteSequence.sources[____renderTemplate_prefab_topBeltTileRoot] = ["./pixelflow/belt/horizontal_to_left_01.svg", "./pixelflow/belt/horizontal_to_left_02.svg", "./pixelflow/belt/horizontal_to_left_03.svg", "./pixelflow/belt/horizontal_to_left_04.svg"];`,
     );
     expect(result.code).toContain(`const rightBelt = [];`);
     expect(result.code).toContain(`world.rightBelt = rightBelt;`);
     expect(result.code).toContain(`__renderTemplate_prefab_rightBeltTile = (`);
     expect(result.code).toContain(
-      `SpriteSequence.sources[____renderTemplate_prefab_rightBeltTileRoot] = ["./pixelflow/belt/vertical_to_up.png", "./pixelflow/belt/vertical_to_up_01.png", "./pixelflow/belt/vertical_to_up_02.png", "./pixelflow/belt/vertical_to_up_03.png", "./pixelflow/belt/vertical_to_up_04.png"];`,
+      `SpriteSequence.sources[____renderTemplate_prefab_rightBeltTileRoot] = ["./pixelflow/belt/vertical_to_up_01.svg", "./pixelflow/belt/vertical_to_up_02.svg", "./pixelflow/belt/vertical_to_up_03.svg", "./pixelflow/belt/vertical_to_up_04.svg"];`,
     );
     expect(result.code).toContain(
-      `SpriteSequence.sources[rightBeltCorner] = ["./pixelflow/belt/corner_inner_bottom_right_01.png", "./pixelflow/belt/corner_inner_bottom_right_02.png", "./pixelflow/belt/corner_inner_bottom_right_03.png", "./pixelflow/belt/corner_inner_bottom_right_04.png"];`,
+      `SpriteSequence.sources[rightBeltCorner] = ["./pixelflow/belt/corner_inner_bottom_right_01.svg", "./pixelflow/belt/corner_inner_bottom_right_02.svg", "./pixelflow/belt/corner_inner_bottom_right_03.svg", "./pixelflow/belt/corner_inner_bottom_right_04.svg"];`,
     );
     expect(result.code).toContain(
-      `SpriteSequence.sources[leftBeltCorner] = ["./pixelflow/belt/corner_inner_top_left_01.png", "./pixelflow/belt/corner_inner_top_left_02.png", "./pixelflow/belt/corner_inner_top_left_03.png", "./pixelflow/belt/corner_inner_top_left_04.png"];`,
+      `SpriteSequence.sources[leftBeltCorner] = ["./pixelflow/belt/corner_inner_top_left_01.svg", "./pixelflow/belt/corner_inner_top_left_02.svg", "./pixelflow/belt/corner_inner_top_left_03.svg", "./pixelflow/belt/corner_inner_top_left_04.svg"];`,
     );
     expect(result.code).toContain(
       `const movement = __shareLatestSource(__concatMapSource(__fromSource(beltSegments),`,

@@ -76,7 +76,8 @@ const pixelFlowBeltArtTilePx = 256;
 const pixelFlowBeltEdgeTrimPx = 10;
 const pixelFlowBeltSideInsetPx = 20;
 const pixelFlowTopCornerYOffsetPx = 3;
-const pixelFlowTopRightCornerXOffsetPx = 4;
+const pixelFlowTopRightCornerXOffsetPx = 0;
+const pixelFlowTopLeftCornerXOffsetPx = -1;
 const pixelFlowTopLeftCornerYOffsetPx = -2;
 const pixelFlowBeltPxToWorld = pixelFlowConveyorRailWidth / pixelFlowBeltArtTilePx;
 
@@ -108,6 +109,7 @@ const pixelFlowTopBeltYOffset = -pixelFlowBeltPxToWorld * pixelFlowBeltEdgeTrimP
 const pixelFlowTopCornerInset = pixelFlowBeltPxToWorld * pixelFlowBeltEdgeTrimPx;
 const pixelFlowTopCornerYOffset = pixelFlowBeltPxToWorld * pixelFlowTopCornerYOffsetPx;
 const pixelFlowTopRightCornerXOffset = pixelFlowBeltPxToWorld * pixelFlowTopRightCornerXOffsetPx;
+const pixelFlowTopLeftCornerXOffset = pixelFlowBeltPxToWorld * pixelFlowTopLeftCornerXOffsetPx;
 const pixelFlowTopLeftCornerYOffset = pixelFlowBeltPxToWorld * pixelFlowTopLeftCornerYOffsetPx;
 const pixelFlowRightBeltPathX =
   pixelFlowConveyorRailX - pixelFlowVerticalBeltEdgeOffset - pixelFlowSideVisualInset;
@@ -650,11 +652,10 @@ const prefabs = {
       pos: { pos: vec3(0, 0, 0.16) },
       sprite: {
         sources: [
-          "./pixelflow/belt/vertical_to_up.png",
-          "./pixelflow/belt/vertical_to_up_01.png",
-          "./pixelflow/belt/vertical_to_up_02.png",
-          "./pixelflow/belt/vertical_to_up_03.png",
-          "./pixelflow/belt/vertical_to_up_04.png",
+          "./pixelflow/belt/vertical_to_up_01.svg",
+          "./pixelflow/belt/vertical_to_up_02.svg",
+          "./pixelflow/belt/vertical_to_up_03.svg",
+          "./pixelflow/belt/vertical_to_up_04.svg",
         ],
         fps: 10,
       },
@@ -667,10 +668,10 @@ const prefabs = {
       pos: { pos: vec3(0, 0, 0.16) },
       sprite: {
         sources: [
-          "./pixelflow/belt/vertical_to_down_01.png",
-          "./pixelflow/belt/vertical_to_down_02.png",
-          "./pixelflow/belt/vertical_to_down_03.png",
-          "./pixelflow/belt/vertical_to_down_04.png",
+          "./pixelflow/belt/vertical_to_down_01.svg",
+          "./pixelflow/belt/vertical_to_down_02.svg",
+          "./pixelflow/belt/vertical_to_down_03.svg",
+          "./pixelflow/belt/vertical_to_down_04.svg",
         ],
         fps: 10,
       },
@@ -683,10 +684,10 @@ const prefabs = {
       pos: { pos: vec3(0, 0, 0.16) },
       sprite: {
         sources: [
-          "./pixelflow/belt/horizontal_to_left_01.png",
-          "./pixelflow/belt/horizontal_to_left_02.png",
-          "./pixelflow/belt/horizontal_to_left_03.png",
-          "./pixelflow/belt/horizontal_to_left_04.png",
+          "./pixelflow/belt/horizontal_to_left_01.svg",
+          "./pixelflow/belt/horizontal_to_left_02.svg",
+          "./pixelflow/belt/horizontal_to_left_03.svg",
+          "./pixelflow/belt/horizontal_to_left_04.svg",
         ],
         fps: 10,
       },
@@ -1008,16 +1009,21 @@ const root = {
       components: {
         sprite: {
           sources: [
-            "./pixelflow/belt/corner_inner_top_left_01.png",
-            "./pixelflow/belt/corner_inner_top_left_02.png",
-            "./pixelflow/belt/corner_inner_top_left_03.png",
-            "./pixelflow/belt/corner_inner_top_left_04.png",
+            "./pixelflow/belt/corner_inner_top_left_01.svg",
+            "./pixelflow/belt/corner_inner_top_left_02.svg",
+            "./pixelflow/belt/corner_inner_top_left_03.svg",
+            "./pixelflow/belt/corner_inner_top_left_04.svg",
           ],
           fps: 10,
         },
         pos: {
           pos: vec3(
-            -${pixelFlowConveyorRailX - pixelFlowTopCornerInset - pixelFlowSideVisualInset},
+            -${
+              pixelFlowConveyorRailX -
+              pixelFlowTopCornerInset -
+              pixelFlowSideVisualInset -
+              pixelFlowTopLeftCornerXOffset
+            },
             ${
               pixelFlowConveyorTopY -
               pixelFlowTopCornerInset +
@@ -1035,10 +1041,10 @@ const root = {
       components: {
         sprite: {
           sources: [
-            "./pixelflow/belt/corner_inner_bottom_right_01.png",
-            "./pixelflow/belt/corner_inner_bottom_right_02.png",
-            "./pixelflow/belt/corner_inner_bottom_right_03.png",
-            "./pixelflow/belt/corner_inner_bottom_right_04.png",
+            "./pixelflow/belt/corner_inner_bottom_right_01.svg",
+            "./pixelflow/belt/corner_inner_bottom_right_02.svg",
+            "./pixelflow/belt/corner_inner_bottom_right_03.svg",
+            "./pixelflow/belt/corner_inner_bottom_right_04.svg",
           ],
           fps: 10,
         },

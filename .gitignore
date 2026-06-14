@@ -11,3 +11,7 @@ packages/templates/src/**/*.js
 packages/templates/src/**/*.d.ts
 packages/language/src/generated/
 packages/language/tmp-*.mjs
+
+# MemPalace per-project files (issue #185)
+mempalace.yaml
+entities.json

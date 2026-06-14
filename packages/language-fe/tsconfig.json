@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "composite": true,
+    "lib": ["ES2022"],
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/language-fe.tsbuildinfo",
+    "outDir": ".tsbuild",
+    "paths": {
+      "@/*": ["src/*"],
+      "@test/*": ["test/*"],
+      "@7play/ts-frontend": ["src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

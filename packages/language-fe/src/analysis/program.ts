@@ -1,18 +1,12 @@
 import { Node, ts } from "ts-morph";
 
 import { pushDiagnostic } from "@/lib/diagnostics";
-import { DiagnosticCtx } from "@/types/diagnostics";
+import { analyzeEntities } from "@/analysis/entities";
 import { TOP_LEVEL_DECLARATIONS } from "@/lib/constants";
 import type { ProgramAnalysis } from "@/types/compile-ctx";
 import { TopLevelDeclarations } from "@/types/runtime-types";
 
-export const analyzeProgram = (nodes: Node<ts.Node>[], ctx: DiagnosticCtx) => {
-  const analysis = {
-    entitiesNames: new Set(),
-    topLevelDeclarations: new Set(),
-    componentByEntityName: new Map(),
-  } satisfies ProgramAnalysis;
-
+export const analyzeProgram = (nodes: Node<ts.Node>[], analysis: ProgramAnalysis) => {
   nodes.forEach((n) => {
     if (Node.isVariableStatement(n)) {
       const declarations = n
@@ -28,22 +22,31 @@ export const analyzeProgram = (nodes: Node<ts.Node>[], ctx: DiagnosticCtx) => {
         const name = d.getName() as TopLevelDeclarations;
         switch (name) {
           case "entities":
+            analysis.topLevelDeclarations.add(name);
             analysis.componentByEntityName.set(name, new Set());
+            const initializer = d.getInitializer();
+            if (!initializer) {
+              pushDiagnostic(
+                analysis,
+                d,
+                `Entities declaration should be initialized using an object.`,
+              );
+              break;
+            }
+            analyzeEntities(initializer, analysis);
             break;
           case "systems":
+            analysis.topLevelDeclarations.add(name);
             break;
           default:
             pushDiagnostic(
-              ctx,
+              analysis,
               d,
               `Invalid top level declaration. Accepted top-level declarations ${[...TOP_LEVEL_DECLARATIONS].join(", ")}.`,
             );
             break;
         }
-        analysis.topLevelDeclarations.add(name);
       }
     }
   });
-
-  return analysis;
 };

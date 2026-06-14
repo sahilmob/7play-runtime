@@ -1,0 +1,37 @@
+import { Expression, Node, ts } from "ts-morph";
+
+import { pushDiagnostic } from "@/lib/diagnostics";
+import { ProgramAnalysis } from "@/types/compile-ctx";
+import { getCleanNodeName } from "@/lib/helpers";
+
+export const analyzeEntities = (
+  initializer: Expression<ts.Expression>,
+  analysis: ProgramAnalysis,
+) => {
+  if (!Node.isObjectLiteralExpression(initializer)) {
+    pushDiagnostic(analysis, initializer, `Entities initializer must be an object.`);
+    return;
+  }
+
+  for (const p of initializer.getProperties()) {
+    if (Node.isPropertyAssignment(p)) {
+      const name = getCleanNodeName(p.getNameNode());
+
+      const initializer = p.getInitializer();
+
+      if (!initializer || !Node.isArrayLiteralExpression(initializer)) {
+        pushDiagnostic(
+          analysis,
+          p,
+          `Entity ${name} must be initialized with an array of components.`,
+        );
+        continue;
+      }
+
+      analysis.entitiesNames.add(name);
+      analysis.componentByEntityName.set(name, new Set());
+    } else {
+      // Is this case even possible?
+    }
+  }
+};

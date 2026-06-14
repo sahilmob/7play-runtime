@@ -1,6 +1,7 @@
 import { ts, Node, SourceFile } from "ts-morph";
 
-import { DiagnosticCtx, PushDiagnosticOptions } from "@/types/diagnostics";
+import { ProgramAnalysis } from "@/types/compile-ctx";
+import { PushDiagnosticOptions } from "@/types/diagnostics";
 
 export function createDiagnostic(
   sourceFile: SourceFile,
@@ -20,14 +21,14 @@ export function createDiagnostic(
 }
 
 export function pushDiagnostic(
-  ctx: DiagnosticCtx,
+  ctx: ProgramAnalysis,
   node: Node,
   messageText: string,
   options: PushDiagnosticOptions = {},
 ): void {
   ctx.diagnostics.push(
     createDiagnostic(
-      ctx.sourceFile,
+      node.getSourceFile(),
       node,
       options.category ?? ts.DiagnosticCategory.Error,
       options.code ?? 1000,

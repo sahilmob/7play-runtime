@@ -1,10 +1,12 @@
-import { Project, ts } from "ts-morph";
 import { describe, expect, it } from "vitest";
+import { Project, SourceFile, ts } from "ts-morph";
 
 import { analyzeProgram } from "@/analysis/program";
+import { ProgramAnalysis } from "@/types/compile-ctx";
+import { TopLevelDeclarations } from "@/types/runtime-types";
 
 describe("analysis/program", () => {
-  it("should collect top-level names", () => {
+  it("should collect top-level declarations", () => {
     const project = new Project({
       skipAddingFilesFromTsConfig: true,
     });
@@ -25,31 +27,82 @@ describe("analysis/program", () => {
       },
     );
 
-    const analysis = analyzeProgram(sourceFile.getStatements(), {
+    const analysis = {
       diagnostics: [],
-      sourceFile: sourceFile,
-    });
+      entitiesNames: new Set(),
+      topLevelDeclarations: new Set(),
+      componentByEntityName: new Map(),
+    } satisfies ProgramAnalysis;
+
+    analyzeProgram(sourceFile.getStatements(), analysis);
 
     expect([...analysis.topLevelDeclarations]).toEqual(["entities", "systems"]);
-    // expect([...analysis.entityNames]).toEqual(["root", "tree", "worker"]);
-    // expect([...analysis.prefabNames]).toEqual(["boardPixel"]);
-    // expect([...analysis.soundNames]).toEqual(["hum"]);
-    // expect(analysis.entitiesByName.get("root")).toMatchObject({
-    //   name: "root",
-    //   path: "root",
-    //   childNames: ["tree"],
-    // });
-    // expect(analysis.entitiesByName.get("tree")).toMatchObject({
-    //   name: "tree",
-    //   path: "root.children.tree",
-    //   parentName: "root",
-    //   childNames: ["worker"],
-    // });
-    // expect(analysis.entitiesByName.get("worker")).toMatchObject({
-    //   name: "worker",
-    //   path: "root.children.tree.children.worker",
-    //   parentName: "tree",
-    //   childNames: [],
-    // });
+  });
+
+  it("should report invalid top-level declarations", () => {
+    const project = new Project({
+      skipAddingFilesFromTsConfig: true,
+    });
+    const sourceFile = project.createSourceFile(
+      "playable.sp",
+      `
+        const entities = {
+          "dropZone": [],
+          "plate1": [],
+          "plate2": [],
+          "plate3": [],
+        };
+        const foo = {};
+      `,
+      {
+        scriptKind: ts.ScriptKind.TS,
+        overwrite: true,
+      },
+    );
+
+    const analysis = {
+      entitiesNames: new Set<string>(),
+      diagnostics: [] as ts.Diagnostic[],
+      topLevelDeclarations: new Set<TopLevelDeclarations>(),
+      componentByEntityName: new Map<string, Set<string>>(),
+    };
+
+    analyzeProgram(sourceFile.getStatements(), analysis);
+
+    expect(analysis.diagnostics.length).toEqual(1);
+    expect(analysis.diagnostics[0].messageText).toEqual(
+      "Invalid top level declaration. Accepted top-level declarations audio, sprites, models, entities, systems, prefabs.",
+    );
+  });
+
+  it("should report invalid uninitialized entities", () => {
+    const project = new Project({
+      skipAddingFilesFromTsConfig: true,
+    });
+    const sourceFile = project.createSourceFile(
+      "playable.sp",
+      `
+        const entities
+      `,
+      {
+        scriptKind: ts.ScriptKind.TS,
+        overwrite: true,
+      },
+    );
+
+    const analysis = {
+      entitiesNames: new Set<string>(),
+      diagnostics: [] as ts.Diagnostic[],
+      sourceFile: sourceFile as SourceFile,
+      topLevelDeclarations: new Set<TopLevelDeclarations>(),
+      componentByEntityName: new Map<string, Set<string>>(),
+    };
+
+    analyzeProgram(sourceFile.getStatements(), analysis);
+
+    expect(analysis.diagnostics.length).toEqual(1);
+    expect(analysis.diagnostics[0].messageText).toEqual(
+      "Entities declaration should be initialized using an object.",
+    );
   });
 });

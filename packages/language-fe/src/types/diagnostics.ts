@@ -1,9 +1,4 @@
-import { ts, SourceFile } from "ts-morph";
-
-export type DiagnosticCtx = {
-  diagnostics: ts.Diagnostic[];
-  sourceFile: SourceFile;
-};
+import { ts } from "ts-morph";
 
 export type PushDiagnosticOptions = {
   category?: ts.DiagnosticCategory;

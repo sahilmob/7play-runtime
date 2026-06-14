@@ -9,7 +9,7 @@
     "paths": {
       "@/*": ["src/*"],
       "@test/*": ["test/*"],
-      "@7play/ts-frontend": ["src/index.ts"]
+      "@7play/language-fe": ["src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

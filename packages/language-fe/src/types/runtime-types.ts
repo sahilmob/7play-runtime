@@ -17,6 +17,12 @@ export const COMPONENT_DEFINITIONS = {
   Position: {
     args: ["number", "number", "number"],
   },
+  Rotation: {
+    args: ["number", "number", "number"],
+  },
+  Scale: {
+    args: ["number", "number", "number"],
+  },
 } as const;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
@@ -35,4 +41,6 @@ export type ComponentFactoryMap = {
 
 declare global {
   const Position: ComponentFactoryMap["Position"];
+  const Rotation: ComponentFactoryMap["Rotation"];
+  const Scale: ComponentFactoryMap["Scale"];
 }

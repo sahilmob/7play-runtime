@@ -1,9 +1,9 @@
 import { Expression, Node, ts } from "ts-morph";
 
+import { getCleanNodeName } from "@/lib/helpers";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
-import { getCleanNodeName } from "@/lib/helpers";
-import { analyzeComponents } from "./components";
+import { analyzeComponents } from "@/analysis/components";
 
 export const analyzeEntities = (
   initializer: Expression<ts.Expression>,

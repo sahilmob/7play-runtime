@@ -6,4 +6,12 @@ export type TopLevelDeclaration =
   | "sprites"
   | "models";
 
-export type Component = "Position";
+export type ComponentFactoryMap = {
+  Position: (x: number, y: number, z: number) => void;
+};
+
+export type ComponentName = keyof ComponentFactoryMap;
+
+declare global {
+  const Position: ComponentFactoryMap["Position"];
+}

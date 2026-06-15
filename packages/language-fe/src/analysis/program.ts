@@ -2,9 +2,9 @@ import { Node, ts } from "ts-morph";
 
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { analyzeEntities } from "@/analysis/entities";
-import { TOP_LEVEL_DECLARATIONS } from "@/lib/constants";
 import type { ProgramAnalysis } from "@/types/compile-ctx";
 import { TopLevelDeclaration } from "@/types/runtime-types";
+import { TOP_LEVEL_DECLARATIONS_STR } from "@/lib/constants";
 
 export const analyzeProgram = (nodes: Node<ts.Node>[], analysis: ProgramAnalysis) => {
   nodes.forEach((n) => {
@@ -23,7 +23,6 @@ export const analyzeProgram = (nodes: Node<ts.Node>[], analysis: ProgramAnalysis
         switch (name) {
           case "entities":
             analysis.topLevelDeclarations.add(name);
-            analysis.componentByEntityName.set(name, new Set());
             const initializer = d.getInitializer();
             if (!initializer) {
               pushDiagnostic(
@@ -42,7 +41,7 @@ export const analyzeProgram = (nodes: Node<ts.Node>[], analysis: ProgramAnalysis
             pushDiagnostic(
               analysis,
               d,
-              `Invalid top level declaration. Accepted top-level declarations ${[...TOP_LEVEL_DECLARATIONS].join(", ")}.`,
+              `Invalid top level declaration. Accepted top-level declarations ${TOP_LEVEL_DECLARATIONS_STR}.`,
             );
             break;
         }

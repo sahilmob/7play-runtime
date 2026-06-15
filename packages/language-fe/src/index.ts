@@ -3,41 +3,44 @@ import { Project, ts } from "ts-morph";
 import { analyzeProgram } from "@/analysis/program";
 import rawRuntimeTypes from "@/types/runtime-types?raw";
 import { CompileContext, ProgramAnalysis } from "@/types/compile-ctx";
-
-const FILE_NAME = "VIRTUAL_FILE.ts";
+import { RUNTIME_TYPES_FILE_NAME, ENTRY_FILE_NAME } from "./lib/constants";
 
 export const compile = (src: string) => {
-  // eslint-disable-next-line no-unused-vars
   const diagnostics: ts.Diagnostic[] = [];
   const project = new Project({
     skipAddingFilesFromTsConfig: true,
     useInMemoryFileSystem: true,
   });
 
-  const runtimeTypes = project.createSourceFile("types.ts", rawRuntimeTypes, {
+  const runtimeTypes = project.createSourceFile(RUNTIME_TYPES_FILE_NAME, rawRuntimeTypes, {
     overwrite: true,
   });
 
-  const sourceFile = project.createSourceFile(FILE_NAME, src, {
+  const sourceFile = project.createSourceFile(ENTRY_FILE_NAME, src, {
     scriptKind: ts.ScriptKind.TS,
     overwrite: true,
   });
 
+  project.resolveSourceFileDependencies();
+
   const analysis = {
     project,
     runtimeTypes,
-    diagnostics: [],
+    diagnostics,
     entitiesNames: new Set(),
     topLevelDeclarations: new Set(),
-    componentByEntityName: new Map(),
+    componentsByEntityName: new Map(),
   } satisfies ProgramAnalysis;
 
   analyzeProgram(sourceFile.getStatements(), analysis);
+  analysis.diagnostics.push(
+    ...sourceFile.getPreEmitDiagnostics().map((diagnostic) => diagnostic.compilerObject),
+  );
 
-  const _ = {
+  return {
     project,
     analysis,
     sourceFile,
-    fileName: FILE_NAME,
+    fileName: ENTRY_FILE_NAME,
   } satisfies CompileContext;
 };

@@ -1,8 +1,11 @@
 import { Project, SourceFile, ts } from "ts-morph";
-import { TopLevelDeclaration } from "./runtime-types";
+import { ComponentName, TopLevelDeclaration } from "./runtime-types";
 
 export type EntityName = string;
-export type ComponentName = string;
+
+export type PositionComponent = { x: number; y: number; z: number };
+
+export type Component = PositionComponent;
 
 export type ProgramAnalysis = {
   project: Project;
@@ -10,7 +13,7 @@ export type ProgramAnalysis = {
   diagnostics: ts.Diagnostic[];
   entitiesNames: Set<EntityName>;
   topLevelDeclarations: Set<TopLevelDeclaration>;
-  componentByEntityName: Map<EntityName, Set<ComponentName>>;
+  componentsByEntityName: Map<EntityName, Map<ComponentName, Component>>;
 };
 
 export type CompileContext = {

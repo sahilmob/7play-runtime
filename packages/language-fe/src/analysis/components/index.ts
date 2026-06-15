@@ -1,6 +1,12 @@
 import { ArrayLiteralExpression, CallExpression, Node, ts } from "ts-morph";
 
-import { analyzeScale, analyzePosition, analyzeRotation } from "@/analysis/components/vec3-like";
+import {
+  analyzeScene,
+  analyzeCarrier,
+  analyzeAcquired,
+  analyzeDespawned,
+} from "@/analysis/components/marker";
+import { analyzePosition, analyzeRotation, analyzeScale } from "@/analysis/components/vec3-like";
 import { COMPONENTS_STR } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
@@ -16,6 +22,10 @@ const analyzerMap: Map<ComponentName, ComponentAnalyzer> = new Map([
   ["Position", analyzePosition],
   ["Rotation", analyzeRotation],
   ["Scale", analyzeScale],
+  ["Scene", analyzeScene],
+  ["Carrier", analyzeCarrier],
+  ["Acquired", analyzeAcquired],
+  ["Despawned", analyzeDespawned],
 ]);
 
 export const analyzeComponents = (

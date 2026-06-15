@@ -23,9 +23,28 @@ export const COMPONENT_DEFINITIONS = {
   Scale: {
     args: ["number", "number", "number"],
   },
+  Scene: {
+    args: [],
+  },
+  Carrier: {
+    args: [],
+  },
+  Acquired: {
+    args: [],
+  },
+  Despawned: {
+    args: [],
+  },
 } as const;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
+export type ComponentNameWithArgCount<TCount extends number> = {
+  [Name in ComponentName]: (typeof COMPONENT_DEFINITIONS)[Name]["args"]["length"] extends TCount
+    ? Name
+    : never;
+}[ComponentName];
+export type MarkerComponentName = ComponentNameWithArgCount<0>;
+export type Vec3LikeComponentName = ComponentNameWithArgCount<3>;
 
 type ComponentArgs<TArgs extends readonly (keyof RuntimeTypeMap)[]> = {
   [Index in keyof TArgs]: TArgs[Index] extends keyof RuntimeTypeMap
@@ -43,4 +62,8 @@ declare global {
   const Position: ComponentFactoryMap["Position"];
   const Rotation: ComponentFactoryMap["Rotation"];
   const Scale: ComponentFactoryMap["Scale"];
+  const Scene: ComponentFactoryMap["Scene"];
+  const Carrier: ComponentFactoryMap["Carrier"];
+  const Acquired: ComponentFactoryMap["Acquired"];
+  const Despawned: ComponentFactoryMap["Despawned"];
 }

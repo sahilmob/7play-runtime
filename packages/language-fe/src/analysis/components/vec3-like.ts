@@ -4,7 +4,7 @@ import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
 import { ComponentName } from "@/types/runtime-types";
 
-export const analyzeVec3LikeComponent = (
+const analyzeVec3LikeComponent = (
   entityName: string,
   componentName: ComponentName,
   node: CallExpression<ts.CallExpression>,

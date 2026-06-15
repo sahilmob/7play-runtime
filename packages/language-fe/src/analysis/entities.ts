@@ -3,6 +3,7 @@ import { Expression, Node, ts } from "ts-morph";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
 import { getCleanNodeName } from "@/lib/helpers";
+import { analyzeComponents } from "./components";
 
 export const analyzeEntities = (
   initializer: Expression<ts.Expression>,
@@ -29,7 +30,7 @@ export const analyzeEntities = (
       }
 
       analysis.entitiesNames.add(name);
-      analysis.componentByEntityName.set(name, new Set());
+      analyzeComponents(name, initializer, analysis);
     } else {
       // Is this case even possible?
     }

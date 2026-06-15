@@ -4,7 +4,7 @@ import { pushDiagnostic } from "@/lib/diagnostics";
 import { analyzeEntities } from "@/analysis/entities";
 import { TOP_LEVEL_DECLARATIONS } from "@/lib/constants";
 import type { ProgramAnalysis } from "@/types/compile-ctx";
-import { TopLevelDeclarations } from "@/types/runtime-types";
+import { TopLevelDeclaration } from "@/types/runtime-types";
 
 export const analyzeProgram = (nodes: Node<ts.Node>[], analysis: ProgramAnalysis) => {
   nodes.forEach((n) => {
@@ -19,7 +19,7 @@ export const analyzeProgram = (nodes: Node<ts.Node>[], analysis: ProgramAnalysis
         .filter(Node.isVariableDeclaration);
 
       for (const d of declarations) {
-        const name = d.getName() as TopLevelDeclarations;
+        const name = d.getName() as TopLevelDeclaration;
         switch (name) {
           case "entities":
             analysis.topLevelDeclarations.add(name);

@@ -1,15 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { Project, SourceFile, ts } from "ts-morph";
 
 import { analyzeProgram } from "@/analysis/program";
 import { ProgramAnalysis } from "@/types/compile-ctx";
-import { TopLevelDeclarations } from "@/types/runtime-types";
+import rawRuntimeTypes from "@/types/runtime-types?raw";
+import { TopLevelDeclaration } from "@/types/runtime-types";
 
 describe("analysis/program", () => {
-  it("should collect top-level declarations", () => {
-    const project = new Project({
+  let project: Project;
+  let runtimeTypes: SourceFile;
+  beforeEach(() => {
+    project = new Project({
       skipAddingFilesFromTsConfig: true,
     });
+    runtimeTypes = project.createSourceFile("types.ts", rawRuntimeTypes, {
+      overwrite: true,
+    });
+  });
+
+  it("should collect top-level declarations", () => {
     const sourceFile = project.createSourceFile(
       "playable.sp",
       `
@@ -28,6 +37,8 @@ describe("analysis/program", () => {
     );
 
     const analysis = {
+      project,
+      runtimeTypes,
       diagnostics: [],
       entitiesNames: new Set(),
       topLevelDeclarations: new Set(),
@@ -40,9 +51,6 @@ describe("analysis/program", () => {
   });
 
   it("should report invalid top-level declarations", () => {
-    const project = new Project({
-      skipAddingFilesFromTsConfig: true,
-    });
     const sourceFile = project.createSourceFile(
       "playable.sp",
       `
@@ -61,9 +69,11 @@ describe("analysis/program", () => {
     );
 
     const analysis = {
+      project,
+      runtimeTypes,
       entitiesNames: new Set<string>(),
       diagnostics: [] as ts.Diagnostic[],
-      topLevelDeclarations: new Set<TopLevelDeclarations>(),
+      topLevelDeclarations: new Set<TopLevelDeclaration>(),
       componentByEntityName: new Map<string, Set<string>>(),
     };
 
@@ -76,9 +86,6 @@ describe("analysis/program", () => {
   });
 
   it("should report invalid uninitialized entities", () => {
-    const project = new Project({
-      skipAddingFilesFromTsConfig: true,
-    });
     const sourceFile = project.createSourceFile(
       "playable.sp",
       `
@@ -91,10 +98,12 @@ describe("analysis/program", () => {
     );
 
     const analysis = {
+      project,
+      runtimeTypes,
       entitiesNames: new Set<string>(),
       diagnostics: [] as ts.Diagnostic[],
       sourceFile: sourceFile as SourceFile,
-      topLevelDeclarations: new Set<TopLevelDeclarations>(),
+      topLevelDeclarations: new Set<TopLevelDeclaration>(),
       componentByEntityName: new Map<string, Set<string>>(),
     };
 

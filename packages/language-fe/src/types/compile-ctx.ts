@@ -1,13 +1,15 @@
 import { Project, SourceFile, ts } from "ts-morph";
-import { TopLevelDeclarations } from "./runtime-types";
+import { TopLevelDeclaration } from "./runtime-types";
 
 export type EntityName = string;
 export type ComponentName = string;
 
 export type ProgramAnalysis = {
+  project: Project;
+  runtimeTypes: SourceFile;
   diagnostics: ts.Diagnostic[];
   entitiesNames: Set<EntityName>;
-  topLevelDeclarations: Set<TopLevelDeclarations>;
+  topLevelDeclarations: Set<TopLevelDeclaration>;
   componentByEntityName: Map<EntityName, Set<ComponentName>>;
 };
 

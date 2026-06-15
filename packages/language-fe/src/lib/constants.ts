@@ -1,6 +1,6 @@
-import { TopLevelDeclarations } from "../types/runtime-types";
+import { Component, TopLevelDeclaration } from "@/types/runtime-types";
 
-export const TOP_LEVEL_DECLARATIONS: Set<TopLevelDeclarations> = new Set([
+export const TOP_LEVEL_DECLARATIONS: Set<TopLevelDeclaration> = new Set([
   "audio",
   "sprites",
   "models",
@@ -8,3 +8,5 @@ export const TOP_LEVEL_DECLARATIONS: Set<TopLevelDeclarations> = new Set([
   "systems",
   "prefabs",
 ] as const);
+
+export const COMPONENTS: Set<Component> = new Set(["Position"]);

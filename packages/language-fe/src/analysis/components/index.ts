@@ -12,7 +12,7 @@ import {
   analyzeAcquired,
   analyzeDespawned,
 } from "@/analysis/components/marker";
-import { analyzePosition, analyzeRotation, analyzeScale } from "@/analysis/components/vec3-like";
+import { analyzeScale, analyzePosition, analyzeRotation } from "@/analysis/components/transform";
 import { COMPONENTS_STR } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";

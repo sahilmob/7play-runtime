@@ -4,7 +4,7 @@ import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
 import { ComponentName } from "@/types/runtime-types";
 
-const analyzeVec3LikeComponent = (
+const analyzeTransformComponent = (
   entityName: string,
   componentName: ComponentName,
   node: CallExpression<ts.CallExpression>,
@@ -72,7 +72,7 @@ export const analyzePosition = (
   node: CallExpression<ts.CallExpression>,
   analysis: ProgramAnalysis,
 ) => {
-  analyzeVec3LikeComponent(entityName, "Position", node, analysis);
+  analyzeTransformComponent(entityName, "Position", node, analysis);
 };
 
 export const analyzeRotation = (
@@ -81,7 +81,7 @@ export const analyzeRotation = (
   node: CallExpression<ts.CallExpression>,
   analysis: ProgramAnalysis,
 ) => {
-  analyzeVec3LikeComponent(entityName, "Rotation", node, analysis);
+  analyzeTransformComponent(entityName, "Rotation", node, analysis);
 };
 
 export const analyzeScale = (
@@ -90,5 +90,5 @@ export const analyzeScale = (
   node: CallExpression<ts.CallExpression>,
   analysis: ProgramAnalysis,
 ) => {
-  analyzeVec3LikeComponent(entityName, "Scale", node, analysis);
+  analyzeTransformComponent(entityName, "Scale", node, analysis);
 };

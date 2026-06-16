@@ -7,7 +7,7 @@ import { RUNTIME_TYPES_FILE_NAME } from "@/lib/constants";
 import { Component, ProgramAnalysis } from "@/types/compile-ctx";
 import { ComponentName, TopLevelDeclaration } from "@/types/runtime-types";
 
-describe("analysis/components/vec3-like", () => {
+describe("analysis/components/transform", () => {
   let project: Project;
   let runtimeTypes: SourceFile;
   beforeEach(() => {

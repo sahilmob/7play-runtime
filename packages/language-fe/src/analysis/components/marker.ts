@@ -46,6 +46,14 @@ export const analyzeDespawned = (
   analyzeMarker(entityName, "Despawned", node, analysis);
 };
 
+export const analyzeDropTarget = (
+  entityName: string,
+  node: CallExpression<ts.CallExpression>,
+  analysis: ProgramAnalysis,
+) => {
+  analyzeMarker(entityName, "DropTarget", node, analysis);
+};
+
 export const analyzeScene = (
   entityName: string,
   node: CallExpression<ts.CallExpression>,

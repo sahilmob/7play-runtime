@@ -7,6 +7,7 @@ export type SceneComponent = {};
 export type CarrierComponent = {};
 export type AcquiredComponent = {};
 export type DespawnedComponent = {};
+export type DropTargetComponent = {};
 export type PositionComponent = { x: number; y: number; z: number };
 export type RotationComponent = { x: number; y: number; z: number };
 export type ScaleComponent = { x: number; y: number; z: number };
@@ -26,19 +27,26 @@ export type CylinderColliderComponent = {
 export type SphereColliderComponent = {
   radius: number;
 };
+export type DraggableComponent = {
+  x: number;
+  y: number;
+  z: number;
+};
 
 export type Component =
   | SceneComponent
   | CarrierComponent
   | AcquiredComponent
   | DespawnedComponent
+  | DropTargetComponent
   | PositionComponent
   | RotationComponent
   | ScaleComponent
   | BoxColliderComponent
   | CapsuleColliderComponent
   | CylinderColliderComponent
-  | SphereColliderComponent;
+  | SphereColliderComponent
+  | DraggableComponent;
 
 export type ProgramAnalysis = {
   project: Project;

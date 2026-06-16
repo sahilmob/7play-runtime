@@ -11,12 +11,14 @@ import {
   analyzeCarrier,
   analyzeAcquired,
   analyzeDespawned,
+  analyzeDropTarget,
 } from "@/analysis/components/marker";
 import { analyzeScale, analyzePosition, analyzeRotation } from "@/analysis/components/transform";
 import { COMPONENTS_STR } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
 import { ComponentName } from "@/types/runtime-types";
+import { analyzeDraggable } from "./interaction";
 
 type ComponentAnalyzer = (
   entityName: string,
@@ -32,10 +34,12 @@ const analyzerMap: Map<ComponentName, ComponentAnalyzer> = new Map([
   ["Carrier", analyzeCarrier],
   ["Acquired", analyzeAcquired],
   ["Despawned", analyzeDespawned],
+  ["DropTarget", analyzeDropTarget],
   ["BoxCollider", analyzeBoxCollider],
   ["CapsuleCollider", analyzeCapsuleCollider],
   ["CylinderCollider", analyzeCylinderCollider],
   ["SphereCollider", analyzeSphereCollider],
+  ["Draggable", analyzeDraggable],
 ]);
 
 export const analyzeComponents = (

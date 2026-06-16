@@ -35,6 +35,9 @@ export const COMPONENT_DEFINITIONS = {
   Despawned: {
     args: [],
   },
+  DropTarget: {
+    args: [],
+  },
   BoxCollider: {
     args: ["number", "number", "number"],
   },
@@ -46,6 +49,9 @@ export const COMPONENT_DEFINITIONS = {
   },
   SphereCollider: {
     args: ["number"],
+  },
+  Draggable: {
+    args: ["number", "number", "number"],
   },
 } as const;
 
@@ -77,9 +83,11 @@ declare global {
   const Scene: ComponentFactoryMap["Scene"];
   const Carrier: ComponentFactoryMap["Carrier"];
   const Acquired: ComponentFactoryMap["Acquired"];
+  const DropTarget: ComponentFactoryMap["DropTarget"];
   const Despawned: ComponentFactoryMap["Despawned"];
   const BoxCollider: ComponentFactoryMap["BoxCollider"];
   const CapsuleCollider: ComponentFactoryMap["CapsuleCollider"];
   const CylinderCollider: ComponentFactoryMap["CylinderCollider"];
   const SphereCollider: ComponentFactoryMap["SphereCollider"];
+  const Draggable: ComponentFactoryMap["Draggable"];
 }

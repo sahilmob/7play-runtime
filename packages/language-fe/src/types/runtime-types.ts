@@ -53,6 +53,9 @@ export const COMPONENT_DEFINITIONS = {
   Draggable: {
     args: ["number", "number", "number"],
   },
+  SpawnOrder: {
+    args: ["number"],
+  },
 } as const;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
@@ -90,4 +93,5 @@ declare global {
   const CylinderCollider: ComponentFactoryMap["CylinderCollider"];
   const SphereCollider: ComponentFactoryMap["SphereCollider"];
   const Draggable: ComponentFactoryMap["Draggable"];
+  const SpawnOrder: ComponentFactoryMap["SpawnOrder"];
 }

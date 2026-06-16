@@ -1,12 +1,6 @@
 import { ArrayLiteralExpression, CallExpression, Node, ts } from "ts-morph";
 
 import {
-  analyzeBoxCollider,
-  analyzeCapsuleCollider,
-  analyzeSphereCollider,
-  analyzeCylinderCollider,
-} from "./collider";
-import {
   analyzeScene,
   analyzeCarrier,
   analyzeAcquired,
@@ -14,11 +8,18 @@ import {
   analyzeDropTarget,
 } from "@/analysis/components/marker";
 import { analyzeScale, analyzePosition, analyzeRotation } from "@/analysis/components/transform";
+import {
+  analyzeBoxCollider,
+  analyzeCapsuleCollider,
+  analyzeSphereCollider,
+  analyzeCylinderCollider,
+} from "@/analysis/components/collider";
 import { COMPONENTS_STR } from "@/lib/constants";
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
 import { ComponentName } from "@/types/runtime-types";
-import { analyzeDraggable } from "./interaction";
+import { analyzeSpawnOrder } from "@/analysis/components/orderding";
+import { analyzeDraggable } from "@/analysis/components/interaction";
 
 type ComponentAnalyzer = (
   entityName: string,
@@ -40,6 +41,7 @@ const analyzerMap: Map<ComponentName, ComponentAnalyzer> = new Map([
   ["CylinderCollider", analyzeCylinderCollider],
   ["SphereCollider", analyzeSphereCollider],
   ["Draggable", analyzeDraggable],
+  ["SpawnOrder", analyzeSpawnOrder],
 ]);
 
 export const analyzeComponents = (

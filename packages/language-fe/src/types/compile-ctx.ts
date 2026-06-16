@@ -33,6 +33,10 @@ export type DraggableComponent = {
   z: number;
 };
 
+export type SpawnOrderComponent = {
+  value: number;
+};
+
 export type Component =
   | SceneComponent
   | CarrierComponent
@@ -46,7 +50,8 @@ export type Component =
   | CapsuleColliderComponent
   | CylinderColliderComponent
   | SphereColliderComponent
-  | DraggableComponent;
+  | DraggableComponent
+  | SpawnOrderComponent;
 
 export type ProgramAnalysis = {
   project: Project;

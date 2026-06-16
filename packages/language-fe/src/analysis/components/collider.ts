@@ -183,8 +183,6 @@ export const analyzeSphereCollider = (
   node: CallExpression<ts.CallExpression>,
   analysis: ProgramAnalysis,
 ) => {
-  let radius: number;
-  let i = 0;
   const args = node.getArguments();
 
   if (args.length !== 1) {
@@ -196,36 +194,31 @@ export const analyzeSphereCollider = (
     return;
   }
 
-  for (const a of args) {
-    const text = a.getText();
-    const actualType = a.getType().getBaseTypeOfLiteralType().getText(a);
+  const [arg] = args;
 
-    if (actualType !== "number") {
-      pushDiagnostic(
-        analysis,
-        a,
-        `Invalid SphereCollider component argument type in entity ${entityName}. Expected number, got ${actualType} ${text}`,
-      );
-      return;
-    }
+  const text = arg.getText();
+  const actualType = arg.getType().getBaseTypeOfLiteralType().getText(arg);
 
-    const number = Number(a.getText());
-
-    if (isNaN(number) || number === undefined) {
-      pushDiagnostic(
-        analysis,
-        a,
-        `Invalid SphereCollider component argument type in entity ${entityName}. Expected number, got ${actualType} ${text}`,
-      );
-      return;
-    }
-
-    if (i === 0) {
-      radius = number;
-    }
-
-    i++;
+  if (actualType !== "number") {
+    pushDiagnostic(
+      analysis,
+      arg,
+      `Invalid SphereCollider component argument type in entity ${entityName}. Expected number, got ${actualType} ${text}`,
+    );
+    return;
   }
+
+  const radius = Number(arg.getText());
+
+  if (isNaN(radius) || radius === undefined) {
+    pushDiagnostic(
+      analysis,
+      arg,
+      `Invalid SphereCollider component argument type in entity ${entityName}. Expected number, got ${actualType} ${text}`,
+    );
+    return;
+  }
+
   analysis.componentsByEntityName.get(entityName)?.set("SphereCollider", {
     radius: radius!,
   });

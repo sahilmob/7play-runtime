@@ -1,6 +1,12 @@
 import { ArrayLiteralExpression, CallExpression, Node, ts } from "ts-morph";
 
 import {
+  analyzeBoxCollider,
+  analyzeCapsuleCollider,
+  analyzeSphereCollider,
+  analyzeCylinderCollider,
+} from "./collider";
+import {
   analyzeScene,
   analyzeCarrier,
   analyzeAcquired,
@@ -26,6 +32,10 @@ const analyzerMap: Map<ComponentName, ComponentAnalyzer> = new Map([
   ["Carrier", analyzeCarrier],
   ["Acquired", analyzeAcquired],
   ["Despawned", analyzeDespawned],
+  ["BoxCollider", analyzeBoxCollider],
+  ["CapsuleCollider", analyzeCapsuleCollider],
+  ["CylinderCollider", analyzeCylinderCollider],
+  ["SphereCollider", analyzeSphereCollider],
 ]);
 
 export const analyzeComponents = (

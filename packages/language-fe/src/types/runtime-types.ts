@@ -35,6 +35,18 @@ export const COMPONENT_DEFINITIONS = {
   Despawned: {
     args: [],
   },
+  BoxCollider: {
+    args: ["number", "number", "number"],
+  },
+  CapsuleCollider: {
+    args: ["number", "number"],
+  },
+  CylinderCollider: {
+    args: ["number", "number"],
+  },
+  SphereCollider: {
+    args: ["number"],
+  },
 } as const;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
@@ -66,4 +78,8 @@ declare global {
   const Carrier: ComponentFactoryMap["Carrier"];
   const Acquired: ComponentFactoryMap["Acquired"];
   const Despawned: ComponentFactoryMap["Despawned"];
+  const BoxCollider: ComponentFactoryMap["BoxCollider"];
+  const CapsuleCollider: ComponentFactoryMap["CapsuleCollider"];
+  const CylinderCollider: ComponentFactoryMap["CylinderCollider"];
+  const SphereCollider: ComponentFactoryMap["SphereCollider"];
 }

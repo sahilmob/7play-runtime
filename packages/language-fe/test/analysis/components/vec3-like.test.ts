@@ -127,7 +127,7 @@ describe("analysis/components/vec3-like", () => {
 
     expect(analysis.diagnostics.length).toEqual(3);
     expect(analysis.diagnostics[0].messageText).toEqual(
-      `Invalid Position argument type in entity plate1. Expected number, got string "1"`,
+      `Invalid Position component argument type in entity plate1. Expected number, got string "1"`,
     );
     expect(analysis.componentsByEntityName.get("plate1")?.get("Position")).toBeUndefined();
   });
@@ -161,7 +161,7 @@ describe("analysis/components/vec3-like", () => {
 
     expect(analysis.diagnostics.length).toEqual(3);
     expect(analysis.diagnostics[0].messageText).toEqual(
-      "Invalid Position argument count in entity plate1. Expected 3, got 2.",
+      "Invalid Position component argument count in entity plate1. Expected 3, got 2.",
     );
     expect(analysis.componentsByEntityName.get("plate1")?.get("Position")).toBeUndefined();
   });

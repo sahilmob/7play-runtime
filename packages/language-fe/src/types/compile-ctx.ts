@@ -10,6 +10,22 @@ export type DespawnedComponent = {};
 export type PositionComponent = { x: number; y: number; z: number };
 export type RotationComponent = { x: number; y: number; z: number };
 export type ScaleComponent = { x: number; y: number; z: number };
+export type BoxColliderComponent = {
+  width: number;
+  height: number;
+  depth: number;
+};
+export type CapsuleColliderComponent = {
+  radius: number;
+  length: number;
+};
+export type CylinderColliderComponent = {
+  radius: number;
+  height: number;
+};
+export type SphereColliderComponent = {
+  radius: number;
+};
 
 export type Component =
   | SceneComponent
@@ -18,7 +34,11 @@ export type Component =
   | DespawnedComponent
   | PositionComponent
   | RotationComponent
-  | ScaleComponent;
+  | ScaleComponent
+  | BoxColliderComponent
+  | CapsuleColliderComponent
+  | CylinderColliderComponent
+  | SphereColliderComponent;
 
 export type ProgramAnalysis = {
   project: Project;

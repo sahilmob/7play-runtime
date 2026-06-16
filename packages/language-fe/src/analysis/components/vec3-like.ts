@@ -20,7 +20,7 @@ const analyzeVec3LikeComponent = (
     pushDiagnostic(
       analysis,
       node,
-      `Invalid Position argument count in entity ${entityName}. Expected 3, got ${args.length}.`,
+      `Invalid ${componentName} component argument count in entity ${entityName}. Expected 3, got ${args.length}.`,
     );
     return;
   }
@@ -33,7 +33,7 @@ const analyzeVec3LikeComponent = (
       pushDiagnostic(
         analysis,
         a,
-        `Invalid ${componentName} argument type in entity ${entityName}. Expected number, got ${actualType} ${text}`,
+        `Invalid ${componentName} component argument type in entity ${entityName}. Expected number, got ${actualType} ${text}`,
       );
       return;
     }

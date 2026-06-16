@@ -1,26 +1,18 @@
-import { Project, SourceFile, ts } from "ts-morph";
+import { ts } from "ts-morph";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { createAnalysis } from "@test/helpers";
 import { analyzeProgram } from "@/analysis/program";
-import rawRuntimeTypes from "@/types/runtime-types?raw";
-import { RUNTIME_TYPES_FILE_NAME } from "@/lib/constants";
-import { Component, ProgramAnalysis } from "@/types/compile-ctx";
-import { ComponentName, TopLevelDeclaration } from "@/types/runtime-types";
 
 describe("analysis/components/marker", () => {
-  let project: Project;
-  let runtimeTypes: SourceFile;
+  let analysis: ReturnType<typeof createAnalysis>;
+
   beforeEach(() => {
-    project = new Project({
-      skipAddingFilesFromTsConfig: true,
-    });
-    runtimeTypes = project.createSourceFile(RUNTIME_TYPES_FILE_NAME, rawRuntimeTypes, {
-      overwrite: true,
-    });
-    project.resolveSourceFileDependencies();
+    analysis = createAnalysis();
   });
+
   it("should collect component names", () => {
-    const sourceFile = project.createSourceFile(
+    const sourceFile = analysis.project.createSourceFile(
       "playable.sp",
       `
         const entities = {
@@ -36,15 +28,6 @@ describe("analysis/components/marker", () => {
       },
     );
 
-    const analysis = {
-      project,
-      runtimeTypes,
-      diagnostics: [],
-      entitiesNames: new Set(),
-      topLevelDeclarations: new Set(),
-      componentsByEntityName: new Map<string, Map<ComponentName, Component>>(),
-    } satisfies ProgramAnalysis;
-
     analyzeProgram(sourceFile.getStatements(), analysis);
 
     expect(analysis.componentsByEntityName.get("plate1")?.get("Carrier")).toBeDefined();
@@ -53,7 +36,7 @@ describe("analysis/components/marker", () => {
   });
 
   it("should report invalid component argument count", () => {
-    const sourceFile = project.createSourceFile(
+    const sourceFile = analysis.project.createSourceFile(
       "playable.sp",
       `
         const entities = {
@@ -68,15 +51,6 @@ describe("analysis/components/marker", () => {
       },
     );
 
-    const analysis = {
-      project,
-      runtimeTypes,
-      entitiesNames: new Set<string>(),
-      diagnostics: [] as ts.Diagnostic[],
-      topLevelDeclarations: new Set<TopLevelDeclaration>(),
-      componentsByEntityName: new Map<string, Map<ComponentName, Component>>(),
-    };
-
     analyzeProgram(sourceFile.getStatements(), analysis);
 
     expect(analysis.diagnostics.length).toEqual(3);
@@ -87,7 +61,7 @@ describe("analysis/components/marker", () => {
   });
 
   it("should report scene marker assignment", () => {
-    const sourceFile = project.createSourceFile(
+    const sourceFile = analysis.project.createSourceFile(
       "playable.sp",
       `
         const entities = {
@@ -101,15 +75,6 @@ describe("analysis/components/marker", () => {
         overwrite: true,
       },
     );
-
-    const analysis = {
-      project,
-      runtimeTypes,
-      entitiesNames: new Set<string>(),
-      diagnostics: [] as ts.Diagnostic[],
-      topLevelDeclarations: new Set<TopLevelDeclaration>(),
-      componentsByEntityName: new Map<string, Map<ComponentName, Component>>(),
-    };
 
     analyzeProgram(sourceFile.getStatements(), analysis);
 

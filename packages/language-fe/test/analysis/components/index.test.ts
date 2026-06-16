@@ -1,27 +1,19 @@
-import { Project, SourceFile, ts } from "ts-morph";
+import { ts } from "ts-morph";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { Component } from "@/types/compile-ctx";
+import { createAnalysis } from "@test/helpers";
+import { COMPONENTS_STR } from "@/lib/constants";
 import { analyzeProgram } from "@/analysis/program";
-import rawRuntimeTypes from "@/types/runtime-types?raw";
-import { COMPONENTS_STR, RUNTIME_TYPES_FILE_NAME } from "@/lib/constants";
-import { ComponentName, TopLevelDeclaration } from "@/types/runtime-types";
 
 describe("analysis/components", () => {
-  let project: Project;
-  let runtimeTypes: SourceFile;
+  let analysis: ReturnType<typeof createAnalysis>;
+
   beforeEach(() => {
-    project = new Project({
-      skipAddingFilesFromTsConfig: true,
-    });
-    runtimeTypes = project.createSourceFile(RUNTIME_TYPES_FILE_NAME, rawRuntimeTypes, {
-      overwrite: true,
-    });
-    project.resolveSourceFileDependencies();
+    analysis = createAnalysis();
   });
 
   it("should preserve valid collected components when another component is invalid", () => {
-    const sourceFile = project.createSourceFile(
+    const sourceFile = analysis.project.createSourceFile(
       "playable.sp",
       `
         const entities = {
@@ -34,15 +26,6 @@ describe("analysis/components", () => {
       },
     );
 
-    const analysis = {
-      project,
-      runtimeTypes,
-      entitiesNames: new Set<string>(),
-      diagnostics: [] as ts.Diagnostic[],
-      topLevelDeclarations: new Set<TopLevelDeclaration>(),
-      componentsByEntityName: new Map<string, Map<ComponentName, Component>>(),
-    };
-
     analyzeProgram(sourceFile.getStatements(), analysis);
 
     expect(analysis.diagnostics.length).toEqual(1);
@@ -54,7 +37,7 @@ describe("analysis/components", () => {
   });
 
   it("should report invalid component calls", () => {
-    const sourceFile = project.createSourceFile(
+    const sourceFile = analysis.project.createSourceFile(
       "playable.sp",
       `
         const entities = {
@@ -70,16 +53,6 @@ describe("analysis/components", () => {
       },
     );
 
-    const analysis = {
-      project,
-      runtimeTypes,
-      entitiesNames: new Set<string>(),
-      diagnostics: [] as ts.Diagnostic[],
-      sourceFile: sourceFile as SourceFile,
-      topLevelDeclarations: new Set<TopLevelDeclaration>(),
-      componentsByEntityName: new Map<string, Map<ComponentName, Component>>(),
-    };
-
     analyzeProgram(sourceFile.getStatements(), analysis);
 
     expect(analysis.diagnostics.length).toEqual(1);
@@ -89,7 +62,7 @@ describe("analysis/components", () => {
   });
 
   it("should report invalid components", () => {
-    const sourceFile = project.createSourceFile(
+    const sourceFile = analysis.project.createSourceFile(
       "playable.sp",
       `
         const entities = {
@@ -104,16 +77,6 @@ describe("analysis/components", () => {
         overwrite: true,
       },
     );
-
-    const analysis = {
-      project,
-      runtimeTypes,
-      entitiesNames: new Set<string>(),
-      diagnostics: [] as ts.Diagnostic[],
-      sourceFile: sourceFile as SourceFile,
-      topLevelDeclarations: new Set<TopLevelDeclaration>(),
-      componentsByEntityName: new Map<string, Map<ComponentName, Component>>(),
-    };
 
     analyzeProgram(sourceFile.getStatements(), analysis);
 

@@ -202,6 +202,10 @@ export const COMPONENT_OPTION_CATEGORIES = {
   visible: {
     visible: "boolean",
   },
+  path: {
+    divisions: "scalar",
+    segments: "structured",
+  },
 } as const;
 
 export const COMPONENT_KEYS_LIST = Object.keys(COMPONENT_OPTION_CATEGORIES) as Array<
@@ -572,6 +576,10 @@ export type BuiltinComponentConfigMap = {
       };
   visible?: {
     visible: Bool;
+  };
+  path?: {
+    divisions: Scalar;
+    segments: readonly [Scalar, Scalar, Scalar][];
   };
 };
 

@@ -37,6 +37,11 @@ export type SpawnOrderComponent = {
   value: number;
 };
 
+export type PathComponent = {
+  divisions: number;
+  segments: [number, number, number][];
+};
+
 export type Component =
   | SceneComponent
   | CarrierComponent
@@ -51,7 +56,8 @@ export type Component =
   | CylinderColliderComponent
   | SphereColliderComponent
   | DraggableComponent
-  | SpawnOrderComponent;
+  | SpawnOrderComponent
+  | PathComponent;
 
 export type ProgramAnalysis = {
   project: Project;

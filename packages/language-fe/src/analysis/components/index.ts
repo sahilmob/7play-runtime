@@ -20,6 +20,7 @@ import { ProgramAnalysis } from "@/types/compile-ctx";
 import { ComponentName } from "@/types/runtime-types";
 import { analyzeSpawnOrder } from "@/analysis/components/orderding";
 import { analyzeDraggable } from "@/analysis/components/interaction";
+import { analyzePath } from "@/analysis/components/pathing";
 
 type ComponentAnalyzer = (
   entityName: string,
@@ -42,6 +43,7 @@ const analyzerMap: Map<ComponentName, ComponentAnalyzer> = new Map([
   ["SphereCollider", analyzeSphereCollider],
   ["Draggable", analyzeDraggable],
   ["SpawnOrder", analyzeSpawnOrder],
+  ["Path", analyzePath],
 ]);
 
 export const analyzeComponents = (

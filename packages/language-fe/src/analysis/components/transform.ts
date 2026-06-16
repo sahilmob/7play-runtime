@@ -38,7 +38,7 @@ const analyzeTransformComponent = (
       return;
     }
 
-    const number = Number(a.getText());
+    const number = Number(text);
 
     if (isNaN(number) || number === undefined) {
       pushDiagnostic(

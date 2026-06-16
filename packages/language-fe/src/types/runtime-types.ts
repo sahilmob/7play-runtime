@@ -11,6 +11,7 @@ export type TopLevelDeclaration = (typeof TOP_LEVEL_DECLARATION_NAMES)[number];
 
 type RuntimeTypeMap = {
   number: number;
+  pathSegments: [number, number, number][];
 };
 
 export const COMPONENT_DEFINITIONS = {
@@ -56,6 +57,9 @@ export const COMPONENT_DEFINITIONS = {
   SpawnOrder: {
     args: ["number"],
   },
+  Path: {
+    args: ["number", "pathSegments"],
+  },
 } as const;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
@@ -94,4 +98,5 @@ declare global {
   const SphereCollider: ComponentFactoryMap["SphereCollider"];
   const Draggable: ComponentFactoryMap["Draggable"];
   const SpawnOrder: ComponentFactoryMap["SpawnOrder"];
+  const Path: ComponentFactoryMap["Path"];
 }

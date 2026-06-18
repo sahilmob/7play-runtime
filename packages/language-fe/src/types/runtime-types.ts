@@ -1,3 +1,5 @@
+import { RuntimeAnimation } from "./compile-ctx";
+
 export const TOP_LEVEL_DECLARATION_NAMES = [
   "audio",
   "sprites",
@@ -11,7 +13,16 @@ export type TopLevelDeclaration = (typeof TOP_LEVEL_DECLARATION_NAMES)[number];
 
 type RuntimeTypeMap = {
   number: number;
+  string: string;
+  boolean: boolean;
   pathSegments: [number, number, number][];
+  animation: RuntimeAnimation[];
+};
+
+type RuntimeArgType = keyof RuntimeTypeMap;
+type ComponentDefinition = {
+  args: readonly RuntimeArgType[];
+  optionalArgs?: readonly RuntimeArgType[];
 };
 
 export const COMPONENT_DEFINITIONS = {
@@ -60,7 +71,18 @@ export const COMPONENT_DEFINITIONS = {
   Path: {
     args: ["number", "pathSegments"],
   },
-} as const;
+  Animation: {
+    args: ["animation"],
+  },
+  Audio: {
+    args: ["string"],
+    optionalArgs: ["number", "boolean"],
+  },
+  PositionalAudio: {
+    args: ["string", "number"],
+    optionalArgs: ["number", "boolean"],
+  },
+} as const satisfies Record<string, ComponentDefinition>;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
 export type ComponentNameWithArgCount<TCount extends number> = {
@@ -71,15 +93,30 @@ export type ComponentNameWithArgCount<TCount extends number> = {
 export type MarkerComponentName = ComponentNameWithArgCount<0>;
 export type Vec3LikeComponentName = ComponentNameWithArgCount<3>;
 
-type ComponentArgs<TArgs extends readonly (keyof RuntimeTypeMap)[]> = {
-  [Index in keyof TArgs]: TArgs[Index] extends keyof RuntimeTypeMap
+type ComponentArgs<TArgs extends readonly RuntimeArgType[]> = {
+  -readonly [Index in keyof TArgs]: TArgs[Index] extends RuntimeArgType
     ? RuntimeTypeMap[TArgs[Index]]
     : never;
 };
 
+type OptionalComponentArgs<TArgs extends readonly RuntimeArgType[]> = {
+  -readonly [Index in keyof TArgs]?: TArgs[Index] extends keyof RuntimeTypeMap
+    ? RuntimeTypeMap[TArgs[Index]]
+    : never;
+};
+
+type ComponentOptionalArgs<TDefinition extends ComponentDefinition> = TDefinition extends {
+  optionalArgs: infer TArgs extends readonly RuntimeArgType[];
+}
+  ? OptionalComponentArgs<TArgs>
+  : [];
+
 export type ComponentFactoryMap = {
   [Name in ComponentName]: (
-    ...args: ComponentArgs<(typeof COMPONENT_DEFINITIONS)[Name]["args"]>
+    ...args: [
+      ...ComponentArgs<(typeof COMPONENT_DEFINITIONS)[Name]["args"]>,
+      ...ComponentOptionalArgs<(typeof COMPONENT_DEFINITIONS)[Name]>,
+    ]
   ) => void;
 };
 
@@ -99,4 +136,7 @@ declare global {
   const Draggable: ComponentFactoryMap["Draggable"];
   const SpawnOrder: ComponentFactoryMap["SpawnOrder"];
   const Path: ComponentFactoryMap["Path"];
+  const Animation: ComponentFactoryMap["Animation"];
+  const Audio: ComponentFactoryMap["Audio"];
+  const PositionalAudio: ComponentFactoryMap["PositionalAudio"];
 }

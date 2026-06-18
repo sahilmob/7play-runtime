@@ -1,7 +1,16 @@
+import type { Tween } from "@tweenjs/tween.js";
 import { Project, SourceFile, ts } from "ts-morph";
 import { ComponentName, TopLevelDeclaration } from "./runtime-types";
 
 export type EntityName = string;
+export type AnimationTweenState = Record<string, number>;
+
+export type RuntimeAnimation = {
+  // type: AnimatableRequestType;
+  from: AnimationTweenState;
+  to: AnimationTweenState;
+  tween: Tween<AnimationTweenState>;
+};
 
 export type SceneComponent = {};
 export type CarrierComponent = {};
@@ -42,6 +51,23 @@ export type PathComponent = {
   segments: [number, number, number][];
 };
 
+export type AnimationComponent = {
+  animations: RuntimeAnimation[];
+};
+
+export type AudioComponent = {
+  src: string;
+  loop?: boolean;
+  volume?: number;
+};
+
+export type PositionalAudioComponent = {
+  src: string;
+  loop?: boolean;
+  volume?: number;
+  refDistance: number;
+};
+
 export type Component =
   | SceneComponent
   | CarrierComponent
@@ -57,7 +83,10 @@ export type Component =
   | SphereColliderComponent
   | DraggableComponent
   | SpawnOrderComponent
-  | PathComponent;
+  | PathComponent
+  | AnimationComponent
+  | AudioComponent
+  | PositionalAudioComponent;
 
 export type ProgramAnalysis = {
   project: Project;

@@ -22,6 +22,12 @@ import { analyzeSpawnOrder } from "@/analysis/components/orderding";
 import { analyzeDraggable } from "@/analysis/components/interaction";
 import { analyzePath } from "@/analysis/components/pathing";
 import { analyzeAudio, analyzePositionalAudio } from "@/analysis/components/audio";
+import {
+  analyzeCarriedBy,
+  analyzeCarrying,
+  analyzeFollowsPath,
+  analyzeOccupies,
+} from "@/analysis/components/relationships";
 
 type ComponentAnalyzer = (
   entityName: string,
@@ -47,6 +53,10 @@ const analyzerMap: Map<ComponentName, ComponentAnalyzer> = new Map([
   ["Path", analyzePath],
   ["Audio", analyzeAudio],
   ["PositionalAudio", analyzePositionalAudio],
+  ["CarriedBy", analyzeCarriedBy],
+  ["Carrying", analyzeCarrying],
+  ["FollowsPath", analyzeFollowsPath],
+  ["Occupies", analyzeOccupies],
 ]);
 
 export const analyzeComponents = (

@@ -68,6 +68,28 @@ export type PositionalAudioComponent = {
   refDistance: number;
 };
 
+export type CarriedByComponent = {
+  carrier: string;
+  offsetX?: number;
+  offsetY?: number;
+  offsetZ?: number;
+};
+
+export type CarryingComponent = {
+  carried: string[];
+};
+
+export type FollowsPathComponent = {
+  pathId: number | string;
+  speed: number;
+  orientToPath: boolean;
+  lookAhead: number;
+};
+
+export type OccupiesComponent = {
+  occupied: string;
+};
+
 export type Component =
   | SceneComponent
   | CarrierComponent
@@ -86,7 +108,11 @@ export type Component =
   | PathComponent
   | AnimationComponent
   | AudioComponent
-  | PositionalAudioComponent;
+  | PositionalAudioComponent
+  | CarriedByComponent
+  | CarryingComponent
+  | FollowsPathComponent
+  | OccupiesComponent;
 
 export type ProgramAnalysis = {
   project: Project;

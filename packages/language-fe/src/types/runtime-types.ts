@@ -9,14 +9,19 @@ export const TOP_LEVEL_DECLARATION_NAMES = [
   "prefabs",
 ] as const;
 
+type Vec3LikeList = [number, number, number];
+type EntityId = number;
+
 export type TopLevelDeclaration = (typeof TOP_LEVEL_DECLARATION_NAMES)[number];
 
 type RuntimeTypeMap = {
   number: number;
   string: string;
   boolean: boolean;
-  pathSegments: [number, number, number][];
+  entityId: EntityId;
+  entityIdList: EntityId[];
   animation: RuntimeAnimation[];
+  pathSegments: Vec3LikeList[];
 };
 
 type RuntimeArgType = keyof RuntimeTypeMap;
@@ -82,6 +87,20 @@ export const COMPONENT_DEFINITIONS = {
     args: ["string", "number"],
     optionalArgs: ["number", "boolean"],
   },
+  CarriedBy: {
+    args: ["entityId"],
+    optionalArgs: ["number", "number", "number"],
+  },
+  Carrying: {
+    args: ["entityIdList"],
+  },
+  FollowsPath: {
+    args: ["entityId", "number"],
+    optionalArgs: ["boolean", "number"],
+  },
+  Occupies: {
+    args: ["entityId"],
+  },
 } as const satisfies Record<string, ComponentDefinition>;
 
 export type ComponentName = keyof typeof COMPONENT_DEFINITIONS;
@@ -139,4 +158,8 @@ declare global {
   const Animation: ComponentFactoryMap["Animation"];
   const Audio: ComponentFactoryMap["Audio"];
   const PositionalAudio: ComponentFactoryMap["PositionalAudio"];
+  const CarriedBy: ComponentFactoryMap["CarriedBy"];
+  const Carrying: ComponentFactoryMap["Carrying"];
+  const FollowsPath: ComponentFactoryMap["FollowsPath"];
+  const Occupies: ComponentFactoryMap["Occupies"];
 }

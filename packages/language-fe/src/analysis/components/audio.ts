@@ -2,10 +2,7 @@ import { CallExpression, Node, ts } from "ts-morph";
 
 import { pushDiagnostic } from "@/lib/diagnostics";
 import { ProgramAnalysis } from "@/types/compile-ctx";
-import { getBaseTypeText, getCleanNodeName } from "@/lib/helpers";
-
-const isBooleanLiteral = (node: Node) =>
-  node.getKind() === ts.SyntaxKind.TrueKeyword || node.getKind() === ts.SyntaxKind.FalseKeyword;
+import { getBaseTypeText, getCleanNodeName, isBooleanLiteral } from "@/lib/helpers";
 
 export const analyzeAudio = (
   entityName: string,
